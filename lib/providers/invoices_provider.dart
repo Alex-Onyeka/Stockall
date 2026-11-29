@@ -175,6 +175,9 @@ class InvoicesProvider extends ChangeNotifier {
           await mainLocalLog(
             "💖💖👏🥰 Single Invoice Loaded",
           );
+          await returnReceiptProviderSingle().loadReceiptsForInvoices([
+            tempInvoice.uuid ?? uuid,
+          ]);
           notifyListeners();
         }
       }
@@ -285,6 +288,11 @@ class InvoicesProvider extends ChangeNotifier {
         }
 
         await InvoicesFunc().insertAllInvoices(_invoices);
+        final fetchedInvoiceUuids =
+            fetched.map((e) => e.uuid).whereType<String>().toList();
+        await returnReceiptProviderSingle().loadReceiptsForInvoices(
+          fetchedInvoiceUuids,
+        );
         notifyListeners();
         await mainLocalLog('Invoices Loaded');
       } catch (e) {

@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:stockall/constants/bottom_sheet_widgets.dart';
 import 'package:stockall/constants/functions.dart';
+import 'package:stockall/main.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 class BarcodeScanner extends StatelessWidget {
@@ -43,7 +45,15 @@ class BarcodeScanner extends StatelessWidget {
                   platforms(context) == TargetPlatform.iOS,
               child: InkWell(
                 mouseCursor: SystemMouseCursors.click,
-                onTap: onTap,
+                onTap: () {
+                  if (onTap != null) {
+                    onTap!();
+                  }
+                  if (returnShopProvider()
+                      .isOnScreenKeyboardOn()) {
+                    showOnScreenKeyboard();
+                  }
+                },
 
                 child: TextFormField(
                   focusNode: focusNode,

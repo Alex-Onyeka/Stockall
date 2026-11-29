@@ -349,6 +349,98 @@ class ReceiptsProvider extends ChangeNotifier {
     }
   }
 
+  /// Fetches receipts from Supabase linked to any of [invoiceUuids] that are
+  /// not already present in [_receipts], avoiding duplicate fetches.
+  Future<void> loadReceiptsForInvoices(
+    List<String> invoiceUuids,
+  ) async {
+    final uniqueInvoiceUuids =
+        invoiceUuids.where((u) => u.isNotEmpty).toSet().toList();
+    if (uniqueInvoiceUuids.isEmpty) return;
+
+    bool isOnline = await connectivity.isOnline();
+    if (!isOnline) return;
+
+    try {
+      final deletedReceiptUuids =
+          DeletedReceiptsFunc()
+              .getReceiptIds()
+              .map((e) => e.receiptUuid)
+              .toSet();
+
+      final List<TempMainReceipt> newlyFetched = [];
+      const int chunkSize = 50;
+
+      for (var i = 0; i < uniqueInvoiceUuids.length; i += chunkSize) {
+        final batch = uniqueInvoiceUuids.sublist(
+          i,
+          i + chunkSize > uniqueInvoiceUuids.length
+              ? uniqueInvoiceUuids.length
+              : i + chunkSize,
+        );
+        final batchSet = batch.toSet();
+
+        final existingUuids =
+            _receipts
+                .where(
+                  (rec) =>
+                      rec.invoiceUuid != null &&
+                      batchSet.contains(rec.invoiceUuid),
+                )
+                .map((rec) => rec.uuid)
+                .whereType<String>()
+                .where((u) => u.isNotEmpty)
+                .toSet()
+                .toList();
+
+        var query =
+            batch.length == 1
+                ? supabase
+                    .from('receipts')
+                    .select()
+                    .eq('invoice_uuid', batch.first)
+                : supabase
+                    .from('receipts')
+                    .select()
+                    .inFilter('invoice_uuid', batch);
+
+        if (existingUuids.isNotEmpty) {
+          query = query.not('uuid', 'in', existingUuids);
+        }
+
+        final data = await query;
+        final fetched =
+            (data as List)
+                .map((json) => TempMainReceipt.fromJson(json))
+                .where(
+                  (rec) =>
+                      rec.uuid != null &&
+                      !deletedReceiptUuids.contains(rec.uuid),
+                )
+                .toList();
+        newlyFetched.addAll(fetched);
+      }
+
+      if (newlyFetched.isEmpty) return;
+
+      final fetchedUuids = newlyFetched.map((e) => e.uuid).toSet();
+      _receipts.removeWhere((rec) => fetchedUuids.contains(rec.uuid));
+      _receipts.addAll(newlyFetched);
+      _receipts.sort(
+        (a, b) => b.createdAt.compareTo(a.createdAt),
+      );
+      await MainReceiptFunc().insertAllReceipts(_receipts);
+      await mainLocalLog(
+        'Loaded ${newlyFetched.length} missing receipt(s) for invoice(s)',
+      );
+      notifyListeners();
+    } catch (e) {
+      await mainLocalLog(
+        'Error Fetching Receipts For Invoices: ${e.toString()}',
+      );
+    }
+  }
+
   // READ receipts for a shop (defaults to current business day; fetches older ranges on demand)
   Future<List<TempMainReceipt>> loadReceipts(
     int shopId, {

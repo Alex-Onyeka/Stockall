@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/constants/bottom_sheet_widgets.dart';
+import 'package:stockall/main.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 class EmailTextField extends StatefulWidget {
@@ -45,6 +47,12 @@ class _EmailTextFieldState extends State<EmailTextField> {
           focusNode: widget.focusNode,
           onFieldSubmitted: widget.onSubmit,
           enabled: widget.isEnabled ?? true,
+          onTap: () {
+            if (returnShopProvider()
+                .isOnScreenKeyboardOn()) {
+              showOnScreenKeyboard();
+            }
+          },
           validator: widget.validatorAction,
           autocorrect: widget.isEmail,
           enableSuggestions: widget.isEmail,

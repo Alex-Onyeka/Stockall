@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pin_code_fields/pin_code_fields.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
+import 'package:stockall/constants/bottom_sheet_widgets.dart';
 import 'package:stockall/main.dart';
 
 class PinCodeWidget extends StatefulWidget {
@@ -41,7 +42,14 @@ class _PinCodeWidgetState extends State<PinCodeWidget> {
     return PinCodeTextField(
       autoFocus: true,
       focusNode: widget.focusNode,
-      onTap: widget.onTap,
+      onTap: () {
+        if (widget.onTap != null) {
+          widget.onTap!();
+        }
+        if (returnShopProvider().isOnScreenKeyboardOn()) {
+          showOnScreenKeyboard();
+        }
+      },
       beforeTextPaste: (text) => true,
       autoDisposeControllers: false,
       // autoFocus:

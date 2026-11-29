@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
+import 'package:stockall/components/alert_dialogues/printer_settings_dialog.dart';
 import 'package:stockall/components/buttons/main_button_transparent.dart';
 import 'package:stockall/components/major/desktop_center_container.dart';
+import 'package:stockall/components/major/drawer_widget/platforms/my_drawer_widget_desktop.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/authentication/login/login_page.dart';
+import 'package:stockall/pages/settings/components/use_screen_keyboard.dart';
 import 'package:stockall/pages/settings/components/view_app_logs_widget.dart';
+import 'package:stockall/pages/subscription_page/subscription_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 class ExploreDesktop extends StatefulWidget {
@@ -104,9 +108,12 @@ class _ExploreDesktopState extends State<ExploreDesktop> {
                 SizedBox(height: 20),
                 ContactSupportSectionWidget(theme: theme),
                 SizedBox(height: 20),
-                DownloadSoftwareSectionWidget(theme: theme),
-                SizedBox(height: 20),
-                AppLogsSectionWidget(theme: theme),
+                ExploreSettingsSectionWidget(theme: theme),
+                SizedBox(height: 15),
+                ExploreAppVersionWidget(
+                  theme: theme,
+                  isDesktop: true,
+                ),
                 SizedBox(height: 20),
                 MainButtonTransparent(
                   themeProvider: widget.theme,
@@ -193,120 +200,6 @@ class LoginDemoSectionWidget extends StatelessWidget {
             ],
           ),
           SizedBox(height: 10),
-          // Container(
-          //   padding: EdgeInsets.symmetric(
-          //     vertical: 10,
-          //     horizontal: 10,
-          //   ),
-          //   decoration: BoxDecoration(
-          //     borderRadius: BorderRadius.circular(5),
-          //     color: const Color.fromARGB(
-          //       181,
-          //       245,
-          //       245,
-          //       245,
-          //     ),
-          //     border: Border.all(
-          //       color: Colors.grey.shade300,
-          //     ),
-          //   ),
-          //   child: Column(
-          //     spacing: 3,
-          //     children: [
-          //       Row(
-          //         spacing: 5,
-          //         mainAxisAlignment:
-          //             MainAxisAlignment.center,
-          //         children: [
-          //           Text(
-          //             textAlign: TextAlign.center,
-          //             style: TextStyle(
-          //               fontSize:
-          //                   theme.mobileTexts.b4.fontSize,
-          //               fontWeight: FontWeight.bold,
-          //               color: Colors.grey,
-          //             ),
-          //             'EMAIL:',
-          //           ),
-          //           Text(
-          //             textAlign: TextAlign.center,
-          //             style: TextStyle(
-          //               fontSize:
-          //                   theme.mobileTexts.b2.fontSize,
-          //               fontWeight: FontWeight.bold,
-          //               color:
-          //                   theme
-          //                       .lightModeColor
-          //                       .secColor200,
-          //             ),
-          //             'stockalltest@gmail.com',
-          //           ),
-          //         ],
-          //       ),
-          //       Row(
-          //         spacing: 5,
-          //         mainAxisAlignment:
-          //             MainAxisAlignment.center,
-          //         children: [
-          //           Text(
-          //             textAlign: TextAlign.center,
-          //             style: TextStyle(
-          //               fontSize:
-          //                   theme.mobileTexts.b4.fontSize,
-          //               fontWeight: FontWeight.bold,
-          //               color: Colors.grey,
-          //             ),
-          //             'PASSWORD:',
-          //           ),
-          //           Text(
-          //             textAlign: TextAlign.center,
-          //             style: TextStyle(
-          //               fontSize:
-          //                   theme.mobileTexts.b2.fontSize,
-          //               fontWeight: FontWeight.bold,
-          //               color:
-          //                   theme
-          //                       .lightModeColor
-          //                       .secColor200,
-          //             ),
-          //             'test123',
-          //           ),
-          //         ],
-          //       ),
-          //       Row(
-          //         spacing: 5,
-          //         mainAxisAlignment:
-          //             MainAxisAlignment.center,
-          //         children: [
-          //           Text(
-          //             textAlign: TextAlign.center,
-          //             style: TextStyle(
-          //               fontSize:
-          //                   theme.mobileTexts.b4.fontSize,
-          //               fontWeight: FontWeight.bold,
-          //               color: Colors.grey,
-          //             ),
-          //             'PIN:',
-          //           ),
-          //           Text(
-          //             textAlign: TextAlign.center,
-          //             style: TextStyle(
-          //               fontSize:
-          //                   theme.mobileTexts.b2.fontSize,
-          //               fontWeight: FontWeight.bold,
-          //               color:
-          //                   theme
-          //                       .lightModeColor
-          //                       .secColor200,
-          //             ),
-          //             '0000',
-          //           ),
-          //         ],
-          //       ),
-          //     ],
-          //   ),
-          // ),
-          // SizedBox(height: 10),
           ActionButtonAlt(
             text: 'Login Demo',
             icon: Icon(
@@ -475,9 +368,8 @@ class ContactSupportSectionWidget extends StatelessWidget {
   }
 }
 
-class DownloadSoftwareSectionWidget
-    extends StatelessWidget {
-  const DownloadSoftwareSectionWidget({
+class ExploreSettingsSectionWidget extends StatelessWidget {
+  const ExploreSettingsSectionWidget({
     super.key,
     required this.theme,
   });
@@ -486,13 +378,11 @@ class DownloadSoftwareSectionWidget
 
   @override
   Widget build(BuildContext context) {
-    final isDesktop =
-        screenWidth(context) > tabletScreenSmall;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(
-        vertical: 20,
-        horizontal: 25,
+        vertical: 15,
+        horizontal: 15,
       ),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(5),
@@ -504,135 +394,146 @@ class DownloadSoftwareSectionWidget
           ),
         ],
       ),
-      child: Column(
-        spacing: 5,
-        children: [
-          Text(
-            style: TextStyle(
-              fontSize: theme.mobileTexts.h4.fontSize,
-              fontWeight: FontWeight.bold,
+      child: Material(
+        color: Colors.transparent,
+        child: Column(
+          children: [
+            NavListTileDesktopAlt(
+              height: 18,
+              action: () {
+                showPrinterSettingsDialog(context);
+              },
+              title: 'Printer Settings',
+              icon: Icons.print_outlined,
             ),
-            'Download Software',
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Text(
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: theme.mobileTexts.b3.fontSize,
-                    fontWeight: FontWeight.normal,
+            const UseScreenKeyboard(isExplore: true),
+            NavListTileDesktopAlt(
+              height: 18,
+              action: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder:
+                        (context) => SubscriptionPage(),
                   ),
-                  'Download and install our official Native application for a better experience.',
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: 10),
-          ActionButtonAlt(
-            text:
-                isDesktop
-                    ? 'Download Desktop App'
-                    : 'Download Mobile App',
-            icon: Icon(
-              size: 20,
-              color: Colors.white,
-              Icons.download_outlined,
+                );
+              },
+              title: 'View Subscription Plans',
+              icon: Icons.workspace_premium_outlined,
             ),
-            action: () {
-              showDialog(
-                context: context,
-                builder: (context) {
-                  return ConfirmationAlert(
-                    theme: theme,
-                    message:
-                        'You are about to download and install our official Native application, for better experience.',
-                    title:
-                        isDesktop
-                            ? 'Proceed to Download Desktop App'
-                            : 'Proceed to Download Mobile App',
-                    action: () async {
-                      Navigator.of(context).pop();
-                      await downloadApkFromApp(
-                        context: context,
-                      );
-                    },
-                  );
-                },
-              );
-            },
-          ),
-        ],
+            NavListTileDesktopAlt(
+              height: 18,
+              action: () async {
+                showDialog(
+                  context: context,
+                  builder: (context) {
+                    return ConfirmationAlert(
+                      theme: theme,
+                      message:
+                          'You are about to download and install our official Native application, for better experience.',
+                      title:
+                          screenWidth(context) >
+                                  tabletScreenSmall
+                              ? 'Proceed to Download Desktop App'
+                              : 'Proceed to Download Mobile App',
+                      action: () async {
+                        Navigator.of(context).pop();
+                        await downloadApkFromApp(
+                          context: context,
+                        );
+                      },
+                    );
+                  },
+                );
+              },
+              title:
+                  screenWidth(context) > tabletScreenSmall
+                      ? 'Download Desktop App'
+                      : 'Download Mobile App',
+              icon: Icons.download_outlined,
+            ),
+            NavListTileDesktopAlt(
+              height: 20,
+              action: () async {
+                await launchUrlMain(
+                  "https://stockallsolution.com/help-center",
+                );
+              },
+              title: 'Visit Help Center',
+              icon: Icons.people_alt_outlined,
+            ),
+            NavListTileDesktopAlt(
+              height: 18,
+              action: () async {
+                await launchUrlMain(
+                  "https://stockallsolution.com/privacy-policy",
+                );
+              },
+              title: 'Privacy P. & Terms/C.',
+              icon: Icons.menu_book_rounded,
+            ),
+            NavListTileDesktopAlt(
+              height: 18,
+              action: () async {
+                await launchUrlMain(
+                  "https://stockallsolution.com",
+                );
+              },
+              title: 'Go to Website.',
+              icon: Icons.language_rounded,
+            ),
+            const ViewAppLogsWidget(),
+          ],
+        ),
       ),
     );
   }
 }
 
-class AppLogsSectionWidget extends StatelessWidget {
-  const AppLogsSectionWidget({
+class ExploreAppVersionWidget extends StatelessWidget {
+  const ExploreAppVersionWidget({
     super.key,
     required this.theme,
+    required this.isDesktop,
   });
 
   final ThemeProvider theme;
+  final bool isDesktop;
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: double.infinity,
-      padding: EdgeInsets.symmetric(
-        vertical: 20,
-        horizontal: 25,
-      ),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(5),
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: const Color.fromARGB(20, 0, 0, 0),
-            blurRadius: 10,
-          ),
-        ],
-      ),
-      child: Column(
-        spacing: 5,
-        children: [
-          Text(
-            style: TextStyle(
-              fontSize: theme.mobileTexts.h4.fontSize,
-              fontWeight: FontWeight.bold,
-            ),
-            'App Logs & Diagnostics',
-          ),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Text(
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: theme.mobileTexts.b3.fontSize,
-                    fontWeight: FontWeight.normal,
-                  ),
-                  'View application logs and diagnostics to troubleshoot issues or share details with support.',
-                ),
+      color: Colors.transparent,
+      height: 20,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: 10.0,
+        ),
+        child: Row(
+          spacing: 10,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              style: TextStyle(
+                color: Colors.grey.shade900,
+                fontSize: theme.mobileTexts.b4.fontSize,
+                fontStyle: FontStyle.italic,
               ),
-            ],
-          ),
-          SizedBox(height: 10),
-          ActionButtonAlt(
-            text: 'View App Logs & Diagnostics',
-            icon: Icon(
-              size: 20,
-              color: Colors.white,
-              Icons.terminal_rounded,
+              'Current Version:',
             ),
-            action: () {
-              ViewAppLogsWidget.show(context);
-            },
-          ),
-        ],
+            Text(
+              style: TextStyle(
+                fontSize: theme.mobileTexts.b4.fontSize,
+                fontStyle: FontStyle.italic,
+                color: Colors.grey.shade500,
+                fontWeight: FontWeight.bold,
+              ),
+              isDesktop
+                  ? appVersionDesktop.toString()
+                  : appVersionMobile.toString(),
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -8,58 +8,70 @@ import 'package:stockall/constants/subscription/subscription_func.dart';
 import 'package:stockall/main.dart';
 
 class UseScreenKeyboard extends StatelessWidget {
-  const UseScreenKeyboard({super.key});
+  final bool isExplore;
+  const UseScreenKeyboard({super.key, this.isExplore = false});
+
+  void _showToggleDialog(BuildContext context, dynamic theme) {
+    var shopProvider = returnShopProvider();
+    showDialog(
+      context: context,
+      builder: (context) {
+        return ConfirmationAlert(
+          theme: theme,
+          message:
+              shopProvider.isOnScreenKeyboardOn()
+                  ? 'You are about to turn off Auto On-Screen Keyboard, are you sure you want to proceed?'
+                  : 'You are about to turn on Auto On-Screen Keyboard, are you sure you want to proceed?',
+          title:
+              shopProvider.isOnScreenKeyboardOn()
+                  ? 'Turn Off On-Screen Keyboard'
+                  : 'Turn On On-Screen Keyboard',
+          action: () async {
+            Navigator.of(context).pop();
+            shopProvider.toggleOnScreenKeyboard();
+          },
+        );
+      },
+    );
+  }
+
+  void _handleTap(BuildContext context, dynamic theme) {
+    if (isExplore) {
+      _showToggleDialog(context, theme);
+    } else {
+      GeneralSettingsAuthAction().useOnScreenKeyboardAction(
+        context: context,
+        action: () => _showToggleDialog(context, theme),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
+    final isVisible =
+        isExplore
+            ? platforms(context) == TargetPlatform.windows
+            : authorization(
+                  authorized:
+                      Authorizations().toggleOnScreenKeyboard,
+                ) &&
+                !isStoreKeeper() &&
+                platforms(context) == TargetPlatform.windows;
+
     return Visibility(
-      visible:
-          authorization(
-            authorized:
-                Authorizations().toggleOnScreenKeyboard,
-          ) &&
-          !isStoreKeeper() &&
-          platforms(context) == TargetPlatform.windows,
+      visible: isVisible,
       child: SubWrapper(
         isVisible:
-            !GeneralSettingsAuthAction()
-                .useOnScreenKeyboardAction(
-                  context: context,
-                ),
+            isExplore
+                ? false
+                : !GeneralSettingsAuthAction()
+                    .useOnScreenKeyboardAction(
+                      context: context,
+                    ),
         mainWidget: NavListTileDesktopAlt(
           height: 18,
-          action: () {
-            GeneralSettingsAuthAction().useOnScreenKeyboardAction(
-              context: context,
-              action: () {
-                var shopProvider = returnShopProvider();
-                showDialog(
-                  context: context,
-                  builder: (context) {
-                    return ConfirmationAlert(
-                      theme: theme,
-                      message:
-                          shopProvider
-                                  .isOnScreenKeyboardOn()
-                              ? 'You are about to turn off Auto On-Screen Keyboard, are you sure you want to proceed?'
-                              : 'You are about to turn on Auto On-Screen Keyboard, are you sure you want to proceed?',
-                      title:
-                          shopProvider
-                                  .isOnScreenKeyboardOn()
-                              ? 'Turn Off On-Screen Keyboard'
-                              : 'Turn On On-Screen Keyboard',
-                      action: () async {
-                        Navigator.of(context).pop();
-                        shopProvider
-                            .toggleOnScreenKeyboard();
-                      },
-                    );
-                  },
-                );
-              },
-            );
-          },
+          action: () => _handleTap(context, theme),
           endWidget: Builder(
             builder: (context) {
               if (returnShopProvider(
@@ -80,38 +92,7 @@ class UseScreenKeyboard extends StatelessWidget {
                       returnShopProvider(
                         context: context,
                       ).isOnScreenKeyboardOn(),
-                  toggle: () {
-                    GeneralSettingsAuthAction().useOnScreenKeyboardAction(
-                      context: context,
-                      action: () {
-                        var shopProvider =
-                            returnShopProvider();
-                        showDialog(
-                          context: context,
-                          builder: (context) {
-                            return ConfirmationAlert(
-                              theme: theme,
-                              message:
-                                  shopProvider
-                                          .isOnScreenKeyboardOn()
-                                      ? 'You are about to turn off Auto On-Screen Keyboard, are you sure you want to proceed?'
-                                      : 'You are about to turn on Auto On-Screen Keyboard, are you sure you want to proceed?',
-                              title:
-                                  shopProvider
-                                          .isOnScreenKeyboardOn()
-                                      ? 'Turn Off On-Screen Keyboard'
-                                      : 'Turn On On-Screen Keyboard',
-                              action: () async {
-                                Navigator.of(context).pop();
-                                shopProvider
-                                    .toggleOnScreenKeyboard();
-                              },
-                            );
-                          },
-                        );
-                      },
-                    );
-                  },
+                  toggle: () => _handleTap(context, theme),
                   theme: theme,
                 );
               }

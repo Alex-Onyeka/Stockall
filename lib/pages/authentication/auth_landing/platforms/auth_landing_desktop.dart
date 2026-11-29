@@ -161,8 +161,7 @@ class AuthLandingDesktop extends StatelessWidget {
                         MainButtonTransparent(
                           themeProvider: themeProvider,
                           constraints: constraints,
-                          text:
-                              'Contact Support/Login Test Demo',
+                          text: 'Contact, Test Demo & More',
                           action: () {
                             Navigator.push(
                               context,

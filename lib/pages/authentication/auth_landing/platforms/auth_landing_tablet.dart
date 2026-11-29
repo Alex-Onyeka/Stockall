@@ -156,7 +156,7 @@ class AuthLandingTablet extends StatelessWidget {
                               themeProvider: themeProvider,
                               constraints: constraints,
                               text:
-                                  'Contact Support/Login Test Demo',
+                                  'Contact, Test Demo & More',
                               action: () {
                                 Navigator.push(
                                   context,

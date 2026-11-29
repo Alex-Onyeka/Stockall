@@ -105,11 +105,14 @@ class _ExploreMobileState extends State<ExploreMobile> {
                       theme: theme,
                     ),
                     SizedBox(height: 20),
-                    DownloadSoftwareSectionWidget(
+                    ExploreSettingsSectionWidget(
                       theme: theme,
                     ),
-                    SizedBox(height: 20),
-                    AppLogsSectionWidget(theme: theme),
+                    SizedBox(height: 15),
+                    ExploreAppVersionWidget(
+                      theme: theme,
+                      isDesktop: false,
+                    ),
                     SizedBox(height: 20),
                     MainButtonTransparent(
                       themeProvider: widget.theme,
