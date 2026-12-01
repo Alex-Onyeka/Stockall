@@ -79,13 +79,14 @@ class _TotalSalesDesktopState
     var safeContext = context;
     showDialog(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return ConfirmationAlert(
           theme: theme,
           message: 'You are about to Logout',
           title: 'Are you Sure?',
           action: () async {
-            Navigator.of(context).pop();
+            Navigator.of(dialogContext).pop();
+            if (!mounted) return;
             setState(() {
               isLoading = true;
             });

@@ -37,6 +37,7 @@ class _ReferralsState extends State<Referrals> {
         }
       }
 
+      if (!mounted) return;
       setState(() {
         // stillLoading = false;
       });

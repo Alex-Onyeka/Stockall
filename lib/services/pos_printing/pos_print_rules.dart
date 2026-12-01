@@ -128,10 +128,18 @@ List<PosTransport> transportsFor(PosPlatform platform) {
     case PosPlatform.ios:
       return const [PosTransport.bluetooth, PosTransport.network];
     case PosPlatform.windows:
-      return const [PosTransport.windowsSpooler, PosTransport.network];
+      return const [
+        PosTransport.windowsSpooler,
+        PosTransport.bluetooth,
+        PosTransport.network,
+      ];
     case PosPlatform.macos:
     case PosPlatform.linux:
-      return const [PosTransport.cups, PosTransport.network];
+      return const [
+        PosTransport.cups,
+        PosTransport.bluetooth,
+        PosTransport.network,
+      ];
     case PosPlatform.web:
       return const [];
   }

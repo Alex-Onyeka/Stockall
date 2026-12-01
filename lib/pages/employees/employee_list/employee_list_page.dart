@@ -20,17 +20,21 @@ class _EmployeeListPageState
   @override
   void initState() {
     super.initState();
-    returnNavProvider(context, listen: false).navigate(9);
-    // WidgetsBinding.instance.addPostFrameCallback((_) async {
-    //   await returnNavProvider(
-    //     context,
-    //     listen: false,
-    //   ).validate(context);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      returnNavProvider(context, listen: false).navigate(9);
+    });
+  }
 
-    //   setState(() {
-    //     // stillLoading = false;
-    //   });
-    // });
+  @override
+  void dispose() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final nav = returnNavProviderSingle();
+      if (nav.currentPage == 9) {
+        nav.navigate(0);
+      }
+    });
+    super.dispose();
   }
 
   @override

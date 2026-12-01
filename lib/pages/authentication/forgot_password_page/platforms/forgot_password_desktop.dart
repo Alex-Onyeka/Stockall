@@ -230,14 +230,22 @@ class _ForgotPasswordDesktopState
                                   SystemMouseCursors.click,
                               onTap: () {
                                 if (widget.isMain != null) {
-                                  Navigator.pushReplacement(
+                                  if (Navigator.canPop(
                                     context,
-                                    MaterialPageRoute(
-                                      builder: (context) {
-                                        return Home();
-                                      },
-                                    ),
-                                  );
+                                  )) {
+                                    Navigator.of(
+                                      context,
+                                    ).pop();
+                                  } else {
+                                    Navigator.pushReplacement(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) {
+                                          return Home();
+                                        },
+                                      ),
+                                    );
+                                  }
                                 } else {
                                   Navigator.of(
                                     context,

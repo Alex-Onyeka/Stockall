@@ -8,7 +8,6 @@ import 'package:stockall/components/buttons/main_button_transparent.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
-import 'package:stockall/pages/authentication/auth_screens/auth_screens_page.dart';
 import 'package:stockall/pages/authentication/base_page/base_page.dart';
 import 'package:stockall/pages/dashboard/components/button_tab.dart';
 import 'package:stockall/pages/dashboard/components/contact_us_float_widget.dart';
@@ -480,7 +479,7 @@ class _RestrictedPageState extends State<RestrictedPage> {
                                               context:
                                                   context,
                                               builder: (
-                                                context,
+                                                dialogContext,
                                               ) {
                                                 return ConfirmationAlert(
                                                   theme:
@@ -491,28 +490,8 @@ class _RestrictedPageState extends State<RestrictedPage> {
                                                       'Are You Sure?',
                                                   action: () async {
                                                     Navigator.of(
-                                                      context,
+                                                      dialogContext,
                                                     ).pop();
-                                                    if (safceContext
-                                                        .mounted) {
-                                                      Navigator.pushReplacement(
-                                                        safceContext,
-                                                        MaterialPageRoute(
-                                                          builder: (
-                                                            safceContext,
-                                                          ) {
-                                                            return AuthScreensPage();
-                                                          },
-                                                        ),
-                                                      );
-                                                      returnNavProvider(
-                                                        safceContext,
-                                                        listen:
-                                                            false,
-                                                      ).navigate(
-                                                        0,
-                                                      );
-                                                    }
                                                     if (safceContext
                                                         .mounted) {
                                                       await AuthService().signOut(

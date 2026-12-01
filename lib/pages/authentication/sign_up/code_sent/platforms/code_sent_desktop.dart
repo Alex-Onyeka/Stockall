@@ -266,15 +266,16 @@ class _CodeSentDesktopState extends State<CodeSentDesktop> {
                                     text:
                                         'Check Verification',
                                     action: () {
-                                      Navigator.pushReplacement(
+                                      Navigator.pushAndRemoveUntil(
                                         context,
                                         MaterialPageRoute(
                                           builder: (
                                             context,
                                           ) {
-                                            return BasePage();
+                                            return const BasePage();
                                           },
                                         ),
+                                        (_) => false,
                                       );
                                     },
                                   ),

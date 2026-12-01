@@ -136,16 +136,18 @@ class _ForgotPasswordMobileState
                   mouseCursor: SystemMouseCursors.click,
                   onTap: () {
                     if (widget.isMain != null) {
-                      Navigator.pushReplacement(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) {
-                            return Home();
-                          },
-                        ),
-                      );
-                      // performRestart();
-                      // Navigator.of(context).pop();
+                      if (Navigator.canPop(context)) {
+                        Navigator.of(context).pop();
+                      } else {
+                        Navigator.pushReplacement(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) {
+                              return Home();
+                            },
+                          ),
+                        );
+                      }
                     } else {
                       Navigator.of(context).pop();
                     }

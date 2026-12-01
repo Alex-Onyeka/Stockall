@@ -35,15 +35,13 @@ class EmptyWidgetDisplay extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Flexible(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: 300),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
+    return Center(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: 300),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
                 Visibility(
                   visible: icon != null || svg != null,
                   child: Column(
@@ -202,8 +200,6 @@ class EmptyWidgetDisplay extends StatelessWidget {
               ],
             ),
           ),
-        ),
-      ],
-    );
+        );
   }
 }

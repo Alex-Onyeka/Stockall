@@ -206,6 +206,10 @@ class _TotalProductsMobileState
               title: 'All Items',
               turnOff: false,
               backAction: () {
+                if (returnData().isSelectProducts) {
+                  returnData().toggleIsSelectProduct(false);
+                  return;
+                }
                 if (widget.isMainTab) {
                   returnNavProvider(
                     context,

@@ -11,23 +11,31 @@ class LaunchScreen extends StatefulWidget {
 }
 
 class _LaunchScreenState extends State<LaunchScreen> {
-  @override
-  void initState() {
-    super.initState();
+  bool _navigated = false;
+
+  void _navigateIfReady(bool isLoadingMain) {
+    if (_navigated || isLoadingMain || !mounted) return;
+    _navigated = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!returnNavProvider(
-        context,
-        listen: false,
-      ).isLoadingMain) {
-        Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (_) => const Home()),
-        );
-      }
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => const Home()),
+      );
     });
   }
 
   @override
+  void initState() {
+    super.initState();
+    _navigateIfReady(
+      returnNavProvider(context, listen: false).isLoadingMain,
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final isLoadingMain = returnNavProvider(context).isLoadingMain;
+    _navigateIfReady(isLoadingMain);
     return Scaffold(
       backgroundColor: Colors.white,
       body: Center(

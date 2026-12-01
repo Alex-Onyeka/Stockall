@@ -125,13 +125,14 @@ class _TotalProductsDesktopState
     var safeContext = context;
     showDialog(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return ConfirmationAlert(
           theme: theme,
           message: 'You are about to Logout',
           title: 'Are you Sure?',
           action: () async {
-            Navigator.of(context).pop();
+            Navigator.of(dialogContext).pop();
+            if (!mounted) return;
             setState(() {
               isLoading = true;
             });
@@ -318,11 +319,15 @@ class _TotalProductsDesktopState
                             context: context,
                             title: 'All Items',
                             turnOff: widget.isMainTab,
-                            // backAction:
-                            //     () =>
-                            //         Navigator.of(
-                            //           context,
-                            //         ).maybePop(),
+                            backAction: () {
+                              if (returnData().isSelectProducts) {
+                                returnData().toggleIsSelectProduct(
+                                  false,
+                                );
+                                return;
+                              }
+                              Navigator.of(context).maybePop();
+                            },
                             widget: Row(
                               spacing: 5,
                               children: [

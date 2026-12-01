@@ -97,9 +97,7 @@ class _ReceiptPageMobileState
         child: Scaffold(
           body: Column(
             children: [
-              SizedBox(
-                height:
-                    MediaQuery.of(context).size.height - 30,
+              Expanded(
                 child: Stack(
                   alignment: Alignment(0, 1),
                   children: [
@@ -164,18 +162,14 @@ class _ReceiptPageMobileState
                     ),
                     Positioned(
                       top: 55,
-                      child: SizedBox(
-                        height:
-                            MediaQuery.of(
-                              context,
-                            ).size.height -
-                            25,
-                        child: ReceiptDetailsContainer(
-                          isMain: widget.isMain,
-                          shop: shop!,
-                          mainReceipt: mainReceipt,
-                          theme: theme,
-                        ),
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      child: ReceiptDetailsContainer(
+                        isMain: widget.isMain,
+                        shop: shop!,
+                        mainReceipt: mainReceipt,
+                        theme: theme,
                       ),
                     ),
                   ],
@@ -265,32 +259,26 @@ class _ReceiptDetailsContainerState
       children: [
         Column(
           children: [
-            Container(
-              width: MediaQuery.of(context).size.width - 40,
-              height:
-                  MediaQuery.of(context).size.height - 150,
-              padding: EdgeInsets.all(15),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(5),
-                color: Colors.white,
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color.fromARGB(
-                      32,
-                      0,
-                      0,
-                      0,
+            Expanded(
+              child: Container(
+                width: MediaQuery.of(context).size.width - 40,
+                padding: EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(5),
+                  color: Colors.white,
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color.fromARGB(
+                        32,
+                        0,
+                        0,
+                        0,
+                      ),
+                      blurRadius: 5,
                     ),
-                    blurRadius: 5,
-                  ),
-                ],
-              ),
-              child: SizedBox(
-                height:
-                    MediaQuery.of(context).size.height -
-                    200,
+                  ],
+                ),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Expanded(
                       child: SingleChildScrollView(
@@ -2113,6 +2101,7 @@ class _ReceiptDetailsContainerState
                 ],
               ),
             ),
+            SizedBox(height: 10),
           ],
         ),
         Visibility(

@@ -6,6 +6,7 @@ import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_transparent.dart';
 import 'package:stockall/components/text_fields/pin_code.dart';
 import 'package:stockall/constants/constants_main.dart';
+import 'package:stockall/pages/authentication/auth_screens/auth_screens_page.dart';
 import 'package:stockall/pages/authentication/base_page/base_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/auth_service.dart';
@@ -381,9 +382,21 @@ class _VerifyEmailDesktopState
                                             BoxConstraints(),
                                         text: 'Cancel',
                                         action: () async {
-                                          Navigator.of(
+                                          if (Navigator.canPop(
                                             context,
-                                          ).pop();
+                                          )) {
+                                            Navigator.of(
+                                              context,
+                                            ).pop();
+                                          } else {
+                                            Navigator.pushReplacement(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (_) =>
+                                                    const AuthScreensPage(),
+                                              ),
+                                            );
+                                          }
                                         },
                                       ),
                                       // Text('this'),

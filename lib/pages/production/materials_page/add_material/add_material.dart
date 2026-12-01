@@ -84,8 +84,10 @@ void checkPop({required BuildContext context, bool? conditionX, bool? didPop}) {
               'Your changes might not be saved when you exit this page. Are you sure you want to exit?',
           title: 'Discard Changes',
           action: () {
-            Navigator.of(context).pop();
-            Navigator.of(context).pop();
+            Navigator.of(confirmDialog).pop();
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            }
           },
         );
       },

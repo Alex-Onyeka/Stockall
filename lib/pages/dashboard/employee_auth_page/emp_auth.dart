@@ -12,7 +12,6 @@ import 'package:stockall/components/text_fields/pin_code.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
-import 'package:stockall/pages/authentication/auth_screens/auth_screens_page.dart';
 import 'package:stockall/pages/authentication/components/email_text_field.dart';
 import 'package:stockall/pages/authentication/forgot_password_page/forgot_password_page.dart';
 import 'package:stockall/pages/dashboard/components/button_tab.dart';
@@ -1138,7 +1137,7 @@ class _EmpAuthState extends State<EmpAuth> {
                                             context:
                                                 safeContext,
                                             builder: (
-                                              context,
+                                              dialogContext,
                                             ) {
                                               return ConfirmationAlert(
                                                 theme:
@@ -1149,7 +1148,7 @@ class _EmpAuthState extends State<EmpAuth> {
                                                     'Recover Password',
                                                 action: () async {
                                                   Navigator.of(
-                                                    safeContext,
+                                                    dialogContext,
                                                   ).pop();
                                                   setState(() {
                                                     isLoading =
@@ -1241,7 +1240,7 @@ class _EmpAuthState extends State<EmpAuth> {
                                             context:
                                                 context,
                                             builder: (
-                                              context,
+                                              dialogContext,
                                             ) {
                                               return ConfirmationAlert(
                                                 theme:
@@ -1252,28 +1251,8 @@ class _EmpAuthState extends State<EmpAuth> {
                                                     'Are You Sure?',
                                                 action: () async {
                                                   Navigator.of(
-                                                    context,
+                                                    dialogContext,
                                                   ).pop();
-                                                  if (safceContext
-                                                      .mounted) {
-                                                    Navigator.pushReplacement(
-                                                      safceContext,
-                                                      MaterialPageRoute(
-                                                        builder: (
-                                                          safceContext,
-                                                        ) {
-                                                          return AuthScreensPage();
-                                                        },
-                                                      ),
-                                                    );
-                                                    returnNavProvider(
-                                                      safceContext,
-                                                      listen:
-                                                          false,
-                                                    ).navigate(
-                                                      0,
-                                                    );
-                                                  }
                                                   if (safceContext
                                                       .mounted) {
                                                     await AuthService().signOut(

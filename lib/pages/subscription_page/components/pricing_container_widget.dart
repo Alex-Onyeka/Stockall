@@ -366,6 +366,7 @@ class _PricingContainerWidgetState
                               'You are Currently Not Authenticated. Please Proceed to Login or Create a new account and then come back to Select a Subscription Plan.',
                           title: 'User Not Logged In',
                           action: () {
+                            Navigator.of(confirmDialog).pop();
                             Navigator.pushReplacement(
                               context,
                               MaterialPageRoute(

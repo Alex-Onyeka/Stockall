@@ -156,7 +156,7 @@ class _ShopSetupTwoDesktopState
                   ),
                   safeContext,
                 );
-                if (!mounted) return;
+                if (!safeContext.mounted) return;
                 if (!ok) {
                   setState(() {
                     isLoading = false;
@@ -196,10 +196,13 @@ class _ShopSetupTwoDesktopState
                     );
                   } else {
                     await returnShopProvider()
-                        .getUserShops();
+                        .getUserShops(forceRefresh: true);
                     if (!safeContext.mounted) return;
-                    Navigator.of(safeContext).pop();
-                    if (mounted) {
+                    if (Navigator.of(safeContext).canPop()) {
+                      Navigator.of(safeContext).pop();
+                    }
+                    if (mounted &&
+                        Navigator.of(context).canPop()) {
                       Navigator.of(context).pop();
                     }
                   }
@@ -211,14 +214,14 @@ class _ShopSetupTwoDesktopState
       } else {
         showDialog(
           context: safeContext,
-          builder: (context) {
+          builder: (dialogContext) {
             return ConfirmationAlert(
               theme: theme,
               message:
                   'Are you sure you want to proceed with Update?',
               title: 'Proceed?',
               action: () async {
-                Navigator.of(safeContext).pop();
+                Navigator.of(dialogContext).pop();
                 setState(() {
                   isLoading = true;
                 });
@@ -240,6 +243,7 @@ class _ShopSetupTwoDesktopState
                           ? null
                           : addressController.text,
                 );
+                if (!mounted) return;
                 setState(() {
                   isLoading = false;
                   success = true;

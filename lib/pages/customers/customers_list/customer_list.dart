@@ -25,10 +25,22 @@ class _CustomerListState extends State<CustomerList> {
   @override
   void initState() {
     super.initState();
-    returnNavProvider(context, listen: false).navigate(3);
     WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      returnNavProvider(context, listen: false).navigate(3);
       getCustomerList(context);
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final nav = returnNavProviderSingle();
+      if (nav.currentPage == 3) {
+        nav.navigate(0);
+      }
+    });
+    super.dispose();
   }
 
   Future<void> getCustomerList(BuildContext context) async {

@@ -248,10 +248,11 @@ class _DashboardDesktopState
                                       // setState(() {});
                                     },
                                     action: () {
-                                      returnNavProvider(
+                                      final nav = returnNavProvider(
                                         context,
                                         listen: false,
-                                      ).navigate(8);
+                                      );
+                                      nav.navigate(13);
                                       Navigator.push(
                                         context,
                                         MaterialPageRoute(
@@ -261,7 +262,11 @@ class _DashboardDesktopState
                                             return NotificationsPage();
                                           },
                                         ),
-                                      );
+                                      ).then((_) {
+                                        if (mounted) {
+                                          nav.navigate(0);
+                                        }
+                                      });
                                     },
                                     openSideBar: () {},
                                     theme: theme,

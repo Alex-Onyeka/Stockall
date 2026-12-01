@@ -243,7 +243,7 @@ class ExpensesProvider extends ChangeNotifier {
           'Error Getting Expenses Online: ${e.toString()}',
         );
         notifyListeners();
-        return [];
+        return expensesMain;
       }
     } else {
       try {
@@ -355,7 +355,9 @@ class ExpensesProvider extends ChangeNotifier {
         true) {
       if (rangeStartDate != null) {
         return departmentExpenses().where((expense) {
-          final created = expense.createdDate!.toUtc();
+          final dt = expense.createdDate;
+          if (dt == null) return false;
+          final created = dt.toUtc();
           return !created.isBefore(
                 fourAm(rangeStartDate!),
               ) &&
@@ -373,6 +375,7 @@ class ExpensesProvider extends ChangeNotifier {
         return departmentExpenses()
             .where(
               (expense) =>
+                  expense.createdDate != null &&
                   !expense.createdDate!.isBefore(
                     fourAm(currentDate),
                   ) &&
@@ -389,7 +392,9 @@ class ExpensesProvider extends ChangeNotifier {
               Authorizations().viewAllTransactionRecords,
         )) {
           return expensesMain.where((expense) {
-            final created = expense.createdDate!.toUtc();
+            final dt = expense.createdDate;
+            if (dt == null) return false;
+            final created = dt.toUtc();
             return !created.isBefore(
                   fourAm(rangeStartDate!),
                 ) &&
@@ -402,7 +407,9 @@ class ExpensesProvider extends ChangeNotifier {
           }).toList();
         } else {
           return expensesMain.where((expense) {
-            final created = expense.createdDate!.toUtc();
+            final dt = expense.createdDate;
+            if (dt == null) return false;
+            final created = dt.toUtc();
             return !created.isBefore(
                   fourAm(rangeStartDate!),
                 ) &&
@@ -426,6 +433,7 @@ class ExpensesProvider extends ChangeNotifier {
           return expensesMain
               .where(
                 (expense) =>
+                    expense.createdDate != null &&
                     !expense.createdDate!.isBefore(
                       fourAm(currentDate),
                     ) &&
@@ -438,6 +446,7 @@ class ExpensesProvider extends ChangeNotifier {
           return expensesMain
               .where(
                 (expense) =>
+                    expense.createdDate != null &&
                     !expense.createdDate!.isBefore(
                       fourAm(currentDate),
                     ) &&
@@ -523,19 +532,7 @@ class ExpensesProvider extends ChangeNotifier {
     TempExpensesClass expenses,
     BuildContext context,
   ) async {
-    // bool isOnline = await connectivity.isOnline();
-    // if (isOnline) {
-    //   await supabase
-    //       .from('expenses')
-    //       .delete()
-    //       .eq('uuid', expenses.uuid!);
-    //   await returnEventsLogProvider().createLog(
-    //     returnEventsLogProvider(
-    //       // ignore: use_build_context_synchronously
-    //     ).expensesAdapter(expenses, 3),
-    //     // ignore: use_build_context_synchronously
-    //   );
-    // } else {
+    if (expenses.uuid == null) return;
     var containsCreated =
         CreatedExpensesFunc()
             .getExpenses()
@@ -553,17 +550,17 @@ class ExpensesProvider extends ChangeNotifier {
     await ExpensesFunc().deleteExpenses(expenses.uuid!);
 
     if (containsCreated.isNotEmpty) {
-      CreatedExpensesFunc().deleteExpenses(expenses.uuid!);
+      await CreatedExpensesFunc().deleteExpenses(expenses.uuid!);
     } else {
       await DeletedExpensesFunc().createDeletedExpense(
         DeletedExpenses(
           expensesUuid: expenses.uuid!,
-          shopId: returnShopProvider().userShop()!.shopId!,
+          shopId: expenses.shopId,
         ),
       );
     }
     if (containsUpdated.isNotEmpty) {
-      UpdatedExpensesFunc().deleteUpdatedExpense(
+      await UpdatedExpensesFunc().deleteUpdatedExpense(
         expenses.uuid!,
       );
     }
@@ -748,7 +745,7 @@ class ExpensesProvider extends ChangeNotifier {
       if (UpdatedExpensesFunc().getExpenses().isNotEmpty &&
           isOnline) {
         final updatedExpenses =
-            UpdatedExpensesFunc().getExpenses();
+            UpdatedExpensesFunc().getExpenses().toList();
 
         for (final updated in updatedExpenses) {
           final localExpenses = updated.expenses;
@@ -760,72 +757,124 @@ class ExpensesProvider extends ChangeNotifier {
             await mainLocalLog(
               'Local Expenses Uuid is Null',
             );
+            continue;
           }
-          final remoteData =
-              await supabase
-                  .from('expenses')
-                  .select('uuid, updated_at')
-                  .eq('uuid', localExpenses.uuid!)
-                  .maybeSingle();
+          try {
+            final remoteData =
+                await supabase
+                    .from('expenses')
+                    .select('uuid, updated_at')
+                    .eq('uuid', localExpenses.uuid!)
+                    .maybeSingle();
 
-          if (remoteData == null) {
-            await supabase
-                .from('expenses')
-                .insert(localExpenses.toJson());
-            await mainLocalLog(
-              'Inserted Expenses with uuid ${localExpenses.uuid}',
-            );
-            await UpdatedExpensesFunc()
-                .deleteUpdatedExpense(
-                  localExpenses.uuid ?? '',
+            if (remoteData == null) {
+              try {
+                await supabase
+                    .from('expenses')
+                    .insert(localExpenses.toJson());
+                await mainLocalLog(
+                  'Inserted Expenses with uuid ${localExpenses.uuid}',
                 );
-          } else {
-            final remoteUpdatedAtRaw =
-                remoteData['updated_at'];
-            final remoteUpdatedAt =
-                remoteUpdatedAtRaw == null
-                    ? null
-                    : DateTime.parse(
-                      remoteUpdatedAtRaw,
-                    ).toUtc();
-
-            localExpenses.updatedAt =
-                (localExpenses.updatedAt ?? DateTime.now())
-                    .toUtc(); // ✅ keep both UTC
-            await mainLocalLog(
-              "Local updatedAt: ${localExpenses.updatedAt}",
-            );
-            await mainLocalLog(
-              "Remote updatedAt: $remoteUpdatedAt",
-            );
-
-            if (remoteUpdatedAt == null ||
-                localExpenses.updatedAt!.isAfter(
-                  remoteUpdatedAt,
-                )) {
-              await supabase
-                  .from('expenses')
-                  .update(localExpenses.toJson())
-                  .eq('uuid', localExpenses.uuid!);
-              await mainLocalLog(
-                'Updated Expenses with uuid ${localExpenses.uuid}',
-              );
-              await UpdatedExpensesFunc()
-                  .deleteUpdatedExpense(
-                    localExpenses.uuid ?? '',
+                await UpdatedExpensesFunc()
+                    .deleteUpdatedExpense(
+                      localExpenses.uuid ?? '',
+                    );
+              } on PostgrestException catch (e) {
+                if (e.code == '23503' &&
+                    localExpenses.isCustomCategory &&
+                    localExpenses.expenseCategoryUuid != null &&
+                    await _isCategoryMissingOnServer(
+                      localExpenses.expenseCategoryUuid!,
+                    )) {
+                  final fixed = await _clearMissingCategory(
+                    localExpenses,
                   );
+                  await supabase
+                      .from('expenses')
+                      .insert(fixed.toJson());
+                  await UpdatedExpensesFunc()
+                      .deleteUpdatedExpense(
+                        fixed.uuid ?? '',
+                      );
+                } else {
+                  rethrow;
+                }
+              }
             } else {
+              final remoteUpdatedAtRaw =
+                  remoteData['updated_at'];
+              final remoteUpdatedAt =
+                  remoteUpdatedAtRaw == null
+                      ? null
+                      : DateTime.parse(
+                        remoteUpdatedAtRaw,
+                      ).toUtc();
+
+              localExpenses.updatedAt =
+                  (localExpenses.updatedAt ?? DateTime.now())
+                      .toUtc(); // ✅ keep both UTC
               await mainLocalLog(
-                'Skipped Expenses ${localExpenses.uuid}, remote is newer ✅',
+                "Local updatedAt: ${localExpenses.updatedAt}",
               );
+              await mainLocalLog(
+                "Remote updatedAt: $remoteUpdatedAt",
+              );
+
+              if (remoteUpdatedAt == null ||
+                  localExpenses.updatedAt!.isAfter(
+                    remoteUpdatedAt,
+                  )) {
+                try {
+                  await supabase
+                      .from('expenses')
+                      .update(localExpenses.toJson())
+                      .eq('uuid', localExpenses.uuid!);
+                  await mainLocalLog(
+                    'Updated Expenses with uuid ${localExpenses.uuid}',
+                  );
+                  await UpdatedExpensesFunc()
+                      .deleteUpdatedExpense(
+                        localExpenses.uuid ?? '',
+                      );
+                } on PostgrestException catch (e) {
+                  if (e.code == '23503' &&
+                      localExpenses.isCustomCategory &&
+                      localExpenses.expenseCategoryUuid != null &&
+                      await _isCategoryMissingOnServer(
+                        localExpenses.expenseCategoryUuid!,
+                      )) {
+                    final fixed = await _clearMissingCategory(
+                      localExpenses,
+                    );
+                    await supabase
+                        .from('expenses')
+                        .update(fixed.toJson())
+                        .eq('uuid', fixed.uuid!);
+                    await UpdatedExpensesFunc()
+                        .deleteUpdatedExpense(
+                          fixed.uuid ?? '',
+                        );
+                  } else {
+                    rethrow;
+                  }
+                }
+              } else {
+                await mainLocalLog(
+                  'Skipped Expenses ${localExpenses.uuid}, remote is newer ✅',
+                );
+                await UpdatedExpensesFunc()
+                    .deleteUpdatedExpense(
+                      localExpenses.uuid ?? '',
+                    );
+              }
             }
+          } catch (e) {
+            await mainLocalLog(
+              'Error Synchronizing Updated Expense ${localExpenses.name}: $e',
+            );
           }
         }
 
-        await UpdatedExpensesFunc().clearupdatedExpenses();
-        await mainLocalLog(
-          'Unsynced updated Expenses cleared',
-        );
         await mainLocalLog(
           'Mounted, refreshing Expenses ✅',
         );
@@ -1520,11 +1569,21 @@ class ExpensesProvider extends ChangeNotifier {
             .getExpenses()
             .where((e) => e.purchaseUuid == purchaseUuid)
             .toList();
-    if (existingList.isEmpty) return;
+    if (existingList.isEmpty) {
+      final serverExpense = await _fetchServerPurchaseExpense(
+        purchaseUuid,
+      );
+      if (serverExpense == null) return;
+      await _deleteExpenseRecord(serverExpense);
+      await getExpensesOffline(serverExpense.shopId);
+      notifyListeners();
+      syncData();
+      return;
+    }
     for (final existing in existingList) {
       await _deleteExpenseRecord(existing);
     }
-    await getExpensesOffline(shopId());
+    await getExpensesOffline(existingList.first.shopId);
     notifyListeners();
     syncData();
   }

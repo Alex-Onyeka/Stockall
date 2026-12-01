@@ -107,6 +107,16 @@ class ShopProvider extends ChangeNotifier {
                   '',
             );
 
+        if (context.mounted) {
+          await returnUserProviderSingle().fetchCurrentUser(
+            context,
+            forceRefresh: true,
+          );
+        } else {
+          returnUserProviderSingle().currentUserMain?.role =
+              tempRole;
+        }
+
         // Fetch All Shops
         final response = await getUserShops(
           forceRefresh: true,
@@ -134,6 +144,12 @@ class ShopProvider extends ChangeNotifier {
           shop.isHeadQuarters = false;
         }
         await supabase.from('shops').insert(shop.toJson());
+        final response = await getUserShops(
+          forceRefresh: true,
+        );
+        if (response.isNotEmpty) {
+          setShops(response);
+        }
       }
       return true;
     } catch (e) {
@@ -254,37 +270,35 @@ class ShopProvider extends ChangeNotifier {
       if (isOnline) {
         List<dynamic> response = [];
 
-        if (authorization(
+        if (currentUser().role == 'Owner') {
+          response = await supabase
+              .from('shops')
+              .select()
+              .eq('user_id', currentUser().userId ?? '')
+              .eq('is_allowed_by_subscription', true);
+        } else if (authorization(
           authorized: Authorizations().viewAllShops,
         )) {
-          if (currentUser().role == 'Owner') {
+          List<Map<String, dynamic>> tempBeans =
+              await supabase
+                  .from('shops')
+                  .select()
+                  .contains('employees', [
+                    AuthService().currentUser ?? '',
+                  ])
+                  .eq('is_allowed_by_subscription', true)
+                  .limit(1);
+          if (tempBeans.isNotEmpty) {
+            var newTemp = TempShopClass.fromJson(
+              tempBeans.first,
+            );
             response = await supabase
                 .from('shops')
                 .select()
-                .eq('user_id', currentUser().userId ?? '')
+                .eq('user_id', newTemp.userId)
                 .eq('is_allowed_by_subscription', true);
           } else {
-            List<Map<String, dynamic>> tempBeans =
-                await supabase
-                    .from('shops')
-                    .select()
-                    .contains('employees', [
-                      AuthService().currentUser ?? '',
-                    ])
-                    .eq('is_allowed_by_subscription', true)
-                    .limit(1);
-            if (tempBeans.isNotEmpty) {
-              var newTemp = TempShopClass.fromJson(
-                tempBeans.first,
-              );
-              response = await supabase
-                  .from('shops')
-                  .select()
-                  .eq('user_id', newTemp.userId)
-                  .eq('is_allowed_by_subscription', true);
-            } else {
-              return [];
-            }
+            return [];
           }
         } else {
           response = await supabase

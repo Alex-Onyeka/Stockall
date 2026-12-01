@@ -1426,6 +1426,7 @@ Future<void> topUpAction({
                   customerAccountReceipt:
                       customerAccountReceipt,
                 );
+            if (!context.mounted) return;
             Navigator.of(confirmContext).pop();
             if (popSecondContext != false) {
               Navigator.of(context).pop();

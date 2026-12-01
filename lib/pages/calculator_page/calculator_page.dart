@@ -20,7 +20,21 @@ class _CalculatorPageState extends State<CalculatorPage> {
   @override
   void initState() {
     super.initState();
-    returnNavProvider(context, listen: false).navigate(12);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      returnNavProvider(context, listen: false).navigate(12);
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final nav = returnNavProviderSingle();
+      if (nav.currentPage == 12) {
+        nav.navigate(0);
+      }
+    });
+    super.dispose();
   }
 
   final GlobalKey<ScaffoldState> _scaffoldKey =

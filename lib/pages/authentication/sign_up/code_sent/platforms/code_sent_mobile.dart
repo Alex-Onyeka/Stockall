@@ -220,13 +220,14 @@ class _CodeSentMobileState extends State<CodeSentMobile> {
                               constraints: BoxConstraints(),
                               text: 'Check Verification',
                               action: () {
-                                Navigator.pushReplacement(
+                                Navigator.pushAndRemoveUntil(
                                   context,
                                   MaterialPageRoute(
                                     builder: (context) {
-                                      return BasePage();
+                                      return const BasePage();
                                     },
                                   ),
+                                  (_) => false,
                                 );
                               },
                             ),
