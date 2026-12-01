@@ -10,7 +10,8 @@ class ManagePinWidget extends StatefulWidget {
   const ManagePinWidget({super.key});
 
   @override
-  State<ManagePinWidget> createState() => _ManagePinWidgetState();
+  State<ManagePinWidget> createState() =>
+      _ManagePinWidgetState();
 }
 
 class _ManagePinWidgetState extends State<ManagePinWidget> {
@@ -20,11 +21,14 @@ class _ManagePinWidgetState extends State<ManagePinWidget> {
   void initState() {
     super.initState();
     _refreshLatestPin();
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) {
-        setState(() {});
-      }
-    });
+    _countdownTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) {
+        if (mounted) {
+          setState(() {});
+        }
+      },
+    );
   }
 
   Future<void> _refreshLatestPin() async {
@@ -43,28 +47,43 @@ class _ManagePinWidgetState extends State<ManagePinWidget> {
   String _formatRemaining(Duration remaining) {
     final totalSeconds = remaining.inSeconds;
     if (totalSeconds <= 0) return '00:00';
-    final minutes = (totalSeconds ~/ 60).toString().padLeft(2, '0');
-    final seconds = (totalSeconds % 60).toString().padLeft(2, '0');
+    final minutes = (totalSeconds ~/ 60).toString().padLeft(
+      2,
+      '0',
+    );
+    final seconds = (totalSeconds % 60).toString().padLeft(
+      2,
+      '0',
+    );
     return '$minutes:$seconds';
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
-    final shopProvider = returnShopProvider(context: context);
+    final shopProvider = returnShopProvider(
+      context: context,
+    );
     final shop = shopProvider.userShop();
     final currentPin = shop?.accessPin;
     final expiresAt = shop?.accessPinExpiresAt;
-    final hasPin = currentPin != null && currentPin.isNotEmpty;
+    final hasPin =
+        currentPin != null && currentPin.isNotEmpty;
     final now = DateTime.now();
     final isValid =
-        hasPin && expiresAt != null && now.isBefore(expiresAt);
+        hasPin &&
+        expiresAt != null &&
+        now.isBefore(expiresAt);
     final remaining =
-        expiresAt != null ? expiresAt.difference(now) : Duration.zero;
+        expiresAt != null
+            ? expiresAt.difference(now)
+            : Duration.zero;
 
     final validityText =
         expiresAt != null
-            ? DateFormat('MMM d, yyyy • hh:mm:ss a').format(expiresAt)
+            ? DateFormat(
+              'MMM d, yyyy • hh:mm:ss a',
+            ).format(expiresAt)
             : 'No validity time set';
 
     return SingleChildScrollView(
@@ -84,18 +103,22 @@ class _ManagePinWidgetState extends State<ManagePinWidget> {
             decoration: BoxDecoration(
               color: Colors.grey.shade100,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.grey.shade300),
+              border: Border.all(
+                color: Colors.grey.shade300,
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment:
+                      MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
                       'Current Access PIN',
                       style: TextStyle(
-                        fontSize: theme.mobileTexts.b3.fontSize,
+                        fontSize:
+                            theme.mobileTexts.b3.fontSize,
                         color: Colors.grey.shade700,
                         fontWeight: FontWeight.w600,
                       ),
@@ -108,16 +131,25 @@ class _ManagePinWidgetState extends State<ManagePinWidget> {
                       decoration: BoxDecoration(
                         color:
                             isValid
-                                ? Colors.green.withValues(alpha: 0.14)
-                                : Colors.red.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
+                                ? Colors.green.withValues(
+                                  alpha: 0.14,
+                                )
+                                : Colors.red.withValues(
+                                  alpha: 0.12,
+                                ),
+                        borderRadius: BorderRadius.circular(
+                          12,
+                        ),
                       ),
                       child: Text(
                         isValid
                             ? 'Active (${_formatRemaining(remaining)})'
-                            : (expiresAt == null ? 'Expired / Unset' : 'Expired'),
+                            : (expiresAt == null
+                                ? 'Expired / Unset'
+                                : 'Expired'),
                         style: TextStyle(
-                          fontSize: theme.mobileTexts.b4.fontSize,
+                          fontSize:
+                              theme.mobileTexts.b4.fontSize,
                           fontWeight: FontWeight.bold,
                           color:
                               isValid
@@ -130,7 +162,8 @@ class _ManagePinWidgetState extends State<ManagePinWidget> {
                 ),
                 const SizedBox(height: 10),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  mainAxisAlignment:
+                      MainAxisAlignment.spaceBetween,
                   children: [
                     SelectableText(
                       hasPin ? currentPin : '----',
@@ -144,26 +177,60 @@ class _ManagePinWidgetState extends State<ManagePinWidget> {
                                 : Colors.grey.shade500,
                       ),
                     ),
-                    IconButton(
-                      tooltip: 'Copy PIN',
-                      onPressed:
-                          hasPin
-                              ? () {
-                                copyToClipboard(
-                                  context: context,
-                                  text: currentPin,
-                                  message:
-                                      'Access PIN copied to clipboard',
-                                );
-                              }
-                              : null,
-                      icon: Icon(
-                        Icons.copy_rounded,
-                        color:
-                            hasPin
-                                ? theme.lightModeColor.prColor200
-                                : Colors.grey.shade400,
-                      ),
+                    Row(
+                      spacing: 10,
+                      children: [
+                        if (authorization(
+                          authorized:
+                              Authorizations().generateAccessPin,
+                        ))
+                          IconButton(
+                            mouseCursor:
+                                SystemMouseCursors.click,
+                            tooltip: 'Refresh PIN',
+                            onPressed:
+                                shopProvider.isUpdatePin
+                                    ? null
+                                    : () => _generateNewAccessPin(
+                                      context,
+                                    ),
+                            icon: Icon(
+                              Icons.refresh,
+                              size: 28,
+                              color:
+                                  shopProvider.isUpdatePin
+                                      ? Colors.grey.shade400
+                                      : theme
+                                          .lightModeColor
+                                          .tertColor200,
+                            ),
+                          ),
+                        IconButton(
+                          mouseCursor:
+                              SystemMouseCursors.click,
+                          tooltip: 'Copy PIN',
+                          onPressed:
+                              hasPin
+                                  ? () {
+                                    copyToClipboard(
+                                      context: context,
+                                      text: currentPin,
+                                      message:
+                                          'Access PIN copied to clipboard',
+                                    );
+                                  }
+                                  : null,
+                          icon: Icon(
+                            Icons.copy_rounded,
+                            color:
+                                hasPin
+                                    ? theme
+                                        .lightModeColor
+                                        .prColor200
+                                    : Colors.grey.shade400,
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -178,12 +245,17 @@ class _ManagePinWidgetState extends State<ManagePinWidget> {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment:
+                            CrossAxisAlignment.start,
                         children: [
                           Text(
                             'Last Validity Date & Time',
                             style: TextStyle(
-                              fontSize: theme.mobileTexts.b4.fontSize,
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b4
+                                      .fontSize,
                               color: Colors.grey.shade600,
                             ),
                           ),
@@ -191,7 +263,11 @@ class _ManagePinWidgetState extends State<ManagePinWidget> {
                           Text(
                             validityText,
                             style: TextStyle(
-                              fontSize: theme.mobileTexts.b3.fontSize,
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b3
+                                      .fontSize,
                               fontWeight: FontWeight.w600,
                               color: Colors.black87,
                             ),
@@ -210,6 +286,28 @@ class _ManagePinWidgetState extends State<ManagePinWidget> {
   }
 }
 
+Future<void> _generateNewAccessPin(
+  BuildContext context,
+) async {
+  final shopProvider = returnShopProvider();
+  if (shopProvider.isUpdatePin) return;
+  final theme = returnTheme(context, listen: false);
+  final res = await shopProvider.generateNewShopPin();
+  if (res != 1 && context.mounted) {
+    showDialog(
+      context: context,
+      builder: (errorContext) {
+        return InfoAlert(
+          theme: theme,
+          title: 'Update Failed',
+          message:
+              'Could not generate a new Access PIN. Please try again.',
+        );
+      },
+    );
+  }
+}
+
 void manageAccessPinAction({
   required BuildContext context,
 }) {
@@ -222,7 +320,10 @@ void manageAccessPinAction({
     builder: (accessContext) {
       return DialogTemplate(
         theme: theme,
-        title: canGeneratePin ? 'Manage Access PIN' : 'View Access PIN',
+        title:
+            canGeneratePin
+                ? 'Manage Access PIN'
+                : 'View Access PIN',
         message:
             canGeneratePin
                 ? 'Generate a one-time 4-digit PIN valid for 4 minutes for restricted staff actions.'
@@ -232,24 +333,7 @@ void manageAccessPinAction({
         actionButtonText: 'Generate New PIN',
         action:
             canGeneratePin
-                ? () async {
-                  final shopProvider = returnShopProvider();
-                  if (shopProvider.isUpdatePin) return;
-                  final res = await shopProvider.generateNewShopPin();
-                  if (res != 1 && accessContext.mounted) {
-                    showDialog(
-                      context: accessContext,
-                      builder: (errorContext) {
-                        return InfoAlert(
-                          theme: theme,
-                          title: 'Update Failed',
-                          message:
-                              'Could not generate a new Access PIN. Please try again.',
-                        );
-                      },
-                    );
-                  }
-                }
+                ? () => _generateNewAccessPin(accessContext)
                 : () {},
         widget: const ManagePinWidget(),
       );
