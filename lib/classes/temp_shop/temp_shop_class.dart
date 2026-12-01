@@ -165,6 +165,26 @@ class TempShopClass {
   @HiveField(54)
   String? accessPin;
 
+  @HiveField(62)
+  DateTime? accessPinExpiresAt;
+
+  bool get isAccessPinValid =>
+      accessPin != null &&
+      accessPin!.isNotEmpty &&
+      accessPinExpiresAt != null &&
+      DateTime.now().isBefore(accessPinExpiresAt!);
+
+  static Map<String, dynamic>? accessPinToJson(
+    String? pin,
+    DateTime? expiresAt,
+  ) {
+    if (pin == null || pin.isEmpty) return null;
+    return {
+      'pin': pin,
+      'expires_at': expiresAt?.toUtc().toIso8601String(),
+    };
+  }
+
   @HiveField(55)
   bool? manageProductions;
 
@@ -242,6 +262,7 @@ class TempShopClass {
     this.closeSaleTime,
     required this.trackCart,
     required this.accessPin,
+    this.accessPinExpiresAt,
     required this.manageProductions,
     required this.manageProductionsStorage,
     required this.manageProductionItems,
@@ -254,6 +275,20 @@ class TempShopClass {
   factory TempShopClass.fromJson(
     Map<String, dynamic> json,
   ) {
+    final rawAccessPinData = json['access_pin_data'];
+    String? parsedAccessPin;
+    DateTime? parsedAccessPinExpiresAt;
+    if (rawAccessPinData is Map) {
+      parsedAccessPin = rawAccessPinData['pin']?.toString();
+      final rawExpiresAt = rawAccessPinData['expires_at'];
+      if (rawExpiresAt != null) {
+        parsedAccessPinExpiresAt =
+            DateTime.tryParse(rawExpiresAt.toString())?.toLocal();
+      }
+    } else if (json['access_pin'] is String) {
+      parsedAccessPin = json['access_pin'] as String;
+    }
+
     return TempShopClass(
       shopId: json['shop_id'] as int?,
       // uuid: json['uuid'] as String?,
@@ -320,7 +355,8 @@ class TempShopClass {
       closeSaleTimeString:
           json['close_sale_time'] as String?,
       trackCart: json['track_cart'] as bool?,
-      accessPin: json['access_pin'] as String?,
+      accessPin: parsedAccessPin,
+      accessPinExpiresAt: parsedAccessPinExpiresAt,
       manageProductions:
           json['manage_productions'] as bool?,
       manageProductionsStorage:
@@ -399,6 +435,10 @@ class TempShopClass {
       'close_sale_time': closeSaleTimeString,
       'track_cart': trackCart,
       'access_pin': accessPin,
+      'access_pin_data': accessPinToJson(
+        accessPin,
+        accessPinExpiresAt,
+      ),
       'manage_productions': manageProductions,
       'manage_productions_storage':
           manageProductionsStorage,
@@ -468,6 +508,7 @@ class TempShopClass {
     String? closeSaleTimeString,
     bool? trackCart,
     String? accessPin,
+    DateTime? accessPinExpiresAt,
     bool? manageProductions,
     bool? manageProductionsStorage,
     bool? manageProductionItems,
@@ -540,6 +581,8 @@ class TempShopClass {
           closeSaleTimeString ?? this.closeSaleTimeString,
       trackCart: trackCart ?? this.trackCart,
       accessPin: accessPin ?? this.accessPin,
+      accessPinExpiresAt:
+          accessPinExpiresAt ?? this.accessPinExpiresAt,
       manageProductions:
           manageProductions ?? this.manageProductions,
       manageProductionsStorage:

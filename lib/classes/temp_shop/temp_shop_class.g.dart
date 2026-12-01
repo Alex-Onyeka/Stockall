@@ -71,6 +71,7 @@ class TempShopClassAdapter
       closeSaleTime: fields[51] as TimeOfDay?,
       trackCart: fields[53] as bool?,
       accessPin: fields[54] as String?,
+      accessPinExpiresAt: fields[62] as DateTime?,
       manageProductions: fields[55] as bool?,
       manageProductionsStorage: fields[56] as bool?,
       manageProductionItems: fields[57] as bool?,
@@ -220,7 +221,9 @@ class TempShopClassAdapter
       ..writeByte(60)
       ..write(obj.manageCustomerAccount)
       ..writeByte(61)
-      ..write(obj.customPaymentMethods);
+      ..write(obj.customPaymentMethods)
+      ..writeByte(62)
+      ..write(obj.accessPinExpiresAt);
   }
 
   @override

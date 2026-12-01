@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -1197,18 +1198,57 @@ class ShopProvider extends ChangeNotifier {
 
   bool isUpdatePin = false;
 
+  Future<int> generateNewShopPin() async {
+    final random = Random.secure();
+    final newPin = random.nextInt(10000).toString().padLeft(4, '0');
+    final expiresAt = DateTime.now().add(const Duration(minutes: 4));
+    return updateShopPin(newPin: newPin, expiresAt: expiresAt);
+  }
+
+  Future<void> refreshShopAccessPin() async {
+    final shop = userShop();
+    if (shop?.shopId == null) return;
+    try {
+      bool isOnline = await connectivity.isOnline();
+      if (!isOnline) return;
+      final res = await supabase
+          .from('shops')
+          .select()
+          .eq('shop_id', shop!.shopId!)
+          .maybeSingle();
+      if (res != null) {
+        await _applyUpdatedShopResponse(res);
+        notifyListeners();
+      }
+    } catch (e) {
+      await mainLocalLog(
+        "❌ Failed to Refresh Access Pin: ${e.toString()}",
+      );
+    }
+  }
+
   Future<int> updateShopPin({
     required String newPin,
+    DateTime? expiresAt,
   }) async {
     bool isOnline = await connectivity.isOnline();
     isUpdatePin = true;
     notifyListeners();
+    final effectiveExpiresAt =
+        expiresAt ?? DateTime.now().add(const Duration(minutes: 4));
+    final accessPinPayload = TempShopClass.accessPinToJson(
+      newPin,
+      effectiveExpiresAt,
+    );
     try {
       if (isOnline) {
         Map<String, dynamic>? res =
             await supabase
                 .from('shops')
-                .update({'access_pin': newPin})
+                .update({
+                  'access_pin': newPin,
+                  'access_pin_data': accessPinPayload,
+                })
                 .eq('shop_id', userShop()!.shopId!)
                 .select()
                 .maybeSingle();
@@ -1227,6 +1267,7 @@ class ShopProvider extends ChangeNotifier {
         try {
           userShop()!.updatedAt = DateTime.now();
           userShop()!.accessPin = newPin;
+          userShop()!.accessPinExpiresAt = effectiveExpiresAt;
           await ShopFunc().updateShop(userShop()!);
           if (userShop() != null) {
             await UpdatedShopFunc().createUpdatedShop(

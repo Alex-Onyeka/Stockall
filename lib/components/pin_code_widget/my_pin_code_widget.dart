@@ -124,39 +124,26 @@ class _MyPinCodeWidgetState extends State<MyPinCodeWidget> {
                   hideText: true,
                   controller: pinController,
                   action: () async {
-                    if (widget.isMain) {
-                      if (pinController.text !=
-                          returnShopProvider()
-                              .userShop()
-                              ?.accessPin) {
-                        showDialog(
-                          context: context,
-                          builder: (context) {
-                            return InfoAlert(
-                              theme: theme,
-                              message:
-                                  'Pin is Incorrect. Please Try again',
-                              title: 'Incorrect PIN',
-                            );
-                          },
-                        );
-                        await mainLocalLog(
-                          "Pin Code Now: ${pinController.text}",
-                        );
-                        setState(() {
-                          pinController.clear();
-                        });
-                      } else {
+                    final enteredPin = pinController.text;
+                    if (!widget.isMain &&
+                        enteredPin == currentUser().pin) {
+                      Navigator.of(context).pop(true);
+                      return;
+                    }
+
+                    await returnShopProvider().refreshShopAccessPin();
+                    if (!context.mounted) return;
+
+                    final shop = returnShopProvider().userShop();
+                    final matchesAccessPin =
+                        shop?.accessPin != null &&
+                        shop!.accessPin!.isNotEmpty &&
+                        enteredPin == shop.accessPin;
+
+                    if (matchesAccessPin) {
+                      if (shop.isAccessPinValid) {
                         Navigator.of(context).pop(true);
-                      }
-                    } else {
-                      if (pinController.text ==
-                              currentUser().pin ||
-                          pinController.text ==
-                              returnShopProvider()
-                                  .userShop()
-                                  ?.accessPin) {
-                        Navigator.of(context).pop(true);
+                        return;
                       } else {
                         showDialog(
                           context: context,
@@ -164,20 +151,38 @@ class _MyPinCodeWidgetState extends State<MyPinCodeWidget> {
                             return InfoAlert(
                               theme: theme,
                               message:
-                                  'Pin is Incorrect. Please Try again',
-                              title: 'Incorrect PIN',
+                                  'This Access PIN has expired. Please request a new PIN from the General Manager or Owner.',
+                              title: 'PIN Expired',
                             );
                           },
                         );
                         await mainLocalLog(
-                          "Pin Code Now: ${pinController.text}",
+                          "Expired Access Pin Entered: $enteredPin",
                         );
                         setState(() {
                           pinController.clear();
                         });
-                        Navigator.of(context).pop(true);
+                        return;
                       }
                     }
+
+                    showDialog(
+                      context: context,
+                      builder: (context) {
+                        return InfoAlert(
+                          theme: theme,
+                          message:
+                              'Pin is Incorrect. Please Try again',
+                          title: 'Incorrect PIN',
+                        );
+                      },
+                    );
+                    await mainLocalLog(
+                      "Pin Code Now: $enteredPin",
+                    );
+                    setState(() {
+                      pinController.clear();
+                    });
                   },
                   // text: pin1Controller.text,
                 ),

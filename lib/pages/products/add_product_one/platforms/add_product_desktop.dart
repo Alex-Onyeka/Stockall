@@ -983,16 +983,20 @@ class _AddProductDesktopState
           widget.product?.heightDimension?.toString() ?? '';
       widget.widthController.text =
           widget.product?.widthDimension?.toString() ?? '';
-    } else if (context.mounted) {
+    } else if (mounted) {
       final currentDept =
           returnDepartmentProvider(
             context: context,
+            listen: false,
           ).currentDepartment()?.uuid;
       if (currentDept != null) {
-        returnData(context: context).departmentUuid =
-            currentDept;
         returnData(
           context: context,
+          listen: false,
+        ).departmentUuid = currentDept;
+        returnData(
+          context: context,
+          listen: false,
         ).initDepartments(departments: [currentDept]);
       }
     }

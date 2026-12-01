@@ -198,18 +198,18 @@ class _SettingsItemsListState
             icon: Icons.settings_suggest_outlined,
           ),
         ),
-        Visibility(
-          visible: authorization(
-            authorized: Authorizations().manageAccessPin,
-          ),
-          child: NavListTileDesktopAlt(
-            height: 18,
-            action: () {
-              manageAccessPinAction(context: context);
-            },
-            title: 'Manage Access Pin',
-            icon: Icons.key,
-          ),
+        NavListTileDesktopAlt(
+          height: 18,
+          action: () {
+            manageAccessPinAction(context: context);
+          },
+          title:
+              authorization(
+                    authorized: Authorizations().generateAccessPin,
+                  )
+                  ? 'Manage Access Pin'
+                  : 'View Access Pin',
+          icon: Icons.key,
         ),
         ManageInventoryToggleSwitch(),
         // UseGroupUnitToggle(),
