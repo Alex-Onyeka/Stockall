@@ -17,6 +17,9 @@ import 'package:stockall/classes/temp_generated_prints/temp_price_and_barcode_pr
 import 'package:stockall/classes/temp_generated_prints/temp_price_and_barcode_printer_class%20copy/price_and_barcode_printer_settings/price_and_barcode_printer_settings.dart';
 import 'package:stockall/classes/temp_generated_prints/temp_price_tag_printer_class/price_tag_printer_local.dart';
 import 'package:stockall/classes/temp_generated_prints/temp_price_tag_printer_class/price_tag_printer_settings/price_tag_printer_settings.dart';
+import 'package:stockall/classes/temp_logged_in_user/logged_in_user.dart';
+import 'package:stockall/local_database/logged_in_user/logged_in_user_func.dart';
+import 'package:stockall/local_database/users/user_func.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/classes/temp_shop/unsynced/updated_shop.dart';
 import 'package:stockall/classes/temp_shop_logos/temp_shop_logos.dart';
@@ -95,17 +98,34 @@ class ShopProvider extends ChangeNotifier {
         ).createSubscription(context);
         shop.isHeadQuarters = true;
         await supabase.from('shops').insert(shop.toJson());
+        final targetUserId =
+            AuthService().currentUser ??
+            returnUserProviderSingle()
+                .currentUserMain
+                ?.userId ??
+            '';
         await supabase
             .from('users')
             .update({'role': tempRole})
-            .eq(
-              'user_id',
-              AuthService().currentUser ??
-                  returnUserProviderSingle()
-                      .currentUserMain
-                      ?.userId ??
-                  '',
+            .eq('user_id', targetUserId);
+
+        // Keep local user role in sync before fetching shops
+        final localUser =
+            LoggedInUserFunc().getLoggedInUser()?.loggedInUser ??
+            returnUserProviderSingle().currentUserMain;
+        if (localUser != null) {
+          localUser.role = tempRole;
+          await UserFunc().insertUser(localUser);
+          await LoggedInUserFunc().insertLoggedInUser(
+            LoggedInUser(loggedInUser: localUser),
+          );
+          if (context.mounted) {
+            await returnUserProviderSingle().fetchCurrentUser(
+              context,
+              forceRefresh: true,
             );
+          }
+        }
 
         // Fetch All Shops
         final response = await getUserShops(
@@ -134,6 +154,12 @@ class ShopProvider extends ChangeNotifier {
           shop.isHeadQuarters = false;
         }
         await supabase.from('shops').insert(shop.toJson());
+        final response = await getUserShops(
+          forceRefresh: true,
+        );
+        if (response.isNotEmpty) {
+          setShops(response);
+        }
       }
       return true;
     } catch (e) {
@@ -254,9 +280,10 @@ class ShopProvider extends ChangeNotifier {
       if (isOnline) {
         List<dynamic> response = [];
 
-        if (authorization(
-          authorized: Authorizations().viewAllShops,
-        )) {
+        if (currentUser().role == 'Owner' ||
+            authorization(
+              authorized: Authorizations().viewAllShops,
+            )) {
           if (currentUser().role == 'Owner') {
             response = await supabase
                 .from('shops')
@@ -1527,6 +1554,76 @@ class ShopProvider extends ChangeNotifier {
         "❌ Failed to Update Toggle Manage Productions: ${e.toString()}",
       );
       manageProductions = false;
+      notifyListeners();
+      return 0;
+    }
+  }
+
+  bool manageServices = false;
+
+  Future<int> toggleManageServices() async {
+    final shop = userShop();
+    if (shop == null || shop.shopId == null) return 0;
+    final nextValue = !(shop.manageServices ?? false);
+    bool isOnline = await connectivity.isOnline();
+    manageServices = true;
+    notifyListeners();
+    try {
+      if (isOnline) {
+        Map<String, dynamic>? res =
+            await supabase
+                .from('shops')
+                .update({
+                  'manage_services': nextValue,
+                })
+                .eq('shop_id', shop.shopId!)
+                .select()
+                .maybeSingle();
+        if (res == null) {
+          await mainLocalLog(
+            'Toggle Manage Services Update Failed',
+          );
+          manageServices = false;
+          notifyListeners();
+          return 0;
+        }
+
+        await _applyUpdatedShopResponse(res);
+        await returnServicesProvider().toggleManageService(
+          value: nextValue,
+        );
+        manageServices = false;
+        returnSalesProvider().selectFistMainCart();
+        notifyListeners();
+        return 1;
+      } else {
+        try {
+          shop.updatedAt = DateTime.now();
+          shop.manageServices = nextValue;
+          await ShopFunc().updateShop(shop);
+          await UpdatedShopFunc().createUpdatedShop(
+            UpdatedShop(shop: shop),
+          );
+          await returnServicesProvider().toggleManageService(
+            value: nextValue,
+          );
+          manageServices = false;
+          notifyListeners();
+          return 1;
+        } catch (e) {
+          await mainLocalLog(
+            "❌ Failed to Update Toggle Manage Services Offline: ${e.toString()}",
+          );
+          manageServices = false;
+          notifyListeners();
+          return 0;
+        }
+      }
+    } catch (e) {
+      await mainLocalLog(
+        "❌ Failed to Update Toggle Manage Services: ${e.toString()}",
+      );
+      manageServices = false;
       notifyListeners();
       return 0;
     }

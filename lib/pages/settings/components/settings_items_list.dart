@@ -35,6 +35,7 @@ import 'package:stockall/pages/settings/components/manage_inventory_switch_toggl
 import 'package:stockall/pages/settings/components/set_closing_time.dart';
 import 'package:stockall/pages/settings/components/toggle_bulk_sale.dart';
 import 'package:stockall/pages/settings/components/toggle_manage_productions.dart';
+import 'package:stockall/pages/settings/components/toggle_manage_services.dart';
 import 'package:stockall/pages/settings/components/toggle_print_continuous_docket.dart';
 import 'package:stockall/pages/settings/components/toggle_print_sales_docket.dart';
 import 'package:stockall/pages/settings/components/toggle_track_cart.dart';
@@ -214,6 +215,7 @@ class _SettingsItemsListState
         ManageInventoryToggleSwitch(),
         // UseGroupUnitToggle(),
         ToggleManageProductions(),
+        ToggleManageServices(),
         // ToggleWholeSaleSwitch(),
         ManageDepartmentsToggleSwitch(),
         Visibility(

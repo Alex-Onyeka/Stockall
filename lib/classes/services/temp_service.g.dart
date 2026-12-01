@@ -8,7 +8,7 @@ part of 'temp_service.dart';
 
 class ServiceModelAdapter extends TypeAdapter<ServiceModel> {
   @override
-  final int typeId = 155;
+  final int typeId = 161;
 
   @override
   ServiceModel read(BinaryReader reader) {
@@ -16,37 +16,40 @@ class ServiceModelAdapter extends TypeAdapter<ServiceModel> {
     final fields = <int, dynamic>{
       for (int i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
     };
+    final bool legacyActive = (fields[23] as bool?) ?? true;
+    final bool legacyReqSched = (fields[16] as bool?) ?? false;
+    final int? legacyPricingType = fields[13] as int?;
     return ServiceModel(
       uuid: fields[0] as String,
       shopId: fields[1] as int,
       name: fields[2] as String,
       description: fields[3] as String?,
       serviceCode: fields[4] as String?,
-      category: fields[5] as String?,
       image: fields[6] as String?,
-      staffId: fields[7] as String?,
-      staffName: fields[8] as String?,
-      departmentId: fields[9] as String?,
-      departmentName: fields[10] as String?,
-      cost: fields[11] as double,
-      price: fields[12] as double,
-      pricingType: fields[13] as int,
-      duration: fields[14] as int,
-      durationUnit: fields[15] as int,
-      requiresScheduling: fields[16] as bool,
-      allowOverlapping: fields[17] as bool,
-      locationType: fields[18] as int,
-      location: fields[19] as String?,
-      address: fields[20] as String?,
-      isTaxable: fields[21] as bool,
-      allowDiscount: fields[22] as bool,
-      isActive: fields[23] as bool,
+      cost: (fields[11] as double?) ?? 0.0,
+      price: (fields[12] as double?) ?? 0.0,
+      pricingType: legacyPricingType,
+      requiresScheduling: legacyReqSched,
+      allowDiscount: (fields[22] as bool?) ?? true,
+      isActive: legacyActive,
       createdAt: fields[24] as DateTime,
       updatedAt: fields[25] as DateTime,
       startDate: fields[26] as DateTime?,
       end: fields[27] as DateTime?,
       quantity: fields[28] as int?,
       comment: fields[29] as String?,
+      status: fields[30] as String?,
+      pricingMethod: fields[31] as String?,
+      unitName: fields[32] as String?,
+      unitPrice: fields[33] as double?,
+      enableScheduling: fields[34] as bool?,
+      createdByUserId: fields[38] as String?,
+      allowedStatusesRaw: (fields[39] as List?)?.cast<dynamic>(),
+      categories: (fields[40] as List?)?.cast<String>(),
+      departmentUuids: (fields[41] as List?)?.cast<String>(),
+      setCustomPrice: fields[42] as bool? ?? false,
+      useMultiplePrices: fields[43] as bool? ?? false,
+      pricesList: (fields[44] as List?)?.cast<ProductPricesClass>(),
     );
   }
 
@@ -64,40 +67,16 @@ class ServiceModelAdapter extends TypeAdapter<ServiceModel> {
       ..write(obj.description)
       ..writeByte(4)
       ..write(obj.serviceCode)
-      ..writeByte(5)
-      ..write(obj.category)
       ..writeByte(6)
       ..write(obj.image)
-      ..writeByte(7)
-      ..write(obj.staffId)
-      ..writeByte(8)
-      ..write(obj.staffName)
-      ..writeByte(9)
-      ..write(obj.departmentId)
-      ..writeByte(10)
-      ..write(obj.departmentName)
       ..writeByte(11)
       ..write(obj.cost)
       ..writeByte(12)
       ..write(obj.price)
       ..writeByte(13)
       ..write(obj.pricingType)
-      ..writeByte(14)
-      ..write(obj.duration)
-      ..writeByte(15)
-      ..write(obj.durationUnit)
       ..writeByte(16)
       ..write(obj.requiresScheduling)
-      ..writeByte(17)
-      ..write(obj.allowOverlapping)
-      ..writeByte(18)
-      ..write(obj.locationType)
-      ..writeByte(19)
-      ..write(obj.location)
-      ..writeByte(20)
-      ..write(obj.address)
-      ..writeByte(21)
-      ..write(obj.isTaxable)
       ..writeByte(22)
       ..write(obj.allowDiscount)
       ..writeByte(23)
@@ -113,7 +92,31 @@ class ServiceModelAdapter extends TypeAdapter<ServiceModel> {
       ..writeByte(28)
       ..write(obj.quantity)
       ..writeByte(29)
-      ..write(obj.comment);
+      ..write(obj.comment)
+      ..writeByte(30)
+      ..write(obj.status)
+      ..writeByte(31)
+      ..write(obj.pricingMethod)
+      ..writeByte(32)
+      ..write(obj.unitName)
+      ..writeByte(33)
+      ..write(obj.unitPrice)
+      ..writeByte(34)
+      ..write(obj.enableScheduling)
+      ..writeByte(38)
+      ..write(obj.createdByUserId)
+      ..writeByte(39)
+      ..write(obj.allowedStatusesRaw)
+      ..writeByte(40)
+      ..write(obj.categories)
+      ..writeByte(41)
+      ..write(obj.departmentUuids)
+      ..writeByte(42)
+      ..write(obj.setCustomPrice)
+      ..writeByte(43)
+      ..write(obj.useMultiplePrices)
+      ..writeByte(44)
+      ..write(obj.pricesList);
   }
 
   @override

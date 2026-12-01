@@ -8,7 +8,7 @@ part of 'service_record.dart';
 
 class ServiceRecordModelAdapter extends TypeAdapter<ServiceRecordModel> {
   @override
-  final int typeId = 156;
+  final int typeId = 162;
 
   @override
   ServiceRecordModel read(BinaryReader reader) {
@@ -27,30 +27,37 @@ class ServiceRecordModelAdapter extends TypeAdapter<ServiceRecordModel> {
       departmentName: fields[7] as String?,
       customerId: fields[8] as String?,
       customerName: fields[9] as String?,
-      subtotal: fields[10] as double,
-      discount: fields[11] as double,
-      discountedAmount: fields[12] as double,
-      vat: fields[13] as double,
-      totalAmount: fields[14] as double,
-      totalCost: fields[15] as double,
-      profit: fields[16] as double,
-      margin: fields[17] as double,
-      amountPaid: fields[18] as double,
-      balance: fields[19] as double,
-      paymentMethod: fields[20] as int,
-      paymentStatus: fields[21] as int,
-      serviceStatus: fields[22] as int,
-      itemCount: fields[23] as int,
+      subtotal: (fields[10] as double?) ?? 0.0,
+      discount: (fields[11] as double?) ?? 0.0,
+      discountedAmount: (fields[12] as double?) ?? 0.0,
+      vat: (fields[13] as double?) ?? 0.0,
+      totalAmount: (fields[14] as double?) ?? 0.0,
+      totalCost: (fields[15] as double?) ?? 0.0,
+      profit: (fields[16] as double?) ?? 0.0,
+      margin: (fields[17] as double?) ?? 0.0,
+      amountPaid: (fields[18] as double?) ?? 0.0,
+      balance: (fields[19] as double?) ?? 0.0,
+      paymentMethod: (fields[20] as int?) ?? 0,
+      paymentStatus: (fields[21] as int?) ?? 0,
+      serviceStatus: fields[22] as int?,
+      itemCount: (fields[23] as int?) ?? 0,
       comment: fields[24] as String?,
       paymentRecordsRaw: (fields[25] as List?)?.cast<dynamic>(),
       itemsRaw: (fields[26] as List?)?.cast<dynamic>(),
+      transactionStatus: fields[27] as String?,
+      scheduledStart: fields[28] as DateTime?,
+      scheduledEnd: fields[29] as DateTime?,
+      assignedStaffType: fields[30] as String?,
+      assignedUserId: fields[31] as String?,
+      assignedSubStaffUuid: fields[32] as String?,
+      assignedStaffName: fields[33] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, ServiceRecordModel obj) {
     writer
-      ..writeByte(27)
+      ..writeByte(34)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -104,7 +111,21 @@ class ServiceRecordModelAdapter extends TypeAdapter<ServiceRecordModel> {
       ..writeByte(25)
       ..write(obj.paymentRecordsRaw)
       ..writeByte(26)
-      ..write(obj.itemsRaw);
+      ..write(obj.itemsRaw)
+      ..writeByte(27)
+      ..write(obj.transactionStatus)
+      ..writeByte(28)
+      ..write(obj.scheduledStart)
+      ..writeByte(29)
+      ..write(obj.scheduledEnd)
+      ..writeByte(30)
+      ..write(obj.assignedStaffType)
+      ..writeByte(31)
+      ..write(obj.assignedUserId)
+      ..writeByte(32)
+      ..write(obj.assignedSubStaffUuid)
+      ..writeByte(33)
+      ..write(obj.assignedStaffName);
   }
 
   @override

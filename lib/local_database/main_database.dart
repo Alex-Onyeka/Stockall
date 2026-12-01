@@ -29,6 +29,7 @@ import 'package:stockall/local_database/item_history/item_histories_func.dart';
 import 'package:stockall/local_database/item_purchase_func.dart%20copy/item_purchase_func.dart';
 import 'package:stockall/local_database/logged_in_user/logged_in_user_func.dart';
 import 'package:stockall/local_database/main_receipt/main_receipt_func.dart';
+import 'package:stockall/local_database/manage_services_func/manage_services_func.dart';
 import 'package:stockall/local_database/materials/materials_func.dart';
 import 'package:stockall/local_database/materials_item_history/materials_item_histories_func.dart';
 import 'package:stockall/local_database/materials_usage/production_materials_usage_func.dart';
@@ -47,6 +48,7 @@ import 'package:stockall/local_database/products/products_func.dart';
 import 'package:stockall/local_database/products/unsync_funcs/quantity_update/quantity_update_func.dart';
 import 'package:stockall/local_database/purchases/purchase_func.dart';
 import 'package:stockall/local_database/receipt_printer_func/receipt_printer_func.dart';
+import 'package:stockall/local_database/services/services_func.dart';
 import 'package:stockall/local_database/shop/shop_func.dart';
 import 'package:stockall/local_database/shop_current/current_shop_func.dart';
 import 'package:stockall/local_database/shop_logos/created_shop_logo/created_shop_logos_func.dart';
@@ -315,6 +317,14 @@ class MainDatabase extends ChangeNotifier {
         'StorageItemHistoriesFunc',
         () => StorageItemHistoriesFunc().init(),
       );
+      await _safeInit(
+        'ManageServicesFunc',
+        () => ManageServicesFunc().init(),
+      );
+      await _safeInit(
+        'ServicesFunc',
+        () => ServicesFunc().init(),
+      );
       await mainLocalLog('init Complete');
     } catch (e, s) {
       await mainLocalLog(
@@ -442,4 +452,4 @@ class MainDatabase extends ChangeNotifier {
   }
 }
 
-int highestHiveClassIndex = 159;
+int highestHiveClassIndex = 162;

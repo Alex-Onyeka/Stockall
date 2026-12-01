@@ -196,7 +196,7 @@ class _ShopSetupTwoDesktopState
                     );
                   } else {
                     await returnShopProvider()
-                        .getUserShops();
+                        .getUserShops(forceRefresh: true);
                     if (!safeContext.mounted) return;
                     Navigator.of(safeContext).pop();
                     if (mounted) {

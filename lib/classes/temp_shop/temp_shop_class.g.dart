@@ -96,13 +96,14 @@ class TempShopClassAdapter
               })
               .whereType<PaymentMethod>()
               .toList(),
+      manageServices: fields[62] as bool?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempShopClass obj) {
     writer
-      ..writeByte(59)
+      ..writeByte(60)
       ..writeByte(0)
       ..write(obj.shopId)
       ..writeByte(1)
@@ -220,7 +221,9 @@ class TempShopClassAdapter
       ..writeByte(60)
       ..write(obj.manageCustomerAccount)
       ..writeByte(61)
-      ..write(obj.customPaymentMethods);
+      ..write(obj.customPaymentMethods)
+      ..writeByte(62)
+      ..write(obj.manageServices);
   }
 
   @override

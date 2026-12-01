@@ -1,9 +1,10 @@
 import 'dart:convert';
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 
 part 'service_record.g.dart';
 
-@HiveType(typeId: 156)
+@HiveType(typeId: 162)
 class ServiceRecordModel extends HiveObject {
   @HiveField(0)
   String uuid;
@@ -72,7 +73,7 @@ class ServiceRecordModel extends HiveObject {
   int paymentStatus; // 0: Unpaid, 1: Partially paid, 2: Fully paid
 
   @HiveField(22)
-  int serviceStatus; // 0: Pending, 1: Scheduled, 2: Ongoing, 3: Completed, 4: Cancelled
+  int serviceStatus; // Legacy: 0: Pending, 1: Scheduled, 2: Ongoing, 3: Completed, 4: Cancelled
 
   @HiveField(23)
   int itemCount;
@@ -85,6 +86,28 @@ class ServiceRecordModel extends HiveObject {
 
   @HiveField(26)
   List<dynamic>? itemsRaw;
+
+  // Generic Services transaction-level fields
+  @HiveField(27)
+  String transactionStatus; // 'booked' | 'in_progress' | 'completed' | 'cancelled'
+
+  @HiveField(28)
+  DateTime? scheduledStart;
+
+  @HiveField(29)
+  DateTime? scheduledEnd;
+
+  @HiveField(30)
+  String? assignedStaffType; // 'real_user' | 'sub_staff'
+
+  @HiveField(31)
+  String? assignedUserId;
+
+  @HiveField(32)
+  String? assignedSubStaffUuid;
+
+  @HiveField(33)
+  String? assignedStaffName;
 
   ServiceRecordModel({
     required this.uuid,
@@ -109,12 +132,121 @@ class ServiceRecordModel extends HiveObject {
     this.balance = 0.0,
     this.paymentMethod = 0,
     this.paymentStatus = 0,
-    this.serviceStatus = 0,
+    int? serviceStatus,
     this.itemCount = 0,
     this.comment,
     this.paymentRecordsRaw,
     this.itemsRaw,
-  });
+    String? transactionStatus,
+    this.scheduledStart,
+    this.scheduledEnd,
+    this.assignedStaffType,
+    this.assignedUserId,
+    this.assignedSubStaffUuid,
+    this.assignedStaffName,
+  })  : transactionStatus = _normalizeTransactionStatus(
+          transactionStatus ??
+              ServiceStatus.fromLegacyServiceStatus(serviceStatus).value,
+        ),
+        serviceStatus = serviceStatus ??
+            ServiceStatus.fromString(
+              transactionStatus,
+              fallback: ServiceStatus.booked,
+            ).toLegacyServiceStatus();
+
+  static String _normalizeTransactionStatus(String raw) {
+    final key = ServiceStatusDefinition.normalizeKey(raw);
+    if (key.isEmpty || key == 'available' || key == 'unavailable') {
+      return ServiceStatus.booked.value;
+    }
+    return key;
+  }
+
+  ServiceStatus get transactionStatusEnum {
+    final parsed = ServiceStatus.fromString(
+      transactionStatus,
+      fallback: ServiceStatus.fromLegacyServiceStatus(serviceStatus),
+    );
+    return parsed.isTransactionStatus ? parsed : ServiceStatus.booked;
+  }
+
+  set transactionStatusEnum(ServiceStatus status) {
+    final normalized =
+        status.isTransactionStatus ? status : ServiceStatus.booked;
+    transactionStatus = normalized.value;
+    serviceStatus = normalized.toLegacyServiceStatus();
+  }
+
+  /// Sets any transaction/workflow status key (e.g. 'booked', 'processing',
+  /// 'en_route', 'delivered', 'completed', 'cancelled', or custom keys),
+  /// while rejecting catalogue-only statuses ('available', 'unavailable').
+  bool setTransactionStatusKey(String rawKey) {
+    final key = ServiceStatusDefinition.normalizeKey(rawKey);
+    if (key.isEmpty || key == 'available' || key == 'unavailable') {
+      return false;
+    }
+    transactionStatus = key;
+    serviceStatus = ServiceStatus.fromString(
+      key,
+      fallback: ServiceStatus.booked,
+    ).toLegacyServiceStatus();
+    return true;
+  }
+
+  ServiceStatusDefinition get transactionStatusDefinition {
+    return ServiceStatusCatalog.findByKey(transactionStatus) ??
+        ServiceStatusDefinition(
+          key: transactionStatus,
+          label: transactionStatus,
+          colorValue: 0xFF607D8B,
+          scope: ServiceStatusScope.transaction,
+          isCustom: true,
+        );
+  }
+
+  bool get hasSchedule => scheduledStart != null || scheduledEnd != null;
+
+  ServiceStaffAssignment? get staffAssignment {
+    final type = ServiceStaffType.fromString(assignedStaffType);
+    if (type == ServiceStaffType.subStaff &&
+        assignedSubStaffUuid != null &&
+        assignedSubStaffUuid!.isNotEmpty) {
+      return ServiceStaffAssignment.subStaff(
+        subStaffUuid: assignedSubStaffUuid!,
+        staffName: assignedStaffName ?? userName,
+      );
+    }
+    if (type == ServiceStaffType.realUser &&
+        assignedUserId != null &&
+        assignedUserId!.isNotEmpty) {
+      return ServiceStaffAssignment.realUser(
+        userId: assignedUserId!,
+        staffName: assignedStaffName ?? userName,
+      );
+    }
+    if (assignedSubStaffUuid != null && assignedSubStaffUuid!.isNotEmpty) {
+      return ServiceStaffAssignment.subStaff(
+        subStaffUuid: assignedSubStaffUuid!,
+        staffName: assignedStaffName ?? userName,
+      );
+    }
+    if (assignedUserId != null && assignedUserId!.isNotEmpty) {
+      return ServiceStaffAssignment.realUser(
+        userId: assignedUserId!,
+        staffName: assignedStaffName ?? userName,
+      );
+    }
+    return null;
+  }
+
+  void applyStaffAssignment(ServiceStaffAssignment assignment) {
+    assignedStaffType = assignment.staffType.value;
+    assignedUserId = assignment.userId;
+    assignedSubStaffUuid = assignment.subStaffUuid;
+    if (assignment.staffName != null) {
+      assignedStaffName = assignment.staffName;
+    }
+  }
 
   List<Map<String, dynamic>> get paymentRecords {
     if (paymentRecordsRaw == null) return [];
@@ -163,6 +295,14 @@ class ServiceRecordModel extends HiveObject {
       } catch (_) {}
     }
 
+    final int? legacyServiceStatus =
+        (json['service_status'] as num?)?.toInt();
+    final String resolvedTxStatus = json['transaction_status'] != null
+        ? _normalizeTransactionStatus(json['transaction_status'].toString())
+        : ServiceStatus.fromLegacyServiceStatus(legacyServiceStatus).value;
+
+    final assignment = ServiceStaffAssignment.fromJson(json);
+
     return ServiceRecordModel(
       uuid: json['uuid']?.toString() ?? '',
       shopId: json['shop_id'] is int
@@ -192,11 +332,27 @@ class ServiceRecordModel extends HiveObject {
       balance: (json['balance'] as num?)?.toDouble() ?? 0.0,
       paymentMethod: (json['payment_method'] as num?)?.toInt() ?? 0,
       paymentStatus: (json['payment_status'] as num?)?.toInt() ?? 0,
-      serviceStatus: (json['service_status'] as num?)?.toInt() ?? 0,
+      serviceStatus: legacyServiceStatus ??
+          ServiceStatus.fromString(resolvedTxStatus).toLegacyServiceStatus(),
       itemCount: (json['item_count'] as num?)?.toInt() ?? 0,
       comment: json['comment']?.toString(),
       paymentRecordsRaw: rawPayments,
       itemsRaw: rawItems,
+      transactionStatus: resolvedTxStatus,
+      scheduledStart: json['scheduled_start'] != null
+          ? DateTime.tryParse(json['scheduled_start'].toString())
+          : null,
+      scheduledEnd: json['scheduled_end'] != null
+          ? DateTime.tryParse(json['scheduled_end'].toString())
+          : null,
+      assignedStaffType: assignment?.staffType.value ??
+          json['assigned_staff_type']?.toString(),
+      assignedUserId:
+          assignment?.userId ?? json['assigned_user_id']?.toString(),
+      assignedSubStaffUuid: assignment?.subStaffUuid ??
+          json['assigned_sub_staff_uuid']?.toString(),
+      assignedStaffName:
+          json['assigned_staff_name']?.toString() ?? assignment?.staffName,
     );
   }
 
@@ -225,6 +381,13 @@ class ServiceRecordModel extends HiveObject {
       'payment_method': paymentMethod,
       'payment_status': paymentStatus,
       'service_status': serviceStatus,
+      'transaction_status': transactionStatusEnum.value,
+      'scheduled_start': scheduledStart?.toIso8601String(),
+      'scheduled_end': scheduledEnd?.toIso8601String(),
+      'assigned_staff_type': assignedStaffType,
+      'assigned_user_id': assignedUserId,
+      'assigned_sub_staff_uuid': assignedSubStaffUuid,
+      'assigned_staff_name': assignedStaffName,
       'item_count': itemCount,
       'comment': comment,
       'payment_records': paymentRecords,
@@ -232,4 +395,3 @@ class ServiceRecordModel extends HiveObject {
     };
   }
 }
-

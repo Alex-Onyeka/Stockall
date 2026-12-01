@@ -214,8 +214,12 @@ class RefreshFunctions {
   //
   //
 
-  Future<List<TempShopClass>> getUserShop() async {
-    return await shopProvider.getUserShops();
+  Future<List<TempShopClass>> getUserShop({
+    bool forceRefresh = false,
+  }) async {
+    return await shopProvider.getUserShops(
+      forceRefresh: forceRefresh,
+    );
   }
 
   Future<void> refreshUserShop(context) async {
@@ -235,13 +239,13 @@ class RefreshFunctions {
               await returnData().syncData(
                 context: safeContext,
               );
-              await getUserShop();
+              await getUserShop(forceRefresh: true);
             },
           );
         },
       );
     } else {
-      await getUserShop();
+      await getUserShop(forceRefresh: true);
     }
   }
   //
@@ -749,7 +753,9 @@ class RefreshFunctions {
       dataProvider.toggleRefreshing(true);
 
       try {
-        List<TempShopClass> shop = await getUserShop();
+        List<TempShopClass> shop = await getUserShop(
+          forceRefresh: isManualRefresh,
+        );
         if (shop.isEmpty) {
           navPro.nullShop(
             logoutAction: () {
@@ -832,7 +838,9 @@ class RefreshFunctions {
 
       dataProvider.toggleRefreshing(true);
 
-      List<TempShopClass> shop = await getUserShop();
+      List<TempShopClass> shop = await getUserShop(
+        forceRefresh: true,
+      );
       if (shop.isEmpty) {
         navPro.nullShop(
           logoutAction: () {

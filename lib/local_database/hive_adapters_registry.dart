@@ -146,6 +146,9 @@ import 'package:stockall/classes/temp_waybills/unsynced/updated/updated_waybills
 import 'package:stockall/classes/temp_waybills/waybill_items.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
 import 'package:stockall/classes/utility_constants/utility_constants.dart';
+import 'package:stockall/classes/manage_services/manage_services_local.dart';
+import 'package:stockall/classes/services/service_record.dart';
+import 'package:stockall/classes/services/temp_service.dart';
 import 'package:stockall/local_database/new_feature_pop_up_func/new_feature_pop_up_class.dart';
 import 'package:stockall/local_database/hive_box_helper.dart';
 
@@ -300,4 +303,7 @@ void registerAllHiveAdapters() {
   safeRegisterAdapter(TempUserClassAdapter());
   safeRegisterAdapter(UtilityConstantsAdapter());
   safeRegisterAdapter(NewFeaturePopUpClassAdapter());
+  safeRegisterAdapter(ManageServicesLocalAdapter());
+  safeRegisterAdapter(ServiceModelAdapter());
+  safeRegisterAdapter(ServiceRecordModelAdapter());
 }

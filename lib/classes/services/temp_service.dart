@@ -1,10 +1,12 @@
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/services/service_constants.dart';
+import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
 
 part 'temp_service.g.dart';
 
-@HiveType(typeId: 155)
+@HiveType(typeId: 161)
 class ServiceModel extends HiveObject {
   @HiveField(0)
   String uuid;
@@ -18,26 +20,13 @@ class ServiceModel extends HiveObject {
   @HiveField(3)
   String? description;
 
+  // Legacy field preserved for backward compatibility
   @HiveField(4)
   String? serviceCode;
 
-  @HiveField(5)
-  String? category;
-
+  // Legacy field preserved for backward compatibility
   @HiveField(6)
   String? image;
-
-  @HiveField(7)
-  String? staffId;
-
-  @HiveField(8)
-  String? staffName;
-
-  @HiveField(9)
-  String? departmentId;
-
-  @HiveField(10)
-  String? departmentName;
 
   @HiveField(11)
   double cost;
@@ -46,31 +35,10 @@ class ServiceModel extends HiveObject {
   double price;
 
   @HiveField(13)
-  int pricingType; // 0: Fixed, 1: Hourly, 2: Daily, 3: Custom
-
-  @HiveField(14)
-  int duration;
-
-  @HiveField(15)
-  int durationUnit; // 0: Minutes, 1: Hours, 2: Days
+  int pricingType; // Legacy: 0: Fixed, 1: Hourly, 2: Daily, 3: Custom
 
   @HiveField(16)
   bool requiresScheduling;
-
-  @HiveField(17)
-  bool allowOverlapping;
-
-  @HiveField(18)
-  int locationType; // 0: Business premises, 1: Customer location, 2: Online, 3: Other
-
-  @HiveField(19)
-  String? location;
-
-  @HiveField(20)
-  String? address;
-
-  @HiveField(21)
-  bool isTaxable;
 
   @HiveField(22)
   bool allowDiscount;
@@ -97,40 +65,220 @@ class ServiceModel extends HiveObject {
   @HiveField(29)
   String? comment;
 
+  // Generic Services structural fields
+  @HiveField(30)
+  String status; // 'available' | 'unavailable'
+
+  @HiveField(31)
+  String pricingMethod; // 'fixed' | 'unit_based' | 'custom'
+
+  @HiveField(32)
+  String? unitName;
+
+  @HiveField(33)
+  double? unitPrice;
+
+  @HiveField(34)
+  bool enableScheduling;
+
+  @HiveField(38)
+  String? createdByUserId;
+
+  @HiveField(39)
+  List<dynamic>? allowedStatusesRaw;
+
+  @HiveField(40)
+  List<String>? categories;
+
+  @HiveField(41)
+  List<String>? departmentUuids;
+
+  @HiveField(42)
+  bool setCustomPrice;
+
+  @HiveField(43)
+  bool useMultiplePrices;
+
+  @HiveField(44)
+  List<ProductPricesClass>? pricesList;
+
   ServiceModel({
     required this.uuid,
     required this.shopId,
     required this.name,
     this.description,
     this.serviceCode,
-    this.category,
     this.image,
-    this.staffId,
-    this.staffName,
-    this.departmentId,
-    this.departmentName,
     this.cost = 0.0,
     this.price = 0.0,
-    this.pricingType = 0,
-    this.duration = 0,
-    this.durationUnit = 0,
-    this.requiresScheduling = false,
-    this.allowOverlapping = false,
-    this.locationType = 0,
-    this.location,
-    this.address,
-    this.isTaxable = false,
+    int? pricingType,
+    bool? requiresScheduling,
     this.allowDiscount = true,
-    this.isActive = true,
+    bool? isActive,
     required this.createdAt,
     required this.updatedAt,
     this.startDate,
     this.end,
     this.quantity,
     this.comment,
-  });
+    String? status,
+    String? pricingMethod,
+    this.unitName,
+    this.unitPrice,
+    bool? enableScheduling,
+    this.createdByUserId,
+    this.allowedStatusesRaw,
+    this.categories,
+    this.departmentUuids,
+    this.setCustomPrice = false,
+    this.useMultiplePrices = false,
+    this.pricesList,
+  }) : status = status ??
+            (isActive == false
+                ? ServiceStatus.unavailable.value
+                : ServiceStatus.available.value),
+        isActive = isActive ?? (status != ServiceStatus.unavailable.value),
+        enableScheduling = enableScheduling ?? requiresScheduling ?? false,
+        requiresScheduling = requiresScheduling ?? enableScheduling ?? false,
+        pricingMethod = pricingMethod ??
+            ServicePricingMethod.fromLegacyPricingType(pricingType).value,
+        pricingType = pricingType ??
+            ServicePricingMethod.fromString(pricingMethod)
+                .toLegacyPricingType();
+
+  List<String> get effectiveDepartmentUuids => departmentUuids ?? const [];
+
+  double get effectivePrice {
+    if (useMultiplePrices && pricesList != null && pricesList!.isNotEmpty) {
+      final primary = pricesList!.where((p) => p.isPrimary).firstOrNull;
+      return primary?.priceValue ?? pricesList!.first.priceValue;
+    }
+    return pricingConfig.price;
+  }
+
+  ServiceStatus get serviceStatusEnum {
+    final parsed = ServiceStatus.fromString(
+      status,
+      fallback: isActive ? ServiceStatus.available : ServiceStatus.unavailable,
+    );
+    return parsed.isCatalogStatus
+        ? parsed
+        : (isActive ? ServiceStatus.available : ServiceStatus.unavailable);
+  }
+
+  set serviceStatusEnum(ServiceStatus newStatus) {
+    final normalized =
+        newStatus.isCatalogStatus ? newStatus : ServiceStatus.available;
+    status = normalized.value;
+    isActive = normalized == ServiceStatus.available;
+  }
+
+  /// Configured statuses attached to this specific service.
+  List<ServiceStatusDefinition> get allowedStatuses {
+    if (allowedStatusesRaw == null || allowedStatusesRaw!.isEmpty) {
+      return const [];
+    }
+    return allowedStatusesRaw!
+        .whereType<Map>()
+        .map(
+          (m) => ServiceStatusDefinition.fromJson(
+            Map<String, dynamic>.from(m),
+          ),
+        )
+        .toList();
+  }
+
+  set allowedStatuses(List<ServiceStatusDefinition> statuses) {
+    allowedStatusesRaw = statuses.map((s) => s.toJson()).toList();
+  }
+
+  void addAllowedStatus(ServiceStatusDefinition statusDef) {
+    final current = List<ServiceStatusDefinition>.from(allowedStatuses);
+    final idx = current.indexWhere((s) => s.key == statusDef.key);
+    if (idx != -1) {
+      current[idx] = statusDef;
+    } else {
+      current.add(statusDef);
+    }
+    allowedStatuses = current;
+  }
+
+  void removeAllowedStatus(String key) {
+    final normalized = ServiceStatusDefinition.normalizeKey(key);
+    allowedStatuses =
+        allowedStatuses.where((s) => s.key != normalized).toList();
+  }
+
+  bool supportsStatus(String key) {
+    final normalized = ServiceStatusDefinition.normalizeKey(key);
+    return allowedStatuses.any((s) => s.key == normalized);
+  }
+
+  ServiceStatusDefinition? getStatusDefinition(String key) {
+    final normalized = ServiceStatusDefinition.normalizeKey(key);
+    for (final s in allowedStatuses) {
+      if (s.key == normalized) return s;
+    }
+    return ServiceStatusCatalog.findByKey(normalized);
+  }
+
+  ServiceStatusDefinition get serviceStatusDefinition {
+    return getStatusDefinition(status) ??
+        (isActive
+            ? ServiceStatusCatalog.available
+            : ServiceStatusCatalog.unavailable);
+  }
+
+  ServicePricingMethod get pricingMethodEnum =>
+      ServicePricingMethod.fromString(pricingMethod);
+
+  ServicePricingConfig get pricingConfig {
+    final method = pricingMethodEnum;
+    return ServicePricingConfig(
+      method: method,
+      price: method == ServicePricingMethod.unitBased
+          ? (unitPrice ?? price)
+          : price,
+      unitName: method == ServicePricingMethod.unitBased ? unitName : null,
+    );
+  }
+
+  void applyPricingConfig(ServicePricingConfig config) {
+    pricingMethod = config.method.value;
+    pricingType = config.method.toLegacyPricingType();
+    if (config.method == ServicePricingMethod.unitBased) {
+      unitName = config.unitName;
+      unitPrice = config.price;
+      price = config.price;
+    } else {
+      unitName = null;
+      unitPrice = null;
+      price = config.price;
+    }
+  }
+
+  double calculatePrice({double quantity = 1.0, double? customPrice}) {
+    return pricingConfig.calculateTotal(
+      quantity: quantity,
+      customPrice: customPrice,
+    );
+  }
 
   factory ServiceModel.fromJson(Map<String, dynamic> json) {
+    final bool parsedIsActive = json['is_active'] != false;
+    final String parsedStatus = json['status']?.toString() ??
+        (parsedIsActive
+            ? ServiceStatus.available.value
+            : ServiceStatus.unavailable.value);
+
+    final pricingConfig = ServicePricingConfig.fromJson(json);
+    final int legacyPricingType = (json['pricing_type'] as num?)?.toInt() ??
+        pricingConfig.method.toLegacyPricingType();
+
+    final bool parsedEnableScheduling =
+        json['enable_scheduling'] == true ||
+            json['requires_scheduling'] == true;
+
     return ServiceModel(
       uuid: json['uuid']?.toString() ?? '',
       shopId: json['shop_id'] is int
@@ -139,25 +287,13 @@ class ServiceModel extends HiveObject {
       name: json['name']?.toString() ?? '',
       description: json['description']?.toString(),
       serviceCode: json['service_code']?.toString(),
-      category: json['category']?.toString(),
       image: json['image']?.toString(),
-      staffId: json['staff_id']?.toString(),
-      staffName: json['staff_name']?.toString(),
-      departmentId: json['department_id']?.toString(),
-      departmentName: json['department_name']?.toString(),
       cost: (json['cost'] as num?)?.toDouble() ?? 0.0,
-      price: (json['price'] as num?)?.toDouble() ?? 0.0,
-      pricingType: (json['pricing_type'] as num?)?.toInt() ?? 0,
-      duration: (json['duration'] as num?)?.toInt() ?? 0,
-      durationUnit: (json['duration_unit'] as num?)?.toInt() ?? 0,
-      requiresScheduling: json['requires_scheduling'] == true,
-      allowOverlapping: json['allow_overlapping'] == true,
-      locationType: (json['location_type'] as num?)?.toInt() ?? 0,
-      location: json['location']?.toString(),
-      address: json['address']?.toString(),
-      isTaxable: json['is_taxable'] == true,
+      price: pricingConfig.price,
+      pricingType: legacyPricingType,
+      requiresScheduling: parsedEnableScheduling,
       allowDiscount: json['allow_discount'] != false,
-      isActive: json['is_active'] != false,
+      isActive: parsedStatus != ServiceStatus.unavailable.value,
       createdAt: json['created_at'] != null
           ? DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now()
           : DateTime.now(),
@@ -170,42 +306,129 @@ class ServiceModel extends HiveObject {
       end: json['end'] != null ? DateTime.tryParse(json['end'].toString()) : null,
       quantity: (json['quantity'] as num?)?.toInt(),
       comment: json['comment']?.toString(),
+      status: parsedStatus,
+      pricingMethod: pricingConfig.method.value,
+      unitName: pricingConfig.unitName,
+      unitPrice: pricingConfig.method == ServicePricingMethod.unitBased
+          ? pricingConfig.price
+          : null,
+      enableScheduling: parsedEnableScheduling,
+      createdByUserId: json['created_by_user_id']?.toString(),
+      allowedStatusesRaw: json['allowed_statuses'] is List
+          ? List<dynamic>.from(json['allowed_statuses'] as List)
+          : null,
+      categories: (json['categories'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
+      departmentUuids: (json['department_uuids'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
+      setCustomPrice: json['set_custom_price'] == true,
+      useMultiplePrices: json['use_multiple_prices'] == true,
+      pricesList: (json['prices_list'] as List<dynamic>?)
+          ?.whereType<Map>()
+          .map((e) => ProductPricesClass.fromJson(Map<String, dynamic>.from(e)))
+          .toList(),
     );
   }
 
   Map<String, dynamic> toJson() {
+    final config = pricingConfig;
     return {
       'uuid': uuid,
       'shop_id': shopId,
       'name': name,
       'description': description,
-      'service_code': serviceCode,
-      'category': category,
-      'image': image,
-      'staff_id': staffId,
-      'staff_name': staffName,
-      'department_id': departmentId,
-      'department_name': departmentName,
       'cost': cost,
       'price': price,
       'pricing_type': pricingType,
-      'duration': duration,
-      'duration_unit': durationUnit,
-      'requires_scheduling': requiresScheduling,
-      'allow_overlapping': allowOverlapping,
-      'location_type': locationType,
-      'location': location,
-      'address': address,
-      'is_taxable': isTaxable,
+      'pricing_method': config.method.value,
+      'unit_name': config.unitName,
+      'unit_price':
+          config.method == ServicePricingMethod.unitBased ? config.price : null,
+      'enable_scheduling': enableScheduling,
+      'requires_scheduling': enableScheduling,
+      'status': serviceStatusEnum.value,
+      'is_active': serviceStatusEnum == ServiceStatus.available,
+      'created_by_user_id': createdByUserId,
+      'allowed_statuses': allowedStatuses.map((s) => s.toJson()).toList(),
+      'categories': categories ?? [],
+      'department_uuids': effectiveDepartmentUuids,
+      'set_custom_price': setCustomPrice,
+      'use_multiple_prices': useMultiplePrices,
+      'prices_list': pricesList?.map((p) => p.toJson()).toList() ?? [],
       'allow_discount': allowDiscount,
-      'is_active': isActive,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
-      'start_date': startDate?.toIso8601String(),
-      'end': end?.toIso8601String(),
-      'quantity': quantity,
-      'comment': comment,
     };
+  }
+
+  ServiceModel copyWith({
+    String? uuid,
+    int? shopId,
+    String? name,
+    String? description,
+    String? serviceCode,
+    String? image,
+    double? cost,
+    double? price,
+    int? pricingType,
+    bool? requiresScheduling,
+    bool? allowDiscount,
+    bool? isActive,
+    DateTime? createdAt,
+    DateTime? updatedAt,
+    DateTime? startDate,
+    DateTime? end,
+    int? quantity,
+    String? comment,
+    String? status,
+    String? pricingMethod,
+    String? unitName,
+    double? unitPrice,
+    bool? enableScheduling,
+    String? createdByUserId,
+    List<dynamic>? allowedStatusesRaw,
+    List<String>? categories,
+    List<String>? departmentUuids,
+    bool? setCustomPrice,
+    bool? useMultiplePrices,
+    List<ProductPricesClass>? pricesList,
+  }) {
+    return ServiceModel(
+      uuid: uuid ?? this.uuid,
+      shopId: shopId ?? this.shopId,
+      name: name ?? this.name,
+      description: description ?? this.description,
+      serviceCode: serviceCode ?? this.serviceCode,
+      image: image ?? this.image,
+      cost: cost ?? this.cost,
+      price: price ?? this.price,
+      pricingType: pricingType ?? this.pricingType,
+      requiresScheduling: requiresScheduling ?? this.requiresScheduling,
+      allowDiscount: allowDiscount ?? this.allowDiscount,
+      isActive: isActive ?? this.isActive,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      startDate: startDate ?? this.startDate,
+      end: end ?? this.end,
+      quantity: quantity ?? this.quantity,
+      comment: comment ?? this.comment,
+      status: status ?? this.status,
+      pricingMethod: pricingMethod ?? this.pricingMethod,
+      unitName: unitName ?? this.unitName,
+      unitPrice: unitPrice ?? this.unitPrice,
+      enableScheduling: enableScheduling ?? this.enableScheduling,
+      createdByUserId: createdByUserId ?? this.createdByUserId,
+      allowedStatusesRaw: allowedStatusesRaw ?? this.allowedStatusesRaw,
+      categories: categories ?? this.categories,
+      departmentUuids: departmentUuids ?? this.departmentUuids,
+      setCustomPrice: setCustomPrice ?? this.setCustomPrice,
+      useMultiplePrices: useMultiplePrices ?? this.useMultiplePrices,
+      pricesList: pricesList ?? this.pricesList,
+    );
   }
 
   TempProductClass toTempProduct({
@@ -215,13 +438,19 @@ class ServiceModel extends HiveObject {
     DateTime? startDate,
     DateTime? endDate,
   }) {
+    final config = pricingConfig;
+    final unitLabel =
+        config.method == ServicePricingMethod.unitBased &&
+                (config.unitName?.isNotEmpty ?? false)
+            ? config.unitName!
+            : 'Service';
     final primaryUnit = ProductUnitsClass(
       uuid: 'unit-$uuid',
       staffUuid: '',
       createdAt: DateTime.now(),
       staffName: '',
       conversion: 1.0,
-      name: 'Service',
+      name: unitLabel,
       isPrimary: true,
       productUuid: uuid,
     );
@@ -230,30 +459,30 @@ class ServiceModel extends HiveObject {
       name: name,
       shopId: shopId,
       barcode: serviceCode,
-      category: category,
-      unit: 'Service',
+      category: null,
+      unit: unitLabel,
       isRefundable: false,
       costPrice: cost,
-      sellingPrice: price,
+      sellingPrice: effectivePrice,
       discount: allowDiscount ? 0.0 : null,
-      startDate: startDate ?? this.startDate,
-      endDate: endDate ?? this.end,
-      setCustomPrice: pricingType == 3,
-      departmentName: departmentName ?? '',
-      departmentUuid: departmentId ?? '',
+      startDate: startDate,
+      endDate: endDate,
+      setCustomPrice: setCustomPrice || config.method == ServicePricingMethod.custom,
+      departmentName: '',
+      departmentUuid:
+          effectiveDepartmentUuids.isNotEmpty ? effectiveDepartmentUuids.first : '',
       isManaged: false,
       groupUnit: '',
       qttyPerGroup: 1.0,
       wholeSalePrice: 0.0,
       storageUuid: '',
-      categories: [],
+      categories: categories ?? [],
       useGroupUnit: false,
       unitsList: [primaryUnit],
-      pricesList: [],
+      pricesList: pricesList ?? [],
       widthDimension: 0.0,
       heightDimension: 0.0,
       manageSalesWastage: false,
     );
   }
 }
-

@@ -65,6 +65,7 @@ import 'package:stockall/providers/quantity_update_provider.dart';
 import 'package:stockall/providers/receipts_provider.dart';
 import 'package:stockall/providers/report_provider.dart';
 import 'package:stockall/providers/sales_provider.dart';
+import 'package:stockall/providers/services_provider.dart';
 import 'package:stockall/providers/shop_dashboard_provider.dart';
 import 'package:stockall/providers/shop_provider.dart';
 import 'package:stockall/providers/storage_item_history_provider.dart';
@@ -1290,6 +1291,20 @@ returnStorageItemHistoryProvider({
   }
 }
 
+ServicesProvider returnServicesProvider({
+  BuildContext? context,
+  bool listen = true,
+}) {
+  if (context == null) {
+    return ServicesProvider();
+  } else {
+    return Provider.of<ServicesProvider>(
+      context,
+      listen: listen,
+    );
+  }
+}
+
 Widget colorWidget(
   Widget widget,
   bool isPrimary,
@@ -1526,6 +1541,9 @@ class _MyAppState extends State<MyApp>
         ),
         ChangeNotifierProvider(
           create: (_) => StorageItemHistoryProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => ServicesProvider(),
         ),
       ],
       child: MaterialApp(
