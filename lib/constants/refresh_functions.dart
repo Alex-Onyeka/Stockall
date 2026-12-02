@@ -655,7 +655,17 @@ class RefreshFunctions {
     await getMainReceipts(forceRefresh: true);
     await getInvoices(forceRefresh: true, fetchAll: true);
     await getExpenses(forceRefresh: true);
+    if (shopProvider.isHotelOn()) {
+      await getHotelData();
+    }
     await fetchNotifications();
+  }
+
+  // Room categories, rooms and bookings (Manage Hotel on).
+  Future<void> getHotelData() async {
+    await returnRoomCategoriesProvider().getCategories();
+    await returnRoomsProvider().getRooms();
+    await returnBookingRecordsProvider().getBookings();
   }
 
   Future<void> _safeStep(
@@ -720,6 +730,9 @@ class RefreshFunctions {
       () => getInvoices(fetchAll: true),
     );
     await _safeStep('getExpenses', () => getExpenses());
+    if (shopProvider.isHotelOn()) {
+      await _safeStep('getHotelData', getHotelData);
+    }
     if (safeContext.mounted &&
         returnUserProvider(
               safeContext,
@@ -1018,6 +1031,13 @@ Future<void> loadAllDataOffline({
       .getProductionRecordsOffline();
   await returnOrdersProvider().loadOrdersOffline(shopId());
   await returnDraftsProvider().loadDraftsOffline(shopId());
+  await loadHotelDataOffline();
+}
+
+Future<void> loadHotelDataOffline() async {
+  await returnRoomCategoriesProvider().getCategoriesOffline();
+  await returnRoomsProvider().getRoomsOffline();
+  await returnBookingRecordsProvider().getBookingsOffline();
 }
 
 Future<void> loadDashboardDataOffline() async {
@@ -1040,4 +1060,5 @@ Future<void> loadDashboardDataOffline() async {
     shopId(),
   );
   await returnData().getProductsOffline(shopId());
+  await loadHotelDataOffline();
 }

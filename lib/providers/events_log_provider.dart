@@ -505,11 +505,14 @@ class EventsLogProvider with ChangeNotifier {
     );
   }
 
+  // [message] replaces the "Sale ..." message, e.g. for booking
+  // payments and refunds.
   TempEventLogClass receiptAdapter(
     TempMainReceipt receipt,
     List<String> productNames,
-    int event,
-  ) {
+    int event, {
+    String? message,
+  }) {
     return TempEventLogClass(
       shopId: shopId(),
       tableName: 'receipts',
@@ -522,11 +525,12 @@ class EventsLogProvider with ChangeNotifier {
               ? 'updated'
               : 'deleted',
       message:
-          event == 1
+          message ??
+          (event == 1
               ? 'New Sale Created #${receipt.uuid!.split('-').first.substring(0, 5).toUpperCase()}'
               : event == 2
               ? 'Sale Updated #${receipt.uuid!.split('-').first.substring(0, 5).toUpperCase()}'
-              : 'Sale Deleted #${receipt.uuid!.split('-').first.substring(0, 5).toUpperCase()}',
+              : 'Sale Deleted #${receipt.uuid!.split('-').first.substring(0, 5).toUpperCase()}'),
       staffName:
           returnUserProviderSingle().currentUserMain!.name,
       departmentName:

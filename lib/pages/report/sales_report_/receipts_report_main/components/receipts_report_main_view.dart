@@ -832,6 +832,7 @@ class _ReceiptsReportMainViewState
             departmentsEnabled: _departmentsEnabled,
             subStaffEnabled: _subStaffEnabled,
             onApply: _apply,
+            showBookingTypes: returnShopProvider().isHotelOn(),
           ),
           ReportRangeFields(
             label: 'Total revenue range',
@@ -973,6 +974,8 @@ class _ReceiptsReportMainViewState
   static String _documentTip(ReceiptsReportRow r) =>
       r.type == ReceiptType.invoicePayment
           ? 'Belongs to the whole invoice, not this payment'
+          : r.type.isBooking
+          ? 'Not on booking receipts'
           : 'Belongs to the whole order, not this delivery';
 
   static const String _noItemsTip =
@@ -993,6 +996,10 @@ class _ReceiptsReportMainViewState
         return Colors.deepPurple;
       case ReceiptType.orderDelivery:
         return Colors.teal;
+      case ReceiptType.bookingPayment:
+        return Colors.indigo;
+      case ReceiptType.bookingRefund:
+        return Colors.pink.shade700;
       case ReceiptType.unknown:
         return Colors.orange.shade800;
     }

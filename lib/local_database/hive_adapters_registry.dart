@@ -146,6 +146,20 @@ import 'package:stockall/classes/temp_waybills/unsynced/updated/updated_waybills
 import 'package:stockall/classes/temp_waybills/waybill_items.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
 import 'package:stockall/classes/utility_constants/utility_constants.dart';
+import 'package:stockall/classes/temp_booking_records/booking_record.dart';
+import 'package:stockall/classes/temp_booking_records/unsynced/created/created_booking_record.dart';
+import 'package:stockall/classes/temp_booking_records/unsynced/deleted/deleted_booking_record.dart';
+import 'package:stockall/classes/temp_booking_records/unsynced/updated/updated_booking_record.dart';
+import 'package:stockall/classes/temp_room_categories/room_category_class.dart';
+import 'package:stockall/classes/temp_room_categories/unsynced/created/created_room_category.dart';
+import 'package:stockall/classes/temp_room_categories/unsynced/deleted/deleted_room_category.dart';
+import 'package:stockall/classes/temp_room_categories/unsynced/updated/updated_room_category.dart';
+import 'package:stockall/classes/temp_rooms/room_class.dart';
+import 'package:stockall/classes/temp_rooms/room_price_class.dart';
+import 'package:stockall/classes/temp_rooms/room_unavailable_period.dart';
+import 'package:stockall/classes/temp_rooms/unsynced/created/created_room.dart';
+import 'package:stockall/classes/temp_rooms/unsynced/deleted/deleted_room.dart';
+import 'package:stockall/classes/temp_rooms/unsynced/updated/updated_room.dart';
 import 'package:stockall/local_database/new_feature_pop_up_func/new_feature_pop_up_class.dart';
 import 'package:stockall/local_database/hive_box_helper.dart';
 
@@ -300,4 +314,19 @@ void registerAllHiveAdapters() {
   safeRegisterAdapter(TempUserClassAdapter());
   safeRegisterAdapter(UtilityConstantsAdapter());
   safeRegisterAdapter(NewFeaturePopUpClassAdapter());
+  // Hotel (typeIds 170-183)
+  safeRegisterAdapter(RoomClassAdapter());
+  safeRegisterAdapter(RoomPriceClassAdapter());
+  safeRegisterAdapter(RoomUnavailablePeriodAdapter());
+  safeRegisterAdapter(CreatedRoomAdapter());
+  safeRegisterAdapter(UpdatedRoomAdapter());
+  safeRegisterAdapter(DeletedRoomAdapter());
+  safeRegisterAdapter(RoomCategoryClassAdapter());
+  safeRegisterAdapter(CreatedRoomCategoryAdapter());
+  safeRegisterAdapter(UpdatedRoomCategoryAdapter());
+  safeRegisterAdapter(DeletedRoomCategoryAdapter());
+  safeRegisterAdapter(BookingRecordAdapter());
+  safeRegisterAdapter(CreatedBookingRecordAdapter());
+  safeRegisterAdapter(UpdatedBookingRecordAdapter());
+  safeRegisterAdapter(DeletedBookingRecordAdapter());
 }

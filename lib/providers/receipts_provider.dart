@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/checkout_response.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/temp_customer_account_receipts/customer_account_receipts.dart';
+import 'package:stockall/classes/temp_main_receipt/receipt_queue_rules.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_main_receipt/unsynced/created_receipts/created_receipts.dart';
 import 'package:stockall/classes/temp_main_receipt/unsynced/deleted_customers/deleted_receipts.dart';
@@ -15,6 +16,7 @@ import 'package:stockall/local_database/customer_account_receipts/customer_accou
 import 'package:stockall/local_database/main_receipt/main_receipt_func.dart';
 import 'package:stockall/local_database/main_receipt/unsync_funcs/created/created_receipts_func.dart';
 import 'package:stockall/local_database/main_receipt/unsync_funcs/deleted/deleted_receipts_func.dart';
+import 'package:stockall/local_database/main_receipt/unsync_funcs/rejected/rejected_receipts_func.dart';
 import 'package:stockall/local_database/main_receipt/unsync_funcs/updated/updated_receipts_func.dart';
 import 'package:stockall/local_database/product_record_func.dart/product_record_func.dart';
 import 'package:stockall/main.dart';
@@ -22,6 +24,7 @@ import 'package:stockall/pages/report/general_report/class/general_report_class.
 import 'package:stockall/pages/report/sales_report_/receipt_sales_report/platforms/receipt_sales_report_desktop.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
 import 'package:stockall/providers/connectivity_provider.dart';
+import 'package:stockall/services/navigation_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 // // //
@@ -139,7 +142,9 @@ class ReceiptsProvider extends ChangeNotifier {
                     ?.manageCustomerReward ==
                 true &&
             !receipt.isInvoice &&
-            receipt.invoiceUuid == null) {
+            receipt.invoiceUuid == null &&
+            // Customer rewards are off for booking receipts.
+            !receipt.isBookingReceipt) {
           CustomerAccountReceipts customerAccountReceipt =
               CustomerAccountReceipts(
                 receiptUuid: receipt.uuid,
@@ -244,7 +249,9 @@ class ReceiptsProvider extends ChangeNotifier {
                     ?.manageCustomerReward ==
                 true &&
             !receipt.isInvoice &&
-            receipt.invoiceUuid == null) {
+            receipt.invoiceUuid == null &&
+            // Customer rewards are off for booking receipts.
+            !receipt.isBookingReceipt) {
           CustomerAccountReceipts customerAccountReceipt =
               CustomerAccountReceipts(
                 receiptUuid: receipt.uuid,
@@ -441,6 +448,51 @@ class ReceiptsProvider extends ChangeNotifier {
     }
   }
 
+  //
+  // Receipts the server rejected with a CHECK constraint (23514). They
+  // stay in the created queue and are retried on every sync.
+  //
+
+  // Rejected receipts still waiting to upload (the stored ids are
+  // matched against the queue, so uploaded or deleted ones drop out).
+  List<TempMainReceipt> rejectedReceipts() {
+    final rejected = RejectedReceiptsFunc().getAll();
+    if (rejected.isEmpty) return [];
+    return CreatedReceiptsFunc()
+        .getReceipts()
+        .map((c) => c.receipt)
+        .where((r) => r.uuid != null && rejected.contains(r.uuid))
+        .toList();
+  }
+
+  bool canPullFromServer() {
+    return canPullReceipts(
+      queuedCreatedUuids: CreatedReceiptsFunc().getReceipts().map(
+        (c) => c.receipt.uuid,
+      ),
+      queuedUpdatedCount: UpdatedReceiptsFunc().getReceiptIds().length,
+      queuedDeletedCount: DeletedReceiptsFunc().getReceiptIds().length,
+      isSyncing: returnData().isSyncing,
+      rejectedUuids: RejectedReceiptsFunc().getAll(),
+    );
+  }
+
+  // Shown wherever the user is when a sync gets a new rejection; the
+  // dashboard banner (RejectedReceiptsBanner) stays while any remain.
+  void _warnRejected(int count) {
+    final context = navigatorKey.currentContext;
+    if (context == null) return;
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        backgroundColor: Colors.red.shade700,
+        duration: const Duration(seconds: 8),
+        content: Text(
+          '${count == 1 ? 'A receipt was' : '$count receipts were'} rejected by the server. ${count == 1 ? 'It is' : 'They are'} kept on this device and will be sent again on the next sync.',
+        ),
+      ),
+    );
+  }
+
   // READ receipts for a shop (defaults to current business day; fetches older ranges on demand)
   Future<List<TempMainReceipt>> loadReceipts(
     int shopId, {
@@ -465,7 +517,10 @@ class ReceiptsProvider extends ChangeNotifier {
 
     bool isOnline = await connectivity.isOnline();
     List<Map<String, dynamic>> tempList = [];
-    if (isOnline && MainReceiptFunc().isSynced()) {
+    // Pulls when nothing is waiting to upload, or when the only receipts
+    // waiting are ones the server rejected (23514): those are put back
+    // after the pull (keepQueuedReceipts), never overwritten or removed.
+    if (isOnline && canPullFromServer()) {
       if (!forceRefresh &&
           !fetchAll &&
           _isRangeFetched(
@@ -569,6 +624,17 @@ class ReceiptsProvider extends ChangeNotifier {
           );
         }
 
+        // insertAllReceipts replaces the whole box, so every receipt
+        // still waiting to upload goes back in with this device's copy.
+        _receipts = keepQueuedReceipts(
+          pulled: _receipts,
+          local: MainReceiptFunc().getReceipts(),
+          queued:
+              CreatedReceiptsFunc()
+                  .getReceipts()
+                  .map((c) => c.receipt)
+                  .toList(),
+        );
         await MainReceiptFunc().insertAllReceipts(
           _receipts,
         );
@@ -705,6 +771,8 @@ class ReceiptsProvider extends ChangeNotifier {
         await CreatedReceiptsFunc().deleteReceipt(
           receipt.uuid!,
         );
+        // Never uploaded: drop any server rejection kept for it.
+        await RejectedReceiptsFunc().remove(receipt.uuid!);
       } else {
         await DeletedReceiptsFunc().createDeletedReceipt(
           DeletedReceipts(receiptUuid: receipt.uuid!),
@@ -799,6 +867,8 @@ class ReceiptsProvider extends ChangeNotifier {
       await CreatedReceiptsFunc().deleteReceipt(
         receipt.uuid ?? '',
       );
+      // Never uploaded: drop any server rejection kept for it.
+      await RejectedReceiptsFunc().remove(receipt.uuid ?? '');
     } else {
       await DeletedReceiptsFunc().createDeletedReceipt(
         DeletedReceipts(receiptUuid: receipt.uuid ?? ''),
@@ -871,6 +941,7 @@ class ReceiptsProvider extends ChangeNotifier {
         // made the receipt page show UTC time until it was reloaded).
         List<CreatedReceipts> newReceipts = tempReceipts;
         int count = 0;
+        int newlyRejected = 0;
         for (var item in newReceipts) {
           try {
             // Insert all at once
@@ -881,11 +952,24 @@ class ReceiptsProvider extends ChangeNotifier {
             await CreatedReceiptsFunc().deleteReceipt(
               item.receipt.uuid!,
             );
+            await RejectedReceiptsFunc().remove(item.receipt.uuid!);
           } on PostgrestException catch (e) {
             if (e.code == '23505') {
               await CreatedReceiptsFunc().deleteReceipt(
                 item.receipt.uuid!,
               );
+              await RejectedReceiptsFunc().remove(item.receipt.uuid!);
+            } else if (e.code == '23514') {
+              // A database CHECK constraint rejected it (e.g. the
+              // negative amounts of a booking refund). Never dropped:
+              // it stays queued and is retried on every sync.
+              await mainLocalLog(
+                'Receipt ${item.receipt.uuid} (type ${item.receipt.salesTypeIndex}) was rejected by a database check constraint (23514) and stays in the sync queue: ${e.message}',
+              );
+              if (!RejectedReceiptsFunc().contains(item.receipt.uuid!)) {
+                newlyRejected++;
+              }
+              await RejectedReceiptsFunc().add(item.receipt.uuid!);
             }
             await mainLocalLog(
               'Error Synchronizing Receipt ${item.receipt.bank + item.receipt.cashAlt + (item.receipt.customerAccount ?? 0)}: $e',
@@ -896,6 +980,8 @@ class ReceiptsProvider extends ChangeNotifier {
         await mainLocalLog(
           '$count items added successfully ✅',
         );
+        if (newlyRejected > 0) _warnRejected(newlyRejected);
+        notifyListeners();
         // await CreatedReceiptsFunc().clearReceipts();
         await mainLocalLog('Unsynced Receipts Cleared');
         await mainLocalLog(
@@ -1459,7 +1545,7 @@ class ReceiptsProvider extends ChangeNotifier {
 
       final group = grouped[staffUuid]!;
 
-      group.number++;
+      if (countsAsSale(receipt)) group.number++;
       group.totalBalance += receipt.balance ?? 0;
       group.totalOriginalCost += receipt.originalCost ?? 0;
       group.totalRevenue +=
@@ -1500,7 +1586,7 @@ class ReceiptsProvider extends ChangeNotifier {
 
       final group = grouped[customerUuid]!;
 
-      group.number++;
+      if (countsAsSale(receipt)) group.number++;
       group.totalBalance += receipt.balance ?? 0;
       group.totalOriginalCost += receipt.originalCost ?? 0;
       group.totalRevenue +=
@@ -1550,7 +1636,7 @@ class ReceiptsProvider extends ChangeNotifier {
                 ? payment.amount / receiptTotal
                 : 1 / payments.length;
 
-        group.number++;
+        if (countsAsSale(receipt)) group.number++;
         group.totalBalance +=
             (receipt.balance ?? 0) * share;
         group.totalOriginalCost +=
@@ -1604,7 +1690,7 @@ class ReceiptsProvider extends ChangeNotifier {
 
       final group = grouped[departmentUuid]!;
 
-      group.number++;
+      if (countsAsSale(receipt)) group.number++;
       group.totalBalance += receipt.balance ?? 0;
       group.totalOriginalCost += receipt.originalCost ?? 0;
       group.totalRevenue +=

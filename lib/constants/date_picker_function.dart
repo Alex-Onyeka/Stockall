@@ -352,10 +352,12 @@ Future<DateTime?> myDatePickerAction(
   );
 }
 
+// [initialTime]: where the picker opens (defaults to now, as before).
 Future<TimeOfDay?> myTimePickerAction(
   ThemeProvider theme,
-  BuildContext context,
-) {
+  BuildContext context, {
+  TimeOfDay? initialTime,
+}) {
   return showTimePicker(
     confirmText: 'Select',
     builder: (context, child) {
@@ -437,7 +439,7 @@ Future<TimeOfDay?> myTimePickerAction(
       );
     },
     context: context,
-    initialTime: TimeOfDay.now(),
+    initialTime: initialTime ?? TimeOfDay.now(),
   );
 }
 

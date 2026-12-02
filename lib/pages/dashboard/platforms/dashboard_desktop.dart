@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 // import 'package:path/path.dart';
 import 'package:provider/provider.dart';
+import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_notification/temp_notification.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/major/desktop_page_container.dart';
+import 'package:stockall/components/major/rejected_receipts_banner.dart';
 import 'package:stockall/components/major/drawer_widget/my_drawer_widget.dart';
 import 'package:stockall/components/major/drawer_widget/platforms/my_drawer_widget_desktop.dart';
 import 'package:stockall/components/major/right_side_bar.dart';
@@ -22,6 +24,7 @@ import 'package:stockall/pages/customers/customers_list/customer_list.dart';
 import 'package:stockall/pages/dashboard/components/button_tab.dart';
 import 'package:stockall/pages/dashboard/components/contact_us_float_widget.dart';
 import 'package:stockall/pages/dashboard/components/expiry_sub_popup_desktop.dart';
+import 'package:stockall/pages/dashboard/components/hotel_dashboard_tabs.dart';
 import 'package:stockall/pages/dashboard/components/main_info_tab.dart';
 import 'package:stockall/pages/dashboard/components/store_keeper_department_switch_widget.dart';
 import 'package:stockall/pages/dashboard/components/top_nav_bar.dart';
@@ -271,6 +274,7 @@ class _DashboardDesktopState
                                     openSideBar: () {},
                                     theme: theme,
                                   ),
+                                  const RejectedReceiptsBanner(),
                                   Expanded(
                                     child: RefreshIndicator(
                                       onRefresh: () async {
@@ -511,7 +515,7 @@ class _DashboardDesktopState
                                                             icon:
                                                                 salesIconSvg,
                                                             number:
-                                                                '${returnReceiptProvider(context).returnOwnReceiptsByDayOrWeek().length}',
+                                                                '${returnReceiptProvider(context).returnOwnReceiptsByDayOrWeek().where(countsAsSale).length}',
                                                             title:
                                                                 'Sales',
                                                             action: () {
@@ -595,7 +599,11 @@ class _DashboardDesktopState
                                                     child: Row(
                                                       children: [
                                                         Expanded(
-                                                          child: MainInfoTab(
+                                                          // Manage Hotel on: Rooms instead.
+                                                          child:
+                                                              returnShopProvider(context: context).isHotelOn()
+                                                                  ? RoomsInfoTab(theme: theme)
+                                                                  : MainInfoTab(
                                                             theme:
                                                                 theme,
                                                             icon:
@@ -650,7 +658,11 @@ class _DashboardDesktopState
                                                   visible:
                                                       !isStoreKeeper(),
                                                   child: Expanded(
-                                                    child: SubWrapper(
+                                                    // Manage Hotel on: Room Bookings instead.
+                                                    child:
+                                                        returnShopProvider(context: context).isHotelOn()
+                                                            ? RoomBookingsInfoTab(theme: theme)
+                                                            : SubWrapper(
                                                       isVisible:
                                                           !SalesAuthAction().invoiceManagementAction(
                                                             context:
@@ -904,6 +916,10 @@ class _DashboardDesktopState
                                                               ),
                                                             ),
 
+                                                            // Manage Hotel on: Room Bookings instead.
+                                                            if (returnShopProvider(context: context).isHotelOn())
+                                                              RoomBookingsQuickAction(theme: theme)
+                                                            else
                                                             ButtonTab(
                                                               theme:
                                                                   theme,
@@ -941,6 +957,10 @@ class _DashboardDesktopState
                                                               width:
                                                                   10,
                                                             ),
+                                                            // Manage Hotel on: Rooms instead.
+                                                            if (returnShopProvider(context: context).isHotelOn())
+                                                              RoomsQuickAction(theme: theme)
+                                                            else
                                                             ButtonTab(
                                                               theme:
                                                                   theme,

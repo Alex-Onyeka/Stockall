@@ -20,6 +20,7 @@ import 'package:stockall/pages/production/production_page.dart';
 import 'package:stockall/pages/profile/profile_page.dart';
 import 'package:stockall/pages/purchases/purchase_list/purchase_list.dart';
 import 'package:stockall/pages/report/report_page.dart';
+import 'package:stockall/pages/rooms/rooms_page.dart';
 import 'package:stockall/pages/settings/settings_page.dart';
 import 'package:stockall/pages/shop_setup/shop_page/shop_page.dart';
 import 'package:stockall/pages/suppliers/supplier_list/supplier_list.dart';
@@ -189,6 +190,16 @@ class DrawerNavItems extends StatelessWidget {
             },
             title: 'Storage',
             icon: Icons.warehouse_outlined,
+          ),
+        ),
+        Visibility(
+          visible: returnShopProvider().isHotelOn(),
+          child: buildTile(
+            itemIndex: -1,
+            height: 14,
+            action: () => _pushPage(context, const RoomsPage()),
+            title: 'Rooms',
+            icon: Icons.hotel_rounded,
           ),
         ),
         Visibility(

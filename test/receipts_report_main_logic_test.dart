@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
@@ -263,6 +264,90 @@ void main() {
         row(receipt(paymentMethod: 'Split')).channel,
         ReceiptChannel.cash,
       );
+      // A blank saved method has nothing to go by: Cash, not Bank.
+      expect(
+        row(receipt(paymentMethod: '')).channel,
+        ReceiptChannel.cash,
+      );
+      expect(
+        row(receipt(paymentMethod: '  ')).channel,
+        ReceiptChannel.cash,
+      );
+    });
+
+    test('a custom bank name is Bank on sales and invoice payments', () {
+      // Sales and invoice payments save the bank's name as the
+      // entry method (sales_provider / invoices_provider).
+      TempMainReceipt paidBy(
+        String method, {
+        int salesTypeIndex = 1,
+        String? invoiceUuid,
+      }) =>
+          receipt(
+              salesTypeIndex: salesTypeIndex,
+              invoiceUuid: invoiceUuid,
+              paymentMethod: method,
+              bank: 100,
+            )
+            ..paymentEntries = [
+              PaymentEntry(method: method, amount: 100),
+            ];
+
+      final sale = row(paidBy('GTBank'));
+      expect(sale.type, ReceiptType.sales);
+      expect(sale.channel, ReceiptChannel.bank);
+      expect(sale.channelLabel, 'GTBank');
+
+      final invoice = row(
+        paidBy('Opay', salesTypeIndex: 2, invoiceUuid: 'inv-1'),
+      );
+      expect(invoice.type, ReceiptType.invoicePayment);
+      expect(invoice.channel, ReceiptChannel.bank);
+      expect(invoice.channelLabel, 'Opay');
+
+      // Old receipts without entries: the saved name, from the amounts.
+      expect(
+        row(receipt(paymentMethod: 'GTBank', bank: 100)).channel,
+        ReceiptChannel.bank,
+      );
+      // Zero total saved with a custom bank name: Bank. (Zero total
+      // saved as Split or blank is Cash: see the test above.)
+      expect(
+        row(receipt(paymentMethod: 'Kuda')).channel,
+        ReceiptChannel.bank,
+      );
+      // A custom bank with cash is still Split.
+      final split = receipt(salesTypeIndex: 1, cash: 50, bank: 50)
+        ..paymentEntries = [
+          PaymentEntry(method: 'Cash', amount: 50),
+          PaymentEntry(method: 'GTBank', amount: 50),
+        ];
+      expect(row(split).channel, ReceiptChannel.split);
+    });
+
+    test('the Bank filter now finds custom bank receipts', () {
+      final rows = [
+        row(
+          receipt(uuid: 'r-0000000000001', cash: 100),
+        ),
+        row(
+          receipt(uuid: 'r-0000000000002', bank: 100)
+            ..paymentEntries = [
+              PaymentEntry(method: 'GTBank', amount: 100),
+            ],
+        ),
+      ];
+      final banked = ReceiptsReportQuery.filterAndSort(
+        rows: rows,
+        period: const ReceiptsReportPeriod.allTime(),
+        filters: ReceiptsReportFilters(channel: ReceiptChannel.bank),
+        sortField: ReceiptsSortField.createdAt,
+        ascending: false,
+        departmentsEnabled: false,
+        subStaffEnabled: false,
+        profitVisible: true,
+      );
+      expect(banked.map((r) => r.uuid), ['r-0000000000002']);
     });
   });
 

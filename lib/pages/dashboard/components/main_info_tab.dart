@@ -9,6 +9,9 @@ class MainInfoTab extends StatelessWidget {
   final String icon;
   final Color? iconColor;
 
+  // Shown instead of the [icon] SVG when set.
+  final Widget? iconWidget;
+
   final ThemeProvider theme;
 
   const MainInfoTab({
@@ -19,6 +22,7 @@ class MainInfoTab extends StatelessWidget {
     required this.icon,
     required this.theme,
     this.iconColor,
+    this.iconWidget,
   });
 
   @override
@@ -55,10 +59,12 @@ class MainInfoTab extends StatelessWidget {
                       shape: BoxShape.circle,
                       color: Colors.grey.shade100,
                     ),
-                    child: SvgPicture.asset(
-                      color: iconColor,
-                      icon,
-                    ),
+                    child:
+                        iconWidget ??
+                        SvgPicture.asset(
+                          color: iconColor,
+                          icon,
+                        ),
                   ),
                 ),
                 Text(

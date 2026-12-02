@@ -195,7 +195,7 @@ class _SalesPageMobileState extends State<SalesPageMobile> {
                         value2:
                             returnReceiptProvider(context)
                                 .returnOwnReceiptsByDayOrWeek()
-                                .toList()
+                                .where(countsAsSale)
                                 .length
                                 .toDouble(),
                         secondRow: false,

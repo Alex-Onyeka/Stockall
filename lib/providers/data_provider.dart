@@ -5,6 +5,7 @@ import 'package:stockall/classes/temp_categories/category_class.dart';
 import 'package:stockall/classes/temp_departments_class/department_class.dart';
 import 'package:stockall/classes/temp_item_history/item_history.dart';
 import 'package:stockall/classes/temp_item_history/item_history_event_class.dart';
+import 'package:stockall/classes/temp_main_receipt/receipt_queue_rules.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
@@ -48,6 +49,7 @@ import 'package:stockall/local_database/item_purchase_func.dart%20copy/unsync_fu
 import 'package:stockall/local_database/item_purchase_func.dart%20copy/unsync_funcs/deleted/deleted_item_purchase_func.dart';
 import 'package:stockall/local_database/main_receipt/unsync_funcs/created/created_receipts_func.dart';
 import 'package:stockall/local_database/main_receipt/unsync_funcs/deleted/deleted_receipts_func.dart';
+import 'package:stockall/local_database/main_receipt/unsync_funcs/rejected/rejected_receipts_func.dart';
 import 'package:stockall/local_database/main_receipt/unsync_funcs/updated/updated_receipts_func.dart';
 import 'package:stockall/local_database/materials/unsync_funcs/created_materials/created_materials_func.dart';
 import 'package:stockall/local_database/materials/unsync_funcs/deleted_materials/deleted_materials_func.dart';
@@ -72,6 +74,18 @@ import 'package:stockall/local_database/production_items/unsync_funcs/updated/up
 import 'package:stockall/local_database/productions/unsync_funcs/created/created_production_record_func.dart';
 import 'package:stockall/local_database/productions/unsync_funcs/deleted/deleted_production_records_func.dart';
 import 'package:stockall/local_database/productions/unsync_funcs/updated/updated_production_records_func.dart';
+import 'package:stockall/local_database/booking_records/booking_records_func.dart';
+import 'package:stockall/local_database/booking_records/unsync_funcs/created/created_booking_records_func.dart';
+import 'package:stockall/local_database/booking_records/unsync_funcs/deleted/deleted_booking_records_func.dart';
+import 'package:stockall/local_database/booking_records/unsync_funcs/updated/updated_booking_records_func.dart';
+import 'package:stockall/local_database/room_categories/room_categories_func.dart';
+import 'package:stockall/local_database/room_categories/unsync_funcs/created/created_room_categories_func.dart';
+import 'package:stockall/local_database/room_categories/unsync_funcs/deleted/deleted_room_categories_func.dart';
+import 'package:stockall/local_database/room_categories/unsync_funcs/updated/updated_room_categories_func.dart';
+import 'package:stockall/local_database/rooms/rooms_func.dart';
+import 'package:stockall/local_database/rooms/unsync_funcs/created/created_rooms_func.dart';
+import 'package:stockall/local_database/rooms/unsync_funcs/deleted/deleted_rooms_func.dart';
+import 'package:stockall/local_database/rooms/unsync_funcs/updated/updated_rooms_func.dart';
 import 'package:stockall/local_database/products/products_func.dart';
 import 'package:stockall/local_database/products/unsync_funcs/quantity_update/quantity_update_func.dart';
 // import 'package:stockall/local_database/products/unsync_funcs/sales_products/sales_product_func.dart';
@@ -935,6 +949,11 @@ class DataProvider extends ChangeNotifier {
               );
               setSyncProgress(28);
             }
+            // Hotel: bookings whose payment/refund receipts are about to
+            // be uploaded; their amount paid is re-checked from the
+            // server's receipts before the bookings are uploaded below.
+            final bookingsToRepair =
+                returnBookingRecordsProvider().bookingsWithQueuedReceipts();
             if (DeletedReceiptsFunc()
                     .getReceiptIds()
                     .isNotEmpty &&
@@ -1476,6 +1495,58 @@ class DataProvider extends ChangeNotifier {
               );
               setSyncProgress(72);
             }
+            // Hotel: room categories, then rooms, then bookings.
+            if (CreatedRoomCategoriesFunc().getAll().isNotEmpty && isOnline) {
+              await returnRoomCategoriesProvider().createRoomCategoriesSync();
+              await mainLocalLog('Finished Syncing Created Room Categories');
+              setSyncProgress(73);
+            }
+            if (UpdatedRoomCategoriesFunc().getAll().isNotEmpty && isOnline) {
+              await returnRoomCategoriesProvider().updateRoomCategoriesSync();
+              await mainLocalLog('Finished Syncing Updated Room Categories');
+              setSyncProgress(74);
+            }
+            if (DeletedRoomCategoriesFunc().getAll().isNotEmpty && isOnline) {
+              await returnRoomCategoriesProvider().deleteRoomCategoriesSync();
+              await mainLocalLog('Finished Syncing Deleted Room Categories');
+              setSyncProgress(75);
+            }
+            if (CreatedRoomsFunc().getAll().isNotEmpty && isOnline) {
+              await returnRoomsProvider().createRoomsSync();
+              await mainLocalLog('Finished Syncing Created Rooms');
+              setSyncProgress(76);
+            }
+            if (UpdatedRoomsFunc().getAll().isNotEmpty && isOnline) {
+              await returnRoomsProvider().updateRoomsSync();
+              await mainLocalLog('Finished Syncing Updated Rooms');
+              setSyncProgress(77);
+            }
+            if (DeletedRoomsFunc().getAll().isNotEmpty && isOnline) {
+              await returnRoomsProvider().deleteRoomsSync();
+              await mainLocalLog('Finished Syncing Deleted Rooms');
+              setSyncProgress(78);
+            }
+            if (bookingsToRepair.isNotEmpty && isOnline) {
+              await returnBookingRecordsProvider().repairAmountPaid(
+                bookingsToRepair,
+              );
+              await mainLocalLog('Finished Checking Booking Amounts Paid');
+            }
+            if (CreatedBookingRecordsFunc().getAll().isNotEmpty && isOnline) {
+              await returnBookingRecordsProvider().createBookingsSync();
+              await mainLocalLog('Finished Syncing Created Bookings');
+              setSyncProgress(79);
+            }
+            if (UpdatedBookingRecordsFunc().getAll().isNotEmpty && isOnline) {
+              await returnBookingRecordsProvider().updateBookingsSync();
+              await mainLocalLog('Finished Syncing Updated Bookings');
+              setSyncProgress(80);
+            }
+            if (DeletedBookingRecordsFunc().getAll().isNotEmpty && isOnline) {
+              await returnBookingRecordsProvider().deleteBookingsSync();
+              await mainLocalLog('Finished Syncing Deleted Bookings');
+              setSyncProgress(81);
+            }
           } else {
             // await ShopFunc().clearShop();
           }
@@ -1515,7 +1586,7 @@ class DataProvider extends ChangeNotifier {
   bool isSyncing = false;
   double syncProgress = 0;
   void setSyncProgress(int value) {
-    syncProgress = (value / 72) * 100;
+    syncProgress = (value / 81) * 100;
     notifyListeners();
   }
 
@@ -1530,10 +1601,22 @@ class DataProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  int isSynced() {
+  // [ignoreRejectedReceipts]: created receipts the server rejected
+  // (23514) don't count as unsynced.
+  int isSynced({bool ignoreRejectedReceipts = false}) {
     if (isSyncing) {
       return 2;
     } else {
+      final createdReceipts = CreatedReceiptsFunc().getReceipts();
+      final receiptsSynced =
+          createdReceipts.isEmpty ||
+          (ignoreRejectedReceipts &&
+              onlyRejectedReceiptsQueued(
+                queuedCreatedUuids: createdReceipts.map(
+                  (c) => c.receipt.uuid,
+                ),
+                rejectedUuids: RejectedReceiptsFunc().getAll(),
+              ));
       if (CreatedProductFunc().getProducts().isEmpty &&
           DeletedProductsFunc().getProductIds().isEmpty &&
           UpdatedProductsFunc().getProducts().isEmpty &&
@@ -1561,7 +1644,7 @@ class DataProvider extends ChangeNotifier {
           CustomerAccountUpdateFunc()
               .getQuantitiesUpdate()
               .isEmpty &&
-          CreatedReceiptsFunc().getReceipts().isEmpty &&
+          receiptsSynced &&
           CreatedRecordsFunc().getRecords().isEmpty &&
           DeletedReceiptsFunc().getReceiptIds().isEmpty &&
           UpdatedReceiptsFunc().getReceiptIds().isEmpty &&
@@ -1663,7 +1746,10 @@ class DataProvider extends ChangeNotifier {
           DeletedOrdersFunc().getOrderIds().isEmpty &&
           CreatedDraftsFunc().getDrafts().isEmpty &&
           UpdatedDraftsFunc().getDraftIds().isEmpty &&
-          DeletedDraftsFunc().getDraftIds().isEmpty) {
+          DeletedDraftsFunc().getDraftIds().isEmpty &&
+          !RoomCategoriesFunc().hasPendingChanges() &&
+          !RoomsFunc().hasPendingChanges() &&
+          !BookingRecordsFunc().hasPendingChanges()) {
         return 1;
       } else {
         return 0;
@@ -2493,6 +2579,29 @@ class DataProvider extends ChangeNotifier {
         ),
       );
     }
+
+    // Hotel
+    final hotelQueues = <String, int>{
+      'Created Room Categories':
+          CreatedRoomCategoriesFunc().getAll().length,
+      'Updated Room Categories':
+          UpdatedRoomCategoriesFunc().getAll().length,
+      'Deleted Room Categories':
+          DeletedRoomCategoriesFunc().getAll().length,
+      'Created Rooms': CreatedRoomsFunc().getAll().length,
+      'Updated Rooms': UpdatedRoomsFunc().getAll().length,
+      'Deleted Rooms': DeletedRoomsFunc().getAll().length,
+      'Created Bookings': CreatedBookingRecordsFunc().getAll().length,
+      'Updated Bookings': UpdatedBookingRecordsFunc().getAll().length,
+      'Deleted Bookings': DeletedBookingRecordsFunc().getAll().length,
+    };
+    hotelQueues.forEach((name, count) {
+      if (count > 0) {
+        tempItems.add(
+          UnsyncedItems(name: name, quantity: count.toDouble()),
+        );
+      }
+    });
 
     return tempItems;
   }

@@ -186,6 +186,10 @@ class TempShopClass {
   @HiveField(61)
   List<PaymentMethod>? customPaymentMethods;
 
+  // Field 62 is reserved for Services (manageServices).
+  @HiveField(63)
+  bool? manageHotel;
+
   TempShopClass({
     this.shopId,
     required this.createdAt,
@@ -249,6 +253,7 @@ class TempShopClass {
     required this.manageCustomerReward,
     required this.manageCustomerAccount,
     this.customPaymentMethods,
+    this.manageHotel,
   });
 
   factory TempShopClass.fromJson(
@@ -340,6 +345,7 @@ class TempShopClass {
                   .map((e) => PaymentMethod.fromJson(e))
                   .toList()
               : null,
+      manageHotel: json['manage_hotel'] as bool?,
     );
   }
 
@@ -411,6 +417,9 @@ class TempShopClass {
           customPaymentMethods
               ?.map((e) => e.toJson())
               .toList(),
+      // Only when set, so shop updates keep working on a database
+      // that doesn't have the manage_hotel column yet.
+      if (manageHotel != null) 'manage_hotel': manageHotel,
     };
   }
 
@@ -475,6 +484,7 @@ class TempShopClass {
     double? customerPercentageReward,
     bool? manageCustomerAccount,
     List<PaymentMethod>? customPaymentMethods,
+    bool? manageHotel,
   }) {
     return TempShopClass(
       shopId: shopId ?? this.shopId,
@@ -558,6 +568,7 @@ class TempShopClass {
           this.manageCustomerAccount,
       customPaymentMethods:
           customPaymentMethods ?? this.customPaymentMethods,
+      manageHotel: manageHotel ?? this.manageHotel,
     );
   }
 }

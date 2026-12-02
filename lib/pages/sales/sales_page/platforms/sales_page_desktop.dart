@@ -234,7 +234,7 @@ class _SalesPageDesktopState
                                                 context,
                                               )
                                               .returnOwnReceiptsByDayOrWeek()
-                                              .toList()
+                                              .where(countsAsSale)
                                               .length
                                               .toDouble(),
                                       secondRow: false,

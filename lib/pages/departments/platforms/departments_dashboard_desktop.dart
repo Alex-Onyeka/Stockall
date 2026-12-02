@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_departments_class/department_class.dart';
+import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
@@ -576,6 +577,7 @@ class _DepartmentsDashboardDesktopState
                                                   context,
                                             )
                                             .returnReceipts()
+                                            .where(countsAsSale)
                                             .length
                                             .toDouble(),
                                   ),
