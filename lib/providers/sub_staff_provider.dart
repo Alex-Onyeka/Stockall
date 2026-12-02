@@ -228,6 +228,11 @@ class SubStaffProvider extends ChangeNotifier {
               )
               .toList();
       await SubStaffFunc().deleteSubStaff(subStaff.uuid!);
+      if (subStaff.uuid != null) {
+        await returnSalesProvider().clearSubStaffFromMainCarts(
+          subStaff.uuid!,
+        );
+      }
 
       if (containsCreated.isNotEmpty) {
         CreatedSubStaffFunc().deleteSubStaff(

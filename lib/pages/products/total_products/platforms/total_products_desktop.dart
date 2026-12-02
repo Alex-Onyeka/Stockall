@@ -161,7 +161,7 @@ class _TotalProductsDesktopState
     var theme = returnTheme(context);
     var products =
         searchController.text.isNotEmpty
-            ? returnData()
+            ? returnData(context: context)
                 .productList()
                 .where(
                   (pr) =>
@@ -174,7 +174,7 @@ class _TotalProductsDesktopState
                 )
                 .toList()
             : widget.categoryUuid != null
-            ? returnData()
+            ? returnData(context: context)
                 .productList()
                 .where(
                   (pr) =>
@@ -184,7 +184,7 @@ class _TotalProductsDesktopState
                       true,
                 )
                 .toList()
-            : returnData().productList();
+            : returnData(context: context).productList();
     List<TempProductClass> filterProducts() {
       switch (currentSelect) {
         case 1:
@@ -818,7 +818,9 @@ class _TotalProductsDesktopState
                                                         ).then((
                                                           _,
                                                         ) {
-                                                          if (context.mounted) {}
+                                                          if (mounted) {
+                                                            setState(() {});
+                                                          }
                                                         });
                                                       }
                                                     },
@@ -828,6 +830,9 @@ class _TotalProductsDesktopState
                                                       await returnData().getProducts(
                                                         shopId(),
                                                       );
+                                                      if (mounted) {
+                                                        setState(() {});
+                                                      }
                                                     },
                                                     altActionText:
                                                         'Refresh',

@@ -825,6 +825,37 @@ class AuthService extends ChangeNotifier {
         return 0;
       }
 
+      final userProvider = returnUserProvider(
+        context,
+        listen: false,
+      );
+      final employeeId =
+          userProvider.currentUserMain?.userId ?? user.id;
+
+      // 2. Remove from shop employees & delete public.users row WHILE still authenticated
+      final shopProvider = returnShopProvider();
+      if (shopProvider.userShop()?.shopId != null) {
+        try {
+          await shopProvider.removeEmployeeFromShop(
+            employeeIdToRemove: employeeId,
+            context: context,
+          );
+        } catch (e) {
+          await mainLocalLog(
+            "Error removing employee from shop during account deletion: $e",
+          );
+        }
+      }
+
+      final deletedRow = await userProvider.deleteUser(user.id);
+      if (!deletedRow) {
+        await mainLocalLog(
+          "Failed to delete public.users row before auth deletion.",
+        );
+        return 0;
+      }
+
+      // 3. Delete the auth.users account via Edge Function
       final response = await _client.functions.invoke(
         'delete-user',
         body: {'userId': user.id},
@@ -834,19 +865,9 @@ class AuthService extends ChangeNotifier {
         await mainLocalLog(
           "User deleted successfully: ${response.data}",
         );
-        await returnShopProvider().removeEmployeeFromShop(
-          employeeIdToRemove:
-              returnUserProvider(
-                context,
-                listen: false,
-              ).currentUserMain!.userId!,
-          context: context,
-        );
-        await returnUserProvider(
-          context,
-          listen: false,
-        ).deleteUser(user.id);
-        await signOut(context: context, allowLogout: true);
+        if (context.mounted) {
+          await signOut(context: context, allowLogout: true);
+        }
         return 1;
       } else {
         await mainLocalLog(

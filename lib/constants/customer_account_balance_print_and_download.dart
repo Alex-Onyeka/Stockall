@@ -13,6 +13,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
 import 'package:stockall/services/documents/document_mappers.dart';
+import 'package:stockall/services/pos_printing/pos_print_dispatcher.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'dart:io';
@@ -883,16 +884,15 @@ generateAndPreviewPdfRollCustomerAccountBalance({
   SalesAuthAction().printReceiptAction(
     context: context,
     action: () async {
-      final Uint8List pdfBytes =
-          await _buildPdfRollCustomerAccountBalance(
-            customer: customer,
-            shop: shop,
-            context: context,
-            printerType: printerType,
-          );
-
-      await AppPrinterService.printPdf(
-        onLayout: (_) async => pdfBytes,
+      await printRollPdfBytes(
+        context: context,
+        shopPrintType: printerType,
+        rollPdf: (effectivePrinterType) => _buildPdfRollCustomerAccountBalance(
+          customer: customer,
+          shop: shop,
+          context: context,
+          printerType: effectivePrinterType,
+        ),
       );
     },
   );

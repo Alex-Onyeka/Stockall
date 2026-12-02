@@ -55,6 +55,10 @@ class _MyPinCodeWidgetState extends State<MyPinCodeWidget> {
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
+    final canBypass = authorization(
+      authorized: Authorizations().bypassPinRestriction,
+    );
+    final requiresAdminPin = widget.isMain && !canBypass;
     return Container(
       width:
           screenWidth(context) < mobileScreenSmall
@@ -88,7 +92,7 @@ class _MyPinCodeWidgetState extends State<MyPinCodeWidget> {
                   fontSize: theme.mobileTexts.h2.fontSize,
                   fontWeight: FontWeight.bold,
                 ),
-                'Enter ${widget.isMain ? 'Admin' : 'Cashier'} PIN',
+                'Enter ${requiresAdminPin ? 'Admin' : 'Cashier'} PIN',
               ),
               SizedBox(height: 10),
               Text(
@@ -96,7 +100,7 @@ class _MyPinCodeWidgetState extends State<MyPinCodeWidget> {
                   fontSize: theme.mobileTexts.b2.fontSize,
                   fontWeight: FontWeight.normal,
                 ),
-                'Enter ${widget.isMain ? 'Admin' : 'Cashier'} PIN before you can proceed to perform this action',
+                'Enter ${requiresAdminPin ? 'Admin' : 'Cashier'} PIN before you can proceed to perform this action',
               ),
             ],
           ),
@@ -125,7 +129,7 @@ class _MyPinCodeWidgetState extends State<MyPinCodeWidget> {
                   controller: pinController,
                   action: () async {
                     final enteredPin = pinController.text;
-                    if (!widget.isMain &&
+                    if (!requiresAdminPin &&
                         enteredPin == currentUser().pin) {
                       Navigator.of(context).pop(true);
                       return;

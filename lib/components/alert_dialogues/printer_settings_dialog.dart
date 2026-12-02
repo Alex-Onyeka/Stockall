@@ -165,9 +165,26 @@ class _PrinterSettingsDialogState
       cutPaper: _cutPaper,
       isBluetooth: _isMobile ? true : _isBluetooth,
     );
-    await AppPrinterService.saveSettings(updated);
-    if (!mounted) return;
-    Navigator.of(context).pop(updated);
+    try {
+      if (!_isWindows && !kIsWeb && BluetoothPrintPlus.isScanningNow) {
+        await BluetoothPrintPlus.stopScan().timeout(
+          const Duration(seconds: 2),
+          onTimeout: () {},
+        );
+      }
+    } catch (_) {}
+    try {
+      await AppPrinterService.saveSettings(updated).timeout(
+        const Duration(seconds: 5),
+      );
+    } catch (e) {
+      debugPrint('Failed to save printer settings: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+        Navigator.of(context).pop(updated);
+      }
+    }
   }
 
   @override

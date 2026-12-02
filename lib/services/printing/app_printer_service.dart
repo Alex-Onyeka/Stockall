@@ -246,32 +246,48 @@ class AppPrinterService {
     if (settings.hasPrinter) {
       final name = settings.printerName!.trim();
       final url = (settings.printerUrl ?? name).trim();
-      await PosPrinterStore.save(
-        PosPrinterConfig(
-          transport:
-              settings.isBluetooth
-                  ? PosTransport.bluetooth
-                  : _nativeTransport(),
-          address: url,
-          name: name,
-          paper: settings.paper,
-          cut: settings.cutPaper,
-        ),
-      );
-      await ReceiptPrinterFunc().insertPrinter(
-        ReceiptPrinterClass(
-          printerName: name,
-          printerSize: settings.paper.printerType,
-        ),
-      );
+      try {
+        await PosPrinterStore.save(
+          PosPrinterConfig(
+            transport:
+                settings.isBluetooth
+                    ? PosTransport.bluetooth
+                    : _nativeTransport(),
+            address: url,
+            name: name,
+            paper: settings.paper,
+            cut: settings.cutPaper,
+          ),
+        );
+      } catch (e) {
+        debugPrint('Failed to save PosPrinterStore: $e');
+      }
+      try {
+        await ReceiptPrinterFunc().insertPrinter(
+          ReceiptPrinterClass(
+            printerName: name,
+            printerSize: settings.paper.printerType,
+          ),
+        );
+      } catch (e) {
+        debugPrint('Failed to save legacy receipt printer: $e');
+      }
     } else {
-      await PosPrinterStore.clear();
-      await ReceiptPrinterFunc().insertPrinter(
-        ReceiptPrinterClass(
-          printerName: 'Not Set',
-          printerSize: settings.paper.printerType,
-        ),
-      );
+      try {
+        await PosPrinterStore.clear();
+      } catch (e) {
+        debugPrint('Failed to clear PosPrinterStore: $e');
+      }
+      try {
+        await ReceiptPrinterFunc().insertPrinter(
+          ReceiptPrinterClass(
+            printerName: 'Not Set',
+            printerSize: settings.paper.printerType,
+          ),
+        );
+      } catch (e) {
+        debugPrint('Failed to clear legacy receipt printer: $e');
+      }
     }
 
     try {

@@ -74,6 +74,8 @@ class UserProvider extends ChangeNotifier {
       return _users;
     } catch (e) {
       await mainLocalLog('Error Fetching Users: ${e.toString()}');
+      isLoading = false;
+      notifyListeners();
       return [];
     }
   }
@@ -385,12 +387,12 @@ class UserProvider extends ChangeNotifier {
 
         if (response == null) {
           await mainLocalLog('Shop not found');
-          // return;
+          return 'Shop not found';
         }
 
         List<String> currentEmployees = [];
 
-        if (response!['employees'] != null) {
+        if (response['employees'] != null) {
           currentEmployees = List<String>.from(response['employees']);
         }
 
@@ -421,12 +423,20 @@ class UserProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> deleteUser(String userId) async {
+  Future<bool> deleteUser(String userId) async {
     try {
-      await _supabase.client.from('users').delete().eq('user_id', userId);
+      await _supabase.client
+          .from('users')
+          .delete()
+          .eq('user_id', userId);
+      _users.removeWhere((u) => u.userId == userId);
+      await UserFunc().insertAllUsers(_users);
+      notifyListeners();
       await mainLocalLog('User Row Deleted Successfully');
+      return true;
     } catch (e) {
       await mainLocalLog("User Row Deletiong Failed: ${e.toString()}");
+      return false;
     }
   }
 

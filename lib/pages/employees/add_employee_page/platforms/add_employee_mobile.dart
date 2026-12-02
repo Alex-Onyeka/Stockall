@@ -47,28 +47,26 @@ class _AddEmployeeMobileState
     return tempUsers;
   }
 
+  List<PermissionModel> _availableRoles() {
+    final perms = returnPermissionProvider().permissions();
+    if (returnShopProvider().shopOwnerUser?.role == 'Owner') {
+      return perms.where((emp) => emp.role != 'Owner').toList();
+    }
+    return perms;
+  }
+
   @override
   void initState() {
     super.initState();
     usersFuture = getUsers();
     if (widget.employee != null) {
-      setState(() {
-        var beans =
-            returnShopProvider().shopOwnerUser!.role ==
-                    'Owner'
-                ? returnPermissionProvider()
-                    .permissions()
-                    .where((emp) => emp.role != 'Owner')
-                    .toList()
-                : returnPermissionProvider().permissions();
-        setState(() {
-          currentSelected = beans.indexOf(
-            beans.firstWhere(
-              (emp) => emp.role == widget.employee!.role,
-            ),
-          );
-        });
-      });
+      final beans = _availableRoles();
+      final idx = beans.indexWhere(
+        (emp) => emp.role == widget.employee!.role,
+      );
+      if (idx != -1) {
+        currentSelected = idx;
+      }
     }
   }
 
@@ -404,7 +402,7 @@ class _AddEmployeeMobileState
                                                       false,
                                                 ),
                                                 message:
-                                                    'Internet connection is not detected, therefore, You cannot delete a Staff.',
+                                                    'Internet connection is not detected, therefore, You cannot add a Staff.',
                                                 title:
                                                     'No Internet Connection',
                                                 action: () {
@@ -464,9 +462,29 @@ class _AddEmployeeMobileState
                                           return;
                                         }
 
-                                        if (shopProvider
-                                            .userShop()!
-                                            .employees!
+                                        final roles = _availableRoles();
+                                        if (currentSelected == null ||
+                                            currentSelected! < 0 ||
+                                            currentSelected! >= roles.length) {
+                                          setState(
+                                            () => isLoading = false,
+                                          );
+                                          showDialog(
+                                            context: context,
+                                            builder: (_) => InfoAlert(
+                                              theme: theme,
+                                              title: 'Role Required',
+                                              message:
+                                                  'Please select a role for this staff.',
+                                            ),
+                                          );
+                                          return;
+                                        }
+
+                                        if ((shopProvider
+                                                    .userShop()
+                                                    ?.employees ??
+                                                [])
                                             .contains(
                                               widget
                                                   .idC
@@ -492,7 +510,7 @@ class _AddEmployeeMobileState
                                                       false,
                                                 ),
                                                 message:
-                                                    'This staff already Exists in your Store, You cannot delete this Staff Twice.',
+                                                    'This staff already Exists in your Store, You cannot Add this Staff Twice.',
                                                 title:
                                                     'Staff Already Exists',
                                                 action: () {
@@ -509,136 +527,113 @@ class _AddEmployeeMobileState
                                         EmployeesAuthAction().numberOfEmployeesAction(
                                           context: context,
                                           action: () async {
+                                            final selectedRole =
+                                                roles[currentSelected!].role;
                                             final res = await userProvider.updateEmployeeRole(
                                               userId:
                                                   widget
                                                       .idC
                                                       .text
                                                       .trim(),
-                                              newRole:
-                                                  returnShopProvider().shopOwnerUser!.role ==
-                                                          'Owner'
-                                                      ? returnPermissionProvider()
-                                                          .permissions()
-                                                          .where(
-                                                            (
-                                                              emp,
-                                                            ) =>
-                                                                emp.role !=
-                                                                'Owner',
-                                                          )
-                                                          .toList()[currentSelected!]
-                                                          .role
-                                                      : returnPermissionProvider()
-                                                          .permissions()[currentSelected!]
-                                                          .role,
+                                              newRole: selectedRole,
                                               authUserId:
                                                   AuthService()
-                                                      .currentUser!,
+                                                          .currentUser ??
+                                                      '',
                                             );
 
-                                            if (res !=
-                                                    null &&
-                                                context
-                                                    .mounted) {
-                                              setState(
-                                                () =>
-                                                    isLoading =
-                                                        false,
-                                              );
-
-                                              if (res ==
-                                                      '121' ||
-                                                  res ==
-                                                      '131') {
-                                                showDialog(
-                                                  context:
-                                                      context,
-                                                  builder:
-                                                      (
-                                                        _,
-                                                      ) => InfoAlert(
-                                                        theme:
-                                                            theme,
-                                                        message:
-                                                            res ==
-                                                                    '121'
-                                                                ? 'Staff Id is invalid.'
-                                                                : 'User is not found in the database.',
-                                                        title:
-                                                            res ==
-                                                                    '121'
-                                                                ? 'Invalid Staff Id.'
-                                                                : 'User not Found.',
-                                                        action: () {
-                                                          Navigator.of(
-                                                            context,
-                                                          ).pop();
-                                                        },
-                                                      ),
+                                            if (res != null) {
+                                              if (mounted) {
+                                                setState(
+                                                  () => isLoading = false,
                                                 );
-                                                return;
                                               }
+                                              if (context.mounted) {
+                                                showDialog(
+                                                  context: context,
+                                                  builder: (_) => InfoAlert(
+                                                    theme: theme,
+                                                    message:
+                                                        res == '121'
+                                                            ? 'Staff Id is invalid.'
+                                                            : res == '131'
+                                                                ? 'User is not found in the database.'
+                                                                : 'Failed to update staff role. Please try again.',
+                                                    title:
+                                                        res == '121'
+                                                            ? 'Invalid Staff Id.'
+                                                            : res == '131'
+                                                                ? 'User not Found.'
+                                                                : 'Error',
+                                                  ),
+                                                );
+                                              }
+                                              return;
                                             }
 
-                                            await shopProvider.addEmployeeToShop(
-                                              role:
-                                                  returnShopProvider().shopOwnerUser!.role ==
-                                                          'Owner'
-                                                      ? returnPermissionProvider()
-                                                          .permissions()
-                                                          .where(
-                                                            (
-                                                              emp,
-                                                            ) =>
-                                                                emp.role !=
-                                                                'Owner',
-                                                          )
-                                                          .toList()[currentSelected!]
-                                                          .role
-                                                      : returnPermissionProvider()
-                                                          .permissions()[currentSelected!]
-                                                          .role,
-                                              newEmployeeId:
-                                                  widget
-                                                      .idC
-                                                      .text
-                                                      .trim(),
-                                              context:
-                                                  context,
-                                            );
-
-                                            setState(() {
-                                              isLoading =
-                                                  false;
-                                              showSuccess =
-                                                  true;
-                                            });
-
-                                            Navigator.of(
-                                              context,
-                                            ).pop(); // close confirmation dialog immediately
-
-                                            showDialog(
-                                              context:
-                                                  context,
-                                              builder:
-                                                  (
-                                                    _,
-                                                  ) => InfoAlert(
-                                                    theme:
-                                                        theme,
+                                            final added = await shopProvider
+                                                .addEmployeeToShop(
+                                                  role: selectedRole,
+                                                  newEmployeeId:
+                                                      widget.idC.text.trim(),
+                                                  // ignore: use_build_context_synchronously
+                                                  context: context,
+                                                );
+                                            if (!added) {
+                                              if (mounted) {
+                                                setState(
+                                                  () => isLoading = false,
+                                                );
+                                              }
+                                              if (context.mounted) {
+                                                showDialog(
+                                                  context: context,
+                                                  builder: (_) => InfoAlert(
+                                                    theme: theme,
+                                                    title: 'Failed',
                                                     message:
-                                                        'Staff added successfully.',
-                                                    title:
-                                                        'Success',
-                                                    action: () {
-                                                      Navigator.of(
-                                                        context,
-                                                      ).pop();
-                                                    },
+                                                        'Could not add staff to the store. Please try again.',
                                                   ),
-                                            );
+                                                );
+                                              }
+                                              return;
+                                            }
+
+                                            if (mounted) {
+                                              setState(() {
+                                                isLoading =
+                                                    false;
+                                                showSuccess =
+                                                    true;
+                                              });
+                                            }
+
+                                            if (context.mounted) {
+                                              Navigator.of(
+                                                context,
+                                              ).pop(); // close confirmation dialog immediately
+
+                                              showDialog(
+                                                context:
+                                                    context,
+                                                builder:
+                                                    (
+                                                      _,
+                                                    ) => InfoAlert(
+                                                      theme:
+                                                          theme,
+                                                      message:
+                                                          'Staff added successfully.',
+                                                      title:
+                                                          'Success',
+                                                      action: () {
+                                                        Navigator.of(
+                                                          context,
+                                                        ).pop();
+                                                      },
+                                                    ),
+                                              );
+                                            }
                                           },
                                         );
                                       },
@@ -675,7 +670,7 @@ class _AddEmployeeMobileState
                                                         false,
                                                   ),
                                               message:
-                                                  'Internet connection is not detected, therefore, You cannot delete a Staff.',
+                                                  'Internet connection is not detected, therefore, You cannot update a Staff.',
                                               title:
                                                   'No Internet Connection',
                                               action: () {
@@ -688,6 +683,21 @@ class _AddEmployeeMobileState
                                         );
                                         return;
                                       }
+                                      final roles = _availableRoles();
+                                      if (currentSelected == null ||
+                                          currentSelected! < 0 ||
+                                          currentSelected! >= roles.length) {
+                                        showDialog(
+                                          context: context,
+                                          builder: (_) => InfoAlert(
+                                            theme: theme,
+                                            title: 'Role Required',
+                                            message:
+                                                'Please select a role for this staff.',
+                                          ),
+                                        );
+                                        return;
+                                      }
                                       if (safeContext
                                           .mounted) {
                                         Navigator.of(
@@ -697,29 +707,11 @@ class _AddEmployeeMobileState
                                       setState(() {
                                         isLoading = true;
                                       });
-                                      await returnUserProvider(
+                                      final roleErr = await returnUserProvider(
                                         context,
                                         listen: false,
                                       ).updateEmployeeRole(
-                                        newRole:
-                                            returnShopProvider()
-                                                        .shopOwnerUser!
-                                                        .role ==
-                                                    'Owner'
-                                                ? returnPermissionProvider()
-                                                    .permissions()
-                                                    .where(
-                                                      (
-                                                        emp,
-                                                      ) =>
-                                                          emp.role !=
-                                                          'Owner',
-                                                    )
-                                                    .toList()[currentSelected!]
-                                                    .role
-                                                : returnPermissionProvider()
-                                                    .permissions()[currentSelected!]
-                                                    .role,
+                                        newRole: roles[currentSelected!].role,
                                         userId:
                                             widget.employee !=
                                                     null
@@ -729,8 +721,27 @@ class _AddEmployeeMobileState
                                                 : '',
                                         authUserId:
                                             AuthService()
-                                                .currentUser!,
+                                                    .currentUser ??
+                                                '',
                                       );
+                                      if (!mounted) return;
+                                      if (roleErr != null) {
+                                        setState(() {
+                                          isLoading = false;
+                                        });
+                                        if (safeContext.mounted) {
+                                          showDialog(
+                                            context: safeContext,
+                                            builder: (_) => InfoAlert(
+                                              theme: theme,
+                                              title: 'Update Failed',
+                                              message:
+                                                  'Failed to update staff role. Please try again.',
+                                            ),
+                                          );
+                                        }
+                                        return;
+                                      }
                                       // await returnUserProvider(
                                       //   context,
                                       //   listen: false,

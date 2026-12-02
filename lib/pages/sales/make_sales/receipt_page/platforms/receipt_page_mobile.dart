@@ -15,6 +15,7 @@ import 'package:stockall/constants/generate_barcode.dart';
 import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
+import 'package:stockall/pages/sales/make_sales/receipt_page/components/edit_invoice_part_payment_dialog.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/auth_service.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
@@ -256,6 +257,7 @@ class _ReceiptDetailsContainerState
     }
 
     return Stack(
+      alignment: Alignment.topCenter,
       children: [
         Column(
           children: [
@@ -1865,8 +1867,10 @@ class _ReceiptDetailsContainerState
                           authorized:
                               Authorizations().updateSale,
                         ) &&
-                        widget.mainReceipt.isInvoice ==
-                            false,
+                        (widget.mainReceipt.isInvoice ==
+                                false ||
+                            widget.mainReceipt.invoiceUuid !=
+                                null),
                     child: BottomActionButton(
                       text: 'Edit',
                       color: Colors.grey,
@@ -1874,10 +1878,24 @@ class _ReceiptDetailsContainerState
                       theme: widget.theme,
                       icon: Icons.edit,
                       action: () {
-                        returnSalesProvider().onEditReceipt(
-                          receipt: widget.mainReceipt,
-                          context: context,
-                        );
+                        if (widget.mainReceipt.isInvoice &&
+                            widget.mainReceipt.invoiceUuid !=
+                                null) {
+                          editInvoicePartPaymentDialog(
+                            context: context,
+                            receipt: widget.mainReceipt,
+                            onUpdated: () {
+                              if (mounted) {
+                                setState(() {});
+                              }
+                            },
+                          );
+                        } else {
+                          returnSalesProvider().onEditReceipt(
+                            receipt: widget.mainReceipt,
+                            context: context,
+                          );
+                        }
                       },
                     ),
                   ),

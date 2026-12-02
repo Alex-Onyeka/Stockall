@@ -19,6 +19,7 @@ import 'package:stockall/main.dart';
 import 'package:stockall/pages/home/home.dart';
 import 'package:stockall/pages/invoices/invoice_list/invoice_list_page.dart';
 import 'package:stockall/pages/invoices/invoice_page/components/payment_type_button_invoice.dart';
+import 'package:stockall/pages/sales/make_sales/page2/components/set_custom_receipt_created_date_widget.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
 import 'package:stockall/services/auth_service.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
@@ -2202,6 +2203,8 @@ void makePartPaymentAction({
   final cashController = TextEditingController();
   final bankController = TextEditingController();
   final commentController = TextEditingController();
+  DateTime? customPaymentDate;
+  TimeOfDay? customPaymentTime;
   mainLocalLog(invoice.subStaffUuid);
   if (paymentController.text.isNotEmpty &&
       paymentController.text != '0' &&
@@ -2367,9 +2370,28 @@ void makePartPaymentAction({
                         paymentEntries: invoice.paymentEntries,
                       );
 
+                      DateTime? resolvedPaymentDate;
+                      if (customPaymentDate != null ||
+                          customPaymentTime != null) {
+                        final now = DateTime.now();
+                        final d = customPaymentDate ?? now;
+                        final t =
+                            customPaymentTime ??
+                            TimeOfDay.fromDateTime(now);
+                        resolvedPaymentDate = DateTime(
+                          d.year,
+                          d.month,
+                          d.day,
+                          t.hour,
+                          t.minute,
+                        ).toUtc();
+                      }
+
                       var res =
                           await returnInvoicesProvider()
                               .makeInvoicePayment(
+                                paymentDate:
+                                    resolvedPaymentDate,
                                 comment:
                                     commentController
                                             .text
@@ -2434,33 +2456,51 @@ void makePartPaymentAction({
           },
           widget: SizedBox(
             height: screenHeight(context) - 280,
-            child: SingleChildScrollView(
-              child: Column(
-                spacing: 20,
-                children: [
-                  PaymentMethodSectionInvoice(
-                    cashController: cashController,
-                    bankController: bankController,
-                    invoice: invoice,
-                    mainValue:
-                        (double.tryParse(
-                              paymentController.text
-                                  .replaceAll(',', ''),
-                            ) ??
-                            0),
+            child: StatefulBuilder(
+              builder: (dialogContext, setDialogState) {
+                return SingleChildScrollView(
+                  child: Column(
+                    spacing: 20,
+                    children: [
+                      PaymentMethodSectionInvoice(
+                        cashController: cashController,
+                        bankController: bankController,
+                        invoice: invoice,
+                        mainValue:
+                            (double.tryParse(
+                                  paymentController.text
+                                      .replaceAll(',', ''),
+                                ) ??
+                                0),
+                      ),
+                      SetCustomReceiptCreatedDateWidget(
+                        customDate: customPaymentDate,
+                        timeOfDay: customPaymentTime,
+                        onDateChanged: (date) {
+                          setDialogState(() {
+                            customPaymentDate = date;
+                          });
+                        },
+                        onTimeChanged: (time) {
+                          setDialogState(() {
+                            customPaymentTime = time;
+                          });
+                        },
+                      ),
+                      GeneralTextfieldOnly(
+                        hint: 'Enter Comment',
+                        controller: commentController,
+                        lines: 3,
+                        theme: theme,
+                        autoFocus: false,
+                        minLines: 3,
+                        textInputAction:
+                            TextInputAction.newline,
+                      ),
+                    ],
                   ),
-                  GeneralTextfieldOnly(
-                    hint: 'Enter Comment',
-                    controller: commentController,
-                    lines: 3,
-                    theme: theme,
-                    autoFocus: false,
-                    minLines: 3,
-                    textInputAction:
-                        TextInputAction.newline,
-                  ),
-                ],
-              ),
+                );
+              },
             ),
           ),
         );

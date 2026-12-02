@@ -2856,12 +2856,20 @@ class _SubStaffToggleButtonMobileState
 
   @override
   Widget build(BuildContext context) {
+    final plan =
+        returnSubcsription(context).subscription?.plan;
+    final planAllowsBulkSale =
+        plan != null &&
+        subPlans
+            .where((pl) => pl.plan == plan)
+            .any((pl) => pl.salesAuth.bulkSale);
     return Visibility(
       visible:
           returnShopProvider(
-            context: context,
-          ).userShop()?.bulkSale ==
-          true,
+                context: context,
+              ).userShop()?.bulkSale ==
+              true &&
+          planAllowsBulkSale,
       child: Material(
         color: Colors.transparent,
         child: Ink(

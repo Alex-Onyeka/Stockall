@@ -217,6 +217,7 @@ class Authorizations {
   String toggleTrackCart = 'Toggle Track Cart';
   String manageAccessPin = 'Manage Access Pin';
   String generateAccessPin = 'Generate Access Pin';
+  String bypassPinRestriction = 'Bypass Pin Restriction';
   String manageCostPrice = 'Manage Cost Price';
   String viewGeneralReport = 'View General Report';
   String viewItemsReport = 'View Items Report';

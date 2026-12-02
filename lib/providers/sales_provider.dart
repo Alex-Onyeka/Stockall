@@ -184,7 +184,10 @@ class SalesProvider extends ChangeNotifier {
   }
 
   void selectFistMainCart() {
-    selectMainCart(mainCartQueue.first.mainCartId!);
+    if (mainCartQueue.isNotEmpty &&
+        mainCartQueue.first.mainCartId != null) {
+      selectMainCart(mainCartQueue.first.mainCartId!);
+    }
     toggleSubStaffSelectionMobile(false);
     notifyListeners();
   }
@@ -225,6 +228,10 @@ class SalesProvider extends ChangeNotifier {
       (c) => c.mainCartId == mainCartId,
     );
     res.subStaff = null;
+    for (final cart in res.cartQueue) {
+      cart.subStaffUuid = null;
+      cart.subStaffName = null;
+    }
     await CartFunc().updateMainCart(res);
     await mainLocalLog(
       'Removed: ${mainCartQueue.firstWhere((c) => c.mainCartId == mainCartId).subStaff?.staffName}',
@@ -232,8 +239,39 @@ class SalesProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> clearSubStaffFromMainCarts(
+    String subStaffUuid,
+  ) async {
+    bool changed = false;
+    for (final mainCart in mainCartQueue) {
+      bool cartChanged = false;
+      if (mainCart.subStaff?.uuid == subStaffUuid) {
+        mainCart.subStaff = null;
+        cartChanged = true;
+      }
+      for (final cart in mainCart.cartQueue) {
+        if (cart.subStaffUuid == subStaffUuid) {
+          cart.subStaffUuid = null;
+          cart.subStaffName = null;
+          cartChanged = true;
+        }
+      }
+      if (cartChanged) {
+        await CartFunc().updateMainCart(mainCart);
+        changed = true;
+      }
+    }
+    if (selectedSubStaff?.uuid == subStaffUuid) {
+      selectedSubStaff = null;
+      changed = true;
+    }
+    if (changed) {
+      notifyListeners();
+    }
+  }
+
   Future<void> addNewMainCart(BuildContext context) async {
-    SalesAuthAction().numberOfCartsAction(
+    SalesAuthAction().numberOfMainCartsAction(
       context: context,
       action: () async {
         try {
@@ -524,30 +562,37 @@ class SalesProvider extends ChangeNotifier {
   }
 
   Future<void> deleteMainCart(String cartId) async {
-    if (getIndexOfMainCartItem(cartId) == 0) {
+    if (mainCartQueue.length <= 1) return;
+    final targetIndex = getIndexOfMainCartItem(cartId);
+    if (targetIndex < 0 || targetIndex >= mainCartQueue.length) {
+      return;
+    }
+    final targetMainCart = mainCartQueue[targetIndex];
+
+    if (targetIndex == 0) {
       var newCartId = getTempMainCartByIndex(1).mainCartId!;
       await selectMainCart(newCartId);
     } else {
       var newCartId =
-          getTempMainCartByIndex(
-            getIndexOfMainCartItem(cartId) - 1,
-          ).mainCartId!;
+          getTempMainCartByIndex(targetIndex - 1).mainCartId!;
       await selectMainCart(newCartId);
     }
-    var id =
-        mainCartQueue
-            .firstWhere((c) => c.mainCartId == cartId)
-            .cartQueue
-            .first
-            .id;
+
+    final subCartIds =
+        targetMainCart.cartQueue
+            .map((c) => c.id)
+            .whereType<String>()
+            .toList();
     mainCartQueue.removeWhere(
       (cart) => cart.mainCartId == cartId,
     );
     await CartFunc().deleteMainCart(cartId);
 
-    await returnMultiDisplayProvider().closeWindow(
-      cartId: id!,
-    );
+    for (final subCartId in subCartIds) {
+      await returnMultiDisplayProvider().closeWindow(
+        cartId: subCartId,
+      );
+    }
 
     notifyListeners();
   }
@@ -645,14 +690,18 @@ class SalesProvider extends ChangeNotifier {
 
   Future<void> selectMainCart(String cartId) async {
     try {
-      mainCartIdCache = cartId;
-      var id =
+      final matching =
           mainCartQueue
-              .firstWhere((c) => c.mainCartId == cartId)
-              .cartQueue
-              .first
-              .id;
-      await selectCart(id!);
+              .where((c) => c.mainCartId == cartId)
+              .toList();
+      if (matching.isEmpty || matching.first.cartQueue.isEmpty) {
+        return;
+      }
+      mainCartIdCache = cartId;
+      var id = matching.first.cartQueue.first.id;
+      if (id != null) {
+        await selectCart(id);
+      }
       notifyListeners();
     } catch (e) {
       await mainLocalLog(
@@ -1746,7 +1795,9 @@ class SalesProvider extends ChangeNotifier {
                 : null,
         originalCost: calcSubTotal(),
         balance: null,
-        subStaffUuid: currentMainCart().subStaff?.uuid,
+        subStaffUuid:
+            currentCart().subStaffUuid ??
+            currentMainCart().subStaff?.uuid,
         cartName: currentCart().cartName,
         paymentEntries: payments,
         selectedBank:
@@ -3051,7 +3102,9 @@ class SalesProvider extends ChangeNotifier {
                 : null,
         originalCost: calcSubTotal(),
         balance: calcFinalTotal(),
-        subStaffUuid: currentMainCart().subStaff?.uuid,
+        subStaffUuid:
+            currentCart().subStaffUuid ??
+            currentMainCart().subStaff?.uuid,
         cartName: currentCart().cartName,
         total: calcFinalTotal(),
       );

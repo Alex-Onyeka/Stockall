@@ -83,25 +83,28 @@ void showStaffEditDialog({
                 },
               ),
             ),
-            MainButtonTransparent(
-              themeProvider: theme,
-              constraints: BoxConstraints(),
-              text: 'Select New Role',
-              action: () {
-                Navigator.of(editDialoge).pop();
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) {
-                      return AddEmployeePage(employee: employee);
-                    },
-                  ),
-                ).then((_) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    onReturn();
+            Visibility(
+              visible: employee.userId != currentUser().userId,
+              child: MainButtonTransparent(
+                themeProvider: theme,
+                constraints: BoxConstraints(),
+                text: 'Select New Role',
+                action: () {
+                  Navigator.of(editDialoge).pop();
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) {
+                        return AddEmployeePage(employee: employee);
+                      },
+                    ),
+                  ).then((_) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      onReturn();
+                    });
                   });
-                });
-              },
+                },
+              ),
             ),
           ],
         ),
@@ -142,7 +145,7 @@ void _manageDepartments({
             action: () {
               if (!returnDepartmentsDashboardProvider().isLoading) {
                 showDialog(
-                  context: context,
+                  context: secondContext,
                   builder: (confirmContext) {
                     return ConfirmationAlert(
                       theme: theme,
@@ -153,7 +156,9 @@ void _manageDepartments({
                         Navigator.of(confirmContext).pop();
                         returnDepartmentsDashboardProvider()
                             .toggleIsLoading(true);
-                        setState(() {});
+                        if (secondContext.mounted) {
+                          setState(() {});
+                        }
                         final res = await returnUserProviderSingle()
                             .updateStaffDepartments(
                               user: employee,
@@ -169,7 +174,9 @@ void _manageDepartments({
                             Navigator.of(firstContext).pop();
                           }
                         } else {
-                          setState(() {});
+                          if (secondContext.mounted) {
+                            setState(() {});
+                          }
                         }
                       },
                     );
@@ -303,10 +310,25 @@ Future<void> deleteStaffAction({
           }
           onState(loading: true, success: false);
 
-          await shopProvider.removeEmployeeFromShop(
+          final removed = await shopProvider.removeEmployeeFromShop(
             context: safeContext,
             employeeIdToRemove: employeeId,
           );
+          if (!removed) {
+            onState(loading: false, success: false);
+            if (safeContext.mounted) {
+              showDialog(
+                context: safeContext,
+                builder: (_) => InfoAlert(
+                  theme: theme,
+                  title: 'Delete Failed',
+                  message:
+                      'Could not remove this staff. Please check your internet connection and try again.',
+                ),
+              );
+            }
+            return;
+          }
           onState(loading: false, success: true);
 
           await Future.delayed(Duration(seconds: 2));

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
+import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/major/desktop_center_container.dart';
 import 'package:stockall/components/text_fields/general_textfield_only.dart';
@@ -28,7 +29,7 @@ class _CustomizeRoleDesktopState
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       setState(() {
-        tempAccess = widget.user.access;
+        tempAccess = List<String>.from(widget.user.access);
       });
     });
   }
@@ -247,13 +248,16 @@ class _CustomizeRoleDesktopState
                                           .toList()
                                       : returnPermissionProvider()
                                           .permissions()
-                                          .firstWhere(
+                                          .where(
                                             (per) =>
                                                 per.role ==
                                                 'Owner',
                                           )
-                                          .access;
-                              permissionS.sort();
+                                          .firstOrNull
+                                          ?.access ??
+                                      [];
+                              permissionS = List<String>.from(permissionS)
+                                ..sort();
                               if (isLoading) {
                                 return Center(
                                   child: SizedBox(
@@ -410,13 +414,28 @@ class _CustomizeRoleDesktopState
                                               tempAccess,
                                         );
                                 if (res == 1) {
-                                  Navigator.of(
-                                    context,
-                                  ).pop();
+                                  if (context.mounted) {
+                                    Navigator.of(
+                                      context,
+                                    ).pop();
+                                  }
                                 } else {
-                                  setState(() {
-                                    isLoading = false;
-                                  });
+                                  if (mounted) {
+                                    setState(() {
+                                      isLoading = false;
+                                    });
+                                  }
+                                  if (context.mounted) {
+                                    showDialog(
+                                      context: context,
+                                      builder: (_) => InfoAlert(
+                                        theme: theme,
+                                        title: 'Update Failed',
+                                        message:
+                                            'Could not update staff access. Please check your internet connection and try again.',
+                                      ),
+                                    );
+                                  }
                                 }
                               },
                             );
