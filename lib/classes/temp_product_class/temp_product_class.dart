@@ -1279,9 +1279,11 @@ class TempProductClass {
                 .where(
                   (storage) => storage.uuid == storageUuid,
                 )
-                .first
-                .unit ??
-            'Unit(s)';
+                .firstOrNull
+                ?.unit ??
+            (unit.isNotEmpty
+                ? '${unit.substring(0, 1).toUpperCase()}${unit.substring(1)}'
+                : 'Unit(s)');
       } else {
         return '${unit.substring(0, 1).toUpperCase()}${unit.substring(1)}';
       }

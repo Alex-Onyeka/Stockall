@@ -1,11 +1,13 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/temp_product_class/unsynced/quantity_update/quantity_update.dart';
 import 'package:stockall/classes/temp_storage_item_history/storage_item_history.dart';
 import 'package:stockall/classes/temp_storage_product/temp_storage_products.dart';
 import 'package:stockall/classes/temp_storage_product/unsynced/created_storage_products/created_storage_products.dart';
 import 'package:stockall/classes/temp_storage_product/unsynced/deleted_storage_products/deleted_storage_product.dart';
 import 'package:stockall/classes/temp_storage_product/unsynced/updated/updated_storage_product.dart';
 import 'package:stockall/constants/subscription/subscription_func.dart';
+import 'package:stockall/local_database/products/unsync_funcs/quantity_update/quantity_update_func.dart';
 import 'package:stockall/local_database/storage_product/storage_products_func.dart';
 import 'package:stockall/local_database/storage_product/unsync_funcs/created/created_storage_products_func.dart';
 import 'package:stockall/local_database/storage_product/unsync_funcs/deleted/deleted_storage_products_func.dart';
@@ -154,24 +156,43 @@ class StorageProductProvider extends ChangeNotifier {
                 .map((p) => p.storageProducteUuid)
                 .toList();
 
-        final data = await supabase
-            .from(tableName)
-            .delete()
-            .inFilter(
-              'uuid',
-              uuids,
-            ) // delete where id is in the list
-            .select('uuid');
+        try {
+          final data = await supabase
+              .from(tableName)
+              .delete()
+              .inFilter('uuid', uuids)
+              .select('uuid');
 
-        await mainLocalLog(
-          '${data.length} items deleted successfully ✅',
-        );
+          await mainLocalLog(
+            '${data.length} items deleted successfully ✅',
+          );
 
-        for (final row in (data as List)) {
-          final deletedUuid = row['uuid'] as String?;
-          if (deletedUuid != null) {
-            await DeletedStorageProductsFunc()
-                .deletedDeletedStorageProduct(deletedUuid);
+          for (final row in (data as List)) {
+            final deletedUuid = row['uuid'] as String?;
+            if (deletedUuid != null) {
+              await DeletedStorageProductsFunc()
+                  .deletedDeletedStorageProduct(
+                    deletedUuid,
+                  );
+            }
+          }
+        } catch (batchError) {
+          await mainLocalLog(
+            'Batch Storage Delete failed, falling back to per-item: $batchError',
+          );
+          for (final uuid in uuids) {
+            try {
+              await supabase
+                  .from(tableName)
+                  .delete()
+                  .eq('uuid', uuid);
+              await DeletedStorageProductsFunc()
+                  .deletedDeletedStorageProduct(uuid);
+            } catch (itemError) {
+              await mainLocalLog(
+                'Storage product delete failed for $uuid: $itemError',
+              );
+            }
           }
         }
         await mainLocalLog(
@@ -204,80 +225,86 @@ class StorageProductProvider extends ChangeNotifier {
                 .getStorageProductIds();
 
         for (final updated in updatedProducts) {
-          final localProduct =
-              updated.updatedStorageProduct;
+          try {
+            final localProduct =
+                updated.updatedStorageProduct;
 
-          localProduct.updatedAt ??=
-              DateTime.now().toLocal();
+            localProduct.updatedAt ??=
+                DateTime.now().toLocal();
 
-          if (localProduct.uuid == null) {
-            await mainLocalLog(
-              'Local Storage Product Uuid is Null',
-            );
-            continue;
-          }
-          final remoteData =
-              await supabase
-                  .from(tableName)
-                  .select('uuid, updated_at')
-                  .eq('uuid', localProduct.uuid!)
-                  .maybeSingle();
-
-          if (remoteData == null) {
-            await supabase
-                .from(tableName)
-                .insert(localProduct.toJson());
-            await mainLocalLog(
-              'Inserted Storage product with uuid ${localProduct.uuid}',
-            );
-            await UpdatedStorageProductsFunc()
-                .deleteUpdatedStorageProduct(
-                  localProduct.uuid ?? '',
-                );
-          } else {
-            final remoteUpdatedAtRaw =
-                remoteData['updated_at'];
-            final remoteUpdatedAt =
-                remoteUpdatedAtRaw == null
-                    ? null
-                    : DateTime.parse(
-                      remoteUpdatedAtRaw,
-                    ).toUtc();
-
-            localProduct.updatedAt =
-                (localProduct.updatedAt ?? DateTime.now())
-                    .toUtc(); // ✅ keep both UTC
-            await mainLocalLog(
-              "Local updatedAt: ${localProduct.updatedAt}",
-            );
-            await mainLocalLog(
-              "Remote updatedAt: $remoteUpdatedAt",
-            );
-
-            if (remoteUpdatedAt == null ||
-                localProduct.updatedAt!.isAfter(
-                  remoteUpdatedAt,
-                )) {
-              await supabase
-                  .from(tableName)
-                  .update(localProduct.toJson())
-                  .eq('uuid', localProduct.uuid!);
+            if (localProduct.uuid == null) {
               await mainLocalLog(
-                'Updated product with uuid ${localProduct.uuid}',
+                'Local Storage Product Uuid is Null',
+              );
+              continue;
+            }
+            final remoteData =
+                await supabase
+                    .from(tableName)
+                    .select('uuid, updated_at')
+                    .eq('uuid', localProduct.uuid!)
+                    .maybeSingle();
+
+            if (remoteData == null) {
+              await supabase
+                  .from(tableName)
+                  .insert(localProduct.toJson());
+              await mainLocalLog(
+                'Inserted Storage product with uuid ${localProduct.uuid}',
               );
               await UpdatedStorageProductsFunc()
                   .deleteUpdatedStorageProduct(
                     localProduct.uuid ?? '',
                   );
             } else {
+              final remoteUpdatedAtRaw =
+                  remoteData['updated_at'];
+              final remoteUpdatedAt =
+                  remoteUpdatedAtRaw == null
+                      ? null
+                      : DateTime.parse(
+                        remoteUpdatedAtRaw,
+                      ).toUtc();
+
+              localProduct.updatedAt =
+                  (localProduct.updatedAt ?? DateTime.now())
+                      .toUtc();
               await mainLocalLog(
-                'Skipped Storage product ${localProduct.uuid}, remote is newer ✅',
+                "Local updatedAt: ${localProduct.updatedAt}",
               );
-              await UpdatedStorageProductsFunc()
-                  .deleteUpdatedStorageProduct(
-                    localProduct.uuid ?? '',
-                  );
+              await mainLocalLog(
+                "Remote updatedAt: $remoteUpdatedAt",
+              );
+
+              if (remoteUpdatedAt == null ||
+                  localProduct.updatedAt!.isAfter(
+                    remoteUpdatedAt,
+                  )) {
+                await supabase
+                    .from(tableName)
+                    .update(localProduct.toJson())
+                    .eq('uuid', localProduct.uuid!);
+                await mainLocalLog(
+                  'Updated product with uuid ${localProduct.uuid}',
+                );
+                await UpdatedStorageProductsFunc()
+                    .deleteUpdatedStorageProduct(
+                      localProduct.uuid ?? '',
+                    );
+              } else {
+                await mainLocalLog(
+                  'Skipped Storage product ${localProduct.uuid}, remote is newer ✅',
+                );
+                await UpdatedStorageProductsFunc()
+                    .deleteUpdatedStorageProduct(
+                      localProduct.uuid ?? '',
+                    );
+              }
             }
+          } catch (itemError) {
+            await mainLocalLog(
+              'Storage product update failed for ${updated.updatedStorageProduct.uuid}: $itemError',
+            );
           }
         }
 
@@ -520,6 +547,54 @@ class StorageProductProvider extends ChangeNotifier {
         await returnInventoryUpdatesProvider()
             .getInventoryUpdates();
 
+        final deletedUuids =
+            DeletedStorageProductsFunc()
+                .getStorageProductIds()
+                .map((d) => d.storageProducteUuid)
+                .toSet();
+        storageProductListMain.removeWhere(
+          (p) => deletedUuids.contains(p.uuid),
+        );
+
+        for (final cp
+            in CreatedStorageProductsFunc()
+                .getStorageProducts()) {
+          if (!storageProductListMain.any(
+            (p) => p.uuid == cp.storageProduct.uuid,
+          )) {
+            storageProductListMain.add(cp.storageProduct);
+          }
+        }
+
+        for (final up
+            in UpdatedStorageProductsFunc()
+                .getStorageProductIds()) {
+          final idx = storageProductListMain.indexWhere(
+            (p) => p.uuid == up.updatedStorageProduct.uuid,
+          );
+          if (idx != -1) {
+            storageProductListMain[idx] =
+                up.updatedStorageProduct;
+          }
+        }
+
+        for (final qu
+            in QuantityUpdateFunc()
+                .getQuantitiesUpdate()
+                .where((q) => q.isStorage)) {
+          final idx = storageProductListMain.indexWhere(
+            (p) => p.uuid == qu.productUuid,
+          );
+          if (idx != -1) {
+            final currentQ =
+                storageProductListMain[idx].quantity ?? 0;
+            storageProductListMain[idx].quantity =
+                qu.isIncrement
+                    ? currentQ + qu.quantity
+                    : currentQ - qu.quantity;
+          }
+        }
+
         await StorageProductsFunc()
             .insertAllStorageProducts(
               storageProductListMain,
@@ -663,12 +738,27 @@ class StorageProductProvider extends ChangeNotifier {
                 )
                 .toList();
         if (containsCreated.isEmpty) {
-          await UpdatedStorageProductsFunc()
-              .createUpdatedStorageProduct(
-                UpdatedStorageProduct(
-                  updatedStorageProduct: product,
-                ),
-              );
+          if (isQuantityUpdate &&
+              quantityChange != null &&
+              isIncrement != null) {
+            final quantityUpdate = QuantityUpdate(
+              isStorage: true,
+              quantity: quantityChange.abs(),
+              productUuid: product.uuid!,
+              isIncrement: isIncrement,
+            );
+            await returnQuantityUpdateProvider()
+                .createQuantityUpdate(
+                  quantityUpdate: quantityUpdate,
+                );
+          } else {
+            await UpdatedStorageProductsFunc()
+                .createUpdatedStorageProduct(
+                  UpdatedStorageProduct(
+                    updatedStorageProduct: product,
+                  ),
+                );
+          }
         } else {
           await CreatedStorageProductsFunc()
               .updateCreatedStorageProduct(
@@ -762,6 +852,23 @@ class StorageProductProvider extends ChangeNotifier {
     await getStorageProductsOffline(
       returnShopProvider().userShop()!.shopId!,
     );
+    // Clear dangling storageUuid on any linked sales products
+    final linkedProducts =
+        returnData().productListMain
+            .where((p) => p.storageUuid == product.uuid)
+            .toList();
+    for (final linked in linkedProducts) {
+      linked.storageUuid = null;
+      await returnData().updateProduct(
+        product: linked,
+        isQuantityUpdate: false,
+        includeQuantity: false,
+        quantityChange: null,
+        isIncrement: null,
+        itemHistory: null,
+        isMultipleUpdate: true,
+      );
+    }
     notifyListeners();
     syncData();
   }

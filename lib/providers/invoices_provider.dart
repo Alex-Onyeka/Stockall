@@ -589,24 +589,50 @@ class InvoicesProvider extends ChangeNotifier {
     required double customerAmount,
   }) async {
     try {
+      double remainingCash = cashAmount;
+      double remainingBank = bankAmount;
+      double remainingCustomer = customerAmount;
+
       for (var item in invoices) {
-        // List<TempProductSaleRecord> salesRecords =
-        //     returnReceiptProviderSingle()
-        //         .produtRecordSalesMain
-        //         .where(
-        //           (item) => item.invoiceUuid == item.uuid,
-        //         )
-        //         .toList();
+        final balance = item.getBalance();
+        if (balance <= 0.01) continue;
+
+        double invCash = 0;
+        double invBank = 0;
+        double invCustomer = 0;
+        double needed = balance;
+
+        if (remainingCash > 0 && needed > 0) {
+          invCash =
+              remainingCash >= needed ? needed : remainingCash;
+          remainingCash -= invCash;
+          needed -= invCash;
+        }
+        if (remainingBank > 0 && needed > 0) {
+          invBank =
+              remainingBank >= needed ? needed : remainingBank;
+          remainingBank -= invBank;
+          needed -= invBank;
+        }
+        if (remainingCustomer > 0 && needed > 0) {
+          invCustomer =
+              remainingCustomer >= needed
+                  ? needed
+                  : remainingCustomer;
+          remainingCustomer -= invCustomer;
+          needed -= invCustomer;
+        }
+
+        final paid = invCash + invBank + invCustomer;
+        if (paid <= 0.0001) continue;
+
         await makeInvoicePayment(
           invoice: item,
           salesRecords: item.getItems(),
-          currentPayment: item.getBalance(),
-          cashAmount:
-              cashAmount != 0 ? item.getBalance() : 0,
-          bankAmount:
-              bankAmount != 0 ? item.getBalance() : 0,
-          customerAmount:
-              customerAmount != 0 ? item.getBalance() : 0,
+          currentPayment: paid,
+          cashAmount: invCash,
+          bankAmount: invBank,
+          customerAmount: invCustomer,
           isMultiple: true,
         );
       }

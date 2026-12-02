@@ -1095,18 +1095,22 @@ class _MakeSalesMobileTwoState
                                               );
                                         }
 
-                                        setState(() {
-                                          isLoading = false;
-                                          showSuccess =
-                                              true;
-                                        });
+                                        if (mounted) {
+                                          setState(() {
+                                            isLoading = false;
+                                            showSuccess =
+                                                res != null;
+                                          });
+                                        }
 
-                                        await Future.delayed(
-                                          Duration(
-                                            seconds: 3,
-                                          ),
-                                          () {},
-                                        );
+                                        if (res != null) {
+                                          await Future.delayed(
+                                            Duration(
+                                              seconds: 3,
+                                            ),
+                                            () {},
+                                          );
+                                        }
                                         if (context
                                             .mounted) {
                                           if (res == null) {

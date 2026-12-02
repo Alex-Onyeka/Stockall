@@ -1359,7 +1359,8 @@ class ReceiptsProvider extends ChangeNotifier {
           }).toList();
         }
       } else {
-        final currentDate = dateSet ?? DateTime.now();
+        final currentDate =
+            dateSet ?? resolveBusinessDate(DateTime.now());
 
         if (authorization(
           authorized:
@@ -2593,7 +2594,12 @@ class ReceiptsProvider extends ChangeNotifier {
 
   double rowTotalTotalRevenue() {
     return returnOwnReceiptsByDayOrWeek()
-        .map((item) => (item.cashAlt + item.bank))
+        .map(
+          (item) =>
+              (item.cashAlt +
+                  item.bank +
+                  (item.customerAccount ?? 0)),
+        )
         .toList()
         .fold(0, (p, n) => p + n);
   }
@@ -2669,7 +2675,10 @@ class ReceiptsProvider extends ChangeNotifier {
                 children: [
                   Text(
                     formatMoneyBig(
-                      amount: item.bank + item.cashAlt,
+                      amount:
+                          item.bank +
+                          item.cashAlt +
+                          (item.customerAccount ?? 0),
                       context: context,
                     ),
                   ),

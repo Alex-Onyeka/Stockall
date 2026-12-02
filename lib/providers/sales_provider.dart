@@ -3108,6 +3108,18 @@ class SalesProvider extends ChangeNotifier {
         cartName: currentCart().cartName,
         total: calcFinalTotal(),
       );
+      final isOrderEdit =
+          currentCart().orderUuidEdit != null;
+      final existingOrder =
+          isOrderEdit
+              ? returnOrdersProvider().orders
+                  .where(
+                    (o) =>
+                        o.uuid ==
+                        currentCart().orderUuidEdit,
+                  )
+                  .firstOrNull
+              : null;
       final orderItems =
           salesCartItem.getCartItemsAll().map((cartItem) {
             final product = cartItem.getItem();
@@ -3115,6 +3127,31 @@ class SalesProvider extends ChangeNotifier {
             mainLocalLog(
               'Sales Record about to be Created: ${cartItem.getItem()?.name}',
             );
+
+            double? computedRemainingQuantity =
+                cartItem.quantity;
+            if (isOrderEdit) {
+              final origItem =
+                  existingOrder?.orderItems
+                      .where(
+                        (oi) => oi.uuid == cartItem.uuid,
+                      )
+                      .firstOrNull;
+              if (origItem != null) {
+                final delivered = (origItem.quantity -
+                        (origItem.remainingQuantity ??
+                            origItem.quantity))
+                    .clamp(0.0, double.infinity);
+                computedRemainingQuantity = (cartItem
+                            .quantity -
+                        delivered)
+                    .clamp(0.0, cartItem.quantity);
+              } else if (cartItem.remainingQuantity != null) {
+                computedRemainingQuantity = cartItem
+                    .remainingQuantity!
+                    .clamp(0.0, cartItem.quantity);
+              }
+            }
 
             return OrderItems(
               isPercentageWastage:
@@ -3135,7 +3172,7 @@ class SalesProvider extends ChangeNotifier {
               unitsList: cartItem.getUnitListFinal(),
               originalUseGroupQuantity:
                   cartItem.getItem()?.useGroupUnit ?? false,
-              remainingQuantity: cartItem.quantity,
+              remainingQuantity: computedRemainingQuantity,
               qttyPerGroup: cartItem.qttyPerGroup,
               useGroupQuantity: cartItem.useGroupQuantity,
               tempUseGroupQuantity:
@@ -3181,8 +3218,6 @@ class SalesProvider extends ChangeNotifier {
             );
           }).toList();
       order.orderItems = orderItems;
-      final isOrderEdit =
-          currentCart().orderUuidEdit != null;
       if (isOrderEdit) {
         await mainLocalLog(
           'Order UUid is not null: ${currentCart().orderUuidEdit}',
@@ -3467,30 +3502,36 @@ class SalesProvider extends ChangeNotifier {
               await mainLocalLog(
                 'Error Step 4: ${e.toString()}',
               );
-              await returnOrdersProvider().deleteOrder(
-                order,
-                [],
-              );
+              if (!isOrderEdit) {
+                await returnOrdersProvider().deleteOrder(
+                  order,
+                  [],
+                );
+              }
               return null;
             }
           } catch (e) {
             await mainLocalLog(
               'Error Step 3: ${e.toString()}',
             );
-            await returnOrdersProvider().deleteOrder(
-              order,
-              [],
-            );
+            if (!isOrderEdit) {
+              await returnOrdersProvider().deleteOrder(
+                order,
+                [],
+              );
+            }
             return null;
           }
         } catch (e) {
           await mainLocalLog(
             'Error Step 2: ${e.toString()}',
           );
-          await returnOrdersProvider().deleteOrder(
-            order,
-            [],
-          );
+          if (!isOrderEdit) {
+            await returnOrdersProvider().deleteOrder(
+              order,
+              [],
+            );
+          }
           return null;
         }
       } catch (e) {
@@ -3579,6 +3620,18 @@ class SalesProvider extends ChangeNotifier {
     currentCart().fixedDiscount = null;
     currentCart().customDate = null;
     currentCart().timeOfDay = null;
+    currentCart().comment = null;
+    currentCart().cartName = null;
+    currentCart().subStaffUuid = null;
+    currentCart().subStaffName = null;
+    currentCart().selectedBank = null;
+    currentCart().selectedBankName = null;
+    currentCart().isSettingDiscountOpen = false;
+    currentCart().setCustomPrice = false;
+    currentCart().isReceiptEdit = false;
+    currentCart().receiptUuidEdit = null;
+    currentCart().invoiceUuidEdit = null;
+    currentCart().orderUuidEdit = null;
     await returnMultiDisplayProvider().updateWindow(
       cartClass: AltCartClass(
         manageCustomerReward:
@@ -3594,7 +3647,7 @@ class SalesProvider extends ChangeNotifier {
         currency: returnShopProvider().userShop()!.currency,
         cartItems: [],
         fixedDiscount: currentCart().fixedDiscount,
-        percentDiscount: currentCart().fixedDiscount,
+        percentDiscount: currentCart().discount,
         vat:
             returnShopProvider().userShop()!.applyVAT!
                 ? vat
@@ -5415,6 +5468,12 @@ class SalesProvider extends ChangeNotifier {
     required TempMainReceipt receipt,
     required BuildContext context,
   }) async {
+    if (receipt.orderUuid != null) {
+      await mainLocalLog(
+        'Cannot edit order delivery receipt via onEditReceipt: ${receipt.uuid}',
+      );
+      return;
+    }
     SalesAuthAction().editReceiptAction(
       context: context,
       action: () async {

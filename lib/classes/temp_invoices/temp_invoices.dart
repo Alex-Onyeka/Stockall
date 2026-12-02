@@ -284,14 +284,15 @@ class TempInvoice extends HiveObject {
   }
 
   int getInvoiceStatus() {
-    if (getBalance() == getTotalMainRevenueInvoice()) {
-      return 0;
-    } else if (getBalance() <
-            getTotalMainRevenueInvoice() &&
-        getBalance() > 0) {
-      return 1;
-    } else {
+    const eps = 0.01;
+    final bal = getBalance();
+    final total = getTotalMainRevenueInvoice();
+    if (bal <= eps) {
       return 2;
+    } else if ((total - bal).abs() <= eps) {
+      return 0;
+    } else {
+      return 1;
     }
   }
 
@@ -312,8 +313,7 @@ class TempInvoice extends HiveObject {
 
   double getVATInvoice({TempInvoice? invoice}) {
     final inv = invoice ?? this;
-    final discountAmount =
-        inv.generalDiscount ?? inv.fixedDiscount ?? 0.0;
+    final discountAmount = inv.getDiscountAmountForInvoice();
     final discountedSubtotal = ((inv.originalCost ?? 0.0) -
             discountAmount)
         .clamp(0.0, double.infinity);

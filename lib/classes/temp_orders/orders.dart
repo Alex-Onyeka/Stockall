@@ -247,15 +247,15 @@ class Orders extends HiveObject {
   }
 
   int getOrderStatus() {
-    if (getCalculatedRemainingBalance() ==
-        getTotalMainRevenueOrder()) {
-      return 0;
-    } else if (getCalculatedRemainingBalance() <
-            getTotalMainRevenueOrder() &&
-        getCalculatedRemainingBalance() > 0) {
-      return 1;
-    } else {
+    const eps = 0.01;
+    final bal = getCalculatedRemainingBalance();
+    final total = getTotalMainRevenueOrder();
+    if (bal <= eps) {
       return 2;
+    } else if ((total - bal).abs() <= eps) {
+      return 0;
+    } else {
+      return 1;
     }
   }
 

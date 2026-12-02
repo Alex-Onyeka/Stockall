@@ -95,148 +95,6 @@ class _AppLogsDialogState extends State<_AppLogsDialog> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Storage Location Card
-            // Container(
-            //   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            //   decoration: BoxDecoration(
-            //     color: Colors.grey.shade100,
-            //     borderRadius: BorderRadius.circular(6),
-            //     border: Border.all(color: Colors.grey.shade300),
-            //   ),
-            //   child: Column(
-            //     crossAxisAlignment: CrossAxisAlignment.start,
-            //     children: [
-            //       Row(
-            //         children: [
-            //           Icon(
-            //             Icons.folder_outlined,
-            //             size: 15,
-            //             color: theme.lightModeColor.prColor,
-            //           ),
-            //           const SizedBox(width: 6),
-            //           Text(
-            //             'Storage Location:',
-            //             style: TextStyle(
-            //               fontSize: 11,
-            //               fontWeight: FontWeight.bold,
-            //               color: Colors.grey.shade800,
-            //             ),
-            //           ),
-            //         ],
-            //       ),
-            //       const SizedBox(height: 3),
-            //       SelectableText(
-            //         _dirPath ??
-            //             (_isLoading
-            //                 ? 'Determining path...'
-            //                 : 'Not available on this platform'),
-            //         style: const TextStyle(
-            //           fontFamily: 'Courier',
-            //           fontSize: 11,
-            //           color: Colors.black87,
-            //         ),
-            //       ),
-            //     ],
-            //   ),
-            // ),
-            // const SizedBox(height: 8),
-
-            // // Action Buttons Bar
-            // Wrap(
-            //   spacing: 6,
-            //   runSpacing: 6,
-            //   children: [
-            //     if (isDesktopPlatform && _dirPath != null)
-            //       ElevatedButton.icon(
-            //         style: ElevatedButton.styleFrom(
-            //           backgroundColor: theme.lightModeColor.prColor,
-            //           foregroundColor: Colors.white,
-            //           padding: const EdgeInsets.symmetric(
-            //             horizontal: 10,
-            //             vertical: 6,
-            //           ),
-            //           shape: RoundedRectangleBorder(
-            //             borderRadius: BorderRadius.circular(5),
-            //           ),
-            //         ),
-            //         onPressed: () async {
-            //           final opened = await openLogDirectory();
-            //           if (!opened && context.mounted) {
-            //             await copyToClipboard(
-            //               context: context,
-            //               text: _dirPath!,
-            //               message:
-            //                   'Could not launch Explorer. Path copied instead.',
-            //             );
-            //           }
-            //         },
-            //         icon: const Icon(Icons.folder_open_rounded, size: 14),
-            //         label: const Text(
-            //           'Open Folder',
-            //           style: TextStyle(fontSize: 11),
-            //         ),
-            //       ),
-            //     OutlinedButton.icon(
-            //       style: OutlinedButton.styleFrom(
-            //         foregroundColor: Colors.black87,
-            //         padding: const EdgeInsets.symmetric(
-            //           horizontal: 10,
-            //           vertical: 6,
-            //         ),
-            //         shape: RoundedRectangleBorder(
-            //           borderRadius: BorderRadius.circular(5),
-            //         ),
-            //       ),
-            //       onPressed: () async {
-            //         if (_filePath != null) {
-            //           await copyToClipboard(
-            //             context: context,
-            //             text: _filePath!,
-            //             message: 'Log file path copied to clipboard',
-            //           );
-            //         }
-            //       },
-            //       icon: const Icon(Icons.content_copy_rounded, size: 14),
-            //       label: const Text(
-            //         'Copy Path',
-            //         style: TextStyle(fontSize: 11),
-            //       ),
-            //     ),
-            //     OutlinedButton.icon(
-            //       style: OutlinedButton.styleFrom(
-            //         foregroundColor: Colors.black87,
-            //         padding: const EdgeInsets.symmetric(
-            //           horizontal: 10,
-            //           vertical: 6,
-            //         ),
-            //         shape: RoundedRectangleBorder(
-            //           borderRadius: BorderRadius.circular(5),
-            //         ),
-            //       ),
-            //       onPressed: () async {
-            //         await copyToClipboard(
-            //           context: context,
-            //           text: _logContent,
-            //           message: 'Full log content copied to clipboard',
-            //         );
-            //       },
-            //       icon: const Icon(Icons.copy_all_rounded, size: 14),
-            //       label: const Text(
-            //         'Copy Log Content',
-            //         style: TextStyle(fontSize: 11),
-            //       ),
-            //     ),
-            //     IconButton(
-            //       tooltip: 'Refresh Logs',
-            //       onPressed: _loadLogs,
-            //       icon: const Icon(Icons.refresh_rounded, size: 18),
-            //       padding: EdgeInsets.zero,
-            //       constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-            //     ),
-            //   ],
-            // ),
-            // const SizedBox(height: 8),
-
             // Log Console Preview Box
             Expanded(
               child: Container(
@@ -260,10 +118,14 @@ class _AppLogsDialogState extends State<_AppLogsDialog> {
                             _logContent,
                             style: TextStyle(
                               color: Colors.grey.shade900,
-                              fontFamily: 'Courier',
-                              fontSize: 11,
+                              // fontFamily: 'Courier',
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b3
+                                      .fontSize,
                               height: 1.4,
-                              fontWeight: FontWeight.w500,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ),

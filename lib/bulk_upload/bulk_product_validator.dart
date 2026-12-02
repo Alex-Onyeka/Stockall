@@ -244,7 +244,7 @@ class BulkProductValidator {
           return fallback;
         }
         if (v < 0) {
-          warnings.add('$h is negative.');
+          errors.add('$h cannot be negative.');
         }
         return v;
       }

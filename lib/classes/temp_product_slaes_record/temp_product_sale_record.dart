@@ -395,6 +395,8 @@ class TempProductSaleRecord {
     String? productUuid,
     String? customerUuid,
     String? receiptUuid,
+    String? invoiceUuid,
+    double? fixedDiscount,
     bool? isProductManaged,
     bool? setTotalPrice,
     String? unit,
@@ -441,6 +443,8 @@ class TempProductSaleRecord {
       productUuid: productUuid ?? this.productUuid,
       customerUuid: customerUuid ?? this.customerUuid,
       receiptUuid: receiptUuid ?? this.receiptUuid,
+      invoiceUuid: invoiceUuid ?? this.invoiceUuid,
+      fixedDiscount: fixedDiscount ?? this.fixedDiscount,
       isProductManaged:
           isProductManaged ?? this.isProductManaged,
       setTotalPrice: setTotalPrice ?? this.setTotalPrice,

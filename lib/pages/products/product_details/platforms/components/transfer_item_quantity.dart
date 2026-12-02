@@ -195,10 +195,15 @@ class _TransferItemQuantityWidgetState
                                       });
                                     } else {
                                       var eValue =
-                                          double.parse(
+                                          double.tryParse(
                                             quantityController
-                                                .text,
-                                          );
+                                                .text
+                                                .replaceAll(
+                                                  ',',
+                                                  '',
+                                                ),
+                                          ) ??
+                                          0;
                                       if (widget.item
                                               .getProductUnit(
                                                 unitUuid:
@@ -1575,9 +1580,7 @@ void selectShopsProducts({
                 'Select a Shop Branch From the List Below',
             title: 'Select Shop Branch',
             cancelAction: () {
-              Navigator.of(
-                secondContext ?? firstContext,
-              ).pop();
+              Navigator.of(thirdContext).pop();
             },
             action: () {
               if (selectedShop != null) {
@@ -1762,13 +1765,11 @@ void selectItemInAShop({
   var theme = returnTheme(thirdContext, listen: false);
   final searchController = TextEditingController();
   TempProductClass? selectedItem;
-  late Future<List<TempProductClass>> productFuture;
+  final Future<List<TempProductClass>> productFuture =
+      returnData().getProductsForOtherShops(shop.shopId!);
   showDialog(
     context: thirdContext,
     builder: (fourthContext) {
-      productFuture = returnData().getProductsForOtherShops(
-        shop.shopId!,
-      );
       return StatefulBuilder(
         builder: (statefulContext, setState) {
           return DialogTemplate(

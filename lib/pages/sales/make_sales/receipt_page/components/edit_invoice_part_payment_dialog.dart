@@ -117,7 +117,7 @@ Future<void> editInvoicePartPaymentDialog({
                         datePart.day,
                         timePart.hour,
                         timePart.minute,
-                      ).toUtc();
+                      );
 
                       // Update payment amounts proportionally (or directly for single-method receipts)
                       if (currentPaid > 0) {
