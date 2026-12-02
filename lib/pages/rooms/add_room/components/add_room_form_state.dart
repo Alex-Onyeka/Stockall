@@ -9,6 +9,7 @@ import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/components/text_fields/number_textfield.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 import 'package:stockall/pages/rooms/components/room_multi_select_sheet.dart';
 import 'package:stockall/pages/rooms/components/room_price_dialog.dart';
 import 'package:stockall/pages/rooms/room_categories/room_categories_page.dart';
@@ -84,6 +85,16 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
       _info(theme, 'Check the Room', error);
       return;
     }
+    final ok = await confirmHotelAction(
+      context: context,
+      theme: theme,
+      title: editingRoom == null ? 'Add Room?' : 'Save Changes?',
+      message:
+          editingRoom == null
+              ? 'Are you sure you want to add this room?'
+              : 'Are you sure you want to save the changes to this room?',
+    );
+    if (!ok || !mounted || isSaving) return;
     final discount = parseRoomAmount(discountController.text);
     setState(() => isSaving = true);
     final provider = returnRoomsProvider();
@@ -250,7 +261,10 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
             TextButton.icon(
               onPressed: () => _editPrice(),
               icon: const Icon(Icons.add, size: 18),
-              label: const Text('Add Price'),
+              label: Text(
+                'Add Price',
+                style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+              ),
             ),
           ],
         ),
@@ -396,7 +410,12 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
                     ),
                   ),
                   for (final line in lines)
-                    Text(line, style: const TextStyle(fontSize: 10)),
+                    Text(
+                      line,
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b4.fontSize,
+                      ),
+                    ),
                 ],
               ),
             ),

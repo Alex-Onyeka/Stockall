@@ -11,18 +11,13 @@ import 'package:stockall/providers/theme_provider.dart';
 // and Room Bookings instead of Invoices: the desktop info cards and the
 // Quick Actions (mobile and desktop).
 
+// Both are Home tabs, like Items and Storage.
 void _openRooms(BuildContext context) {
-  Navigator.push(
-    context,
-    MaterialPageRoute(builder: (_) => const RoomsPage()),
-  );
+  returnNavProvider(context, listen: false).navigate(roomsNavIndex);
 }
 
 void _openBookings(BuildContext context) {
-  Navigator.push(
-    context,
-    MaterialPageRoute(builder: (_) => const BookingsPage()),
-  );
+  returnNavProvider(context, listen: false).navigate(bookingsNavIndex);
 }
 
 // Info card: the number of rooms (as on the Rooms page).

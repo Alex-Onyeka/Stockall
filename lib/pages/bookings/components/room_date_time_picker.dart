@@ -7,6 +7,7 @@ import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/date_picker_function.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/bookings/components/month_jump_list.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_calendar_dialog.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -195,7 +196,12 @@ class _RoomDateTimeDialogState extends State<_RoomDateTimeDialog> {
                     OutlinedButton.icon(
                       onPressed: () => _pickTime(theme),
                       icon: const Icon(Icons.access_time_rounded, size: 18),
-                      label: Text(formatTime(current)),
+                      label: Text(
+                        formatTime(current),
+                        style: TextStyle(
+                          fontSize: theme.mobileTexts.b3.fontSize,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -246,6 +252,19 @@ class _RoomDateTimeDialogState extends State<_RoomDateTimeDialog> {
           fontWeight: FontWeight.bold,
         ),
       ),
+      // As on the room calendar.
+      daysOfWeekStyle: DaysOfWeekStyle(
+        weekdayStyle: TextStyle(
+          fontSize: theme.mobileTexts.b4.fontSize,
+          fontWeight: FontWeight.bold,
+          color: Colors.grey.shade700,
+        ),
+        weekendStyle: TextStyle(
+          fontSize: theme.mobileTexts.b4.fontSize,
+          fontWeight: FontWeight.bold,
+          color: Colors.grey.shade700,
+        ),
+      ),
       enabledDayPredicate: _enabled,
       selectedDayPredicate:
           (day) => picked != null && isSameDay(_local(day), picked),
@@ -255,6 +274,13 @@ class _RoomDateTimeDialogState extends State<_RoomDateTimeDialog> {
       },
       onPageChanged: (focused) => focusedDay = focused,
       calendarBuilders: CalendarBuilders(
+        // Tap the month to jump to another (the month list).
+        headerTitleBuilder:
+            (context, month) => MonthJumpTitle(
+              theme: theme,
+              month: month,
+              onPicked: (picked) => setState(() => focusedDay = picked),
+            ),
         prioritizedBuilder: (context, day, focused) {
           final info = _info(day);
           final colors = RoomDayColors.of(info.status);

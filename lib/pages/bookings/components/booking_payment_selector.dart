@@ -2,45 +2,48 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
-import 'package:stockall/classes/temp_rooms/room_form_logic.dart';
-import 'package:stockall/components/text_fields/money_textfield.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/bookings/components/booking_split_payment.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 // What the selector currently holds. entriesFor builds the payment
 // entries for an amount; validateBookingPayment checks them.
 class BookingPaymentChoice {
   final int option;
+  // Bank: the custom bank picked, or null for plain Bank. Split: the only
+  // custom bank in the split, if exactly one. Saved as the receipt's
+  // selected bank.
   final PaymentMethod? bank;
-  final double splitCash;
-  final double splitBank;
-  final double splitAccount;
+  // Split: the methods as added (restored if the selector is rebuilt)
+  // and the entries they save.
+  final List<BookingSplitRow> splitRows;
+  final List<PaymentEntry> splitEntries;
 
   const BookingPaymentChoice({
     this.option = BookingPaymentOption.cash,
     this.bank,
-    this.splitCash = 0,
-    this.splitBank = 0,
-    this.splitAccount = 0,
+    this.splitRows = const [],
+    this.splitEntries = const [],
   });
 
   String? get bankName => bank?.displayName;
 
-  List<PaymentEntry> entriesFor(double amount) => bookingPaymentEntries(
-    option: option,
-    amount: amount,
-    bankName: bankName,
-    splitCash: splitCash,
-    splitBank: splitBank,
-    splitAccount: splitAccount,
-  );
+  List<PaymentEntry> entriesFor(double amount) =>
+      option == BookingPaymentOption.split
+          ? splitEntries
+          : bookingPaymentEntries(
+            option: option,
+            amount: amount,
+            bankName: bankName,
+          );
 }
 
-// Payment method for a booking payment: Cash, Bank (plain or one of the
-// shop's custom banks), Split (cash / bank / account amounts) or the
-// customer's Account. Like PurchasePaymentChannelSelector, it reports
-// through a callback instead of a provider.
+// Payment method for a booking payment: Cash, Bank (plain Bank, or one
+// of the shop's custom banks if picked), Split (Make Sales' add-as-you-go
+// split, BookingSplitPayment) or the customer's Account. Like
+// PurchasePaymentChannelSelector, it reports through a callback instead
+// of a provider.
 // [accountBalance]: the saved customer's balance when Manage Customer
 // Account is on, otherwise null (Account is then hidden).
 class BookingPaymentSelector extends StatefulWidget {
@@ -66,57 +69,51 @@ class BookingPaymentSelector extends StatefulWidget {
 
 class _BookingPaymentSelectorState extends State<BookingPaymentSelector> {
   late int option = widget.initial?.option ?? BookingPaymentOption.cash;
-  late PaymentMethod? bank = widget.initial?.bank;
-  final cashController = TextEditingController();
-  final bankController = TextEditingController();
-  final accountController = TextEditingController();
+  // The custom bank for Bank; none = plain Bank (nothing is picked for
+  // you).
+  late PaymentMethod? bank =
+      widget.initial?.option == BookingPaymentOption.bank
+          ? widget.initial?.bank
+          : null;
+  late List<BookingSplitRow> splitRows = [...?widget.initial?.splitRows];
 
   bool get _accountAllowed => widget.accountBalance != null;
 
   @override
   void initState() {
     super.initState();
-    final banks = returnShopProvider().getCustomPaymentMethods();
-    bank ??= banks.isEmpty ? null : banks.first;
     // Account was chosen but is no longer possible (customer changed).
     if (option == BookingPaymentOption.account && !_accountAllowed) {
       option = BookingPaymentOption.cash;
-    }
-    // The parent starts with the default bank too.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _report());
-  }
-
-  @override
-  void didUpdateWidget(covariant BookingPaymentSelector oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!_accountAllowed &&
-        (option == BookingPaymentOption.account ||
-            accountController.text.isNotEmpty)) {
-      option =
-          option == BookingPaymentOption.account
-              ? BookingPaymentOption.cash
-              : option;
-      accountController.clear();
       WidgetsBinding.instance.addPostFrameCallback((_) => _report());
     }
   }
 
   @override
-  void dispose() {
-    cashController.dispose();
-    bankController.dispose();
-    accountController.dispose();
-    super.dispose();
+  void didUpdateWidget(covariant BookingPaymentSelector oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // The split editor drops its own Account row.
+    if (!_accountAllowed && option == BookingPaymentOption.account) {
+      option = BookingPaymentOption.cash;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _report());
+    }
   }
 
-  BookingPaymentChoice get _choice => BookingPaymentChoice(
-    option: option,
-    bank: bank,
-    splitCash: parseRoomAmount(cashController.text) ?? 0,
-    splitBank: parseRoomAmount(bankController.text) ?? 0,
-    splitAccount:
-        _accountAllowed ? (parseRoomAmount(accountController.text) ?? 0) : 0,
-  );
+  BookingPaymentChoice get _choice {
+    final banks = returnShopProvider().getCustomPaymentMethods();
+    final isSplit = option == BookingPaymentOption.split;
+    return BookingPaymentChoice(
+      option: option,
+      bank:
+          isSplit
+              ? bookingSplitSelectedBank(splitRows, banks)
+              : option == BookingPaymentOption.bank
+              ? bank
+              : null,
+      splitRows: splitRows,
+      splitEntries: isSplit ? bookingSplitEntries(splitRows, banks) : const [],
+    );
+  }
 
   void _report() {
     if (mounted) widget.onChanged(_choice);
@@ -131,8 +128,6 @@ class _BookingPaymentSelectorState extends State<BookingPaymentSelector> {
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
     final banks = returnShopProvider(context: context).getCustomPaymentMethods();
-    final choice = _choice;
-    final splitTotal = choice.splitCash + choice.splitBank + choice.splitAccount;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
@@ -149,45 +144,23 @@ class _BookingPaymentSelectorState extends State<BookingPaymentSelector> {
               _chip(theme, 'Account', BookingPaymentOption.account),
           ],
         ),
-        if ((option == BookingPaymentOption.bank ||
-                option == BookingPaymentOption.split) &&
-            banks.isNotEmpty)
+        if (option == BookingPaymentOption.bank && banks.isNotEmpty)
           _bankChips(theme, banks),
         if (option == BookingPaymentOption.account)
           _note(
             theme,
             'Customer balance: ${formatMoneyMid(amount: widget.accountBalance ?? 0, context: context)}',
           ),
-        if (option == BookingPaymentOption.split) ...[
-          MoneyTextfield(
-            title: 'Cash Amount',
-            hint: '0',
-            controller: cashController,
-            theme: theme,
-            onChanged: (_) => setState(_report),
+        if (option == BookingPaymentOption.split)
+          BookingSplitPayment(
+            amount: widget.amount,
+            accountBalance: widget.accountBalance,
+            initial: splitRows,
+            onChanged: (rows) {
+              setState(() => splitRows = rows);
+              _report();
+            },
           ),
-          MoneyTextfield(
-            title:
-                bank == null ? 'Bank Amount' : 'Bank Amount (${bank!.displayName})',
-            hint: '0',
-            controller: bankController,
-            theme: theme,
-            onChanged: (_) => setState(_report),
-          ),
-          if (_accountAllowed)
-            MoneyTextfield(
-              title: 'Account Amount',
-              hint: '0',
-              controller: accountController,
-              theme: theme,
-              onChanged: (_) => setState(_report),
-            ),
-          _note(
-            theme,
-            'Split total ${formatMoneyMid(amount: splitTotal, context: context)} of ${formatMoneyMid(amount: widget.amount, context: context)}',
-            isError: (splitTotal - widget.amount).abs() > bookingMoneyTolerance,
-          ),
-        ],
       ],
     );
   }
@@ -215,7 +188,7 @@ class _BookingPaymentSelectorState extends State<BookingPaymentSelector> {
       spacing: 6,
       children: [
         Text(
-          'Select Bank Account:',
+          'Select Bank Account (Optional):',
           style: TextStyle(
             fontSize: theme.mobileTexts.b4.fontSize,
             fontWeight: FontWeight.bold,
@@ -245,8 +218,9 @@ class _BookingPaymentSelectorState extends State<BookingPaymentSelector> {
                   fontSize: theme.mobileTexts.b4.fontSize,
                   color: bank?.uuid == b.uuid ? Colors.white : Colors.black87,
                 ),
+                // Tap the picked bank again for plain Bank.
                 onSelected: (_) {
-                  setState(() => bank = b);
+                  setState(() => bank = bank?.uuid == b.uuid ? null : b);
                   _report();
                 },
               ),
@@ -256,13 +230,13 @@ class _BookingPaymentSelectorState extends State<BookingPaymentSelector> {
     );
   }
 
-  Widget _note(ThemeProvider theme, String text, {bool isError = false}) {
+  Widget _note(ThemeProvider theme, String text) {
     return Text(
       text,
       style: TextStyle(
         fontSize: theme.mobileTexts.b4.fontSize,
         fontWeight: FontWeight.w600,
-        color: isError ? Colors.red.shade700 : Colors.grey.shade700,
+        color: Colors.grey.shade700,
       ),
     );
   }

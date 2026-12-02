@@ -10,6 +10,7 @@ import 'package:stockall/components/text_fields/money_textfield.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/booking_details/components/refund_method_picker.dart';
+import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 
 // Refund Overpayment on Booking Details: gives back what was paid above
 // the booking amount (up to that amount) by one method. Creates a refund
@@ -40,6 +41,7 @@ class _OverpaymentDialogState extends State<_OverpaymentDialog> {
   );
   final noteController = TextEditingController();
   int method = BookingPaymentOption.cash;
+  // Null = plain Bank (no custom bank is picked for you).
   PaymentMethod? bank;
   String? error;
   bool isSaving = false;
@@ -53,13 +55,6 @@ class _OverpaymentDialogState extends State<_OverpaymentDialog> {
         _booking.customerUuid,
       ) !=
       null;
-
-  @override
-  void initState() {
-    super.initState();
-    final banks = returnShopProvider().getCustomPaymentMethods();
-    bank = banks.isEmpty ? null : banks.first;
-  }
 
   @override
   void dispose() {
@@ -83,6 +78,14 @@ class _OverpaymentDialogState extends State<_OverpaymentDialog> {
       setState(() => error = check);
       return;
     }
+    final ok = await confirmHotelAction(
+      context: context,
+      theme: returnTheme(context, listen: false),
+      title: 'Refund Overpayment?',
+      message:
+          'Are you sure you want to refund ${formatMoneyMid(amount: amount, context: context)} by $methodName?',
+    );
+    if (!ok || !mounted || isSaving) return;
     setState(() {
       isSaving = true;
       error = null;

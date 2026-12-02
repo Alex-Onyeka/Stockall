@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
@@ -8,6 +9,7 @@ import 'package:stockall/components/text_fields/money_textfield.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/components/booking_payment_selector.dart';
+import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 
 // Add Payment on Booking Details: an amount (starts at the balance, can't
 // be more) and the payment method. Each payment is its own receipt.
@@ -63,6 +65,14 @@ class _AddPaymentDialogState extends State<_AddPaymentDialog> {
       setState(() => error = check);
       return;
     }
+    final ok = await confirmHotelAction(
+      context: context,
+      theme: returnTheme(context, listen: false),
+      title: 'Add Payment?',
+      message:
+          'Are you sure you want to record this payment of ${formatMoneyMid(amount: amount, context: context)} by ${PaymentBreakdown(entries).label}?',
+    );
+    if (!ok || !mounted || isSaving) return;
     setState(() {
       isSaving = true;
       error = null;

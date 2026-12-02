@@ -1,14 +1,24 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/constants/app_bar.dart';
-import 'package:stockall/constants/constants_main.dart';
-import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/bookings_list/components/bookings_page_state.dart';
+import 'package:stockall/pages/rooms/components/hotel_tab_shell.dart';
 
-// Laid out like the Rooms page on desktop: a left gap where the side
-// drawer sits, and the page in a white card.
+// As a Home tab: laid out like Items, Storage and Sales (side drawer,
+// the page in a white card, right sidebar). See HotelTabShell.
 class BookingsDesktop extends StatefulWidget {
-  const BookingsDesktop({super.key});
+  final bool isMainTab;
+  final String? roomUuid;
+  final String? customerUuid;
+  final String? customerName;
+
+  const BookingsDesktop({
+    super.key,
+    this.isMainTab = false,
+    this.roomUuid,
+    this.customerUuid,
+    this.customerName,
+  });
 
   @override
   State<BookingsDesktop> createState() => _BookingsDesktopState();
@@ -17,45 +27,32 @@ class BookingsDesktop extends StatefulWidget {
 class _BookingsDesktopState extends State<BookingsDesktop>
     with BookingsPageState<BookingsDesktop> {
   @override
+  bool get isMainTab => widget.isMainTab;
+
+  @override
+  String? get roomUuid => widget.roomUuid;
+
+  @override
+  String? get customerUuid => widget.customerUuid;
+
+  @override
+  String? get customerName => widget.customerName;
+
+  @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
-    final width = screenWidth(context);
-    return Scaffold(
-      body: Row(
-        spacing: 15,
-        children: [
-          Container(
-            width:
-                width < tabletScreenSmall
-                    ? 50
-                    : width < tabletScreen + 100
-                    ? 100
-                    : 230,
-          ),
-          Expanded(
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 15),
-              padding: const EdgeInsets.all(15),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(15),
-                boxShadow: const [
-                  BoxShadow(color: Color.fromARGB(39, 4, 1, 41), blurRadius: 10),
-                ],
-              ),
-              child: Scaffold(
-                appBar: appBar(
-                  context: context,
-                  title: 'Bookings',
-                  backAction: () => Navigator.of(context).pop(),
-                  widget: refreshButton(),
-                ),
-                body: bookingsBody(theme),
-              ),
-            ),
-          ),
-          const SizedBox(width: 0),
-        ],
+    return HotelTabShell(
+      isMainTab: isMainTab,
+      child: Scaffold(
+        appBar: appBar(
+          context: context,
+          title: pageTitle,
+          // A tab has no back arrow: the drawer is beside it.
+          turnOff: isMainTab,
+          backAction: backAction,
+          widget: refreshButton(),
+        ),
+        body: bookingsBody(theme),
       ),
     );
   }

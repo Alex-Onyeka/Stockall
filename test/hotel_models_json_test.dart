@@ -197,4 +197,32 @@ void main() {
     // Rows from before the column existed.
     expect(BookingRecord.fromJson(json..remove('amount_paid')).paid, 0);
   });
+
+  test('BookingRecord discount_type round-trips; missing reads as null', () {
+    final booking = BookingRecord(
+      uuid: 'b1',
+      shopId: 1,
+      roomUuid: 'room-1',
+      roomName: 'Room 101',
+      start: DateTime.utc(2026, 12, 5, 11),
+      end: DateTime.utc(2026, 12, 6, 11),
+      bookingType: BookingType.fullTime,
+      billedHours: 24,
+      subtotal: 10000,
+      discount: 2500,
+      discountType: BookingDiscountType.fixed,
+      amount: 7500,
+      createdAt: DateTime.utc(2026),
+    );
+    final json = booking.toJson();
+    expect(json['discount'], 2500);
+    expect(json['discount_type'], BookingDiscountType.fixed);
+    expect(BookingRecord.fromJson(json).discountType, BookingDiscountType.fixed);
+    // Rows from before the column existed.
+    final old = BookingRecord.fromJson(json..remove('discount_type'));
+    expect(old.discountType, isNull);
+    expect(BookingDiscountType.isFixed(old.discountType), isFalse);
+    // copyWith keeps it.
+    expect(booking.copyWith(amount: 1).discountType, BookingDiscountType.fixed);
+  });
 }

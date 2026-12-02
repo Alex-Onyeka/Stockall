@@ -7,6 +7,7 @@ import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/bookings/bookings_list/bookings_page.dart';
 import 'package:stockall/pages/calculator_page/calculator_page.dart';
 import 'package:stockall/pages/customers/customers_list/customer_list.dart';
 import 'package:stockall/pages/dashboard/components/contact_us_float_widget.dart';
@@ -101,7 +102,9 @@ class DrawerNavItems extends StatelessWidget {
     if (nav.currentIndex != 0 &&
         nav.currentIndex != 1 &&
         nav.currentIndex != 2 &&
-        nav.currentIndex != 11) {
+        nav.currentIndex != 11 &&
+        nav.currentIndex != roomsNavIndex &&
+        nav.currentIndex != bookingsNavIndex) {
       if (Navigator.of(context).canPop()) {
         Navigator.of(context).pop();
       }
@@ -192,14 +195,25 @@ class DrawerNavItems extends StatelessWidget {
             icon: Icons.warehouse_outlined,
           ),
         ),
+        // Home tabs, like Items and Storage.
         Visibility(
           visible: returnShopProvider().isHotelOn(),
           child: buildTile(
-            itemIndex: -1,
+            itemIndex: roomsNavIndex,
             height: 14,
-            action: () => _pushPage(context, const RoomsPage()),
+            action: () => _navigateHomeTab(context, roomsNavIndex),
             title: 'Rooms',
             icon: Icons.hotel_rounded,
+          ),
+        ),
+        Visibility(
+          visible: returnShopProvider().isHotelOn(),
+          child: buildTile(
+            itemIndex: bookingsNavIndex,
+            height: 14,
+            action: () => _navigateHomeTab(context, bookingsNavIndex),
+            title: 'Room Bookings',
+            icon: Icons.event_note_rounded,
           ),
         ),
         Visibility(

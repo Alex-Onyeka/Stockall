@@ -38,6 +38,7 @@ BookingPrice priceFor({
   required int type,
   String? selected,
   double? discount,
+  int discountType = BookingDiscountType.percentage,
   bool allowCustom = false,
   double? customAmount,
 }) {
@@ -47,7 +48,8 @@ BookingPrice priceFor({
     end: start.add(length),
     bookingType: type,
     selectedPriceUuid: selected,
-    discountPercent: discount,
+    discount: discount,
+    discountType: discountType,
     allowCustomAmount: allowCustom,
     customAmount: customAmount,
   );
@@ -354,6 +356,79 @@ void main() {
       expect(result.subtotal, 30000);
       expect(result.discountAmount, 3000);
       expect(result.total, 27000);
+    });
+
+    test('a fixed discount comes off the calculated amount', () {
+      final result = priceFor(
+        prices: [daily],
+        length: const Duration(days: 3),
+        type: BookingType.fullTime,
+        discount: 5000,
+        discountType: BookingDiscountType.fixed,
+      );
+      expect(result.subtotal, 30000);
+      expect(result.discount, 5000);
+      expect(result.isFixedDiscount, isTrue);
+      expect(result.discountAmount, 5000);
+      expect(result.total, 25000);
+    });
+
+    test('a fixed discount is capped at the subtotal', () {
+      final result = priceFor(
+        prices: [daily],
+        length: const Duration(days: 3),
+        type: BookingType.fullTime,
+        discount: 45000,
+        discountType: BookingDiscountType.fixed,
+      );
+      expect(result.discountAmount, 30000);
+      expect(result.total, 0);
+    });
+
+    test('a fixed discount above 100 is not read as a percentage', () {
+      final result = priceFor(
+        prices: [daily],
+        length: const Duration(days: 3),
+        type: BookingType.fullTime,
+        discount: 150,
+        discountType: BookingDiscountType.fixed,
+      );
+      expect(result.discountAmount, 150);
+      expect(result.total, 29850);
+    });
+
+    test('a percentage stays between 0 and 100; negatives count as 0', () {
+      final over = priceFor(
+        prices: [daily],
+        length: const Duration(days: 3),
+        type: BookingType.fullTime,
+        discount: 150,
+      );
+      expect(over.discount, 100);
+      expect(over.total, 0);
+      final negative = priceFor(
+        prices: [daily],
+        length: const Duration(days: 3),
+        type: BookingType.fullTime,
+        discount: -5000,
+        discountType: BookingDiscountType.fixed,
+      );
+      expect(negative.discountAmount, 0);
+      expect(negative.total, 30000);
+    });
+
+    test('a custom amount gets no fixed discount either', () {
+      final result = priceFor(
+        prices: [daily],
+        length: const Duration(days: 3),
+        type: BookingType.fullTime,
+        discount: 5000,
+        discountType: BookingDiscountType.fixed,
+        allowCustom: true,
+        customAmount: 25000,
+      );
+      expect(result.discountAmount, 0);
+      expect(result.total, 25000);
     });
 
     test('discount also applies to a custom named price', () {

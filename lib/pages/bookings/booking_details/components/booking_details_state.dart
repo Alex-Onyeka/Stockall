@@ -59,7 +59,17 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(
       context,
-    )?.showSnackBar(SnackBar(content: Text(text)));
+    )?.showSnackBar(
+      SnackBar(
+        content: Text(
+          text,
+          style: TextStyle(
+            fontSize:
+                returnTheme(context, listen: false).mobileTexts.b3.fontSize,
+          ),
+        ),
+      ),
+    );
   }
 
   //
@@ -101,9 +111,20 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     if (saved == true) _snack('Booking updated.');
   }
 
+  // What happens to the amount, for the check-out confirmation.
+  String _checkOutAmountText(BookingRecord booking, BookingCheckOut out) {
+    String money(double v) => formatMoneyMid(amount: v, context: context);
+    if (!out.recalculated) {
+      return 'The amount stays ${money(booking.amount)}.';
+    }
+    if (out.keptAtPaid) {
+      return 'For the time stayed the amount would be ${money(out.stayedAmount!)}, but it can\'t go below the ${money(booking.paid)} already paid, so it becomes ${money(out.amount)} (was ${money(booking.amount)}).';
+    }
+    return 'The amount is recalculated for the time stayed: ${money(out.amount)} (was ${money(booking.amount)}).';
+  }
+
   void checkOut(ThemeProvider theme, BookingRecord booking) {
-    final now = DateTime.now();
-    final end = checkOutEnd(booking, now);
+    final out = checkOutFor(booking, DateTime.now());
     showDialog(
       context: context,
       builder: (confirmContext) {
@@ -111,7 +132,7 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
           theme: theme,
           title: 'Check Out?',
           message:
-              'The booking ends at ${formatDateWithTime(end)} and ${booking.roomName} is free from then. The amount stays ${formatMoneyMid(amount: booking.amount, context: context)}. Are you sure you want to proceed?',
+              'The booking ends at ${formatDateWithTime(out.end)} and ${booking.roomName} is free from then. ${_checkOutAmountText(booking, out)} Are you sure you want to proceed?',
           action: () async {
             Navigator.of(confirmContext).pop();
             _setBusy(true);
@@ -121,6 +142,11 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
             _setBusy(false);
             if (result.isOk) {
               _snack('Checked out.');
+              final updated = result.booking;
+              if (updated != null &&
+                  bookingBalance(updated) > bookingMoneyTolerance) {
+                _offerPayment(theme, updated);
+              }
             } else {
               _info(
                 theme,
@@ -128,6 +154,28 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
                 result.error ?? 'Please try again.',
               );
             }
+          },
+        );
+      },
+    );
+  }
+
+  // After check out, when money is still owed: Add Payment opens the
+  // usual payment dialog.
+  void _offerPayment(ThemeProvider theme, BookingRecord booking) {
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return ConfirmationAlert(
+          theme: theme,
+          title: 'Balance Remaining',
+          message:
+              'Checked out. ${formatMoneyMid(amount: bookingBalance(booking), context: context)} is still owed on this booking. Would you like to add a payment now?',
+          actionButtonText: 'Add Payment',
+          action: () {
+            Navigator.of(dialogContext).pop();
+            addPayment(booking);
           },
         );
       },

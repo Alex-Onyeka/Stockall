@@ -12,6 +12,15 @@ class BookingType {
       type == shortTime ? 'Short-time' : 'Full-time';
 }
 
+// How BookingRecord.discount is read.
+class BookingDiscountType {
+  static const int percentage = 0;
+  // A fixed amount off the subtotal (never more than it).
+  static const int fixed = 1;
+
+  static bool isFixed(int? type) => type == fixed;
+}
+
 class BookingStatus {
   static const int active = 0;
   static const int cancelled = 1;
@@ -75,7 +84,8 @@ class BookingRecord extends HiveObject {
   @HiveField(15)
   double subtotal;
 
-  // Discount percentage applied.
+  // Discount applied: a percentage, or a fixed amount when discountType
+  // is BookingDiscountType.fixed.
   @HiveField(16)
   double? discount;
 
@@ -124,6 +134,11 @@ class BookingRecord extends HiveObject {
   @HiveField(29)
   double? amountPaid;
 
+  // How [discount] is read: null or 0 = a percentage, 1 = a fixed amount
+  // (BookingDiscountType).
+  @HiveField(30)
+  int? discountType;
+
   BookingRecord({
     required this.uuid,
     required this.shopId,
@@ -155,6 +170,7 @@ class BookingRecord extends HiveObject {
     required this.createdAt,
     this.updatedAt,
     this.amountPaid,
+    this.discountType,
   });
 
   double get paid => amountPaid ?? 0;
@@ -208,6 +224,7 @@ class BookingRecord extends HiveObject {
       createdAt: date('created_at') ?? DateTime.now(),
       updatedAt: date('updated_at'),
       amountPaid: (json['amount_paid'] as num?)?.toDouble(),
+      discountType: json['discount_type'] as int?,
     );
   }
 
@@ -243,6 +260,7 @@ class BookingRecord extends HiveObject {
       'created_at': createdAt.toUtc().toIso8601String(),
       'updated_at': updatedAt?.toUtc().toIso8601String(),
       'amount_paid': paid,
+      'discount_type': discountType,
     };
   }
 
@@ -272,6 +290,7 @@ class BookingRecord extends HiveObject {
     String? departmentName,
     DateTime? updatedAt,
     double? amountPaid,
+    int? discountType,
   }) {
     return BookingRecord(
       uuid: uuid,
@@ -304,6 +323,7 @@ class BookingRecord extends HiveObject {
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       amountPaid: amountPaid ?? this.amountPaid,
+      discountType: discountType ?? this.discountType,
     );
   }
 }

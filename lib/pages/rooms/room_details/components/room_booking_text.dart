@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_rooms/room_availability.dart';
 import 'package:stockall/classes/temp_rooms/room_status.dart';
@@ -15,6 +16,22 @@ String bookingCustomerText(BookingRecord booking) {
 
 String bookingDatesText(BookingRecord booking) =>
     '${formatDateWithTime(booking.start)} – ${formatDateWithTime(booking.end)}';
+
+// What is owed, as shown on booking rows (Bookings list, Customer
+// Details): "Paid X" for a cancelled booking, "Overpaid by X",
+// "Balance X" or "Fully paid". [money] formats an amount.
+String bookingOwedText(
+  BookingRecord booking,
+  String Function(double amount) money,
+) {
+  final balance = bookingBalance(booking);
+  if (booking.isCancelled) return 'Paid ${money(booking.paid)}';
+  if (bookingPaymentStatus(booking) == BookingPaymentStatus.overpaid) {
+    return 'Overpaid by ${money(-balance)}';
+  }
+  if (balance > bookingMoneyTolerance) return 'Balance ${money(balance)}';
+  return 'Fully paid';
+}
 
 // e.g. "• Ada: Dec 3, 2026 | 12:00 PM – Dec 5, 2026 | 12:00 PM"
 String bookingLineText(BookingRecord booking) =>

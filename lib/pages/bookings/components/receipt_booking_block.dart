@@ -107,7 +107,10 @@ class ReceiptBookingBlock extends StatelessWidget {
                     ),
                   ),
               icon: const Icon(Icons.event_note_rounded, size: 18),
-              label: const Text('View Booking'),
+              label: Text(
+                'View Booking',
+                style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+              ),
             ),
           ),
       ],

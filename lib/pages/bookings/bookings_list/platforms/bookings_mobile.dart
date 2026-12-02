@@ -4,7 +4,18 @@ import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/bookings_list/components/bookings_page_state.dart';
 
 class BookingsMobile extends StatefulWidget {
-  const BookingsMobile({super.key});
+  final bool isMainTab;
+  final String? roomUuid;
+  final String? customerUuid;
+  final String? customerName;
+
+  const BookingsMobile({
+    super.key,
+    this.isMainTab = false,
+    this.roomUuid,
+    this.customerUuid,
+    this.customerName,
+  });
 
   @override
   State<BookingsMobile> createState() => _BookingsMobileState();
@@ -13,13 +24,25 @@ class BookingsMobile extends StatefulWidget {
 class _BookingsMobileState extends State<BookingsMobile>
     with BookingsPageState<BookingsMobile> {
   @override
+  bool get isMainTab => widget.isMainTab;
+
+  @override
+  String? get roomUuid => widget.roomUuid;
+
+  @override
+  String? get customerUuid => widget.customerUuid;
+
+  @override
+  String? get customerName => widget.customerName;
+
+  @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
     return Scaffold(
       appBar: appBar(
         context: context,
-        title: 'Bookings',
-        backAction: () => Navigator.of(context).pop(),
+        title: pageTitle,
+        backAction: backAction,
         widget: refreshButton(),
       ),
       body: bookingsBody(theme),

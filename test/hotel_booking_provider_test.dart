@@ -9,6 +9,7 @@ import 'package:stockall/classes/temp_current_shop/temp_current_shop.dart';
 import 'package:stockall/classes/temp_logged_in_user/logged_in_user.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_rooms/room_class.dart';
+import 'package:stockall/classes/temp_rooms/room_price_class.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
 import 'package:stockall/local_database/booking_records/booking_records_func.dart';
@@ -374,6 +375,52 @@ void main() {
       expect(out.isOk, isTrue, reason: out.error);
       expect(stored(booking.uuid).status, BookingStatus.checkedOut);
       expect(stored(booking.uuid).paid, 15000);
+    });
+
+    // Started an hour ago, 3 days at 30,000/day, with [paid] paid.
+    Future<BookingRecord> dailyStay(double paid) async {
+      final start = DateTime.now().subtract(const Duration(hours: 1));
+      final result = await provider.createBookingWithPayment(
+        booking: newBooking().copyWith(
+          start: start,
+          end: start.add(const Duration(days: 3)),
+          rateUnit: RoomPriceUnit.daily,
+          ratePriceUuid: 'daily',
+          rateName: 'Daily',
+          rateValue: 30000,
+          billedHours: 72,
+          subtotal: 90000,
+          amount: 90000,
+        ),
+        entries: cash(paid),
+      );
+      expect(result.isOk, isTrue, reason: result.error);
+      return result.booking!;
+    }
+
+    test('checkOut owing: saves the amount for the time stayed', () async {
+      final booking = await dailyStay(10000);
+      final out = await provider.checkOut(stored(booking.uuid));
+      expect(out.isOk, isTrue, reason: out.error);
+      final saved = stored(booking.uuid);
+      expect(saved.status, BookingStatus.checkedOut);
+      // An hour stayed = 1 day on full-time.
+      expect(saved.billedHours, 24);
+      expect(saved.subtotal, 30000);
+      expect(saved.amount, 30000);
+      expect(saved.paid, 10000);
+      expect(bookingBalance(saved), 20000);
+      expect(saved.end.isBefore(booking.end), isTrue);
+    });
+
+    test('checkOut never goes below what was paid', () async {
+      final booking = await dailyStay(50000);
+      final out = await provider.checkOut(stored(booking.uuid));
+      expect(out.isOk, isTrue, reason: out.error);
+      final saved = stored(booking.uuid);
+      expect(saved.amount, 50000);
+      expect(saved.subtotal, 30000);
+      expect(bookingBalance(saved), 0);
     });
   });
 }

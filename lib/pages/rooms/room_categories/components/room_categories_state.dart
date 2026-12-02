@@ -7,6 +7,7 @@ import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 // List and create / rename / delete dialogs shared by the mobile and
@@ -20,7 +21,10 @@ mixin RoomCategoriesState<T extends StatefulWidget> on State<T> {
       child: TextButton.icon(
         onPressed: () => _editDialog(theme),
         icon: const Icon(Icons.add, size: 18),
-        label: const Text('Add Category'),
+        label: Text(
+          'Add Category',
+          style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+        ),
       ),
     );
   }
@@ -144,6 +148,16 @@ mixin RoomCategoriesState<T extends StatefulWidget> on State<T> {
               );
               return;
             }
+            final ok = await confirmHotelAction(
+              context: dialogContext,
+              theme: theme,
+              title: category == null ? 'Add Category?' : 'Rename Category?',
+              message:
+                  category == null
+                      ? 'Are you sure you want to add this category?'
+                      : 'Are you sure you want to rename this category to "$name"?',
+            );
+            if (!ok || !dialogContext.mounted) return;
             Navigator.of(dialogContext).pop();
             final provider = returnRoomCategoriesProvider();
             final int res;

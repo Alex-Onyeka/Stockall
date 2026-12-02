@@ -44,6 +44,9 @@ class ToggleManageHotel extends StatelessWidget {
                   backgroundColor: Colors.red.shade700,
                   content: Text(
                     'Manage Hotel could not be turned ${isOn ? 'off' : 'on'}. Please check your connection and try again.',
+                    style: TextStyle(
+                      fontSize: theme.mobileTexts.b3.fontSize,
+                    ),
                   ),
                 ),
               );

@@ -8,6 +8,7 @@ import 'package:stockall/components/text_fields/money_textfield.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/booking_details/components/refund_method_picker.dart';
+import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 import 'package:stockall/providers/booking_records_provider.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
@@ -41,6 +42,7 @@ class _CancelBookingDialogState extends State<_CancelBookingDialog> {
   RefundChoice refund = RefundChoice.none;
   // One method per refund.
   int method = BookingPaymentOption.cash;
+  // Null = plain Bank (no custom bank is picked for you).
   PaymentMethod? bank;
   String? error;
   bool isSaving = false;
@@ -54,13 +56,6 @@ class _CancelBookingDialogState extends State<_CancelBookingDialog> {
         _booking.customerUuid,
       ) !=
       null;
-
-  @override
-  void initState() {
-    super.initState();
-    final banks = returnShopProvider().getCustomPaymentMethods();
-    bank = banks.isEmpty ? null : banks.first;
-  }
 
   @override
   void dispose() {
@@ -91,6 +86,17 @@ class _CancelBookingDialogState extends State<_CancelBookingDialog> {
         return;
       }
     }
+    final refunds = refund != RefundChoice.none && amount > 0;
+    final ok = await confirmHotelAction(
+      context: context,
+      theme: returnTheme(context, listen: false),
+      title: 'Cancel Booking?',
+      message:
+          refunds
+              ? 'Are you sure you want to cancel this booking and refund ${formatMoneyMid(amount: amount, context: context)} by $_methodName?'
+              : 'Are you sure you want to cancel this booking?',
+    );
+    if (!ok || !mounted || isSaving) return;
     setState(() {
       isSaving = true;
       error = null;

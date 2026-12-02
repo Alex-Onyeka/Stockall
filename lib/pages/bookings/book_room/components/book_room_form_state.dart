@@ -12,11 +12,11 @@ import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/components/text_fields/money_textfield.dart';
-import 'package:stockall/components/text_fields/number_textfield.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/book_room/components/booking_price_breakdown.dart';
 import 'package:stockall/pages/bookings/components/booking_customer_picker.dart';
+import 'package:stockall/pages/bookings/components/booking_discount_section.dart';
 import 'package:stockall/pages/bookings/components/booking_payment_selector.dart';
 import 'package:stockall/pages/bookings/components/room_date_time_picker.dart';
 import 'package:stockall/pages/rooms/components/room_tile.dart';
@@ -46,9 +46,22 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
       editingBooking?.isCustomRate == true
           ? editingBooking!.ratePriceUuid
           : null;
+  // Percentage or fixed amount; each has its own field.
+  late int discountType =
+      BookingDiscountType.isFixed(editingBooking?.discountType)
+          ? BookingDiscountType.fixed
+          : BookingDiscountType.percentage;
   late final TextEditingController discountController = TextEditingController(
     text: _initialDiscount(),
   );
+  late final TextEditingController fixedDiscountController =
+      TextEditingController(
+        text:
+            BookingDiscountType.isFixed(editingBooking?.discountType) &&
+                    (editingBooking!.discount ?? 0) > 0
+                ? formatLargeNumberDouble(editingBooking!.discount!)
+                : '',
+      );
   late final TextEditingController customAmountController =
       TextEditingController(
         text:
@@ -72,17 +85,28 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
   late final String _newUuid = uuidGen();
   late final DateTime _openedAt = DateTime.now();
 
+  // The percentage field: the booking's when editing a percentage, the
+  // room's saved discount for a new booking.
   String _initialDiscount() {
+    final editing = editingBooking;
     final value =
-        editingBooking != null
-            ? editingBooking!.discount
+        editing != null
+            ? (BookingDiscountType.isFixed(editing.discountType)
+                ? null
+                : editing.discount)
             : returnRoomsProvider().roomByUuid(roomUuid)?.discount;
     return value == null || value == 0 ? '' : formatLargeNumberDouble(value);
   }
 
+  String get _discountText =>
+      BookingDiscountType.isFixed(discountType)
+          ? fixedDiscountController.text
+          : discountController.text;
+
   @override
   void dispose() {
     discountController.dispose();
+    fixedDiscountController.dispose();
     customAmountController.dispose();
     partController.dispose();
     super.dispose();
@@ -112,7 +136,8 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
       end: e,
       bookingType: bookingType,
       selectedPriceUuid: selectedPriceUuid,
-      discountPercent: parseRoomAmount(discountController.text),
+      discount: parseRoomAmount(_discountText),
+      discountType: discountType,
       allowCustomAmount: room.setCustomPrice,
       customAmount:
           room.setCustomPrice && customText.isNotEmpty
@@ -209,7 +234,13 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
         final theme = returnTheme(dialogContext);
         return SimpleDialog(
           backgroundColor: Colors.white,
-          title: const Text('Choose Room'),
+          title: Text(
+            'Choose Room',
+            style: TextStyle(
+              fontSize: theme.mobileTexts.b1.fontSize,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           children: [
             for (final room in rooms)
               SimpleDialogOption(
@@ -269,7 +300,9 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
     }
     final price = priceFor(room)!;
     final formError = validateBookingForm(
-      discountText: discountController.text,
+      discountText: _discountText,
+      discountType: discountType,
+      subtotal: price.subtotal,
       customAmountText: customAmountController.text,
       allowCustomAmount: room.setCustomPrice,
       hasRate: price.hasRate,
@@ -365,14 +398,14 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
     if (isEditing) {
       final balance = bookingBalance(draft);
       message =
-          'Save the changes to this booking?\n\n${room.name}, $dates\nNew amount: ${money(draft.amount)}\nAmount paid: ${money(draft.paid)}\n${balance < 0 ? 'Overpaid by ${money(-balance)}' : 'Balance: ${money(balance)}'}';
+          '${room.name}, $dates\nNew amount: ${money(draft.amount)}\nAmount paid: ${money(draft.paid)}\n${balance < 0 ? 'Overpaid by ${money(-balance)}' : 'Balance: ${money(balance)}'}\n\nAre you sure you want to save the changes to this booking?';
     } else {
       final payText =
           payAmount > 0
               ? 'Paying now: ${money(payAmount)} by ${PaymentBreakdown(entries).label}'
               : 'Not paid now';
       message =
-          'Book ${room.name}?\n\n$dates\nAmount: ${money(draft.amount)}\n$payText';
+          '${room.name}, $dates\nAmount: ${money(draft.amount)}\n$payText\n\nAre you sure you want to proceed to create this booking?';
     }
     return showDialog<bool>(
       context: context,
@@ -486,12 +519,15 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
         const SizedBox(height: 20),
         _rateSection(theme, room, price),
         const SizedBox(height: 20),
-        NumberTextField(
-          title: 'Discount (%) (Optional)',
-          hint: 'e.g. 10',
-          controller: discountController,
+        BookingDiscountSection(
           theme: theme,
-          onChanged: (_) => setState(() {}),
+          discountType: discountType,
+          percentController: discountController,
+          fixedController: fixedDiscountController,
+          roomDiscount: room.discount,
+          subtotal: price?.subtotal,
+          onType: (type) => setState(() => discountType = type),
+          onChanged: () => setState(() {}),
         ),
         if (room.setCustomPrice) ...[
           const SizedBox(height: 20),
@@ -568,7 +604,10 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
           if (isEditing)
             TextButton(
               onPressed: _pickRoom,
-              child: const Text('Change Room'),
+              child: Text(
+                'Change Room',
+                style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+              ),
             )
           else
             RoomStatusChip(

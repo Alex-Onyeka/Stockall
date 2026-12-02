@@ -31,8 +31,9 @@ class RoomPricingRules {
   // A custom named price is a flat amount for the whole booking.
   static const bool customPriceIsFlat = true;
 
-  // The room's discount (a percentage) comes off the calculated amount.
-  // A custom amount replaces the total and gets no discount.
+  // The discount (a percentage, or a fixed amount capped at the
+  // subtotal so the total is never negative) comes off the calculated
+  // amount. A custom amount replaces the total and gets no discount.
   static const bool discountAppliesToCustomAmount = false;
 
   // Amounts are rounded to 2 decimal places.
@@ -168,7 +169,11 @@ class BookingPrice {
   final double quantity;
   final bool isCustomRate;
   final double subtotal;
-  final double discountPercent;
+  // As entered: a percentage (0 to 100) or, for a fixed discount, the
+  // amount (see discountType).
+  final double discount;
+  final int discountType;
+  // The money taken off.
   final double discountAmount;
   final bool isCustomAmount;
   final double total;
@@ -182,7 +187,8 @@ class BookingPrice {
     required this.quantity,
     required this.isCustomRate,
     required this.subtotal,
-    required this.discountPercent,
+    required this.discount,
+    this.discountType = BookingDiscountType.percentage,
     required this.discountAmount,
     required this.isCustomAmount,
     required this.total,
@@ -190,18 +196,23 @@ class BookingPrice {
 
   // No priced rate could be found; staff must pick one or type an amount.
   bool get hasRate => rateValue != null;
+
+  bool get isFixedDiscount => BookingDiscountType.isFixed(discountType);
 }
 
 // Prices a booking.
 // selectedPriceUuid: a price entry staff switched to (unit or custom).
 // customAmount: used only when the room allows custom prices.
+// discount: a percentage, or a fixed amount when discountType is
+// BookingDiscountType.fixed.
 BookingPrice priceBooking({
   required List<RoomPriceClass> prices,
   required DateTime start,
   required DateTime end,
   required int bookingType,
   String? selectedPriceUuid,
-  double? discountPercent,
+  double? discount,
+  int discountType = BookingDiscountType.percentage,
   bool allowCustomAmount = false,
   double? customAmount,
 }) {
@@ -243,8 +254,16 @@ BookingPrice priceBooking({
     subtotal = roundMoney(rate.priceValue * quantity);
   }
 
-  final percent =
-      (discountPercent ?? 0).clamp(0, 100).toDouble();
+  final isFixed = BookingDiscountType.isFixed(discountType);
+  final entered = discount == null || discount < 0 ? 0.0 : discount;
+  final discountValue =
+      isFixed ? entered : entered.clamp(0, 100).toDouble();
+  // The money off [base]: a fixed amount is capped at it.
+  double discountOff(double base) => roundMoney(
+    isFixed
+        ? (discountValue > base ? base : discountValue)
+        : base * discountValue / 100,
+  );
   final custom = allowCustomAmount ? customAmount : null;
   final useCustomAmount = custom != null;
 
@@ -253,11 +272,11 @@ BookingPrice priceBooking({
   if (custom != null) {
     total = custom < 0 ? 0 : custom;
     if (RoomPricingRules.discountAppliesToCustomAmount) {
-      discountAmount = roundMoney(total * percent / 100);
+      discountAmount = discountOff(total);
       total -= discountAmount;
     }
   } else {
-    discountAmount = roundMoney(subtotal * percent / 100);
+    discountAmount = discountOff(subtotal);
     total = subtotal - discountAmount;
   }
 
@@ -270,7 +289,11 @@ BookingPrice priceBooking({
     quantity: quantity,
     isCustomRate: isCustomRate,
     subtotal: subtotal,
-    discountPercent: percent,
+    discount: discountValue,
+    discountType:
+        isFixed
+            ? BookingDiscountType.fixed
+            : BookingDiscountType.percentage,
     discountAmount: discountAmount,
     isCustomAmount: useCustomAmount,
     total: roundMoney(total),

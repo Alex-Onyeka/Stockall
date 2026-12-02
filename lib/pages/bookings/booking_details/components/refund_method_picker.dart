@@ -18,9 +18,10 @@ String refundMethodName(int method, PaymentMethod? bank) {
   }
 }
 
-// One refund method (no split): Cash, Bank (with the shop's custom
-// banks) or the customer's Account. Used by Cancel and Refund
-// Overpayment on Booking Details.
+// One refund method (no split): Cash, Bank (plain Bank unless one of the
+// shop's custom banks is picked; tap it again to clear) or the
+// customer's Account. Used by Cancel and Refund Overpayment on Booking
+// Details.
 class RefundMethodPicker extends StatelessWidget {
   final ThemeProvider theme;
   final int method;
@@ -28,7 +29,8 @@ class RefundMethodPicker extends StatelessWidget {
   // A saved customer and Manage Customer Account on.
   final bool accountAllowed;
   final ValueChanged<int> onMethod;
-  final ValueChanged<PaymentMethod> onBank;
+  // Null = plain Bank.
+  final ValueChanged<PaymentMethod?> onBank;
 
   const RefundMethodPicker({
     super.key,
@@ -66,15 +68,28 @@ class RefundMethodPicker extends StatelessWidget {
               ),
           ],
         ),
-        if (method == BookingPaymentOption.bank && banks.isNotEmpty)
+        if (method == BookingPaymentOption.bank && banks.isNotEmpty) ...[
+          Text(
+            'Select Bank Account (Optional):',
+            style: TextStyle(
+              fontSize: theme.mobileTexts.b4.fontSize,
+              fontWeight: FontWeight.bold,
+              color: Colors.grey.shade700,
+            ),
+          ),
           Wrap(
             spacing: 8,
             runSpacing: 6,
             children: [
               for (final b in banks)
-                _chip(b.displayName, bank?.uuid == b.uuid, () => onBank(b)),
+                _chip(
+                  b.displayName,
+                  bank?.uuid == b.uuid,
+                  () => onBank(bank?.uuid == b.uuid ? null : b),
+                ),
             ],
           ),
+        ],
         if (method == BookingPaymentOption.account)
           Text(
             'The refund is added to the customer\'s account balance.',

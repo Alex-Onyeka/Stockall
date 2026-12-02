@@ -25,6 +25,7 @@ class _RoomDetailsMobileState extends State<RoomDetailsMobile>
         context: context,
         title: 'Room Details',
         backAction: () => Navigator.of(context).pop(),
+        widget: viewBookingsAction(theme),
       ),
       body: SafeArea(
         child: SingleChildScrollView(

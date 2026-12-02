@@ -49,13 +49,14 @@ class BookingRecordAdapter
       createdAt: fields[27] as DateTime,
       updatedAt: fields[28] as DateTime?,
       amountPaid: fields[29] as double?,
+      discountType: fields[30] as int?,
     );
   }
 
   @override
   void write(BinaryWriter writer, BookingRecord obj) {
     writer
-      ..writeByte(30)
+      ..writeByte(31)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -115,7 +116,9 @@ class BookingRecordAdapter
       ..writeByte(28)
       ..write(obj.updatedAt)
       ..writeByte(29)
-      ..write(obj.amountPaid);
+      ..write(obj.amountPaid)
+      ..writeByte(30)
+      ..write(obj.discountType);
   }
 
   @override

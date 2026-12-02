@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_rooms/room_price_class.dart';
 import 'package:stockall/classes/temp_rooms/room_pricing.dart';
@@ -50,6 +51,12 @@ class BookingPriceBreakdown extends StatelessWidget {
     String money(double v) => formatMoneyMid(amount: v, context: context);
     final isUnit =
         price.rateUnit != null && price.rateUnit != RoomPriceUnit.custom;
+    // An early check out can't go below what was paid (checkOutFor), so
+    // the total may be more than the price for the time stayed.
+    final keptAtPaid =
+        price.hasRate && !price.isCustomAmount
+            ? roundMoney(price.total - (price.subtotal - price.discountAmount))
+            : 0.0;
     final rows = <(String, String)>[
       (
         'Charged time',
@@ -67,10 +74,14 @@ class BookingPriceBreakdown extends StatelessWidget {
       if (price.hasRate) ('Subtotal', money(price.subtotal)),
       if (price.discountAmount > 0)
         (
-          'Discount (${formatLargeNumberDouble(price.discountPercent)}%)',
+          price.isFixedDiscount
+              ? 'Discount (fixed)'
+              : 'Discount (${formatLargeNumberDouble(price.discount)}%)',
           '- ${money(price.discountAmount)}',
         ),
       if (price.isCustomAmount) ('Custom amount', 'Replaces the price above'),
+      if (keptAtPaid > bookingMoneyTolerance)
+        ('Kept at amount paid', '+ ${money(keptAtPaid)}'),
     ];
     return Container(
       width: double.infinity,

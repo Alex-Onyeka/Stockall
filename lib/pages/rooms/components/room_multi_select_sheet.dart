@@ -106,7 +106,12 @@ Future<List<String>?> showRoomMultiSelectSheet({
                             });
                           },
                           icon: const Icon(Icons.edit_outlined, size: 18),
-                          label: Text(manageText ?? 'Manage'),
+                          label: Text(
+                            manageText ?? 'Manage',
+                            style: TextStyle(
+                              fontSize: theme.mobileTexts.b3.fontSize,
+                            ),
+                          ),
                         ),
                       ),
                     const SizedBox(height: 10),

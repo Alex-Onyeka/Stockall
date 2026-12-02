@@ -5,6 +5,7 @@ import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_rooms/room_price_class.dart';
 import 'package:stockall/classes/temp_rooms/room_pricing.dart';
+import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
 
 BookingRecord booking({
   String uuid = 'b1',
@@ -138,6 +139,33 @@ void main() {
     });
   });
 
+  group('Room Details active booking', () {
+    test('the booking holding the room now, else none', () {
+      final now = DateTime(2026, 12, 4, 9);
+      final active = booking(uuid: 'active');
+      final upcoming = booking(
+        uuid: 'upcoming',
+        start: DateTime(2026, 12, 10, 12),
+        end: DateTime(2026, 12, 12, 12),
+      );
+      final checkedOut = booking(
+        uuid: 'checked-out',
+        status: BookingStatus.checkedOut,
+      );
+      final cancelled = booking(
+        uuid: 'cancelled',
+        status: BookingStatus.cancelled,
+      );
+      expect(
+        activeBookingFor([upcoming, checkedOut, active, cancelled], now)?.uuid,
+        'active',
+      );
+      expect(activeBookingFor([upcoming, checkedOut, cancelled], now), isNull);
+      // The end time is not included: at 12:00 on the 5th it's over.
+      expect(activeBookingFor([active], DateTime(2026, 12, 5, 12)), isNull);
+    });
+  });
+
   group('dashboard Room Bookings count', () {
     test('active and upcoming bookings; not past, checked out or cancelled', () {
       final now = DateTime(2026, 12, 4, 9);
@@ -163,6 +191,92 @@ void main() {
       ];
       expect(activeAndUpcomingBookings(bookings, now), 2);
       expect(activeAndUpcomingBookings(const [], now), 0);
+    });
+  });
+
+  group('Customer Details bookings', () {
+    // now = Dec 4, 10:00.
+    final list = [
+      booking(
+        uuid: 'ended',
+        start: DateTime(2026, 11, 20, 12),
+        end: DateTime(2026, 11, 22, 12),
+      ),
+      booking(
+        uuid: 'upcoming-late',
+        start: DateTime(2026, 12, 20, 12),
+        end: DateTime(2026, 12, 21, 12),
+      ),
+      booking(
+        uuid: 'active-late',
+        start: DateTime(2026, 12, 1, 12),
+        end: DateTime(2026, 12, 9, 12),
+      ),
+      booking(
+        uuid: 'checked-out',
+        start: DateTime(2026, 12, 1, 12),
+        end: DateTime(2026, 12, 2, 12),
+        status: BookingStatus.checkedOut,
+      ),
+      booking(
+        uuid: 'upcoming-soon',
+        start: DateTime(2026, 12, 10, 12),
+        end: DateTime(2026, 12, 11, 12),
+      ),
+      // Its dates are ahead, but cancelled goes with the rest.
+      booking(
+        uuid: 'cancelled',
+        start: DateTime(2026, 12, 15, 12),
+        end: DateTime(2026, 12, 16, 12),
+        status: BookingStatus.cancelled,
+      ),
+      booking(
+        uuid: 'active-soon',
+        start: DateTime(2026, 12, 3, 12),
+        end: DateTime(2026, 12, 5, 12),
+      ),
+      booking(
+        uuid: 'someone-else',
+        start: DateTime(2026, 12, 3, 12),
+        end: DateTime(2026, 12, 5, 12),
+        customerUuid: 'cust-2',
+      ),
+    ];
+
+    test('only that customer, ordered as in the All tab', () {
+      expect(customerBookings(list, 'cust-1', now).map((b) => b.uuid), [
+        // Active: soonest check-out first.
+        'active-soon',
+        'active-late',
+        // Upcoming: soonest check-in first.
+        'upcoming-soon',
+        'upcoming-late',
+        // The rest (cancelled, checked out, ended): newest check-in first.
+        'cancelled',
+        'checked-out',
+        'ended',
+      ]);
+      expect(customerBookings(list, 'cust-2', now).map((b) => b.uuid), [
+        'someone-else',
+      ]);
+      expect(customerBookings(list, 'cust-none', now), isEmpty);
+    });
+
+    test('owed text, as on the Bookings list', () {
+      String money(double v) => v.toStringAsFixed(0);
+      expect(bookingOwedText(booking(paid: 40000), money), 'Balance 60000');
+      expect(bookingOwedText(booking(paid: 100000), money), 'Fully paid');
+      expect(
+        bookingOwedText(booking(amount: 80000, paid: 100000), money),
+        'Overpaid by 20000',
+      );
+      expect(
+        bookingOwedText(
+          booking(paid: 30000, status: BookingStatus.cancelled),
+          money,
+        ),
+        'Paid 30000',
+      );
     });
   });
 
@@ -223,9 +337,134 @@ void main() {
       expect(tab(BookingListTab.all).length, 5);
     });
 
-    test('newest start first', () {
-      expect(tab(BookingListTab.all).first, 'upcoming');
-      expect(tab(BookingListTab.all).last, 'ended');
+    test('All: active, upcoming, unpaid, then past', () {
+      // ended is past but still owes money, so it sits with unpaid.
+      expect(tab(BookingListTab.all), [
+        'active',
+        'upcoming',
+        'ended',
+        'cancelled',
+        'checked-out',
+      ]);
+    });
+
+    test('other tabs: newest check-in first', () {
+      expect(tab(BookingListTab.past), ['cancelled', 'checked-out', 'ended']);
+      expect(tab(BookingListTab.unpaid), ['upcoming', 'ended']);
+    });
+
+    test('All: soonest check-out, then soonest check-in, within groups', () {
+      final list = [
+        booking(
+          uuid: 'active-late',
+          start: DateTime(2026, 12, 1, 12),
+          end: DateTime(2026, 12, 9, 12),
+          paid: 100000,
+        ),
+        booking(
+          uuid: 'active-soon',
+          start: DateTime(2026, 12, 3, 12),
+          end: DateTime(2026, 12, 5, 12),
+          paid: 100000,
+        ),
+        booking(
+          uuid: 'upcoming-late',
+          start: DateTime(2026, 12, 20, 12),
+          end: DateTime(2026, 12, 21, 12),
+        ),
+        booking(
+          uuid: 'upcoming-soon',
+          start: DateTime(2026, 12, 10, 12),
+          end: DateTime(2026, 12, 11, 12),
+        ),
+      ];
+      expect(
+        filterBookings(
+          bookings: list,
+          tab: BookingListTab.all,
+          search: '',
+          now: now,
+        ).map((b) => b.uuid),
+        ['active-soon', 'active-late', 'upcoming-soon', 'upcoming-late'],
+      );
+    });
+
+    List<String> dated(BookingListTab t, BookingDays days) =>
+        filterBookings(
+          bookings: all,
+          tab: t,
+          search: '',
+          now: now,
+          days: days,
+        ).map((b) => b.uuid).toList();
+
+    test('a date limits Past by stay overlap', () {
+      // checked-out stayed Dec 3 12:00 to Dec 4 09:00.
+      expect(
+        dated(BookingListTab.past, BookingDays.single(DateTime(2026, 12, 4))),
+        ['checked-out'],
+      );
+      expect(
+        dated(BookingListTab.past, BookingDays.single(DateTime(2026, 11, 21))),
+        ['ended'],
+      );
+      expect(
+        dated(BookingListTab.past, BookingDays.single(DateTime(2026, 12, 5))),
+        isEmpty,
+      );
+    });
+
+    test('a range limits Past; either order works', () {
+      final range = BookingDays.range(
+        DateTime(2026, 12, 7),
+        DateTime(2026, 12, 5),
+      );
+      expect(range.start, DateTime(2026, 12, 5));
+      expect(range.end, DateTime(2026, 12, 8));
+      expect(dated(BookingListTab.past, range), ['cancelled']);
+      expect(
+        dated(
+          BookingListTab.past,
+          BookingDays.range(DateTime(2026, 11, 1), DateTime(2026, 12, 31)),
+        ),
+        ['cancelled', 'checked-out', 'ended'],
+      );
+    });
+
+    test('a date leaves Active, Upcoming and Unpaid alone', () {
+      final far = BookingDays.single(DateTime(2027, 6, 1));
+      expect(dated(BookingListTab.active, far), ['active']);
+      expect(dated(BookingListTab.upcoming, far), ['upcoming']);
+      expect(dated(BookingListTab.unpaid, far), ['upcoming', 'ended']);
+    });
+
+    test('All with a date: active, upcoming and unpaid, plus past that day', () {
+      expect(
+        dated(BookingListTab.all, BookingDays.single(DateTime(2026, 12, 4))),
+        ['active', 'upcoming', 'ended', 'checked-out'],
+      );
+      expect(
+        dated(BookingListTab.all, BookingDays.single(DateTime(2027, 6, 1))),
+        ['active', 'upcoming', 'ended'],
+      );
+    });
+
+    test('BookingDays: single day, today and a missing last day', () {
+      final day = BookingDays.single(DateTime(2026, 12, 4, 15, 30));
+      expect(day.start, DateTime(2026, 12, 4));
+      expect(day.end, DateTime(2026, 12, 5));
+      expect(day.isSingleDay, isTrue);
+      expect(day.isToday(now), isTrue);
+      expect(day.lastDay, DateTime(2026, 12, 4));
+      final open = BookingDays.range(DateTime(2026, 12, 4), null);
+      expect(open.isSingleDay, isTrue);
+      final range = BookingDays.range(
+        DateTime(2026, 12, 1),
+        DateTime(2026, 12, 4, 23, 59, 59),
+      );
+      expect(range.isSingleDay, isFalse);
+      expect(range.isToday(now), isFalse);
+      expect(range.lastDay, DateTime(2026, 12, 4));
     });
 
     test('search matches customer or room', () {
@@ -375,30 +614,6 @@ void main() {
       ]);
       expect(methods(BookingPaymentOption.account), ['Account:500.0']);
     });
-
-    test('split: typed amounts, zeros dropped, checked against the total', () {
-      final entries = bookingPaymentEntries(
-        option: BookingPaymentOption.split,
-        amount: 500,
-        bankName: 'GTBank',
-        splitCash: 300,
-        splitBank: 200,
-      );
-      expect(entries.map((e) => e.method), [PaymentMethods.cash, 'GTBank']);
-      expect(
-        validateBookingPayment(amount: 500, balance: 500, entries: entries),
-        isNull,
-      );
-      final short = bookingPaymentEntries(
-        option: BookingPaymentOption.split,
-        amount: 500,
-        splitCash: 300,
-      );
-      expect(
-        validateBookingPayment(amount: 500, balance: 500, entries: short),
-        isNotNull,
-      );
-    });
   });
 
   group('picker default time', () {
@@ -504,6 +719,101 @@ void main() {
       expect(check(hasRate: false, custom: '50,000'), isNotNull);
     });
 
+    test('form: a fixed discount is 0 up to the total', () {
+      String? fixed(String discount, {String custom = ''}) =>
+          validateBookingForm(
+            discountText: discount,
+            discountType: BookingDiscountType.fixed,
+            subtotal: 30000,
+            customAmountText: custom,
+            allowCustomAmount: true,
+            hasRate: true,
+          );
+      expect(fixed('5,000'), isNull);
+      // Above 100 is fine for an amount.
+      expect(fixed('150'), isNull);
+      expect(fixed('30,000'), isNull);
+      expect(fixed('30,001'), 'The discount can\'t be more than the total.');
+      expect(fixed('-1'), isNotNull);
+      expect(fixed('abc'), isNotNull);
+      // A custom amount takes no discount, so the cap doesn't apply.
+      expect(fixed('40,000', custom: '25,000'), isNull);
+    });
+
+    test('a fixed discount is saved with its type and read back', () {
+      final prices = [
+        RoomPriceClass(
+          uuid: 'daily',
+          roomUuid: 'room-1',
+          unit: RoomPriceUnit.daily,
+          priceValue: 20000,
+          createdAt: DateTime(2026),
+        ),
+      ];
+      final start = DateTime(2026, 12, 3, 12);
+      final end = DateTime(2026, 12, 5, 12);
+      final price = priceBooking(
+        prices: prices,
+        start: start,
+        end: end,
+        bookingType: BookingType.fullTime,
+        discount: 5000,
+        discountType: BookingDiscountType.fixed,
+      );
+      final saved = applyBookingPrice(
+        base: booking(),
+        roomUuid: 'room-1',
+        roomName: 'Room 101',
+        start: start,
+        end: end,
+        bookingType: BookingType.fullTime,
+        price: price,
+      );
+      expect(saved.discount, 5000);
+      expect(saved.discountType, BookingDiscountType.fixed);
+      expect(saved.amount, 35000);
+      final back = bookingPriceOf(saved);
+      expect(back.isFixedDiscount, isTrue);
+      expect(back.discount, 5000);
+      expect(back.discountAmount, 5000);
+      expect(back.total, 35000);
+    });
+
+    test('no discount saves no type; old bookings read as a percentage', () {
+      final noDiscount = priceBooking(
+        prices: [
+          RoomPriceClass(
+            uuid: 'daily',
+            roomUuid: 'room-1',
+            unit: RoomPriceUnit.daily,
+            priceValue: 20000,
+            createdAt: DateTime(2026),
+          ),
+        ],
+        start: DateTime(2026, 12, 3, 12),
+        end: DateTime(2026, 12, 5, 12),
+        bookingType: BookingType.fullTime,
+        discountType: BookingDiscountType.fixed,
+      );
+      final saved = applyBookingPrice(
+        base: booking(),
+        roomUuid: 'room-1',
+        roomName: 'Room 101',
+        start: DateTime(2026, 12, 3, 12),
+        end: DateTime(2026, 12, 5, 12),
+        bookingType: BookingType.fullTime,
+        price: noDiscount,
+      );
+      expect(saved.discount, isNull);
+      expect(saved.discountType, isNull);
+      // Saved before discountType existed: 10 means 10%.
+      final old = booking(amount: 90000)
+        ..subtotal = 100000
+        ..discount = 10;
+      expect(bookingPriceOf(old).isFixedDiscount, isFalse);
+      expect(bookingPriceOf(old).discountAmount, 10000);
+    });
+
     test('editing applies the new price and keeps payments', () {
       final original = booking(amount: 100000, paid: 60000);
       final prices = [
@@ -522,7 +832,7 @@ void main() {
         start: start,
         end: end,
         bookingType: BookingType.fullTime,
-        discountPercent: 10,
+        discount: 10,
       );
       final edited = applyBookingPrice(
         base: original,
@@ -625,7 +935,7 @@ void main() {
         start: start,
         end: end,
         bookingType: BookingType.fullTime,
-        discountPercent: 10,
+        discount: 10,
       );
       final saved = applyBookingPrice(
         base: booking(),
@@ -642,7 +952,8 @@ void main() {
       expect(back.rateValue, 70000);
       expect(back.quantity, closeTo(price.quantity, 1e-9));
       expect(back.subtotal, price.subtotal);
-      expect(back.discountPercent, 10);
+      expect(back.discount, 10);
+      expect(back.isFixedDiscount, isFalse);
       expect(back.discountAmount, price.discountAmount);
       expect(back.total, price.total);
       expect(back.isCustomRate, isFalse);
@@ -767,6 +1078,164 @@ void main() {
         canCheckOut(booking(status: BookingStatus.cancelled), now),
         isFalse,
       );
+    });
+
+    // Full-time, Dec 3 12:00 to Dec 6 12:00 at 30,000/day = 90,000.
+    BookingRecord stay({
+      double? paid,
+      int unit = RoomPriceUnit.daily,
+      double rate = 30000,
+      double amount = 90000,
+      double subtotal = 90000,
+      double? discount,
+      int? discountType,
+      bool customAmount = false,
+    }) {
+      return booking(amount: amount, paid: paid, end: DateTime(2026, 12, 6, 12))
+        ..billedHours = 72
+        ..rateUnit = unit
+        ..ratePriceUuid = 'rate-1'
+        ..rateName = 'Daily'
+        ..rateValue = rate
+        ..subtotal = subtotal
+        ..discount = discount
+        ..discountType = discountType
+        ..isCustomAmount = customAmount;
+    }
+
+    test('fully paid: the amount stays', () {
+      final out = checkOutFor(stay(paid: 90000), DateTime(2026, 12, 4, 13));
+      expect(out.recalculated, isFalse);
+      expect(out.amount, 90000);
+      expect(out.end, DateTime(2026, 12, 4, 13));
+    });
+
+    test('owing: recalculated for the time stayed (whole days)', () {
+      // 25 hours = 2 days on full-time.
+      final out = checkOutFor(stay(paid: 10000), DateTime(2026, 12, 4, 13));
+      expect(out.recalculated, isTrue);
+      expect(out.billedHours, 48);
+      expect(out.subtotal, 60000);
+      expect(out.amount, 60000);
+      expect(out.keptAtPaid, isFalse);
+    });
+
+    test('never below what was paid', () {
+      // 22 hours = 1 day = 30,000, but 70,000 was paid.
+      final out = checkOutFor(stay(paid: 70000), DateTime(2026, 12, 4, 10));
+      expect(out.recalculated, isTrue);
+      expect(out.stayedAmount, 30000);
+      expect(out.amount, 70000);
+      expect(out.keptAtPaid, isTrue);
+      expect(out.billedHours, 24);
+      expect(out.subtotal, 30000);
+    });
+
+    test('at or after the booked end: unchanged', () {
+      final out = checkOutFor(stay(paid: 0), DateTime(2026, 12, 6, 15));
+      expect(out.recalculated, isFalse);
+      expect(out.end, DateTime(2026, 12, 6, 12));
+      expect(out.amount, 90000);
+    });
+
+    test('custom amount and custom named price: unchanged', () {
+      final custom = checkOutFor(
+        stay(paid: 0, customAmount: true, amount: 50000),
+        DateTime(2026, 12, 4, 13),
+      );
+      expect(custom.recalculated, isFalse);
+      expect(custom.amount, 50000);
+      final named = checkOutFor(
+        stay(paid: 0, unit: RoomPriceUnit.custom, rate: 50000, amount: 50000),
+        DateTime(2026, 12, 4, 13),
+      );
+      expect(named.recalculated, isFalse);
+      expect(named.amount, 50000);
+    });
+
+    test('a percentage discount still applies', () {
+      final out = checkOutFor(
+        stay(paid: 0, discount: 10, amount: 81000),
+        DateTime(2026, 12, 4, 13),
+      );
+      expect(out.subtotal, 60000);
+      expect(out.amount, 54000);
+    });
+
+    test('a fixed discount is kept whole, capped at the new subtotal', () {
+      final kept = checkOutFor(
+        stay(
+          paid: 0,
+          discount: 20000,
+          discountType: BookingDiscountType.fixed,
+          amount: 70000,
+        ),
+        DateTime(2026, 12, 4, 13),
+      );
+      expect(kept.amount, 40000);
+      final capped = checkOutFor(
+        stay(
+          paid: 0,
+          discount: 50000,
+          discountType: BookingDiscountType.fixed,
+          amount: 40000,
+        ),
+        DateTime(2026, 12, 3, 15),
+      );
+      expect(capped.subtotal, 30000);
+      expect(capped.amount, 0);
+    });
+
+    test('short-time: the hours stayed, a part hour as a full hour', () {
+      final b =
+          booking(
+              amount: 16000,
+              start: DateTime(2026, 12, 3, 10),
+              end: DateTime(2026, 12, 3, 18),
+            )
+            ..bookingType = BookingType.shortTime
+            ..billedHours = 8
+            ..rateUnit = RoomPriceUnit.hourly
+            ..ratePriceUuid = 'hourly'
+            ..rateValue = 2000
+            ..subtotal = 16000;
+      final out = checkOutFor(b, DateTime(2026, 12, 3, 12, 10));
+      expect(out.billedHours, 3);
+      expect(out.amount, 6000);
+    });
+
+    test('the booking keeps its unit (a weekly rate is pro-rated)', () {
+      final b =
+          booking(
+              amount: 100000,
+              start: DateTime(2026, 12, 1, 12),
+              end: DateTime(2026, 12, 11, 12),
+            )
+            ..billedHours = 240
+            ..rateUnit = RoomPriceUnit.weekly
+            ..ratePriceUuid = 'weekly'
+            ..rateValue = 70000
+            ..subtotal = 100000;
+      // Just over 3 days = 4 days = 4/7 of a week.
+      final out = checkOutFor(b, DateTime(2026, 12, 4, 12, 1));
+      expect(out.billedHours, 96);
+      expect(out.amount, 40000);
+    });
+
+    test('the saved price shows what was kept at the amount paid', () {
+      final b = stay(paid: 70000);
+      final out = checkOutFor(b, DateTime(2026, 12, 4, 10));
+      final saved = b.copyWith(
+        status: BookingStatus.checkedOut,
+        end: out.end,
+        amount: out.amount,
+        billedHours: out.billedHours,
+        subtotal: out.subtotal,
+      );
+      final price = bookingPriceOf(saved);
+      expect(price.subtotal, 30000);
+      expect(price.total, 70000);
+      expect(bookingBalance(saved), 0);
     });
   });
 

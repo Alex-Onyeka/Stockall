@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_rooms/room_availability.dart';
 import 'package:stockall/classes/temp_rooms/room_class.dart';
 import 'package:stockall/classes/temp_rooms/room_form_logic.dart';
@@ -15,7 +16,10 @@ import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/book_room/book_room_page.dart';
+import 'package:stockall/pages/bookings/booking_details/booking_details_page.dart';
+import 'package:stockall/pages/bookings/bookings_list/bookings_page.dart';
 import 'package:stockall/pages/rooms/add_room/add_room_page.dart';
+import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 import 'package:stockall/pages/rooms/components/room_delete_dialogs.dart';
 import 'package:stockall/pages/rooms/components/room_tile.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
@@ -99,7 +103,15 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     );
     if (saved == true && mounted) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-        SnackBar(content: Text('${room.name} booked.')),
+        SnackBar(
+          content: Text(
+            '${room.name} booked.',
+            style: TextStyle(
+              fontSize:
+                  returnTheme(context, listen: false).mobileTexts.b3.fontSize,
+            ),
+          ),
+        ),
       );
     }
   }
@@ -138,7 +150,8 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
       builder: (dialogContext) {
         return DialogTemplate(
           theme: theme,
-          title: 'Make Room Unavailable?',
+          // Short: DialogTemplate's title row doesn't wrap (fits 360px).
+          title: 'Make Unavailable?',
           message:
               '${room.name} will show as Unavailable and can\'t be booked until you make it available again.',
           actionButtonText: 'Make Unavailable',
@@ -155,11 +168,22 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
               ),
               start: DateTime.now(),
             );
-            final ok = await confirmCoveredBookings(
-              context: dialogContext,
-              theme: theme,
-              bookings: covered,
-            );
+            // One prompt: the bookings warning when bookings are covered,
+            // otherwise the plain confirmation.
+            final ok =
+                covered.isEmpty
+                    ? await confirmHotelAction(
+                      context: dialogContext,
+                      theme: theme,
+                      title: 'Make Room Unavailable?',
+                      message:
+                          'Are you sure you want to make this room unavailable?',
+                    )
+                    : await confirmCoveredBookings(
+                      context: dialogContext,
+                      theme: theme,
+                      bookings: covered,
+                    );
             if (!ok || !dialogContext.mounted) return;
             Navigator.of(dialogContext).pop();
             _run(
@@ -196,8 +220,8 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
           title: booked ? 'Mark Room Booked?' : 'Mark Room Available?',
           message:
               booked
-                  ? '${room.name} will show as Booked until you mark it Available.'
-                  : '${room.name} will show as Available.',
+                  ? '${room.name} will show as Booked until you mark it Available. Are you sure you want to proceed?'
+                  : '${room.name} will show as Available. Are you sure you want to proceed?',
           action: () {
             Navigator.of(confirmContext).pop();
             _run(
@@ -300,6 +324,7 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
                 ),
               ],
             ),
+            _activeBookingCard(theme, room),
             const SizedBox(height: 25),
             _availabilitySection(theme, room),
             if (!room.manageAvailability) ...[
@@ -351,6 +376,130 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
             ),
           ),
       ],
+    );
+  }
+
+  // App bar action: this room's bookings (pushed, filtered to the room).
+  Widget viewBookingsAction(ThemeProvider theme) {
+    final iconOnly = MediaQuery.of(context).size.width < 400;
+    void open() {
+      Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => BookingsPage(roomUuid: roomUuid)),
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 10.0),
+      child:
+          iconOnly
+              ? IconButton(
+                tooltip: 'View Bookings',
+                mouseCursor: SystemMouseCursors.click,
+                onPressed: open,
+                icon: const Icon(Icons.event_note_rounded),
+              )
+              : TextButton.icon(
+                onPressed: open,
+                icon: const Icon(Icons.event_note_rounded, size: 18),
+                label: Text(
+                  'View Bookings',
+                  style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+                ),
+              ),
+    );
+  }
+
+  // Under Book Room / Calendar while a booking holds the room now:
+  // customer, dates, amount and balance. Opens Booking Details.
+  Widget _activeBookingCard(ThemeProvider theme, RoomClass room) {
+    final now = DateTime.now();
+    final booking = activeBookingFor(
+      returnBookingRecordsProvider().bookingsForRoom(room.uuid),
+      now,
+    );
+    if (booking == null) return const SizedBox.shrink();
+    String money(double v) => formatMoneyMid(amount: v, context: context);
+    final balance = bookingBalance(booking);
+    final balanceText =
+        balance < -bookingMoneyTolerance
+            ? 'Overpaid by ${money(-balance)}'
+            : balance > bookingMoneyTolerance
+            ? 'Balance ${money(balance)}'
+            : 'Fully paid';
+    return Padding(
+      padding: const EdgeInsets.only(top: 25),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 10,
+        children: [
+          _sectionTitle(theme, 'Active Booking'),
+          Material(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(5),
+            child: InkWell(
+              mouseCursor: SystemMouseCursors.click,
+              borderRadius: BorderRadius.circular(5),
+              onTap:
+                  () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder:
+                          (_) => BookingDetailsPage(bookingUuid: booking.uuid),
+                    ),
+                  ),
+              child: _box(
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Row(
+                    spacing: 10,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 4,
+                          children: [
+                            Text(
+                              bookingCustomerText(booking),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: theme.mobileTexts.b2.fontSize,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              bookingDatesText(booking),
+                              style: TextStyle(
+                                fontSize: theme.mobileTexts.b4.fontSize,
+                                fontWeight: FontWeight.w600,
+                                color: theme.lightModeColor.secColor200,
+                              ),
+                            ),
+                            Text(
+                              '${money(booking.amount)}   $balanceText',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: theme.mobileTexts.b3.fontSize,
+                                fontWeight: FontWeight.bold,
+                                color: theme.lightModeColor.prColor300,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 14,
+                        color: Colors.grey.shade600,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -560,7 +709,10 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
           trailing: TextButton.icon(
             onPressed: isBusy ? null : () => addPeriod(theme, room),
             icon: const Icon(Icons.add, size: 18),
-            label: const Text('Add Period'),
+            label: Text(
+              'Add Period',
+              style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+            ),
           ),
         ),
         _smallText(

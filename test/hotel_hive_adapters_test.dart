@@ -139,7 +139,7 @@ void main() {
   });
 
   group('BookingRecord', () {
-    test('every field survives, amountPaid (29) included', () async {
+    test('every field survives, amountPaid (29) and discountType (30) included', () async {
       final booking = BookingRecord(
         uuid: 'b-1',
         shopId: 1,
@@ -171,9 +171,11 @@ void main() {
         createdAt: DateTime.utc(2026, 12, 1),
         updatedAt: DateTime.utc(2026, 12, 2),
         amountPaid: 25000,
+        discountType: BookingDiscountType.fixed,
       );
       final read = (await roundTrip('booking', booking))!;
       expect(read.amountPaid, 25000);
+      expect(read.discountType, BookingDiscountType.fixed);
       expect(read.paid, 25000);
       expect(read.toJson(), booking.toJson());
     });
@@ -197,6 +199,8 @@ void main() {
       ))!;
       expect(read.amountPaid, isNull);
       expect(read.paid, 0);
+      // No discountType: the discount reads as a percentage.
+      expect(read.discountType, isNull);
     });
   });
 }

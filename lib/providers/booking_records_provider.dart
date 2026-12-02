@@ -440,8 +440,10 @@ class BookingRecordsProvider extends ChangeNotifier {
   }
 
   // Ends the booking now (never later than the booked end) and frees the
-  // room. The amount is unchanged. Works on the stored booking, so a
-  // payment or cancel saved since the page opened is kept.
+  // room. When money is still owed, the amount is worked out again for
+  // the time stayed, never below what was paid (checkOutFor). Works on
+  // the stored booking, so a payment or cancel saved since the page
+  // opened is kept.
   Future<BookingResult> checkOut(BookingRecord shown) async {
     final booking = bookingByUuid(shown.uuid);
     if (booking == null) {
@@ -455,9 +457,13 @@ class BookingRecordsProvider extends ChangeNotifier {
             : 'Only an active booking can be checked out.',
       );
     }
+    final out = checkOutFor(booking, now);
     final updated = booking.copyWith(
       status: BookingStatus.checkedOut,
-      end: checkOutEnd(booking, now),
+      end: out.end,
+      amount: out.amount,
+      billedHours: out.billedHours,
+      subtotal: out.subtotal,
     );
     if (await updateBooking(updated) != 1) {
       return BookingResult.error(

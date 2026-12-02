@@ -25,6 +25,10 @@ import 'package:stockall/providers/theme_provider.dart';
 // Follows the All Items page: tabs, search, popup menu with Categories
 // and Select, and a select bar with Delete / Duplicate / Cancel.
 mixin RoomsPageState<T extends StatefulWidget> on State<T> {
+  // True when the page is the Rooms Home tab: back goes to the
+  // dashboard instead of popping.
+  bool get isMainTab;
+
   final TextEditingController searchController = TextEditingController();
   RoomsTab tab = RoomsTab.all;
 
@@ -101,11 +105,10 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
     final isSelecting =
         returnRoomsProvider(context: context).isSelectRooms;
     return PopScope(
-      canPop: !isSelecting,
+      canPop: !isSelecting && !isMainTab,
       onPopInvokedWithResult: (didPop, result) {
-        if (!didPop && returnRoomsProvider().isSelectRooms) {
-          cancelSelection();
-        }
+        if (didPop) return;
+        backAction();
       },
       child: child,
     );
@@ -114,6 +117,10 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
   void backAction() {
     if (returnRoomsProvider().isSelectRooms) {
       cancelSelection();
+      return;
+    }
+    if (isMainTab) {
+      returnNavProvider(context, listen: false).navigate(0);
       return;
     }
     Navigator.of(context).maybePop();
@@ -192,11 +199,11 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
               PopupMenuItem(
                 onTap: () {
                   cancelSelection();
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const BookingsPage(),
-                    ),
-                  );
+                  // The Room Bookings tab.
+                  returnNavProvider(
+                    context,
+                    listen: false,
+                  ).navigate(bookingsNavIndex);
                 },
                 child: menuRow('Bookings'),
               ),

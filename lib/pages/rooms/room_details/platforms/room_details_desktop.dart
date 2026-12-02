@@ -41,6 +41,7 @@ class _RoomDetailsDesktopState extends State<RoomDetailsDesktop>
               context: context,
               title: 'Room Details',
               backAction: () => Navigator.of(context).pop(),
+              widget: viewBookingsAction(theme),
             ),
             body: SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(25, 10, 25, 30),

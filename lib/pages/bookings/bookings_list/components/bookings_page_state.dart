@@ -3,6 +3,9 @@ import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/components/text_fields/general_textfield_only.dart';
+import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/date_picker_function.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/booking_details/booking_details_page.dart';
 import 'package:stockall/pages/bookings/bookings_list/components/booking_tile.dart';
@@ -12,14 +15,50 @@ import 'package:stockall/providers/theme_provider.dart';
 // State and body shared by bookings_mobile.dart and bookings_desktop.dart.
 // Tabs, search, refresh and the department rule, like the Rooms page.
 mixin BookingsPageState<T extends StatefulWidget> on State<T> {
+  // True when the page is the Room Bookings Home tab: back goes to the
+  // dashboard instead of popping.
+  bool get isMainTab;
+
+  // Set when opened from a room's details: only that room's bookings.
+  String? get roomUuid;
+
+  // Set when opened from a customer's details: only their bookings.
+  String? get customerUuid;
+  String? get customerName;
+
   final TextEditingController searchController = TextEditingController();
   BookingListTab tab = BookingListTab.all;
   bool isBusy = false;
+  // The date selector, as on the Sales page. Null = today.
+  BookingDays? pickedDays;
 
   @override
   void dispose() {
     searchController.dispose();
     super.dispose();
+  }
+
+  // "Bookings", "Bookings · Room 101" for one room, or "Bookings · Ada
+  // Obi" for one customer.
+  String get pageTitle {
+    final uuid = roomUuid;
+    if (uuid != null) {
+      final room = returnRoomsProvider().roomByUuid(uuid);
+      if (room != null) return 'Bookings · ${room.name}';
+    }
+    final name = customerName?.trim();
+    if (customerUuid != null && name != null && name.isNotEmpty) {
+      return 'Bookings · $name';
+    }
+    return 'Bookings';
+  }
+
+  void backAction() {
+    if (isMainTab) {
+      returnNavProvider(context, listen: false).navigate(0);
+      return;
+    }
+    Navigator.of(context).maybePop();
   }
 
   Future<void> refreshBookings() async {
@@ -31,6 +70,91 @@ mixin BookingsPageState<T extends StatefulWidget> on State<T> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => BookingDetailsPage(bookingUuid: bookingUuid),
+      ),
+    );
+  }
+
+  // Set Date opens the Sales page's picker (a day or a range); Clear Date
+  // goes back to today.
+  void dateAction(ThemeProvider theme) {
+    if (pickedDays != null) {
+      setState(() => pickedDays = null);
+      return;
+    }
+    mainDatePicker(
+      context: context,
+      theme: theme,
+      singleDate: (date) {
+        if (date == null || !mounted) return;
+        setState(() => pickedDays = BookingDays.single(date));
+      },
+      rangeDate: (first, last) {
+        if (first == null || !mounted) return;
+        setState(
+          () => pickedDays = BookingDays.range(first, last ?? DateTime.now()),
+        );
+      },
+    );
+  }
+
+  String _daysText(BookingDays days, DateTime now) {
+    if (days.isToday(now)) return 'Today';
+    if (days.isSingleDay) return formatDateTime(days.start);
+    return '${formatDateTime(days.start)} - ${formatDateTime(days.lastDay)}';
+  }
+
+  // Shown on All and Past, the tabs the date limits.
+  Widget _dateRow(ThemeProvider theme, BookingDays days, DateTime now) {
+    final isSet = pickedDays != null;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(15, 8, 10, 0),
+      child: Row(
+        spacing: 8,
+        children: [
+          Expanded(
+            child: Text(
+              'Past bookings: ${_daysText(days, now)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: theme.mobileTexts.b3.fontSize,
+                fontWeight: FontWeight.w600,
+                color: Colors.grey.shade700,
+              ),
+            ),
+          ),
+          if (authorization(authorized: Authorizations().viewDate))
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                mouseCursor: SystemMouseCursors.click,
+                borderRadius: BorderRadius.circular(5),
+                onTap: () => dateAction(theme),
+                child: Padding(
+                  padding: const EdgeInsets.all(6.5),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 3,
+                    children: [
+                      Text(
+                        isSet ? 'Clear Date' : 'Set Date',
+                        style: TextStyle(
+                          fontSize: theme.mobileTexts.b3.fontSize,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey.shade700,
+                        ),
+                      ),
+                      Icon(
+                        isSet ? Icons.clear : Icons.date_range_outlined,
+                        size: 17,
+                        color: theme.lightModeColor.secColor100,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -57,12 +181,25 @@ mixin BookingsPageState<T extends StatefulWidget> on State<T> {
     returnRoomsProvider(context: context);
     final now = DateTime.now();
     // Department rule: same as rooms and items.
-    final all = provider.bookings();
+    final room = roomUuid;
+    final customer = customerUuid;
+    final all =
+        provider
+            .bookings()
+            .where(
+              (b) =>
+                  (room == null || b.roomUuid == room) &&
+                  (customer == null || b.customerUuid == customer),
+            )
+            .toList();
+    final days = pickedDays ?? BookingDays.single(now);
+    final datedTab = tab == BookingListTab.all || tab == BookingListTab.past;
     final visible = filterBookings(
       bookings: all,
       tab: tab,
       search: searchController.text,
       now: now,
+      days: days,
     );
     return Stack(
       children: [
@@ -103,8 +240,11 @@ mixin BookingsPageState<T extends StatefulWidget> on State<T> {
                   ),
                 ),
               ),
+              if (datedTab) _dateRow(theme, days, now),
               const SizedBox(height: 10),
-              Expanded(child: _list(theme, all.isEmpty, visible, now)),
+              Expanded(
+                child: _list(theme, all.isEmpty, visible, now, datedTab),
+              ),
             ],
           ),
         ),
@@ -121,6 +261,7 @@ mixin BookingsPageState<T extends StatefulWidget> on State<T> {
     bool noBookings,
     List<BookingRecord> visible,
     DateTime now,
+    bool datedTab,
   ) {
     if (visible.isEmpty) {
       return RefreshIndicator(
@@ -135,6 +276,8 @@ mixin BookingsPageState<T extends StatefulWidget> on State<T> {
               subText:
                   noBookings
                       ? 'Book a room from its Room Details page.'
+                      : datedTab
+                      ? 'No booking matches this search, tab or date.'
                       : 'No booking matches this search or tab.',
               icon: Icons.event_note_rounded,
               theme: theme,

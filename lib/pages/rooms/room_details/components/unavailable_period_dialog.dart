@@ -10,6 +10,7 @@ import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/date_picker_function.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
@@ -37,7 +38,7 @@ Future<bool> confirmCoveredBookings({
 }
 
 // Makes the room unavailable from a start to an end, with an optional
-// reason. Returns the period (after any bookings warning), or null when
+// reason. Returns the period (once confirmed), or null when
 // cancelled. The caller saves it.
 Future<RoomUnavailablePeriod?> showUnavailablePeriodDialog({
   required BuildContext context,
@@ -116,7 +117,8 @@ Future<RoomUnavailablePeriod?> showUnavailablePeriodDialog({
 
           return DialogTemplate(
             theme: theme,
-            title: 'Make Unavailable for a Period',
+            // Short: DialogTemplate's title row doesn't wrap (fits 360px).
+            title: 'Unavailable Period',
             message:
                 'The room shows as Unavailable and can\'t be booked during this time.',
             actionButtonText: 'Save',
@@ -153,11 +155,22 @@ Future<RoomUnavailablePeriod?> showUnavailablePeriodDialog({
                 start: start!,
                 end: end,
               );
-              final ok = await confirmCoveredBookings(
-                context: context,
-                theme: theme,
-                bookings: covered,
-              );
+              // One prompt: the bookings warning when bookings are
+              // covered, otherwise the plain confirmation.
+              final ok =
+                  covered.isEmpty
+                      ? await confirmHotelAction(
+                        context: context,
+                        theme: theme,
+                        title: 'Make Room Unavailable?',
+                        message:
+                            'Are you sure you want to make this room unavailable for these dates?',
+                      )
+                      : await confirmCoveredBookings(
+                        context: context,
+                        theme: theme,
+                        bookings: covered,
+                      );
               if (!ok || !dialogContext.mounted) return;
               final staff = currentUser();
               final reason = reasonController.text.trim();

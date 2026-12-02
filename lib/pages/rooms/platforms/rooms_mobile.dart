@@ -4,7 +4,9 @@ import 'package:stockall/main.dart';
 import 'package:stockall/pages/rooms/components/rooms_page_state.dart';
 
 class RoomsMobile extends StatefulWidget {
-  const RoomsMobile({super.key});
+  final bool isMainTab;
+
+  const RoomsMobile({super.key, this.isMainTab = false});
 
   @override
   State<RoomsMobile> createState() => _RoomsMobileState();
@@ -12,6 +14,9 @@ class RoomsMobile extends StatefulWidget {
 
 class _RoomsMobileState extends State<RoomsMobile>
     with RoomsPageState<RoomsMobile> {
+  @override
+  bool get isMainTab => widget.isMainTab;
+
   @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);

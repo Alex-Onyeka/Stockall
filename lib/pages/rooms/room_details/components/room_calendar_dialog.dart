@@ -4,6 +4,7 @@ import 'package:stockall/classes/temp_rooms/room_class.dart';
 import 'package:stockall/classes/temp_rooms/room_status.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/bookings/components/month_jump_list.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:table_calendar/table_calendar.dart';
@@ -154,6 +155,13 @@ class _RoomCalendarDialogState extends State<RoomCalendarDialog> {
       },
       onPageChanged: (focused) => focusedDay = focused,
       calendarBuilders: CalendarBuilders(
+        // Tap the month to jump to another (the month list).
+        headerTitleBuilder:
+            (context, month) => MonthJumpTitle(
+              theme: theme,
+              month: month,
+              onPicked: (picked) => setState(() => focusedDay = picked),
+            ),
         prioritizedBuilder:
             (context, day, focused) => _dayCell(
               theme,
