@@ -12,83 +12,50 @@ import 'package:stockall/providers/theme_provider.dart';
 
 class CustomerTransactionsSection extends StatelessWidget {
   final String customerUuid;
+  final DateTime? startDate;
+  final DateTime? endDate;
   const CustomerTransactionsSection({
     super.key,
     required this.customerUuid,
+    this.startDate,
+    this.endDate,
   });
 
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
-    // List<CustomerAccountReceipts> tempReceipts
-    List<CustomerAccountReceipts> accountReceipts =
+    final hasRange = startDate != null && endDate != null;
+    final filtered =
         returnCustomerAccountReceiptsProvider(
-                      context: context,
-                    )
-                    .getACustomerReceipts(
-                      customerUuid: customerUuid,
-                    )
-                    .where((item) {
-                      var shop =
-                          returnShopProvider(
-                            context: context,
-                          ).userShop()!;
-                      if (shop.manageCustomerAccount !=
-                          true) {
-                        return item.isBalance == false;
-                      } else if (shop
-                              .manageCustomerReward !=
-                          true) {
-                        return item.isBalance == true;
-                      } else {
-                        return true;
-                      }
-                    })
-                    .length >
-                5
-            ? returnCustomerAccountReceiptsProvider(
-                  context: context,
-                )
-                .getACustomerReceipts(
-                  customerUuid: customerUuid,
-                )
-                .where((item) {
-                  var shop =
-                      returnShopProvider(
-                        context: context,
-                      ).userShop()!;
-                  if (shop.manageCustomerAccount != true) {
-                    return item.isBalance == false;
-                  } else if (shop.manageCustomerReward !=
-                      true) {
-                    return item.isBalance == true;
-                  } else {
-                    return true;
-                  }
-                })
-                .toList()
-                .sublist(0, 4)
-            : returnCustomerAccountReceiptsProvider(
-                  context: context,
-                )
-                .getACustomerReceipts(
-                  customerUuid: customerUuid,
-                )
-                .where((item) {
-                  var shop =
-                      returnShopProvider(
-                        context: context,
-                      ).userShop()!;
-                  if (shop.manageCustomerAccount != true) {
-                    return item.isBalance == false;
-                  } else if (shop.manageCustomerReward !=
-                      true) {
-                    return item.isBalance == true;
-                  } else {
-                    return true;
-                  }
-                })
-                .toList();
+          context: context,
+        ).getACustomerReceipts(customerUuid: customerUuid).where((
+          item,
+        ) {
+          var shop =
+              returnShopProvider(
+                context: context,
+              ).userShop()!;
+          bool typeMatches;
+          if (shop.manageCustomerAccount != true) {
+            typeMatches = item.isBalance == false;
+          } else if (shop.manageCustomerReward != true) {
+            typeMatches = item.isBalance == true;
+          } else {
+            typeMatches = true;
+          }
+          if (!typeMatches) return false;
+          if (hasRange) {
+            final dt = item.createdAt;
+            if (dt == null) return false;
+            return !dt.isBefore(fourAm(startDate!)) &&
+                !dt.isAfter(fourAmNextDay(endDate!));
+          }
+          return true;
+        }).toList();
+    List<CustomerAccountReceipts> accountReceipts =
+        filtered.length > 5
+            ? filtered.sublist(0, 4)
+            : filtered;
     return Container(
       margin: EdgeInsets.only(top: 10),
       padding: EdgeInsets.symmetric(

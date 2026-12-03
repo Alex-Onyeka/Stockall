@@ -5,6 +5,8 @@
 
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
+import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/date_picker_function.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/employees/employee_page/components/staff_details_section_widget.dart';
@@ -13,6 +15,7 @@ import 'package:stockall/pages/employees/employee_page/components/staff_page_env
 import 'package:stockall/pages/employees/employee_page/components/staff_records_menu.dart';
 import 'package:stockall/pages/employees/employee_page/components/staff_today_section.dart';
 import 'package:stockall/pages/employees/employee_page/components/staff_today_summary_card.dart';
+import 'package:stockall/pages/invoices/invoice_page/invoice_page_desktop.dart';
 import 'package:stockall/pages/report/sales_report_/receipts_report_main/class/receipts_report_main_logic.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
@@ -330,13 +333,99 @@ mixin StaffPageStateMixin<T extends StatefulWidget> on State<T> {
               'Staff Details',
             ),
           ),
-          if (showMenu)
+          if (showMenu) ...[
+            Builder(
+              builder: (context) {
+                final custom = controller.customPeriod;
+                final hasCustom = custom != null;
+                String dateLabel() {
+                  if (custom == null) return 'Select Date';
+                  if (custom.isAllTime) return 'All Time';
+                  if (custom.isSingleDay) {
+                    return formatDateTime(custom.start!);
+                  }
+                  return '${formatDateTime(custom.start!)} - ${formatDateTime(custom.end!)}';
+                }
+
+                void onTapDate() {
+                  if (hasCustom) {
+                    controller.setPeriod(null);
+                  } else {
+                    mainDatePicker(
+                      context: context,
+                      theme: theme,
+                      singleDate: (date) {
+                        if (date != null) {
+                          controller.setPeriod(
+                            ReceiptsReportPeriod.day(date),
+                          );
+                        }
+                      },
+                      rangeDate: (firstDate, lastDate) {
+                        if (firstDate != null) {
+                          controller.setPeriod(
+                            ReceiptsReportPeriod.range(
+                              firstDate,
+                              lastDate ?? DateTime.now(),
+                            ),
+                          );
+                        }
+                      },
+                    );
+                  }
+                }
+
+                if (isDesktop) {
+                  return ActionButtonSmall(
+                    isLoading: isLoading,
+                    action: onTapDate,
+                    text:
+                        hasCustom
+                            ? 'Clear (${dateLabel()})'
+                            : 'Select Date',
+                    textColor:
+                        hasCustom
+                            ? theme.lightModeColor.secColor200
+                            : Colors.grey.shade600,
+                    icon: Icon(
+                      size: 14,
+                      color:
+                          hasCustom
+                              ? theme.lightModeColor.secColor200
+                              : Colors.grey.shade500,
+                      hasCustom
+                          ? Icons.close
+                          : Icons.calendar_today_outlined,
+                    ),
+                  );
+                }
+                return IconButton(
+                  tooltip:
+                      hasCustom
+                          ? 'Clear Date (${dateLabel()})'
+                          : 'Select Date',
+                  onPressed: onTapDate,
+                  icon: Icon(
+                    hasCustom
+                        ? Icons.event_busy_rounded
+                        : Icons.calendar_today_outlined,
+                    size: 18,
+                    color:
+                        hasCustom
+                            ? theme.lightModeColor.secColor200
+                            : Colors.grey.shade700,
+                  ),
+                );
+              },
+            ),
+            const SizedBox(width: 6),
             StaffRecordsMenu(
               showOrders: data.showOrders,
               showPurchases: data.showPurchases,
               showExpenses: data.showExpenses,
               onSelected: _openList,
             ),
+          ],
         ],
       ),
     );

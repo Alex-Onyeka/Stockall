@@ -428,6 +428,7 @@ class DraftsProvider extends ChangeNotifier {
     );
 
     if (openCarts.isNotEmpty) {
+      openCarts.first.cartItemTypeIndex = 1;
       await returnSalesProvider().selectCart(openCarts.first.id!);
       return;
     }
@@ -449,7 +450,7 @@ class DraftsProvider extends ChangeNotifier {
       fixedDiscount: draft.fixedDiscount,
       createdDate: null,
       cartItems: cartItems,
-      cartItemTypeIndex: 4,
+      cartItemTypeIndex: 1,
       orderUuidEdit: null,
       discount: draft.generalDiscount,
       paymentMethod: 0,

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
+import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/date_picker_function.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/customers/customer_account_transactions_page/customer_transactions_page.dart';
@@ -13,6 +15,7 @@ import 'package:stockall/pages/customers/customer_details_page/components/custom
 import 'package:stockall/pages/customers/customer_details_page/components/customer_transactions_section.dart';
 import 'package:stockall/pages/invoices/invoice_list/invoice_list_page.dart';
 import 'package:stockall/pages/orders/order_list/order_list_page.dart';
+import 'package:stockall/pages/report/sales_report_/receipts_report_main/class/receipts_report_main_logic.dart';
 import 'package:stockall/pages/sales/total_sales/total_sales_page.dart';
 
 class CustomerDetailsMobile extends StatefulWidget {
@@ -30,6 +33,39 @@ class CustomerDetailsMobile extends StatefulWidget {
 class _CustomerDetailsMobileState
     extends State<CustomerDetailsMobile> {
   bool isDeleting = false;
+  DateTime? _singleDate;
+  DateTime? _rangeStart;
+  DateTime? _rangeEnd;
+
+  bool get _hasDateFilter =>
+      _singleDate != null || _rangeStart != null;
+  DateTime? get _filterStart => _singleDate ?? _rangeStart;
+  DateTime? get _filterEnd =>
+      _singleDate ?? _rangeEnd ?? _rangeStart;
+
+  ReceiptsReportPeriod? get _selectedPeriod {
+    if (_singleDate != null) {
+      return ReceiptsReportPeriod.day(_singleDate!);
+    }
+    if (_rangeStart != null) {
+      return ReceiptsReportPeriod.range(
+        _rangeStart!,
+        _rangeEnd ?? _rangeStart!,
+      );
+    }
+    return null;
+  }
+
+  String _dateLabel() {
+    if (_singleDate != null) {
+      return formatDateTime(_singleDate!);
+    }
+    if (_rangeStart != null) {
+      final end = _rangeEnd ?? _rangeStart!;
+      return '${formatDateTime(_rangeStart!)} - ${formatDateTime(end)}';
+    }
+    return 'Select Date';
+  }
   bool showAccountOrReward() {
     return returnShopProvider()
                 .userShop()
@@ -135,9 +171,65 @@ class _CustomerDetailsMobileState
                         ],
                       ),
                       const Spacer(),
+                      IconButton(
+                        tooltip:
+                            _hasDateFilter
+                                ? 'Clear Date (${_dateLabel()})'
+                                : 'Select Date',
+                        onPressed: () {
+                          if (_hasDateFilter) {
+                            setState(() {
+                              _singleDate = null;
+                              _rangeStart = null;
+                              _rangeEnd = null;
+                            });
+                          } else {
+                            mainDatePicker(
+                              context: context,
+                              theme: theme,
+                              singleDate: (date) {
+                                if (date != null) {
+                                  setState(() {
+                                    _singleDate = date;
+                                    _rangeStart = null;
+                                    _rangeEnd = null;
+                                  });
+                                }
+                              },
+                              rangeDate: (
+                                firstDate,
+                                lastDate,
+                              ) {
+                                if (firstDate != null) {
+                                  setState(() {
+                                    _singleDate = null;
+                                    _rangeStart = firstDate;
+                                    _rangeEnd =
+                                        lastDate ??
+                                        DateTime.now();
+                                  });
+                                }
+                              },
+                            );
+                          }
+                        },
+                        icon: Icon(
+                          _hasDateFilter
+                              ? Icons.event_busy_rounded
+                              : Icons.calendar_today_outlined,
+                          size: 18,
+                          color:
+                              _hasDateFilter
+                                  ? theme
+                                      .lightModeColor
+                                      .secColor200
+                                  : Colors.grey.shade700,
+                        ),
+                      ),
                       if (customer != null)
                         CustomerPrintRecordButton(
                           customer: customer,
+                          period: _selectedPeriod,
                           iconOnly: true,
                         ),
                       const SizedBox(width: 10),
@@ -444,6 +536,10 @@ class _CustomerDetailsMobileState
                                                   customer
                                                       .uuid ??
                                                   '',
+                                              startDate:
+                                                  _filterStart,
+                                              endDate:
+                                                  _filterEnd,
                                             ),
                                       ),
                                     ],
@@ -467,6 +563,10 @@ class _CustomerDetailsMobileState
                                                       customer
                                                           .uuid ??
                                                       '',
+                                                  startDate:
+                                                      _filterStart,
+                                                  endDate:
+                                                      _filterEnd,
                                                 ),
                                               ),
                                             ],
@@ -482,6 +582,10 @@ class _CustomerDetailsMobileState
                                             CustomerInvoicesSection(
                                               customer:
                                                   customer,
+                                              startDate:
+                                                  _filterStart,
+                                              endDate:
+                                                  _filterEnd,
                                             ),
                                       ),
                                     ],
@@ -493,6 +597,10 @@ class _CustomerDetailsMobileState
                                             CustomerOrdersSection(
                                               customer:
                                                   customer,
+                                              startDate:
+                                                  _filterStart,
+                                              endDate:
+                                                  _filterEnd,
                                             ),
                                       ),
                                     ],

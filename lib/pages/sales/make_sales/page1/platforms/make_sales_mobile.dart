@@ -3262,11 +3262,7 @@ class _SwitchSaleTypeWidgetMobileState
                   ),
                 ),
                 PopupMenuItem(
-                  enabled:
-                      currentCart().canUseDraft() &&
-                      returnDraftsProvider()
-                          .drafts
-                          .isNotEmpty,
+                  enabled: currentCart().canUseDraft(),
                   mouseCursor: SystemMouseCursors.click,
                   onTap: () {
                     DraftsListSheet.show(context);

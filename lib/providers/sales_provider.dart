@@ -1267,6 +1267,12 @@ class SalesProvider extends ChangeNotifier {
   }
 
   String? departmentName() {
+    if (returnShopProvider()
+            .userShop()
+            ?.manageDepartments !=
+        true) {
+      return null;
+    }
     if (currentCart().invoiceUuidEdit != null ||
         currentCart().receiptUuidEdit != null ||
         currentCart().orderUuidEdit != null ||
@@ -1284,6 +1290,12 @@ class SalesProvider extends ChangeNotifier {
   }
 
   String? departmentUuid() {
+    if (returnShopProvider()
+            .userShop()
+            ?.manageDepartments !=
+        true) {
+      return null;
+    }
     if (currentCart().invoiceUuidEdit != null ||
         currentCart().receiptUuidEdit != null ||
         currentCart().orderUuidEdit != null ||

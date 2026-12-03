@@ -11,18 +11,35 @@ import 'package:stockall/providers/theme_provider.dart';
 
 class CustomerInvoicesSection extends StatelessWidget {
   final TempCustomersClass customer;
+  final DateTime? startDate;
+  final DateTime? endDate;
   const CustomerInvoicesSection({
     super.key,
     required this.customer,
+    this.startDate,
+    this.endDate,
   });
 
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
-    List<TempInvoice> sales =
-        customer.getInvoices().length > 5
-            ? customer.getInvoices().sublist(0, 4)
+    final hasRange = startDate != null && endDate != null;
+    final allInvoices =
+        hasRange
+            ? customer.getInvoices().where(
+              (inv) =>
+                  !inv.createdAt.isBefore(
+                    fourAm(startDate!),
+                  ) &&
+                  !inv.createdAt.isAfter(
+                    fourAmNextDay(endDate!),
+                  ),
+            ).toList()
             : customer.getInvoices();
+    List<TempInvoice> sales =
+        allInvoices.length > 5
+            ? allInvoices.sublist(0, 4)
+            : allInvoices;
 
     return Container(
       margin: EdgeInsets.only(top: 10),
@@ -66,7 +83,8 @@ class CustomerInvoicesSection extends StatelessWidget {
                           theme.mobileTexts.b4.fontSize,
                       fontWeight: FontWeight.bold,
                     ),
-                    'All Invoices'.toUpperCase(),
+                    (hasRange ? 'Invoices' : 'All Invoices')
+                        .toUpperCase(),
                   ),
                 ],
               ),

@@ -153,7 +153,11 @@ class NavProvider extends ChangeNotifier {
     //   );
     //   return;
     // }
-    if (returnDepartmentProvider().currentDepartment() ==
+    if (returnShopProvider()
+                .userShop()
+                ?.manageDepartments ==
+            true &&
+        returnDepartmentProvider().currentDepartment() ==
             null &&
         !authorization(
           authorized: Authorizations().viewAllDepartments,

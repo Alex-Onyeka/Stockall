@@ -654,8 +654,15 @@ class RefreshFunctions {
     await getProducts();
     await getMainReceipts(forceRefresh: true);
     await getInvoices(forceRefresh: true, fetchAll: true);
+    await getDrafts();
     await getExpenses(forceRefresh: true);
     await fetchNotifications();
+  }
+
+  Future<void> getDrafts() async {
+    final shopId = shopProvider.userShop()?.shopId;
+    if (shopId == null) return;
+    await returnDraftsProvider().loadDrafts(shopId);
   }
 
   Future<void> _safeStep(
@@ -719,6 +726,7 @@ class RefreshFunctions {
       'getInvoices',
       () => getInvoices(fetchAll: true),
     );
+    await _safeStep('getDrafts', () => getDrafts());
     await _safeStep('getExpenses', () => getExpenses());
     if (safeContext.mounted &&
         returnUserProvider(

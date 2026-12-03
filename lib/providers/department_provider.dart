@@ -107,6 +107,12 @@ class DepartmentProvider with ChangeNotifier {
   }
 
   DepartmentClass? currentDepartment() {
+    if (returnShopProvider()
+            .userShop()
+            ?.manageDepartments !=
+        true) {
+      return null;
+    }
     // Staff in no department have no current department (a stale
     // stored one is ignored), so lists and reports agree: they see
     // only records in no department.
@@ -167,6 +173,15 @@ class DepartmentProvider with ChangeNotifier {
     DepartmentClass? departmentClass,
   }) async {
     try {
+      if (returnShopProvider()
+              .userShop()
+              ?.manageDepartments !=
+          true) {
+        await CurrentDepartmentFunc()
+            .clearCurrentDepartment();
+        notifyListeners();
+        return;
+      }
       await mainLocalLog('Department Selection Started');
       int res =
           departmentClass != null

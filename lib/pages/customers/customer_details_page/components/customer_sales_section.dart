@@ -10,31 +10,31 @@ import 'package:stockall/providers/theme_provider.dart';
 
 class CustomerSalesSection extends StatelessWidget {
   final String customerUuid;
+  final DateTime? startDate;
+  final DateTime? endDate;
   const CustomerSalesSection({
     super.key,
     required this.customerUuid,
+    this.startDate,
+    this.endDate,
   });
 
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
-    List<TempMainReceipt> sales =
-        returnReceiptProvider(context)
-                    .returnOwnReceiptsByDayOrWeek()
-                    .where(
-                      (item) =>
-                          item.customerUuid == customerUuid,
-                    )
-                    .length >
-                5
-            ? returnReceiptProvider(context)
-                .returnOwnReceiptsByDayOrWeek()
-                .where(
-                  (item) =>
-                      item.customerUuid == customerUuid,
-                )
-                .toList()
-                .sublist(0, 4)
+    final hasRange = startDate != null && endDate != null;
+    final rawSales =
+        hasRange
+            ? returnReceiptProvider(context).receipts.where(
+              (item) =>
+                  item.customerUuid == customerUuid &&
+                  !item.createdAt.isBefore(
+                    fourAm(startDate!),
+                  ) &&
+                  !item.createdAt.isAfter(
+                    fourAmNextDay(endDate!),
+                  ),
+            ).toList()
             : returnReceiptProvider(context)
                 .returnOwnReceiptsByDayOrWeek()
                 .where(
@@ -42,6 +42,10 @@ class CustomerSalesSection extends StatelessWidget {
                       item.customerUuid == customerUuid,
                 )
                 .toList();
+    List<TempMainReceipt> sales =
+        rawSales.length > 5
+            ? rawSales.sublist(0, 4)
+            : rawSales;
 
     return Container(
       margin: EdgeInsets.only(top: 10),
@@ -85,7 +89,8 @@ class CustomerSalesSection extends StatelessWidget {
                           theme.mobileTexts.b4.fontSize,
                       fontWeight: FontWeight.bold,
                     ),
-                    'Today\'s Sales'.toUpperCase(),
+                    (hasRange ? 'Sales' : 'Today\'s Sales')
+                        .toUpperCase(),
                   ),
                 ],
               ),
