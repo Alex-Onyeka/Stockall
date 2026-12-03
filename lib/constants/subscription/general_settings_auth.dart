@@ -17,6 +17,7 @@ class GeneralSettingsAuth {
   final bool manageProductions;
   final bool manageCustomersAccountAndPoints;
   final bool useCustomPrints;
+  final bool useItemImages;
 
   GeneralSettingsAuth({
     required this.addSocials,
@@ -32,6 +33,7 @@ class GeneralSettingsAuth {
     required this.manageProductions,
     required this.manageCustomersAccountAndPoints,
     required this.useCustomPrints,
+    required this.useItemImages,
   });
 }
 
@@ -323,6 +325,28 @@ class GeneralSettingsAuthAction {
             .generalSettingsAuth
             .numberOfDepartments >
         currentNumberOfItems) {
+      action == null ? {} : action();
+      return true;
+    } else {
+      if (action != null && context != null) {
+        showUnauthorizedDialog(context);
+      }
+      return false;
+    }
+  }
+
+  bool useItemImagesAction({
+    required BuildContext? context,
+    Function()? action,
+  }) {
+    var plan = SubscriptionProvider().subscription?.plan;
+    if (plan == null) {
+      return false;
+    }
+    if (subPlans
+        .firstWhere((pl) => pl.plan == plan)
+        .generalSettingsAuth
+        .useItemImages) {
       action == null ? {} : action();
       return true;
     } else {

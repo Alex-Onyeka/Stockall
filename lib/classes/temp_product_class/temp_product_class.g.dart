@@ -64,13 +64,14 @@ class TempProductClassAdapter extends TypeAdapter<TempProductClass> {
       globalProductId: fields[44] as String?,
       globalDepartmentProductId: fields[45] as String?,
       departmentUuids: (fields[46] as List?)?.cast<String>(),
+      imageUrl: fields[47] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempProductClass obj) {
     writer
-      ..writeByte(47)
+      ..writeByte(48)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -164,7 +165,9 @@ class TempProductClassAdapter extends TypeAdapter<TempProductClass> {
       ..writeByte(45)
       ..write(obj.globalDepartmentProductId)
       ..writeByte(46)
-      ..write(obj.departmentUuids);
+      ..write(obj.departmentUuids)
+      ..writeByte(47)
+      ..write(obj.imageUrl);
   }
 
   @override

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_storage_product/temp_storage_products.dart';
+import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
@@ -115,18 +116,29 @@ class StorageProductTile extends StatelessWidget {
               ),
               child: Row(
                 children: [
-                  Container(
-                    height: 50,
-                    width: 30,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(5),
-                      color: Colors.grey.shade200,
-                    ),
-                    child: const Icon(
-                      Icons.warehouse_outlined,
-                      size: 18,
-                    ),
-                  ),
+                  returnShopProvider(
+                        context: context,
+                      ).isUseItemImagesEnabled()
+                      ? ItemImageWidget(
+                        itemUuid: product.uuid,
+                        imageUrl: product.imageUrl,
+                        itemName: product.name,
+                        width: 45,
+                        height: 50,
+                        borderRadius: 5,
+                      )
+                      : Container(
+                        height: 50,
+                        width: 30,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(5),
+                          color: Colors.grey.shade200,
+                        ),
+                        child: const Icon(
+                          Icons.warehouse_outlined,
+                          size: 18,
+                        ),
+                      ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(

@@ -62,6 +62,7 @@ import 'package:stockall/local_database/utility_constants/utility_constants_func
 import 'package:stockall/local_database/visibility_box/visibility_box.dart';
 import 'package:stockall/local_database/waybills/waybills_func.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/services/item_image_service.dart';
 
 class MainDatabase extends ChangeNotifier {
   static final MainDatabase _instance =
@@ -117,6 +118,10 @@ class MainDatabase extends ChangeNotifier {
       await _safeInit(
         'UtilityConstantsFunc',
         () => UtilityConstantsFunc().init(),
+      );
+      await _safeInit(
+        'ItemImageService',
+        () => ItemImageService().init(),
       );
       await _safeInit(
         'FloatingButtonVisibilityBox',

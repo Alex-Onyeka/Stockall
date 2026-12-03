@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
+import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -99,15 +100,26 @@ class _ProductTileCartSearchState extends State<ProductTileCartSearch> {
               child: Row(
                 // mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Container(
-                    height: 50,
-                    width: 30,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(5),
-                      color: Colors.grey.shade200,
-                    ),
-                    child: Icon(Icons.shopping_bag_outlined),
-                  ),
+                  returnShopProvider(
+                        context: context,
+                      ).isUseItemImagesEnabled()
+                      ? ItemImageWidget(
+                        itemUuid: widget.product.uuid,
+                        imageUrl: widget.product.imageUrl,
+                        itemName: widget.product.name,
+                        width: 45,
+                        height: 50,
+                        borderRadius: 5,
+                      )
+                      : Container(
+                        height: 50,
+                        width: 30,
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(5),
+                          color: Colors.grey.shade200,
+                        ),
+                        child: Icon(Icons.shopping_bag_outlined),
+                      ),
                   SizedBox(width: 10),
                   Expanded(
                     child: Column(

@@ -1437,6 +1437,71 @@ class ShopProvider extends ChangeNotifier {
     }
   }
 
+  bool isUseItemImagesLoading = false;
+
+  bool isUseItemImagesEnabled() {
+    return userShop()?.useItemImages == true;
+  }
+
+  Future<int> toggleUseItemImages() async {
+    bool isOnline = await connectivity.isOnline();
+    isUseItemImagesLoading = true;
+    notifyListeners();
+    final currentValue = userShop()?.useItemImages ?? false;
+    final newValue = !currentValue;
+    try {
+      if (isOnline) {
+        Map<String, dynamic>? res =
+            await supabase
+                .from('shops')
+                .update({'use_item_images': newValue})
+                .eq('shop_id', userShop()!.shopId!)
+                .select()
+                .maybeSingle();
+        if (res == null) {
+          await mainLocalLog('Use Item Images Update Failed');
+          isUseItemImagesLoading = false;
+          notifyListeners();
+          return 0;
+        }
+
+        await _applyUpdatedShopResponse(res);
+        isUseItemImagesLoading = false;
+        notifyListeners();
+        return 1;
+      } else {
+        try {
+          userShop()!.updatedAt = DateTime.now();
+          userShop()!.useItemImages = newValue;
+          await ShopFunc().updateShop(userShop()!);
+          if (userShop() != null) {
+            await UpdatedShopFunc().createUpdatedShop(
+              UpdatedShop(shop: userShop()!),
+            );
+            notifyListeners();
+          }
+          isUseItemImagesLoading = false;
+          notifyListeners();
+          return 1;
+        } catch (e) {
+          await mainLocalLog(
+            "❌ Failed to Update Use Item Images Offline: ${e.toString()}",
+          );
+          isUseItemImagesLoading = false;
+          notifyListeners();
+          return 0;
+        }
+      }
+    } catch (e) {
+      await mainLocalLog(
+        "❌ Failed to Update Use Item Images: ${e.toString()}",
+      );
+      isUseItemImagesLoading = false;
+      notifyListeners();
+      return 0;
+    }
+  }
+
   bool isOnScreenKeyboardLoading = false;
 
   bool isOnScreenKeyboardOn() {

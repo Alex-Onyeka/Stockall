@@ -206,6 +206,9 @@ class TempShopClass {
   @HiveField(61)
   List<PaymentMethod>? customPaymentMethods;
 
+  @HiveField(63)
+  bool? useItemImages;
+
   TempShopClass({
     this.shopId,
     required this.createdAt,
@@ -270,6 +273,7 @@ class TempShopClass {
     required this.manageCustomerReward,
     required this.manageCustomerAccount,
     this.customPaymentMethods,
+    this.useItemImages,
   });
 
   factory TempShopClass.fromJson(
@@ -376,6 +380,7 @@ class TempShopClass {
                   .map((e) => PaymentMethod.fromJson(e))
                   .toList()
               : null,
+      useItemImages: json['use_item_images'] as bool? ?? false,
     );
   }
 
@@ -451,6 +456,7 @@ class TempShopClass {
           customPaymentMethods
               ?.map((e) => e.toJson())
               .toList(),
+      'use_item_images': useItemImages,
     };
   }
 
@@ -516,6 +522,7 @@ class TempShopClass {
     double? customerPercentageReward,
     bool? manageCustomerAccount,
     List<PaymentMethod>? customPaymentMethods,
+    bool? useItemImages,
   }) {
     return TempShopClass(
       shopId: shopId ?? this.shopId,
@@ -601,6 +608,7 @@ class TempShopClass {
           this.manageCustomerAccount,
       customPaymentMethods:
           customPaymentMethods ?? this.customPaymentMethods,
+      useItemImages: useItemImages ?? this.useItemImages,
     );
   }
 }

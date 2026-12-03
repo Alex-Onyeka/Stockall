@@ -6,6 +6,8 @@ import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
+import 'package:stockall/components/major/item_image_widget.dart';
+import 'package:stockall/services/item_image_service.dart';
 import 'package:stockall/components/text_fields/barcode_scanner.dart';
 import 'package:stockall/components/text_fields/edit_cart_text_field.dart';
 import 'package:stockall/components/text_fields/general_textfield.dart';
@@ -80,6 +82,8 @@ class _AddProductMobileState
   //
 
   bool isSizedTypeOpen = false;
+  PickedItemImage? _pickedImage;
+  bool _imageRemoved = false;
 
   TextEditingController expiryDateC =
       TextEditingController();
@@ -210,10 +214,25 @@ class _AddProductMobileState
                 oldValue: '0',
               );
 
+              String? uploadedImageUrl;
+              final itemUuidForImage =
+                  createdProductUuid ?? uuidGen();
+              if (_pickedImage != null) {
+                uploadedImageUrl = await ItemImageService()
+                    .saveAndUploadItemImage(
+                  itemUuid: itemUuidForImage,
+                  shopId: shopId(),
+                  isStorage: false,
+                  bytes: _pickedImage!.bytes,
+                  ext: _pickedImage!.ext,
+                );
+              }
+
               await dataProvider.createProduct(
                 isMultiple: false,
                 itemHistory: itemHistory,
                 product: TempProductClass(
+                  imageUrl: uploadedImageUrl,
                   manageSalesWastage:
                       dataProvider.manageWastage,
                   deriveQuantityFromPrice:
@@ -611,6 +630,31 @@ class _AddProductMobileState
                 updatedDeptClusterId ??= uuidGen();
               }
 
+              String? finalImageUrl =
+                  _imageRemoved ? null : widget.product?.imageUrl;
+              final editUuid = widget.product?.uuid;
+              if (editUuid != null) {
+                if (_pickedImage != null) {
+                  finalImageUrl = await ItemImageService()
+                      .saveAndUploadItemImage(
+                    itemUuid: editUuid,
+                    shopId: widget.product!.shopId,
+                    isStorage: false,
+                    bytes: _pickedImage!.bytes,
+                    ext: _pickedImage!.ext,
+                    previousImageUrl: widget.product?.imageUrl,
+                  );
+                } else if (_imageRemoved &&
+                    widget.product?.imageUrl != null) {
+                  await ItemImageService().removeItemImage(
+                    itemUuid: editUuid,
+                    shopId: widget.product!.shopId,
+                    isStorage: false,
+                    currentImageUrl: widget.product?.imageUrl,
+                  );
+                }
+              }
+
               var res = await provider.updateProduct(
                 itemHistory: null,
                 includeQuantity: false,
@@ -618,6 +662,7 @@ class _AddProductMobileState
                 isQuantityUpdate: false,
                 quantityChange: null,
                 product: TempProductClass(
+                  imageUrl: finalImageUrl,
                   manageSalesWastage:
                       provider.manageWastage,
                   deriveQuantityFromPrice:
@@ -1058,6 +1103,34 @@ class _AddProductMobileState
                             ),
                             child: Column(
                               children: [
+                                ItemImagePickerSection(
+                                  itemUuid: widget.product?.uuid,
+                                  existingImageUrl:
+                                      widget.product?.imageUrl,
+                                  itemName:
+                                      widget
+                                              .nameController
+                                              .text
+                                              .isNotEmpty
+                                          ? widget
+                                              .nameController
+                                              .text
+                                          : widget.product?.name,
+                                  pickedImage: _pickedImage,
+                                  imageRemoved: _imageRemoved,
+                                  onImagePicked: (picked) {
+                                    setState(() {
+                                      _pickedImage = picked;
+                                      _imageRemoved = false;
+                                    });
+                                  },
+                                  onImageRemoved: () {
+                                    setState(() {
+                                      _pickedImage = null;
+                                      _imageRemoved = true;
+                                    });
+                                  },
+                                ),
                                 GeneralTextField(
                                   theme: theme,
                                   hint: 'Enter Item Name',

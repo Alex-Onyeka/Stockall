@@ -68,6 +68,9 @@ class TempStorageProducts {
   @HiveField(18)
   double? dimensionUnitConversion;
 
+  @HiveField(19)
+  String? imageUrl;
+
   TempStorageProducts({
     this.uuid,
     this.createdAt,
@@ -88,6 +91,7 @@ class TempStorageProducts {
     this.heightDimension,
     this.dimensionUnit,
     this.dimensionUnitConversion,
+    this.imageUrl,
   });
 
   factory TempStorageProducts.fromJson(
@@ -145,6 +149,7 @@ class TempStorageProducts {
       dimensionUnitConversion:
           (json['dimension_unit_conversion'] as num?)
               ?.toDouble(),
+      imageUrl: json['image_url'] as String?,
     );
   }
 
@@ -178,6 +183,7 @@ class TempStorageProducts {
       'height_dimension': heightDimension,
       'dimension_unit': dimensionUnit,
       'dimension_unit_conversion': dimensionUnitConversion,
+      'image_url': imageUrl,
     };
   }
 
@@ -201,6 +207,7 @@ class TempStorageProducts {
     double? heightDimension,
     String? dimensionUnit,
     double? dimensionUnitConversion,
+    String? imageUrl,
   }) {
     return TempStorageProducts(
       uuid: uuid ?? this.uuid,
@@ -225,6 +232,7 @@ class TempStorageProducts {
       dimensionUnitConversion:
           dimensionUnitConversion ??
           this.dimensionUnitConversion,
+      imageUrl: imageUrl ?? this.imageUrl,
     );
   }
 
@@ -249,6 +257,7 @@ class TempStorageProducts {
     dimensionUnit = newItem.dimensionUnit;
     dimensionUnitConversion =
         newItem.dimensionUnitConversion;
+    imageUrl = newItem.imageUrl;
   }
 
   //

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:stockall/services/item_image_service.dart';
 import 'package:stockall/classes/temp_categories/category_class.dart';
 import 'package:stockall/classes/temp_departments_class/department_class.dart';
 import 'package:stockall/classes/temp_item_history/item_history.dart';
@@ -253,6 +254,52 @@ class DataProvider extends ChangeNotifier {
       returnShopProvider().userShop()!.shopId!,
     );
     syncData();
+  }
+
+  Future<void> syncPendingProductImages() async {
+    await ItemImageService().syncPendingImages(
+      isStorage: false,
+      onImageUrlSynced: (itemUuid, newImageUrl) async {
+        final local = ProductsFunc().getSingleProduct(
+          uuid: itemUuid,
+        );
+        if (local != null) {
+          local.imageUrl = newImageUrl;
+          await ProductsFunc().updateProduct(local);
+        }
+
+        final createdMatch =
+            CreatedProductFunc()
+                .getProducts()
+                .where((c) => c.product.uuid == itemUuid)
+                .toList();
+        if (createdMatch.isNotEmpty) {
+          createdMatch.first.product.imageUrl = newImageUrl;
+          await CreatedProductFunc().updateProduct(
+            createdMatch.first,
+          );
+          return;
+        }
+
+        final updatedMatch =
+            UpdatedProductsFunc()
+                .getProducts()
+                .where((u) => u.product.uuid == itemUuid)
+                .toList();
+        if (updatedMatch.isNotEmpty) {
+          updatedMatch.first.product.imageUrl = newImageUrl;
+          await UpdatedProductsFunc().createUpdatedProduct(
+            updatedMatch.first,
+          );
+          return;
+        }
+
+        await supabase
+            .from('products')
+            .update({'image_url': newImageUrl})
+            .eq('uuid', itemUuid);
+      },
+    );
   }
 
   Future<void> createProductsSync() async {
@@ -729,6 +776,8 @@ class DataProvider extends ChangeNotifier {
               );
               setSyncProgress(6);
             }
+            await returnStorageProductProvider()
+                .syncPendingStorageProductImages();
             if (CreatedStorageProductsFunc()
                     .getStorageProducts()
                     .isNotEmpty &&
@@ -762,6 +811,7 @@ class DataProvider extends ChangeNotifier {
               );
               setSyncProgress(9);
             }
+            await syncPendingProductImages();
             if (CreatedProductFunc()
                     .getProducts()
                     .isNotEmpty &&
@@ -3150,6 +3200,12 @@ class DataProvider extends ChangeNotifier {
     required ItemHistory? itemHistory,
   }) async {
     await ProductsFunc().deleteProduct(product.uuid!);
+    await ItemImageService().removeItemImage(
+      itemUuid: product.uuid!,
+      shopId: product.shopId,
+      isStorage: false,
+      currentImageUrl: product.imageUrl,
+    );
     var containsCreated =
         CreatedProductFunc()
             .getProducts()

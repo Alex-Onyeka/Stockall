@@ -5,6 +5,8 @@ import 'package:stockall/classes/temp_storage_product/temp_storage_products.dart
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
+import 'package:stockall/components/major/item_image_widget.dart';
+import 'package:stockall/services/item_image_service.dart';
 import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/components/text_fields/main_dropdown.dart';
 import 'package:stockall/components/text_fields/money_textfield.dart';
@@ -44,6 +46,8 @@ class AddStorageItemMobileState extends State<AddStorageItemMobile> {
   bool isLoading = false;
   bool showSuccess = false;
   int quantityType = 1;
+  PickedItemImage? _pickedImage;
+  bool _imageRemoved = false;
 
   void switchQuantityType(int index) {
     setState(() {
@@ -99,7 +103,21 @@ class AddStorageItemMobileState extends State<AddStorageItemMobile> {
               });
 
               final dataProvider = returnStorageProductProvider();
+              String? uploadedImageUrl;
+              final itemUuidForImage =
+                  createdProductUuid ?? uuidGen();
+              if (_pickedImage != null) {
+                uploadedImageUrl = await ItemImageService()
+                    .saveAndUploadItemImage(
+                  itemUuid: itemUuidForImage,
+                  shopId: shopId(),
+                  isStorage: true,
+                  bytes: _pickedImage!.bytes,
+                  ext: _pickedImage!.ext,
+                );
+              }
               var product = TempStorageProducts(
+                imageUrl: uploadedImageUrl,
                 unitsList: returnData().getFinalUnitList(),
                 useGroupUnit: returnData().useGroupUnit,
                 shopId: shopId(),
@@ -218,11 +236,43 @@ class AddStorageItemMobileState extends State<AddStorageItemMobile> {
               setState(() {
                 isLoading = true;
               });
+              String? finalImageUrl =
+                  _imageRemoved
+                      ? null
+                      : widget.storageProduct?.imageUrl;
+              final editUuid =
+                  widget.storageProduct?.uuid ?? createdProductUuid;
+              if (editUuid != null) {
+                if (_pickedImage != null) {
+                  finalImageUrl = await ItemImageService()
+                      .saveAndUploadItemImage(
+                    itemUuid: editUuid,
+                    shopId:
+                        widget.storageProduct?.shopId ?? shopId(),
+                    isStorage: true,
+                    bytes: _pickedImage!.bytes,
+                    ext: _pickedImage!.ext,
+                    previousImageUrl:
+                        widget.storageProduct?.imageUrl,
+                  );
+                } else if (_imageRemoved &&
+                    widget.storageProduct?.imageUrl != null) {
+                  await ItemImageService().removeItemImage(
+                    itemUuid: editUuid,
+                    shopId:
+                        widget.storageProduct?.shopId ?? shopId(),
+                    isStorage: true,
+                    currentImageUrl:
+                        widget.storageProduct?.imageUrl,
+                  );
+                }
+              }
               var res = await provider.updateProduct(
                 isIncrement: null,
                 isQuantityUpdate: false,
                 quantityChange: null,
                 product: TempStorageProducts(
+                  imageUrl: finalImageUrl,
                   unitsList:
                       returnData().getFinalUnitList(),
                   useGroupUnit: returnData().useGroupUnit,
@@ -403,6 +453,39 @@ class AddStorageItemMobileState extends State<AddStorageItemMobile> {
                           padding: const EdgeInsets.only(top: 10.0),
                           child: Column(
                             children: [
+                              ItemImagePickerSection(
+                                itemUuid:
+                                    widget.storageProduct?.uuid,
+                                existingImageUrl:
+                                    widget
+                                        .storageProduct
+                                        ?.imageUrl,
+                                itemName:
+                                    widget
+                                            .nameController
+                                            .text
+                                            .isNotEmpty
+                                        ? widget
+                                            .nameController
+                                            .text
+                                        : widget
+                                            .storageProduct
+                                            ?.name,
+                                pickedImage: _pickedImage,
+                                imageRemoved: _imageRemoved,
+                                onImagePicked: (picked) {
+                                  setState(() {
+                                    _pickedImage = picked;
+                                    _imageRemoved = false;
+                                  });
+                                },
+                                onImageRemoved: () {
+                                  setState(() {
+                                    _pickedImage = null;
+                                    _imageRemoved = true;
+                                  });
+                                },
+                              ),
                               GeneralTextField(
                                 theme: theme,
                                 hint: 'Enter Item Name',

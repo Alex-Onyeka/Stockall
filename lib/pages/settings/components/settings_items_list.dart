@@ -38,6 +38,7 @@ import 'package:stockall/pages/settings/components/toggle_manage_productions.dar
 import 'package:stockall/pages/settings/components/toggle_print_continuous_docket.dart';
 import 'package:stockall/pages/settings/components/toggle_print_sales_docket.dart';
 import 'package:stockall/pages/settings/components/toggle_track_cart.dart';
+import 'package:stockall/pages/settings/components/toggle_use_item_images.dart';
 import 'package:stockall/pages/settings/components/use_screen_keyboard.dart';
 import 'package:stockall/pages/settings/settings_page.dart';
 import 'package:stockall/pages/shop_setup/edit_receipt_page/edit_receipt.dart';
@@ -455,6 +456,7 @@ class _SettingsItemsListState
         TogglePrintContinuousDocket(),
         UseScreenKeyboard(),
         ToggleTrackCart(),
+        ToggleUseItemImages(),
         SetClosingTime(),
 
         Visibility(

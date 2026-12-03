@@ -14,6 +14,7 @@ import 'package:stockall/local_database/storage_product/unsync_funcs/deleted/del
 import 'package:stockall/local_database/storage_product/unsync_funcs/updated/updated_storage_products_func.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/providers/connectivity_provider.dart';
+import 'package:stockall/services/item_image_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class StorageProductProvider extends ChangeNotifier {
@@ -83,6 +84,56 @@ class StorageProductProvider extends ChangeNotifier {
     if (isMultiple != true) {
       syncData();
     }
+  }
+
+  Future<void> syncPendingStorageProductImages() async {
+    await ItemImageService().syncPendingImages(
+      isStorage: true,
+      onImageUrlSynced: (itemUuid, newImageUrl) async {
+        final local = StorageProductsFunc()
+            .storageProductsBox
+            .get(itemUuid);
+        if (local != null) {
+          local.imageUrl = newImageUrl;
+          await StorageProductsFunc()
+              .updateStorageProduct(local);
+        }
+
+        final createdMatch =
+            CreatedStorageProductsFunc()
+                .getStorageProducts()
+                .where((c) => c.storageProduct.uuid == itemUuid)
+                .toList();
+        if (createdMatch.isNotEmpty) {
+          createdMatch.first.storageProduct.imageUrl =
+              newImageUrl;
+          await CreatedStorageProductsFunc()
+              .updateCreatedStorageProduct(createdMatch.first);
+          return;
+        }
+
+        final updatedMatch =
+            UpdatedStorageProductsFunc()
+                .getStorageProductIds()
+                .where(
+                  (u) =>
+                      u.updatedStorageProduct.uuid == itemUuid,
+                )
+                .toList();
+        if (updatedMatch.isNotEmpty) {
+          updatedMatch.first.updatedStorageProduct.imageUrl =
+              newImageUrl;
+          await UpdatedStorageProductsFunc()
+              .updateUpdatedStorageProduct(updatedMatch.first);
+          return;
+        }
+
+        await supabase
+            .from(tableName)
+            .update({'image_url': newImageUrl})
+            .eq('uuid', itemUuid);
+      },
+    );
   }
 
   Future<void> createStorageProductsSync() async {
@@ -799,6 +850,12 @@ class StorageProductProvider extends ChangeNotifier {
   }) async {
     await StorageProductsFunc().deleteStorageProduct(
       product.uuid!,
+    );
+    await ItemImageService().removeItemImage(
+      itemUuid: product.uuid!,
+      shopId: product.shopId,
+      isStorage: true,
+      currentImageUrl: product.imageUrl,
     );
     var containsCreated =
         CreatedStorageProductsFunc()

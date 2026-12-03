@@ -6,6 +6,7 @@ import 'package:flutter_svg/svg.dart';
 import 'package:lottie/lottie.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/components/major/desktop_page_container.dart';
+import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
@@ -984,15 +985,26 @@ class _CartItemAltState extends State<CartItemAlt> {
 
             child: Row(
               children: [
-                Container(
-                  height: 50,
-                  width: 50,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(5),
-                    color: Colors.grey.shade200,
-                  ),
-                  child: Icon(Icons.shopping_bag_outlined),
-                ),
+                returnShopProvider(
+                      context: context,
+                    ).isUseItemImagesEnabled()
+                    ? ItemImageWidget(
+                      itemUuid: widget.cartItem.item.uuid,
+                      imageUrl: widget.cartItem.item.imageUrl,
+                      itemName: widget.cartItem.item.name,
+                      width: 50,
+                      height: 50,
+                      borderRadius: 5,
+                    )
+                    : Container(
+                      height: 50,
+                      width: 50,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(5),
+                        color: Colors.grey.shade200,
+                      ),
+                      child: Icon(Icons.shopping_bag_outlined),
+                    ),
                 SizedBox(width: 10),
                 Expanded(
                   child: Column(
