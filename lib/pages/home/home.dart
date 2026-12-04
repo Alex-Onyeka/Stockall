@@ -6,11 +6,13 @@ import 'package:stockall/components/major/empty_widget_display.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/authentication/auth_screens/auth_screens_page.dart';
 import 'package:stockall/pages/authentication/base_page/base_page.dart';
+import 'package:stockall/pages/bookings/bookings_list/bookings_page.dart';
 import 'package:stockall/pages/dashboard/dashboard.dart';
 import 'package:stockall/pages/dashboard/employee_auth_page/emp_auth.dart';
 import 'package:stockall/pages/products/products_page.dart';
 import 'package:stockall/pages/products/storage_page/storage_page.dart';
 import 'package:stockall/pages/profile/edit/edit.dart';
+import 'package:stockall/pages/rooms/rooms_page.dart';
 import 'package:stockall/pages/sales/sales_page/sales_page.dart';
 import 'package:stockall/pages/shop_setup/banner_screen/shop_banner_screen.dart';
 import 'package:stockall/providers/nav_provider.dart';
@@ -230,6 +232,12 @@ class _HomeState extends State<Home> {
                               return const StoragePage(
                                 isMainTab: true,
                               );
+                            case roomsNavIndex when returnShopProvider(context: context).isHotelOn():
+                              return const RoomsPage(isMainTab: true);
+                            case bookingsNavIndex when returnShopProvider(context: context).isHotelOn():
+                              return const BookingsPage(
+                                isMainTab: true,
+                              );
                             default:
                               return Dashboard(
                                 shopId:
@@ -274,6 +282,10 @@ class _HomeState extends State<Home> {
                       return const StoragePage(
                         isMainTab: true,
                       );
+                    case roomsNavIndex when returnShopProvider(context: context).isHotelOn():
+                      return const RoomsPage(isMainTab: true);
+                    case bookingsNavIndex when returnShopProvider(context: context).isHotelOn():
+                      return const BookingsPage(isMainTab: true);
                     default:
                       return Dashboard(
                         shopId: shop(context)?.shopId!,

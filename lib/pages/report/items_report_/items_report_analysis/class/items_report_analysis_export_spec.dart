@@ -251,6 +251,18 @@ ReportExportSpec itemsAnalysisExportSpec({
             note:
                 '${summary.managedCount} Managed • ${summary.unmanagedCount} Unmanaged',
           ),
+          ExportMetric(
+            label: 'Total Quantity Count',
+            value: summary.stockByPrimaryUnit.values.fold<double>(
+              0,
+              (sum, q) => sum + q,
+            ),
+            format: ExportFormat.quantity,
+            note:
+                summary.stockByPrimaryUnit.isEmpty
+                    ? 'Primary Units'
+                    : '${summary.stockByPrimaryUnit.length} Primary ${summary.stockByPrimaryUnit.length == 1 ? 'Unit' : 'Units'}',
+          ),
         ],
       ),
       ExportSummarySection(

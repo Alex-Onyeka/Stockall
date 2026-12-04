@@ -1,0 +1,1347 @@
+import 'package:flutter/material.dart';
+import 'package:stockall/classes/checkout_response.dart';
+import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
+import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
+import 'package:stockall/classes/temp_booking_records/booking_record.dart';
+import 'package:stockall/classes/temp_booking_records/booking_room_service.dart';
+import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
+import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
+import 'package:stockall/components/alert_dialogues/info_alert.dart';
+import 'package:stockall/components/alert_dialogues/printer_settings_dialog.dart';
+import 'package:stockall/components/buttons/main_button_p.dart';
+import 'package:stockall/components/major/empty_widget_display_only.dart';
+import 'package:stockall/constants/booking_print_and_download.dart';
+import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/functions.dart';
+import 'package:stockall/main.dart';
+import 'package:stockall/pages/bookings/book_room/book_room_page.dart';
+import 'package:stockall/pages/bookings/book_room/components/booking_price_breakdown.dart';
+import 'package:stockall/pages/bookings/booking_details/components/booking_cancel_dialog.dart';
+import 'package:stockall/pages/bookings/booking_details/components/booking_delete_dialog.dart';
+import 'package:stockall/pages/bookings/booking_details/components/booking_overpayment_dialog.dart';
+import 'package:stockall/pages/bookings/booking_details/components/booking_order_dialog.dart';
+import 'package:stockall/pages/bookings/booking_details/components/booking_order_tile.dart';
+import 'package:stockall/pages/bookings/booking_details/components/booking_payment_dialog.dart';
+import 'package:stockall/pages/bookings/booking_details/components/room_service_dialog.dart';
+import 'package:stockall/pages/bookings/components/booking_chips.dart';
+import 'package:stockall/pages/bookings/components/booking_customer_picker.dart';
+import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
+import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
+import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
+import 'package:stockall/providers/theme_provider.dart';
+
+// Body and actions shared by booking_details_mobile.dart and
+// booking_details_desktop.dart. The booking is read by uuid on every
+// build. On open (online), the amount paid is checked against the
+// server's receipts, which also fills in older payments.
+mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
+  String get bookingUuid;
+
+  bool isBusy = false;
+  bool isCheckingPayments = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => checkPayments());
+  }
+
+  Future<void> checkPayments() async {
+    if (!mounted) return;
+    setState(() => isCheckingPayments = true);
+    await returnBookingRecordsProvider().refreshBookingPayments(bookingUuid);
+    // Its sales, invoices and orders, including older ones.
+    await returnBookingRecordsProvider().loadBookingOrders(bookingUuid);
+    if (mounted) setState(() => isCheckingPayments = false);
+  }
+
+  Widget appBarActions(ThemeProvider theme) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          tooltip: 'Check Payments',
+          mouseCursor: SystemMouseCursors.click,
+          onPressed: checkPayments,
+          icon: const Icon(Icons.refresh_rounded),
+        ),
+        PopupMenuButton<String>(
+          tooltip: 'More Options',
+          offset: const Offset(-10, 40),
+          color: Colors.white,
+          onSelected: (value) async {
+            if (value == 'settings') {
+              await showPrinterSettingsDialog(context);
+              return;
+            }
+            final provider = returnBookingRecordsProvider();
+            final booking = provider.bookingByUuid(bookingUuid);
+            if (booking == null) return;
+            final money = provider.bookingMoneyFor(booking);
+            final payments = [
+              ...provider.receiptsForBooking(booking.uuid),
+              ...provider.invoicePaymentsForBooking(booking.uuid),
+            ];
+            final orders = provider.ordersForBooking(booking.uuid);
+            final services = roomServicesNewestFirst(booking);
+            if (value == 'print') {
+              await printBookingDetails(
+                context: context,
+                theme: theme,
+                booking: booking,
+                money: money,
+                payments: payments,
+                orders: orders,
+                services: services,
+              );
+            } else if (value == 'download') {
+              await downloadBookingDetailsPdf(
+                context: context,
+                theme: theme,
+                booking: booking,
+                money: money,
+                payments: payments,
+                orders: orders,
+                services: services,
+              );
+            }
+          },
+          itemBuilder:
+              (_) => [
+                PopupMenuItem<String>(
+                  value: 'print',
+                  child: Row(
+                    spacing: 10,
+                    children: [
+                      Icon(
+                        Icons.print_outlined,
+                        size: 18,
+                        color: theme.lightModeColor.prColor300,
+                      ),
+                      Text(
+                        'Print',
+                        style: TextStyle(
+                          fontSize: theme.mobileTexts.b3.fontSize,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'download',
+                  child: Row(
+                    spacing: 10,
+                    children: [
+                      Icon(
+                        Icons.download_outlined,
+                        size: 18,
+                        color: theme.lightModeColor.prColor300,
+                      ),
+                      Text(
+                        'Download PDF',
+                        style: TextStyle(
+                          fontSize: theme.mobileTexts.b3.fontSize,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'settings',
+                  child: Row(
+                    spacing: 10,
+                    children: [
+                      Icon(
+                        Icons.settings_outlined,
+                        size: 18,
+                        color: Colors.grey.shade700,
+                      ),
+                      Text(
+                        'Printer Settings',
+                        style: TextStyle(
+                          fontSize: theme.mobileTexts.b3.fontSize,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+          icon: const Icon(Icons.more_vert_rounded),
+        ),
+      ],
+    );
+  }
+
+  // New Order: the cart dialog; what it saves shows under Orders.
+  Future<void> newOrder(BookingRecord booking) async {
+    final res = await showBookingOrderDialog(
+      context: context,
+      booking: booking,
+    );
+    if (res == null) return;
+    _snack(
+      res.invoice != null
+          ? 'Invoice saved.'
+          : res.order != null
+          ? 'Order saved.'
+          : 'Sale saved.',
+    );
+  }
+
+  void openOrder(BookingOrderEntry entry) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder:
+            (_) => ReceiptPage(
+              isMain: false,
+              response: CheckoutResponse(
+                receipt: entry.receipt,
+                invoice: entry.invoice,
+                order: entry.order,
+              ),
+            ),
+      ),
+    );
+  }
+
+  void _setBusy(bool value) {
+    if (mounted) setState(() => isBusy = value);
+  }
+
+  void _info(ThemeProvider theme, String title, String message) {
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder:
+          (_) => InfoAlert(theme: theme, title: title, message: message),
+    );
+  }
+
+  void _snack(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.maybeOf(
+      context,
+    )?.showSnackBar(
+      SnackBar(
+        content: Text(
+          text,
+          style: TextStyle(
+            fontSize:
+                returnTheme(context, listen: false).mobileTexts.b3.fontSize,
+          ),
+        ),
+      ),
+    );
+  }
+
+  //
+  // Actions
+  //
+
+  void openReceipt(TempMainReceipt receipt) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder:
+            (_) => ReceiptPage(
+              isMain: false,
+              response: CheckoutResponse(receipt: receipt),
+            ),
+      ),
+    );
+  }
+
+  Future<void> addPayment(BookingRecord booking) async {
+    final saved = await showAddBookingPaymentDialog(
+      context: context,
+      booking: booking,
+    );
+    if (saved) _snack('Payment saved.');
+  }
+
+  Future<void> refundOverpayment(BookingRecord booking) async {
+    final receipt = await showRefundOverpaymentDialog(
+      context: context,
+      booking: booking,
+    );
+    if (receipt != null) _snack('Refund saved.');
+  }
+
+  // Delete Booking, once it's cancelled or checked out (otherwise the
+  // button is grey and says why). The confirmation can also delete its
+  // payments and orders. Goes back to the previous page when done.
+  Future<void> deleteBooking(ThemeProvider theme, BookingRecord booking) async {
+    final blocked = deleteBookingBlockedReason(booking);
+    if (blocked != null) {
+      _info(theme, 'Can\'t Delete Yet', blocked);
+      return;
+    }
+    final withRecords = await confirmDeleteBooking(
+      context: context,
+      theme: theme,
+      booking: booking,
+    );
+    if (withRecords == null || !mounted) return;
+    _setBusy(true);
+    final result = await returnBookingRecordsProvider().deleteBooking(
+      booking,
+      withRecords: withRecords,
+    );
+    _setBusy(false);
+    if (!mounted) return;
+    if (!result.isOk) {
+      _info(theme, 'Booking Not Deleted', result.error ?? 'Please try again.');
+      return;
+    }
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    await Navigator.of(context).maybePop();
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(
+          withRecords
+              ? 'Booking and its payments and orders deleted.'
+              : 'Booking deleted.',
+          style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+        ),
+      ),
+    );
+  }
+
+  // Remove the customer. When they paid on this booking from their
+  // account, the confirmation also asks (ticked by default) whether to
+  // refund that to their account: one refund receipt; their payment
+  // receipts stay.
+  void removeCustomer(ThemeProvider theme, BookingRecord booking) {
+    final provider = returnBookingRecordsProvider();
+    String money(double v) => formatMoneyMid(amount: v, context: context);
+    final name = bookingCustomerText(booking);
+    final accountPaid = provider.accountRefundFor(booking);
+    final canRefund = accountPaid > 0 && provider.canRefundToAccount(booking);
+    var refund = canRefund;
+    final accountNote =
+        accountPaid > 0 && !canRefund
+            ? ' ${money(accountPaid)} was paid from their account; with Manage Customer Account off it can\'t be refunded to the account here.'
+            : '';
+    showDialog(
+      context: context,
+      builder: (confirmContext) {
+        return ConfirmationAlert(
+          theme: theme,
+          title: 'Remove Customer?',
+          message:
+              '$name will be removed from this booking. Payments already made stay on the booking, and you can add another customer afterwards.$accountNote',
+          actionButtonText: 'Remove',
+          content:
+              canRefund
+                  ? StatefulBuilder(
+                    builder:
+                        (context, setState) => CheckboxListTile(
+                          value: refund,
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          onChanged: (v) => setState(() => refund = v ?? false),
+                          title: Text(
+                            'Refund ${money(accountPaid)} to $name\'s account',
+                            style: TextStyle(
+                              fontSize: theme.mobileTexts.b2.fontSize,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: Text(
+                            'What they paid from their account on this booking. The booking\'s balance goes up by this amount.',
+                            style: TextStyle(
+                              fontSize: theme.mobileTexts.b4.fontSize,
+                            ),
+                          ),
+                        ),
+                  )
+                  : null,
+          action: () async {
+            Navigator.of(confirmContext).pop();
+            _setBusy(true);
+            final result = await provider.removeCustomer(
+              booking,
+              refundAccount: refund,
+            );
+            _setBusy(false);
+            if (!result.isOk) {
+              _info(
+                theme,
+                'Customer Not Removed',
+                result.error ?? 'Please try again.',
+              );
+              return;
+            }
+            _snack(
+              result.receipt != null
+                  ? 'Customer removed and ${money(accountPaid)} refunded to their account.'
+                  : 'Customer removed.',
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // Add a customer to a booking that has none, picked as on Book Room.
+  Future<void> addCustomer(ThemeProvider theme, BookingRecord booking) async {
+    final picked = await showBookingCustomerPicker(context: context);
+    if (picked == null || !mounted) return;
+    final ok = await confirmHotelAction(
+      context: context,
+      theme: theme,
+      title: 'Add Customer?',
+      message: 'Are you sure you want to add ${picked.name} to this booking?',
+    );
+    if (!ok || !mounted) return;
+    _setBusy(true);
+    final result = await returnBookingRecordsProvider().setCustomer(
+      booking.uuid,
+      customerUuid: picked.uuid,
+      customerName: picked.name,
+    );
+    _setBusy(false);
+    if (!result.isOk) {
+      _info(theme, 'Customer Not Added', result.error ?? 'Please try again.');
+      return;
+    }
+    _snack('${picked.name} added to the booking.');
+  }
+
+  // Room service: the dialog confirms, then the record is saved here.
+  Future<void> saveRoomService(
+    ThemeProvider theme,
+    BookingRecord booking, {
+    BookingRoomService? editing,
+  }) async {
+    final record = await showRoomServiceDialog(
+      context: context,
+      booking: booking,
+      editing: editing,
+    );
+    if (record == null || !mounted) return;
+    _setBusy(true);
+    final result = await returnBookingRecordsProvider().saveRoomService(
+      booking.uuid,
+      record,
+    );
+    _setBusy(false);
+    if (!result.isOk) {
+      _info(theme, 'Not Saved', result.error ?? 'Please try again.');
+      return;
+    }
+    _snack(editing == null ? 'Room service added.' : 'Room service updated.');
+  }
+
+  void removeRoomService(
+    ThemeProvider theme,
+    BookingRecord booking,
+    BookingRoomService record,
+  ) {
+    showDialog(
+      context: context,
+      builder: (confirmContext) {
+        return ConfirmationAlert(
+          theme: theme,
+          title: 'Remove Room Service?',
+          message:
+              '"${record.note ?? 'Room service'}" on ${formatDateWithTime(record.time)} will be removed from this booking. Are you sure you want to proceed?',
+          action: () async {
+            Navigator.of(confirmContext).pop();
+            _setBusy(true);
+            final result = await returnBookingRecordsProvider()
+                .removeRoomService(booking.uuid, record.uuid);
+            _setBusy(false);
+            if (!result.isOk) {
+              _info(theme, 'Not Removed', result.error ?? 'Please try again.');
+              return;
+            }
+            _snack('Room service removed.');
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> editBooking(BookingRecord booking) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => BookRoomPage(booking: booking)),
+    );
+    if (saved == true) _snack('Booking updated.');
+  }
+
+  // What happens to the amount, for the check-out confirmation.
+  String _checkOutAmountText(BookingRecord booking, BookingCheckOut out) {
+    String money(double v) => formatMoneyMid(amount: v, context: context);
+    if (!out.recalculated) {
+      return 'The amount stays ${money(booking.amount)}.';
+    }
+    if (out.keptAtPaid) {
+      return 'For the time stayed the amount would be ${money(out.stayedAmount!)}, but it can\'t go below the ${money(booking.paid)} already paid, so it becomes ${money(out.amount)} (was ${money(booking.amount)}).';
+    }
+    return 'The amount is recalculated for the time stayed: ${money(out.amount)} (was ${money(booking.amount)}).';
+  }
+
+  // Check Out and Cancel wait while the booking's New Order has items not
+  // checked out (New Order can't be opened afterwards). True when there
+  // are none, or once Discard Order has discarded them.
+  Future<bool> _newOrderCleared(
+    ThemeProvider theme,
+    BookingRecord booking,
+  ) async {
+    final sales = returnSalesProvider();
+    final items = sales.bookingCartItemCount(booking.uuid);
+    if (items == 0) return true;
+    var discard = false;
+    await showDialog(
+      context: context,
+      builder: (confirmContext) {
+        return ConfirmationAlert(
+          theme: theme,
+          title: 'Finish or clear the New Order first',
+          message:
+              'This booking\'s New Order has $items item${items == 1 ? '' : 's'} not checked out. Check it out from New Order, or discard it to continue.',
+          actionButtonText: 'Discard Order',
+          action: () {
+            discard = true;
+            Navigator.of(confirmContext).pop();
+          },
+        );
+      },
+    );
+    if (!discard) return false;
+    await sales.discardBookingCart(booking.uuid);
+    return mounted;
+  }
+
+  Future<void> checkOut(ThemeProvider theme, BookingRecord booking) async {
+    if (!await _newOrderCleared(theme, booking)) return;
+    if (!mounted) return;
+    final out = checkOutFor(booking, DateTime.now());
+    showDialog(
+      context: context,
+      builder: (confirmContext) {
+        return ConfirmationAlert(
+          theme: theme,
+          title: 'Check Out?',
+          message:
+              'The booking ends at ${formatDateWithTime(out.end)} and ${booking.roomName} is free from then. ${_checkOutAmountText(booking, out)} Are you sure you want to proceed?',
+          action: () async {
+            Navigator.of(confirmContext).pop();
+            _setBusy(true);
+            final result = await returnBookingRecordsProvider().checkOut(
+              booking,
+            );
+            _setBusy(false);
+            if (result.isOk) {
+              _snack('Checked out.');
+              final updated = result.booking;
+              if (updated != null &&
+                  returnBookingRecordsProvider()
+                      .bookingMoneyFor(updated)
+                      .owes) {
+                _offerPayment(theme, updated);
+              }
+            } else {
+              _info(
+                theme,
+                'Not Checked Out',
+                result.error ?? 'Please try again.',
+              );
+            }
+          },
+        );
+      },
+    );
+  }
+
+  // After check out, when money is still owed: Add Payment opens the
+  // usual payment dialog.
+  void _offerPayment(ThemeProvider theme, BookingRecord booking) {
+    if (!mounted) return;
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return ConfirmationAlert(
+          theme: theme,
+          title: 'Balance Remaining',
+          message:
+              'Checked out. ${formatMoneyMid(amount: returnBookingRecordsProvider().bookingMoneyFor(booking).balance, context: context)} is still owed on this booking. Would you like to add a payment now?',
+          actionButtonText: 'Add Payment',
+          action: () {
+            Navigator.of(dialogContext).pop();
+            addPayment(booking);
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> cancel(ThemeProvider theme, BookingRecord booking) async {
+    if (!await _newOrderCleared(theme, booking)) return;
+    if (!mounted) return;
+    final result = await showCancelBookingDialog(
+      context: context,
+      booking: booking,
+    );
+    if (result == null) return;
+    _snack(
+      result.receipt == null
+          ? 'Booking cancelled.'
+          : 'Booking cancelled and refund saved.',
+    );
+  }
+
+  //
+  // Body
+  //
+
+  Widget detailsBody(ThemeProvider theme) {
+    final provider = returnBookingRecordsProvider(context: context);
+    // Receipts list and the rooms' status timer.
+    returnReceiptProvider(context);
+    returnRoomsProvider(context: context);
+    // The Orders section.
+    returnInvoicesProvider(context: context);
+    returnOrdersProvider(context: context);
+    final booking = provider.bookingByUuid(bookingUuid);
+    if (booking == null) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 60),
+        child: EmptyWidgetDisplayOnly(
+          title: 'Booking Not Found',
+          subText: 'This booking may have been deleted.',
+          icon: Icons.event_note_rounded,
+          theme: theme,
+          height: 35,
+        ),
+      );
+    }
+    final now = DateTime.now();
+    // The booking's payments and refunds, and its invoices' payments.
+    final receipts = [
+      ...provider.receiptsForBooking(booking.uuid),
+      ...provider.invoicePaymentsForBooking(booking.uuid),
+    ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final money = provider.bookingMoneyFor(booking);
+    return Stack(
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _header(theme, booking, now),
+            const SizedBox(height: 15),
+            _actions(theme, booking, money, now),
+            const SizedBox(height: 25),
+            _moneySection(theme, booking, money),
+            const SizedBox(height: 25),
+            _paymentsSection(theme, receipts),
+            const SizedBox(height: 25),
+            _ordersSection(theme, booking),
+            const SizedBox(height: 25),
+            _roomServiceSection(theme, booking),
+            const SizedBox(height: 25),
+            _section(theme, 'Price'),
+            const SizedBox(height: 8),
+            BookingPriceBreakdown(
+              theme: theme,
+              price: bookingPriceOf(booking),
+              bookingType: booking.bookingType,
+            ),
+            const SizedBox(height: 25),
+            _infoSection(theme, booking),
+            const SizedBox(height: 30),
+            _deleteButton(theme, booking),
+            const SizedBox(height: 20),
+          ],
+        ),
+        if (isBusy)
+          Positioned.fill(
+            child: Container(
+              color: const Color.fromARGB(120, 255, 255, 255),
+              alignment: Alignment.topCenter,
+              padding: const EdgeInsets.only(top: 80),
+              child: CircularProgressIndicator(
+                color: theme.lightModeColor.prColor300,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _section(ThemeProvider theme, String text, {Widget? trailing}) {
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              fontSize: theme.mobileTexts.b1.fontSize,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        if (trailing != null) trailing,
+      ],
+    );
+  }
+
+  Widget _header(ThemeProvider theme, BookingRecord booking, DateTime now) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        color: Colors.grey.shade100,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 6,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              Expanded(
+                child: Text(
+                  booking.roomName,
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.h4.fontSize,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              BookingChip.state(bookingStateOf(booking, now), theme),
+            ],
+          ),
+          _customerLine(theme, booking),
+          Text(
+            bookingDatesText(booking),
+            style: TextStyle(
+              fontSize: theme.mobileTexts.b3.fontSize,
+              color: theme.lightModeColor.secColor200,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          Text(
+            '${BookingType.label(booking.bookingType)}  |  ${billedTimeText(bookingPriceOf(booking), booking.bookingType)}',
+            style: TextStyle(
+              fontSize: theme.mobileTexts.b4.fontSize,
+              color: Colors.grey.shade700,
+            ),
+          ),
+          if (booking.isCancelled)
+            Text(
+              'Cancelled${booking.cancelledAt == null ? '' : ' on ${formatDateWithTime(booking.cancelledAt!)}'}${booking.cancelReason?.trim().isNotEmpty == true ? ': ${booking.cancelReason!.trim()}' : ''}',
+              style: TextStyle(
+                fontSize: theme.mobileTexts.b3.fontSize,
+                color: Colors.red.shade800,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  // The customer, with X to remove them or Add Customer when there is
+  // none (only while the booking holds the room).
+  Widget _customerLine(ThemeProvider theme, BookingRecord booking) {
+    final canChange = customerChangeBlockedReason(booking) == null;
+    final hasCustomer =
+        booking.customerUuid != null || booking.customerName != null;
+    return Row(
+      spacing: 4,
+      children: [
+        Flexible(
+          child: Text(
+            bookingCustomerText(booking),
+            style: TextStyle(
+              fontSize: theme.mobileTexts.b2.fontSize,
+              fontWeight: FontWeight.w600,
+              color: hasCustomer ? null : Colors.grey.shade600,
+            ),
+          ),
+        ),
+        if (canChange && hasCustomer)
+          IconButton(
+            tooltip: 'Remove Customer',
+            mouseCursor: SystemMouseCursors.click,
+            visualDensity: VisualDensity.compact,
+            onPressed: isBusy ? null : () => removeCustomer(theme, booking),
+            icon: Icon(Icons.clear, size: 18, color: Colors.red.shade600),
+          ),
+        if (canChange && !hasCustomer)
+          TextButton.icon(
+            onPressed: isBusy ? null : () => addCustomer(theme, booking),
+            icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+            label: Text(
+              'Add Customer',
+              style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+            ),
+          ),
+      ],
+    );
+  }
+
+  // Add Payment while the room or the booking's invoices owe money
+  // (combined balance).
+  Widget _actions(
+    ThemeProvider theme,
+    BookingRecord booking,
+    BookingMoney money,
+    DateTime now,
+  ) {
+    final canPay = money.owes;
+    // The room's overpayment less what the invoices still owe.
+    final refundable =
+        booking.isCancelled
+            ? 0.0
+            : overpaidAmount(booking, invoicesOwed: money.invoicesOwed);
+    final buttons = <Widget>[
+      if (booking.holdsRoom)
+        _outlinedButton(
+          theme,
+          text: 'Edit',
+          icon: Icons.edit_outlined,
+          color: theme.lightModeColor.prColor300,
+          onTap: () => editBooking(booking),
+        ),
+      if (canCheckOut(booking, now))
+        _outlinedButton(
+          theme,
+          text: 'Check Out',
+          icon: Icons.logout_rounded,
+          color: theme.lightModeColor.prColor300,
+          onTap: () => checkOut(theme, booking),
+        ),
+      if (booking.holdsRoom)
+        _outlinedButton(
+          theme,
+          text: 'Cancel',
+          icon: Icons.cancel_outlined,
+          color: Colors.red.shade600,
+          onTap: () => cancel(theme, booking),
+        ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        if (canPay)
+          MainButtonP(
+            themeProvider: theme,
+            text: 'Add Payment',
+            action: () => addPayment(booking),
+          ),
+        if (refundable > bookingMoneyTolerance)
+          _outlinedButton(
+            theme,
+            text:
+                'Refund Overpayment (${formatMoneyMid(amount: refundable, context: context)})',
+            icon: Icons.undo_rounded,
+            color: Colors.purple.shade700,
+            onTap: () => refundOverpayment(booking),
+          ),
+        if (buttons.isNotEmpty)
+          Row(
+            spacing: 10,
+            children: [for (final b in buttons) Expanded(child: b)],
+          ),
+        if (booking.holdsRoom && !canCheckOut(booking, now))
+          Text(
+            'Check out is available once the booking has started.',
+            style: TextStyle(
+              fontSize: theme.mobileTexts.b4.fontSize,
+              color: Colors.grey.shade600,
+            ),
+          ),
+      ],
+    );
+  }
+
+  // Room (the booking's amount), Items (sales, invoices, and orders as
+  // far as delivered), their Total, what was Paid on both, and the
+  // Balance (bookingMoneyOf).
+  Widget _moneySection(
+    ThemeProvider theme,
+    BookingRecord booking,
+    BookingMoney totals,
+  ) {
+    String money(double v) => formatMoneyMid(amount: v, context: context);
+    final balance = totals.balance;
+    final status = totals.status;
+    final overpaid = status == BookingPaymentStatus.overpaid;
+    final rows = <(String, String, Color?)>[
+      ('Room', money(totals.room), null),
+      ('Items', money(totals.items), null),
+      ('Total', money(totals.total), null),
+      ('Paid', money(totals.paid), null),
+      if (!booking.isCancelled)
+        (
+          overpaid ? 'Overpaid by' : 'Balance',
+          money(overpaid ? -balance : balance),
+          overpaid
+              ? Colors.purple.shade800
+              : balance > bookingMoneyTolerance
+              ? Colors.red.shade800
+              : Colors.green.shade800,
+        ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _section(
+          theme,
+          'Payment',
+          trailing:
+              booking.isCancelled
+                  ? null
+                  : BookingChip.payment(status, theme),
+        ),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          child: Column(
+            spacing: 6,
+            children: [
+              for (final row in rows)
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        row.$1,
+                        style: TextStyle(
+                          fontSize: theme.mobileTexts.b3.fontSize,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      row.$2,
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b2.fontSize,
+                        fontWeight: FontWeight.bold,
+                        color: row.$3,
+                      ),
+                    ),
+                  ],
+                ),
+              if (isCheckingPayments)
+                Row(
+                  spacing: 8,
+                  children: [
+                    SizedBox(
+                      height: 12,
+                      width: 12,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 1.5,
+                        color: theme.lightModeColor.prColor300,
+                      ),
+                    ),
+                    Text(
+                      'Checking payments with the server...',
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b4.fontSize,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _paymentsSection(ThemeProvider theme, List<TempMainReceipt> receipts) {
+    final rejected =
+        returnReceiptProviderSingle()
+            .rejectedReceipts()
+            .map((r) => r.uuid)
+            .toSet();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _section(theme, 'Payments and Refunds'),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          child:
+              receipts.isEmpty
+                  ? Padding(
+                    padding: const EdgeInsets.all(15),
+                    child: Text(
+                      'No payments yet.',
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b3.fontSize,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  )
+                  : Column(
+                    children: [
+                      for (var i = 0; i < receipts.length; i++) ...[
+                        if (i > 0)
+                          Divider(height: 1, color: Colors.grey.shade300),
+                        _receiptRow(
+                          theme,
+                          receipts[i],
+                          rejected.contains(receipts[i].uuid),
+                        ),
+                      ],
+                    ],
+                  ),
+        ),
+      ],
+    );
+  }
+
+  Widget _receiptRow(
+    ThemeProvider theme,
+    TempMainReceipt receipt,
+    bool isRejected,
+  ) {
+    final isRefund = receipt.salesTypeIndex == BookingReceiptType.refund;
+    final isInvoicePayment = receipt.invoiceUuid != null;
+    final methods = receipt
+        .displayPayments()
+        .map((p) => p.method)
+        .toSet()
+        .join(', ');
+    return ListTile(
+      dense: true,
+      mouseCursor: SystemMouseCursors.click,
+      onTap: () => openReceipt(receipt),
+      title: Text(
+        '${isRefund
+            ? 'Refund'
+            : isInvoicePayment
+            ? 'Invoice payment'
+            : 'Payment'}  |  $methods',
+        style: TextStyle(
+          fontSize: theme.mobileTexts.b2.fontSize,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      subtitle: Text(
+        '${formatDateWithTime(receipt.createdAt)}${receipt.staffName == null ? '' : '  |  ${receipt.staffName}'}${isRejected ? '\nRejected by the server, waiting on this device' : ''}',
+        style: TextStyle(
+          fontSize: theme.mobileTexts.b4.fontSize,
+          color: isRejected ? Colors.red.shade700 : null,
+        ),
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [
+          Text(
+            formatMoneyMid(amount: receipt.getTotalRevenue(), context: context),
+            style: TextStyle(
+              fontSize: theme.mobileTexts.b3.fontSize,
+              fontWeight: FontWeight.bold,
+              color:
+                  isRefund
+                      ? Colors.red.shade700
+                      : theme.lightModeColor.prColor300,
+            ),
+          ),
+          Icon(
+            Icons.arrow_forward_ios_rounded,
+            size: 14,
+            color: Colors.grey.shade500,
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Sales, invoices and orders made from this booking, newest first.
+  // New Order while the booking holds the room (upcoming included), for
+  // staff who can make sales.
+  Widget _ordersSection(ThemeProvider theme, BookingRecord booking) {
+    final entries = returnBookingRecordsProvider().ordersForBooking(
+      booking.uuid,
+    );
+    final canOrder =
+        newOrderBlockedReason(
+              holdsRoom: booking.holdsRoom,
+              isCancelled: booking.isCancelled,
+            ) ==
+            null &&
+        authorization(authorized: Authorizations().makeSale);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _section(
+          theme,
+          'Orders',
+          trailing:
+              canOrder
+                  ? TextButton.icon(
+                    onPressed: isBusy ? null : () => newOrder(booking),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text(
+                      'New Order',
+                      style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+                    ),
+                  )
+                  : null,
+        ),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          child:
+              entries.isEmpty
+                  ? Padding(
+                    padding: const EdgeInsets.all(15),
+                    child: Text(
+                      'No orders yet.',
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b3.fontSize,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  )
+                  : Column(
+                    children: [
+                      for (var i = 0; i < entries.length; i++) ...[
+                        if (i > 0)
+                          Divider(height: 1, color: Colors.grey.shade300),
+                        BookingOrderTile(
+                          theme: theme,
+                          entry: entries[i],
+                          onTap: () => openOrder(entries[i]),
+                        ),
+                      ],
+                    ],
+                  ),
+        ),
+      ],
+    );
+  }
+
+  // Latest first. Add, edit (tap) and remove, except on a cancelled
+  // booking.
+  Widget _roomServiceSection(ThemeProvider theme, BookingRecord booking) {
+    final records = roomServicesNewestFirst(booking);
+    final canChange = roomServiceBlockedReason(booking) == null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _section(
+          theme,
+          'Room Service',
+          trailing:
+              canChange
+                  ? TextButton.icon(
+                    onPressed:
+                        isBusy ? null : () => saveRoomService(theme, booking),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text(
+                      'Add',
+                      style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+                    ),
+                  )
+                  : null,
+        ),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          child:
+              records.isEmpty
+                  ? Padding(
+                    padding: const EdgeInsets.all(15),
+                    child: Text(
+                      'No room service yet.',
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b3.fontSize,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  )
+                  : Column(
+                    children: [
+                      for (var i = 0; i < records.length; i++) ...[
+                        if (i > 0)
+                          Divider(height: 1, color: Colors.grey.shade300),
+                        _roomServiceRow(theme, booking, records[i], canChange),
+                      ],
+                    ],
+                  ),
+        ),
+      ],
+    );
+  }
+
+  Widget _roomServiceRow(
+    ThemeProvider theme,
+    BookingRecord booking,
+    BookingRoomService record,
+    bool canChange,
+  ) {
+    return ListTile(
+      dense: true,
+      mouseCursor: canChange ? SystemMouseCursors.click : null,
+      onTap:
+          canChange && !isBusy
+              ? () => saveRoomService(theme, booking, editing: record)
+              : null,
+      title: Text(
+        record.note ?? 'Room service',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: theme.mobileTexts.b2.fontSize,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      subtitle: Text(
+        '${formatDateWithTime(record.time)}  |  ${record.subStaffName ?? 'No attendant'}',
+        style: TextStyle(fontSize: theme.mobileTexts.b4.fontSize),
+      ),
+      trailing:
+          canChange
+              ? IconButton(
+                tooltip: 'Remove Room Service',
+                mouseCursor: SystemMouseCursors.click,
+                onPressed:
+                    isBusy
+                        ? null
+                        : () => removeRoomService(theme, booking, record),
+                icon: Icon(
+                  Icons.delete_outline_rounded,
+                  size: 20,
+                  color: Colors.red.shade600,
+                ),
+              )
+              : null,
+    );
+  }
+
+  // Red once the booking is cancelled or checked out; grey before, and
+  // tapping it then says why.
+  Widget _deleteButton(ThemeProvider theme, BookingRecord booking) {
+    final blocked = deleteBookingBlockedReason(booking) != null;
+    return Row(
+      children: [
+        Expanded(
+          child: _outlinedButton(
+            theme,
+            text: 'Delete Booking',
+            icon: Icons.delete_outline_rounded,
+            color: blocked ? Colors.grey.shade500 : Colors.red.shade600,
+            onTap: isBusy ? () {} : () => deleteBooking(theme, booking),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _infoSection(ThemeProvider theme, BookingRecord booking) {
+    final rows = <(String, String)>[
+      ('Booked', formatDateWithTime(booking.createdAt)),
+      if (booking.staffName != null) ('Booked By', booking.staffName!),
+      if (booking.departmentName != null)
+        ('Department', booking.departmentName!),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _section(theme, 'Details'),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          child: Column(
+            children: [
+              for (var i = 0; i < rows.length; i++) ...[
+                if (i > 0) Divider(height: 1, color: Colors.grey.shade300),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 15,
+                    vertical: 11,
+                  ),
+                  child: Row(
+                    spacing: 15,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          rows[i].$1,
+                          style: TextStyle(
+                            fontSize: theme.mobileTexts.b3.fontSize,
+                            color: Colors.grey.shade700,
+                          ),
+                        ),
+                      ),
+                      Flexible(
+                        child: Text(
+                          rows[i].$2,
+                          textAlign: TextAlign.end,
+                          style: TextStyle(
+                            fontSize: theme.mobileTexts.b3.fontSize,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _outlinedButton(
+    ThemeProvider theme, {
+    required String text,
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return OutlinedButton.icon(
+      onPressed: isBusy ? null : onTap,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: color,
+        side: BorderSide(color: color),
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+      ),
+      icon: Icon(icon, size: 18),
+      label: Text(
+        text,
+        style: TextStyle(
+          fontSize: theme.mobileTexts.b3.fontSize,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+}

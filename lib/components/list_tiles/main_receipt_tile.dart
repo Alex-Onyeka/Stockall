@@ -229,7 +229,9 @@ class _MainReceiptTileMobileState
                                         .b3
                                         .fontSize,
                               ),
-                              'Item Name',
+                              widget.mainReceipt.isBookingReceipt
+                                  ? 'Room'
+                                  : 'Item Name',
                             ),
                             Text(
                               style: TextStyle(
@@ -241,7 +243,10 @@ class _MainReceiptTileMobileState
                                 fontWeight: FontWeight.bold,
                               ),
                               cutLongText(
-                                getProductRecord()
+                                widget.mainReceipt.isBookingReceipt
+                                    ? widget.mainReceipt.roomName ??
+                                        ''
+                                    : getProductRecord()
                                         .isNotEmpty
                                     ? getProductRecord()
                                         .first
@@ -486,9 +491,14 @@ class _MainReceiptTileDesktopState
                     children: [
                       ReceicptTileSectionDesktop(
                         flex: 5,
-                        subTitle: 'First Item Name',
+                        subTitle:
+                            widget.mainReceipt.isBookingReceipt
+                                ? 'Room'
+                                : 'First Item Name',
                         title: cutLongText(
-                          getProductRecord().isNotEmpty
+                          widget.mainReceipt.isBookingReceipt
+                              ? widget.mainReceipt.roomName ?? ''
+                              : getProductRecord().isNotEmpty
                               ? getProductRecord()
                                   .first
                                   .productName
@@ -513,7 +523,11 @@ class _MainReceiptTileDesktopState
                         flex: 3,
                         subTitle: 'Quantity',
                         title:
-                            '${getProductRecord().length} Item(s)',
+                            widget.mainReceipt.isBookingReceipt
+                                ? (widget.mainReceipt.isBookingRefund
+                                    ? 'Refund'
+                                    : 'Booking')
+                                : '${getProductRecord().length} Item(s)',
                         theme: theme,
                       ),
                       ReceicptTileSectionDesktop(

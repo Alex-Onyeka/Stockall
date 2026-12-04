@@ -20,19 +20,22 @@ class TempMainCartAdapter extends TypeAdapter<TempMainCart> {
       cartQueue: (fields[0] as List).cast<TempCart>(),
       mainCartId: fields[2] as String?,
       subStaff: fields[1] as TempSubStaff?,
+      bookingUuid: fields[3] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempMainCart obj) {
     writer
-      ..writeByte(3)
+      ..writeByte(4)
       ..writeByte(0)
       ..write(obj.cartQueue)
       ..writeByte(1)
       ..write(obj.subStaff)
       ..writeByte(2)
-      ..write(obj.mainCartId);
+      ..write(obj.mainCartId)
+      ..writeByte(3)
+      ..write(obj.bookingUuid);
   }
 
   @override

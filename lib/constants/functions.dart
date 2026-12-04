@@ -14,6 +14,7 @@ import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/report/general_report/class/general_report_class.dart';
 import 'package:stockall/providers/theme_provider.dart';
+import 'package:stockall/services/documents/booking_roll_pdf.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
 import 'package:stockall/services/pos_printing/pos_print_dispatcher.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
@@ -622,6 +623,21 @@ Future<Uint8List> _buildPdfRoll(
   BuildContext context,
   int printerType,
 ) async {
+  // Booking payments and refunds have no item lines; their roll is drawn
+  // from the shared document (lib/services/documents/booking_roll_pdf.dart).
+  if (receipt.isBookingReceipt) {
+    return buildBookingRollPdf(
+      receiptDownloadDocument(
+        receipt: receipt,
+        records: records,
+        staffName: staffName,
+        shop: shop,
+        assets: DocShopAssets.current(),
+      ),
+      docFormatFor(shop),
+      printerType: printerType,
+    );
+  }
   double headingText = printerType == 1 ? 11 : 13;
   double parText = printerType == 1 ? 7 : 9;
   double parTextAlt = printerType == 1 ? 5 : 7;

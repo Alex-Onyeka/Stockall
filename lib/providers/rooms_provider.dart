@@ -1,0 +1,495 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:stockall/classes/temp_booking_records/booking_record.dart';
+import 'package:stockall/classes/temp_rooms/room_class.dart';
+import 'package:stockall/classes/temp_rooms/room_status.dart';
+import 'package:stockall/classes/temp_rooms/room_unavailable_period.dart';
+import 'package:stockall/classes/temp_rooms/unsynced/created/created_room.dart';
+import 'package:stockall/classes/temp_rooms/unsynced/deleted/deleted_room.dart';
+import 'package:stockall/classes/temp_rooms/unsynced/updated/updated_room.dart';
+import 'package:stockall/local_database/rooms/rooms_func.dart';
+import 'package:stockall/local_database/rooms/unsync_funcs/created/created_rooms_func.dart';
+import 'package:stockall/local_database/rooms/unsync_funcs/deleted/deleted_rooms_func.dart';
+import 'package:stockall/local_database/rooms/unsync_funcs/updated/updated_rooms_func.dart';
+import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/main.dart';
+import 'package:stockall/providers/booking_records_provider.dart';
+import 'package:stockall/providers/connectivity_provider.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class RoomsDeleteResult {
+  final List<RoomClass> deleted;
+
+  // Rooms not deleted, with the active or upcoming bookings that block them.
+  final Map<RoomClass, List<BookingRecord>> blocked;
+  final List<RoomClass> failed;
+
+  const RoomsDeleteResult({
+    required this.deleted,
+    required this.blocked,
+    required this.failed,
+  });
+}
+
+// Hotel rooms. Writes go to Hive, then a sync queue, then syncData().
+class RoomsProvider extends ChangeNotifier {
+  static final RoomsProvider _instance = RoomsProvider._internal();
+  factory RoomsProvider() => _instance;
+  RoomsProvider._internal();
+
+  final supabase = Supabase.instance.client;
+  final ConnectivityProvider connectivity = ConnectivityProvider();
+  final String tableName = 'rooms';
+
+  List<RoomClass> roomsMain = [];
+
+  bool isLoading = false;
+
+  // Same rule as items (DataProvider.productList): with a department
+  // selected, rooms in no department are shown too. Staff in no
+  // department (without "view all") see only rooms in no department.
+  static const bool includeRoomsWithNoDepartment = true;
+
+  // Rooms visible in the current department.
+  List<RoomClass> rooms() {
+    return roomsMain.where((room) {
+      return returnDepartmentProvider().matchesCurrentDepartment(
+        departmentUuids: room.departmentUuids,
+        includeUnassignedWhenDeptSelected: includeRoomsWithNoDepartment,
+      );
+    }).toList();
+  }
+
+  RoomClass? roomByUuid(String uuid) {
+    for (final room in roomsMain) {
+      if (room.uuid == uuid) return room;
+    }
+    return null;
+  }
+
+  // Status now (or at [at]), from local bookings: works offline.
+  RoomStatusInfo statusOf(RoomClass room, {DateTime? at}) {
+    return roomStatusAt(
+      room: room,
+      bookings: BookingRecordsProvider().bookingsForRoom(room.uuid),
+      at: at ?? DateTime.now(),
+    );
+  }
+
+  bool _hotelOn() => returnShopProvider().isHotelOn();
+
+  // Also stops the status timer (store switch, logout).
+  void clearRooms() {
+    roomsMain.clear();
+    _statusTimer?.cancel();
+    _statusTimer = null;
+    notifyListeners();
+  }
+
+  //
+  // Live status: rebuild listeners when a booking or unavailable period
+  // starts or ends, so tiles move between tabs without a refresh.
+  //
+
+  Timer? _statusTimer;
+
+  // Long waits are split so a changed device clock or a sleeping
+  // computer is caught up within this time.
+  static const Duration _maxStatusWait = Duration(hours: 1);
+
+  void scheduleStatusRefresh() {
+    _statusTimer?.cancel();
+    final now = DateTime.now();
+    final next = nextStatusChange(
+      rooms: roomsMain,
+      bookings: BookingRecordsProvider().bookingsMain,
+      now: now,
+    );
+    if (next == null) return;
+    var wait = next.difference(now) + const Duration(seconds: 1);
+    if (wait > _maxStatusWait) wait = _maxStatusWait;
+    _statusTimer = Timer(wait, () {
+      notifyListeners();
+      scheduleStatusRefresh();
+    });
+  }
+
+  //
+  // Select mode (mass delete / duplicate)
+  //
+
+  bool isSelectRooms = false;
+  final Set<String> selectedRoomUuids = {};
+
+  void toggleIsSelectRooms(bool value) {
+    isSelectRooms = value;
+    if (!value) selectedRoomUuids.clear();
+    notifyListeners();
+  }
+
+  void selectRoom(RoomClass room) {
+    if (!selectedRoomUuids.remove(room.uuid)) {
+      selectedRoomUuids.add(room.uuid);
+    }
+    notifyListeners();
+  }
+
+  List<RoomClass> selectedRooms() =>
+      roomsMain
+          .where((r) => selectedRoomUuids.contains(r.uuid))
+          .toList();
+
+  Future<RoomsDeleteResult> deleteSelectedRooms() async {
+    final res = await deleteRooms(selectedRooms());
+    toggleIsSelectRooms(false);
+    return res;
+  }
+
+  // Copies the selected rooms in this shop, named like item copies.
+  // Prices, settings, categories, departments and attendants are copied;
+  // the copy starts available with no unavailable periods or bookings.
+  Future<int> duplicateSelectedRooms() async {
+    var result = 1;
+    final staff = currentUser();
+    for (final room in selectedRooms()) {
+      final newUuid = uuidGen();
+      final now = DateTime.now();
+      final copy = room.copyWith(
+        uuid: newUuid,
+        name: '${room.name} Copy ${randomCode()}',
+        pricesList:
+            room
+                .getPrices()
+                .map(
+                  (p) => p.copyWith(
+                    uuid: uuidGen(),
+                    roomUuid: newUuid,
+                    createdAt: now,
+                  ),
+                )
+                .toList(),
+        isAvailable: true,
+        manualBooked: false,
+        unavailablePeriods: [],
+        staffUuid: staff.userId,
+        staffName: staff.name,
+        createdAt: now,
+      );
+      copy.unavailableReason = null;
+      if (await createRoom(copy, sync: false) != 1) result = 0;
+    }
+    syncData();
+    toggleIsSelectRooms(false);
+    return result;
+  }
+
+  //
+  // Local writes
+  //
+
+  Future<int> createRoom(RoomClass room, {bool sync = true}) async {
+    try {
+      room.updatedAt = DateTime.now();
+      await RoomsFunc().put(room);
+      await CreatedRoomsFunc().put(CreatedRoom(room: room));
+      await getRoomsOffline();
+      if (sync) syncData();
+      return 1;
+    } catch (e) {
+      await mainLocalLog('Error Creating Room: $e');
+      return 0;
+    }
+  }
+
+  // Add Room's "Add Multiple": createRoom for each room, but the list is
+  // reloaded and synced once. Returns the uuids of rooms that failed.
+  Future<List<String>> createRooms(List<RoomClass> rooms) async {
+    final failed = <String>[];
+    for (final room in rooms) {
+      try {
+        room.updatedAt = DateTime.now();
+        await RoomsFunc().put(room);
+        await CreatedRoomsFunc().put(CreatedRoom(room: room));
+      } catch (e) {
+        await mainLocalLog('Error Creating Room: $e');
+        failed.add(room.uuid);
+      }
+    }
+    try {
+      await getRoomsOffline();
+    } catch (e) {
+      await mainLocalLog('Error Reloading Rooms: $e');
+    }
+    syncData();
+    return failed;
+  }
+
+  Future<int> updateRoom(RoomClass room, {bool sync = true}) async {
+    try {
+      room.updatedAt = DateTime.now();
+      await RoomsFunc().put(room);
+      // Not uploaded yet: replace the pending create instead.
+      if (CreatedRoomsFunc().contains(room.uuid)) {
+        await CreatedRoomsFunc().put(CreatedRoom(room: room));
+      } else {
+        await UpdatedRoomsFunc().put(UpdatedRoom(room: room));
+      }
+      await getRoomsOffline();
+      if (sync) syncData();
+      return 1;
+    } catch (e) {
+      await mainLocalLog('Error Updating Room: $e');
+      return 0;
+    }
+  }
+
+  // Room Details: the Available switch. The reason is kept only while
+  // the room is unavailable.
+  Future<int> setRoomAvailability(
+    RoomClass room, {
+    required bool isAvailable,
+    String? reason,
+  }) {
+    final updated = room.copyWith(isAvailable: isAvailable);
+    final trimmed = reason?.trim();
+    updated.unavailableReason =
+        isAvailable || trimmed == null || trimmed.isEmpty ? null : trimmed;
+    return updateRoom(updated);
+  }
+
+  // Room Details: Booked / Available for rooms Stockall doesn't manage.
+  Future<int> setRoomManualBooked(RoomClass room, bool booked) {
+    return updateRoom(room.copyWith(manualBooked: booked));
+  }
+
+  Future<int> addUnavailablePeriod(
+    RoomClass room,
+    RoomUnavailablePeriod period,
+  ) {
+    return updateRoom(
+      room.copyWith(
+        unavailablePeriods: [...room.getUnavailablePeriods(), period],
+      ),
+    );
+  }
+
+  Future<int> removeUnavailablePeriod(RoomClass room, String periodUuid) {
+    return updateRoom(
+      room.copyWith(
+        unavailablePeriods:
+            room
+                .getUnavailablePeriods()
+                .where((p) => p.uuid != periodUuid)
+                .toList(),
+      ),
+    );
+  }
+
+  // Room Details: room attendants (sub-staff). Works on the stored room,
+  // so a change saved since the page opened is kept. Each uuid once.
+  Future<int> assignAttendants(String roomUuid, List<String> subStaffUuids) {
+    final room = roomByUuid(roomUuid);
+    if (room == null) return Future.value(0);
+    final current = room.getAttendantUuids();
+    return updateRoom(
+      room.copyWith(
+        attendantUuids: [
+          ...current,
+          ...subStaffUuids.where((u) => !current.contains(u)).toSet(),
+        ],
+      ),
+    );
+  }
+
+  Future<int> unassignAttendant(String roomUuid, String subStaffUuid) {
+    final room = roomByUuid(roomUuid);
+    if (room == null) return Future.value(0);
+    return updateRoom(
+      room.copyWith(
+        attendantUuids:
+            room.getAttendantUuids().where((u) => u != subStaffUuid).toList(),
+      ),
+    );
+  }
+
+  // Deletes rooms that have no active or upcoming booking. Blocked rooms
+  // are left untouched and returned with their bookings, so the page can
+  // say which rooms and why. Past bookings of deleted rooms are kept.
+  Future<RoomsDeleteResult> deleteRooms(List<RoomClass> rooms) async {
+    final now = DateTime.now();
+    final bookings = BookingRecordsProvider().bookingsMain;
+    final blocked = <RoomClass, List<BookingRecord>>{};
+    final deleted = <RoomClass>[];
+    final failed = <RoomClass>[];
+    for (final room in rooms) {
+      final blocking = bookingsBlockingDelete(
+        room: room,
+        bookings: bookings,
+        now: now,
+      );
+      if (blocking.isNotEmpty) {
+        blocked[room] = blocking;
+      } else if (await _deleteRoomLocal(room) == 1) {
+        deleted.add(room);
+      } else {
+        failed.add(room);
+      }
+    }
+    if (deleted.isNotEmpty) {
+      await getRoomsOffline();
+      syncData();
+    }
+    return RoomsDeleteResult(
+      deleted: deleted,
+      blocked: blocked,
+      failed: failed,
+    );
+  }
+
+  Future<int> _deleteRoomLocal(RoomClass room) async {
+    try {
+      await RoomsFunc().delete(room.uuid);
+      await UpdatedRoomsFunc().delete(room.uuid);
+      if (CreatedRoomsFunc().contains(room.uuid)) {
+        await CreatedRoomsFunc().delete(room.uuid);
+      } else {
+        await DeletedRoomsFunc().put(
+          DeletedRoom(roomUuid: room.uuid, shopId: room.shopId),
+        );
+      }
+      return 1;
+    } catch (e) {
+      await mainLocalLog('Error Deleting Room: $e');
+      return 0;
+    }
+  }
+
+  //
+  // Sync (called from DataProvider.syncData)
+  //
+
+  Future<void> createRoomsSync() async {
+    await _upsertQueue(
+      items: CreatedRoomsFunc().getAll().map((c) => c.room).toList(),
+      onDone: (uuid) => CreatedRoomsFunc().delete(uuid),
+      label: 'Created',
+    );
+  }
+
+  Future<void> updateRoomsSync() async {
+    await _upsertQueue(
+      items: UpdatedRoomsFunc().getAll().map((u) => u.room).toList(),
+      onDone: (uuid) => UpdatedRoomsFunc().delete(uuid),
+      label: 'Updated',
+    );
+  }
+
+  // Upserts on uuid, so a retried create or an update of a row that
+  // isn't there yet both work. Each row is sent on its own so one bad
+  // row doesn't block the rest.
+  Future<void> _upsertQueue({
+    required List<RoomClass> items,
+    required Future<int> Function(String uuid) onDone,
+    required String label,
+  }) async {
+    try {
+      if (items.isEmpty || !await connectivity.isOnline()) return;
+      var count = 0;
+      for (final room in items) {
+        try {
+          // updated_at is stamped at upload, not at the local edit,
+          // so a change made offline and uploaded later is still newer
+          // than other devices' last pull.
+          final payload =
+              room.toJson()
+                ..['updated_at'] =
+                    DateTime.now().toUtc().toIso8601String();
+          await supabase
+              .from(tableName)
+              .upsert(payload, onConflict: 'uuid');
+          await onDone(room.uuid);
+          count++;
+        } on PostgrestException catch (e) {
+          await mainLocalLog(
+            'Error Syncing $label Room ${room.uuid}: $e',
+          );
+        }
+      }
+      await mainLocalLog('$count $label Rooms synced ✅');
+    } catch (e) {
+      await mainLocalLog('$label Rooms sync failed ❌: $e');
+    }
+  }
+
+  Future<void> deleteRoomsSync() async {
+    try {
+      final deleted = DeletedRoomsFunc().getAll();
+      if (deleted.isEmpty || !await connectivity.isOnline()) return;
+      final uuids = deleted.map((d) => d.roomUuid).toList();
+      await supabase.from(tableName).delete().inFilter('uuid', uuids);
+      for (final uuid in uuids) {
+        await DeletedRoomsFunc().delete(uuid);
+      }
+      await mainLocalLog('${uuids.length} Rooms deleted ✅');
+    } catch (e) {
+      await mainLocalLog('Deleted Rooms sync failed ❌: $e');
+    }
+  }
+
+  //
+  // Loading
+  //
+
+  // Loads from Supabase when online, Manage Hotel is on and nothing is
+  // waiting to sync (so pending local changes are never overwritten).
+  Future<List<RoomClass>> getRooms() async {
+    await getRoomsOffline();
+    try {
+      if (!_hotelOn() ||
+          !RoomsFunc().isSynced() ||
+          !await connectivity.isOnline()) {
+        return roomsMain;
+      }
+      isLoading = true;
+      notifyListeners();
+      final fetched = <RoomClass>[];
+      const pageSize = 1000;
+      var from = 0;
+      while (true) {
+        final data = await supabase
+            .from(tableName)
+            .select()
+            .eq('shop_id', shopId())
+            .order('created_at', ascending: true)
+            .range(from, from + pageSize - 1);
+        fetched.addAll(data.map((json) => RoomClass.fromJson(json)));
+        if (data.length < pageSize) break;
+        from += pageSize;
+      }
+      // Re-check: a write may have been queued while fetching.
+      if (RoomsFunc().isSynced()) {
+        await RoomsFunc().insertAll(fetched);
+      }
+      await mainLocalLog('Rooms Gotten: ${fetched.length}');
+    } catch (e) {
+      await mainLocalLog('Error Getting Rooms: $e');
+    } finally {
+      isLoading = false;
+      await getRoomsOffline();
+    }
+    return roomsMain;
+  }
+
+  Future<List<RoomClass>> getRoomsOffline() async {
+    final current = shopId();
+    roomsMain =
+        RoomsFunc().getAll().where((r) => r.shopId == current).toList();
+    selectedRoomUuids.removeWhere(
+      (uuid) => !roomsMain.any((r) => r.uuid == uuid),
+    );
+    scheduleStatusRefresh();
+    notifyListeners();
+    return roomsMain;
+  }
+}

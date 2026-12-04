@@ -113,6 +113,23 @@ class TempMainReceipt extends HiveObject {
   @HiveField(33)
   PaymentMethod? selectedBank;
 
+  // Hotel bookings. Set on booking payment (salesTypeIndex 4) and
+  // booking refund (salesTypeIndex 5) receipts, null on all others.
+  @HiveField(34)
+  String? bookingUuid;
+
+  @HiveField(35)
+  String? roomUuid;
+
+  @HiveField(36)
+  String? roomName;
+
+  @HiveField(37)
+  DateTime? bookingStart;
+
+  @HiveField(38)
+  DateTime? bookingEnd;
+
   TempMainReceipt({
     this.id,
     this.barcode,
@@ -148,6 +165,11 @@ class TempMainReceipt extends HiveObject {
     this.tempItems,
     this.paymentEntries,
     this.selectedBank,
+    this.bookingUuid,
+    this.roomUuid,
+    this.roomName,
+    this.bookingStart,
+    this.bookingEnd,
   });
 
   factory TempMainReceipt.fromJson(
@@ -209,6 +231,19 @@ class TempMainReceipt extends HiveObject {
                 json['selected_bank'],
               )
               : null,
+      bookingUuid: json['booking_uuid'] as String?,
+      roomUuid: json['room_uuid'] as String?,
+      roomName: json['room_name'] as String?,
+      bookingStart:
+          json['booking_start'] != null
+              ? DateTime.parse(
+                json['booking_start'],
+              ).toLocal()
+              : null,
+      bookingEnd:
+          json['booking_end'] != null
+              ? DateTime.parse(json['booking_end']).toLocal()
+              : null,
     );
   }
 
@@ -252,6 +287,16 @@ class TempMainReceipt extends HiveObject {
             paymentEntries!.map((e) => e.toJson()).toList(),
       if (selectedBank != null)
         'selected_bank': selectedBank!.toJson(),
+      // Booking keys only when set, so receipts keep syncing on a
+      // database that doesn't have the booking columns yet.
+      if (bookingUuid != null) 'booking_uuid': bookingUuid,
+      if (roomUuid != null) 'room_uuid': roomUuid,
+      if (roomName != null) 'room_name': roomName,
+      if (bookingStart != null)
+        'booking_start':
+            bookingStart!.toUtc().toIso8601String(),
+      if (bookingEnd != null)
+        'booking_end': bookingEnd!.toUtc().toIso8601String(),
     };
   }
 
@@ -290,6 +335,11 @@ class TempMainReceipt extends HiveObject {
     List<TempProductSaleRecord>? tempItems,
     List<PaymentEntry>? paymentEntries,
     PaymentMethod? selectedBank,
+    String? bookingUuid,
+    String? roomUuid,
+    String? roomName,
+    DateTime? bookingStart,
+    DateTime? bookingEnd,
   }) {
     return TempMainReceipt(
       id: id ?? this.id,
@@ -329,6 +379,11 @@ class TempMainReceipt extends HiveObject {
       tempItems: tempItems ?? this.tempItems,
       paymentEntries: paymentEntries ?? this.paymentEntries,
       selectedBank: selectedBank ?? this.selectedBank,
+      bookingUuid: bookingUuid ?? this.bookingUuid,
+      roomUuid: roomUuid ?? this.roomUuid,
+      roomName: roomName ?? this.roomName,
+      bookingStart: bookingStart ?? this.bookingStart,
+      bookingEnd: bookingEnd ?? this.bookingEnd,
     );
   }
 
@@ -367,8 +422,18 @@ class TempMainReceipt extends HiveObject {
     return bank + cashAlt + (customerAccount ?? 0);
   }
 
+  // Hotel booking payment (salesTypeIndex 4) or refund (5) with its
+  // booking, as receiptKindOf decides.
+  bool get isBookingReceipt =>
+      bookingUuid != null && (salesTypeIndex == 4 || salesTypeIndex == 5);
+
+  // Money paid back on a booking (salesTypeIndex 5): listed with the
+  // receipts and netted in revenue, but not counted as a sale.
+  bool get isBookingRefund => salesTypeIndex == 5;
+
   double getCustomerReward() {
-    if (isInvoice || invoiceUuid != null) {
+    // Customer rewards are off for booking receipts.
+    if (isInvoice || invoiceUuid != null || isBookingReceipt) {
       return 0.0;
     }
     double value =
@@ -453,6 +518,10 @@ class TempMainReceipt extends HiveObject {
     );
   }
 }
+
+// For "Sales Number" style counts: every receipt except a booking
+// refund. Usable as a tear-off: `receipts.where(countsAsSale)`.
+bool countsAsSale(TempMainReceipt receipt) => !receipt.isBookingRefund;
 
 class StaffGroupReceipts {
   final String? staffUuid;

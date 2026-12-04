@@ -10,6 +10,8 @@ class ConfirmationAlert extends StatelessWidget {
   final Function()? action;
   final ThemeProvider theme;
   final String? actionButtonText;
+  // Optional, under the message (e.g. a checkbox for the action).
+  final Widget? content;
   const ConfirmationAlert({
     super.key,
     required this.theme,
@@ -17,6 +19,7 @@ class ConfirmationAlert extends StatelessWidget {
     required this.title,
     required this.action,
     this.actionButtonText,
+    this.content,
   });
 
   @override
@@ -113,6 +116,10 @@ class ConfirmationAlert extends StatelessWidget {
                         ),
                         message,
                       ),
+                      if (content != null) ...[
+                        SizedBox(height: 10),
+                        content!,
+                      ],
                     ],
                   ),
                 ),

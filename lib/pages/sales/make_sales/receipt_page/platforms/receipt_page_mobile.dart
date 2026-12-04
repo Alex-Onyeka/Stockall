@@ -6,6 +6,7 @@ import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
+import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/alert_dialogues/printer_settings_dialog.dart';
 import 'package:stockall/components/major/top_banner_two.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -14,6 +15,7 @@ import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/generate_barcode.dart';
 import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/bookings/components/receipt_booking_block.dart';
 import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/components/edit_invoice_part_payment_dialog.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -1068,6 +1070,14 @@ class _ReceiptDetailsContainerState
                             ),
                             SizedBox(height: 10),
                             Divider(),
+                            // Booking payments and refunds have no
+                            // items: the booking instead.
+                            if (widget.mainReceipt.isBookingReceipt)
+                              ReceiptBookingBlock(
+                                receipt: widget.mainReceipt,
+                                theme: widget.theme,
+                              ),
+                            if (!widget.mainReceipt.isBookingReceipt)
                             Row(
                               children: [
                                 Text(
@@ -1406,6 +1416,9 @@ class _ReceiptDetailsContainerState
                     Divider(),
                     Column(
                       children: [
+                        // No subtotal on a booking receipt: the
+                        // booking block shows the amount.
+                        if (!widget.mainReceipt.isBookingReceipt)
                         Row(
                           mainAxisAlignment:
                               MainAxisAlignment
@@ -1749,6 +1762,25 @@ class _ReceiptDetailsContainerState
                       theme: widget.theme,
                       icon: Icons.delete_outline_rounded,
                       action: () {
+                        // A booking payment can't be deleted while refunds
+                        // would then be more than payments.
+                        final bookingBlock =
+                            widget.mainReceipt.isBookingReceipt
+                                ? returnBookingRecordsProvider()
+                                    .deleteBlockedReason(widget.mainReceipt)
+                                : null;
+                        if (bookingBlock != null) {
+                          showDialog(
+                            context: context,
+                            builder:
+                                (_) => InfoAlert(
+                                  theme: widget.theme,
+                                  title: 'Delete the Refund First',
+                                  message: bookingBlock,
+                                ),
+                          );
+                          return;
+                        }
                         final receiptP =
                             returnReceiptProvider(
                               context,
@@ -1807,6 +1839,21 @@ class _ReceiptDetailsContainerState
                                                 .mainReceipt
                                                 .orderUuid,
                                       );
+                                } else if (widget
+                                            .mainReceipt
+                                            .getSalesTypeIndex() ==
+                                        4 ||
+                                    widget.mainReceipt
+                                            .getSalesTypeIndex() ==
+                                        5) {
+                                  // Booking payment or refund: account
+                                  // entries reversed and the booking's
+                                  // amount paid corrected.
+                                  deleteResult =
+                                      await returnBookingRecordsProvider()
+                                          .deleteBookingReceipt(
+                                            widget.mainReceipt,
+                                          );
                                 }
 
                                 if (deleteResult != 1) {
@@ -1817,9 +1864,11 @@ class _ReceiptDetailsContainerState
                                     ScaffoldMessenger.of(
                                       context,
                                     ).showSnackBar(
-                                      const SnackBar(
+                                      SnackBar(
                                         content: Text(
-                                          'Receipt was not deleted because its order quantities could not be restored safely.',
+                                          widget.mainReceipt.isBookingReceipt
+                                              ? 'Receipt was not deleted. Please try again.'
+                                              : 'Receipt was not deleted because its order quantities could not be restored safely.',
                                         ),
                                       ),
                                     );
@@ -1870,7 +1919,10 @@ class _ReceiptDetailsContainerState
                         (widget.mainReceipt.isInvoice ==
                                 false ||
                             widget.mainReceipt.invoiceUuid !=
-                                null),
+                                null) &&
+                        // A booking receipt is changed from its
+                        // booking, not in the cart.
+                        !widget.mainReceipt.isBookingReceipt,
                     child: BottomActionButton(
                       text: 'Edit',
                       color: Colors.grey,

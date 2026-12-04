@@ -1172,6 +1172,10 @@ class _ItemSalesReportMainViewState
         return Colors.deepPurple;
       case ReceiptType.orderDelivery:
         return Colors.teal;
+      case ReceiptType.bookingPayment:
+        return Colors.indigo;
+      case ReceiptType.bookingRefund:
+        return Colors.pink.shade700;
       case ReceiptType.unknown:
         return Colors.orange.shade800;
     }

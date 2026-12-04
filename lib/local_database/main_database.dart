@@ -29,6 +29,7 @@ import 'package:stockall/local_database/item_history/item_histories_func.dart';
 import 'package:stockall/local_database/item_purchase_func.dart%20copy/item_purchase_func.dart';
 import 'package:stockall/local_database/logged_in_user/logged_in_user_func.dart';
 import 'package:stockall/local_database/main_receipt/main_receipt_func.dart';
+import 'package:stockall/local_database/main_receipt/unsync_funcs/rejected/rejected_receipts_func.dart';
 import 'package:stockall/local_database/materials/materials_func.dart';
 import 'package:stockall/local_database/materials_item_history/materials_item_histories_func.dart';
 import 'package:stockall/local_database/materials_usage/production_materials_usage_func.dart';
@@ -57,6 +58,10 @@ import 'package:stockall/local_database/storage_product/storage_products_func.da
 import 'package:stockall/local_database/sub_staff/sub_staff_func.dart';
 import 'package:stockall/local_database/subscription/subscription_func.dart';
 import 'package:stockall/local_database/suppliers_func/suppliers_func.dart';
+import 'package:stockall/local_database/booking_records/booking_records_func.dart';
+import 'package:stockall/local_database/room_attendants/room_attendants_func.dart';
+import 'package:stockall/local_database/room_categories/room_categories_func.dart';
+import 'package:stockall/local_database/rooms/rooms_func.dart';
 import 'package:stockall/local_database/users/user_func.dart';
 import 'package:stockall/local_database/utility_constants/utility_constants_func.dart';
 import 'package:stockall/local_database/visibility_box/visibility_box.dart';
@@ -320,6 +325,23 @@ class MainDatabase extends ChangeNotifier {
         'StorageItemHistoriesFunc',
         () => StorageItemHistoriesFunc().init(),
       );
+      await _safeInit('RoomsFunc', () => RoomsFunc().init());
+      await _safeInit(
+        'RoomCategoriesFunc',
+        () => RoomCategoriesFunc().init(),
+      );
+      await _safeInit(
+        'RoomAttendantsFunc',
+        () => RoomAttendantsFunc().init(),
+      );
+      await _safeInit(
+        'BookingRecordsFunc',
+        () => BookingRecordsFunc().init(),
+      );
+      await _safeInit(
+        'RejectedReceiptsFunc',
+        () => RejectedReceiptsFunc().init(),
+      );
       await mainLocalLog('init Complete');
     } catch (e, s) {
       await mainLocalLog(
@@ -439,6 +461,19 @@ class MainDatabase extends ChangeNotifier {
       'PermissionFunc',
       () => PermissionFunc().clearPermission(),
     );
+    await _safeClear('RoomsFunc', () => RoomsFunc().clear());
+    await _safeClear(
+      'RoomCategoriesFunc',
+      () => RoomCategoriesFunc().clear(),
+    );
+    await _safeClear(
+      'RoomAttendantsFunc',
+      () => RoomAttendantsFunc().clear(),
+    );
+    await _safeClear(
+      'BookingRecordsFunc',
+      () => BookingRecordsFunc().clear(),
+    );
     if (includeAuthAndShop) {
       await _safeClear('ShopFunc', () => ShopFunc().clearShop());
       await _safeClear('ShopOwnerFunc', () => ShopOwnerFunc().clearShopOwner());
@@ -447,4 +482,5 @@ class MainDatabase extends ChangeNotifier {
   }
 }
 
-int highestHiveClassIndex = 159;
+// 160-169 are reserved for Services; hotel uses 170-188.
+int highestHiveClassIndex = 188;

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/checkout_response.dart';
+import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/buttons/floating_action_butto.dart';
 import 'package:stockall/components/list_tiles/main_receipt_tile.dart';
@@ -377,7 +378,7 @@ class _TotalSalesDesktopState
                                                             receipt.staffId ==
                                                             widget.id,
                                                       )
-                                                      .toList()
+                                                      .where(countsAsSale)
                                                       .length
                                                       .toDouble()
                                                   : widget.subStaffId !=
@@ -393,7 +394,7 @@ class _TotalSalesDesktopState
                                                             receipt.subStaffUuid ==
                                                             widget.subStaffId,
                                                       )
-                                                      .toList()
+                                                      .where(countsAsSale)
                                                       .length
                                                       .toDouble()
                                                   : widget.customerUuid !=
@@ -409,14 +410,14 @@ class _TotalSalesDesktopState
                                                             receipt.customerUuid ==
                                                             widget.customerUuid,
                                                       )
-                                                      .toList()
+                                                      .where(countsAsSale)
                                                       .length
                                                       .toDouble()
                                                   : returnReceiptProvider(
                                                         context,
                                                       )
                                                       .returnOwnReceiptsByDayOrWeek()
-                                                      .toList()
+                                                      .where(countsAsSale)
                                                       .length
                                                       .toDouble(),
                                           title:

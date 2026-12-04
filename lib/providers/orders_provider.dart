@@ -666,6 +666,8 @@ class OrdersProvider extends ChangeNotifier {
             selectedCustomerName: order.customerName,
             isReceiptEdit: true,
             subStaffUuid: order.subStaffUuid,
+            // An order made from a booking stays linked to it.
+            bookingUuid: order.bookingUuid,
           );
           await returnSalesProvider().addNewCart(
             context,

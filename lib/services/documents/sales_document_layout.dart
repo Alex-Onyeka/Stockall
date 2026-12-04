@@ -122,10 +122,17 @@ List<DocTotalRow> salesDocumentTotalRows(SalesDocument doc, DocFormat fmt) {
   // A payment on an invoice or a delivery on an order: what was paid on
   // this receipt and what is left on the invoice or order. The parent's
   // subtotal, discount and VAT would not add up to this payment.
+  // A refund on a booking: only what was given back.
+  if (doc.receiptKind == DocReceiptKind.bookingRefund) {
+    return [
+      DocTotalRow('Amount refunded', fmt.money(t.total.abs()), emphasize: true),
+    ];
+  }
   final parent = switch (doc.receiptKind) {
     DocReceiptKind.invoicePayment => 'Invoice',
     DocReceiptKind.orderDelivery => 'Order',
-    DocReceiptKind.sale => null,
+    DocReceiptKind.bookingPayment => 'Booking',
+    DocReceiptKind.bookingRefund || DocReceiptKind.sale => null,
   };
   if (parent != null) {
     return [
