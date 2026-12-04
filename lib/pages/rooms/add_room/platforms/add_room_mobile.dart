@@ -21,18 +21,48 @@ class _AddRoomMobileState extends State<AddRoomMobile>
   @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
-    return GestureDetector(
-      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-      child: Scaffold(
-        appBar: appBar(
-          context: context,
-          title: isEditing ? 'Edit Room' : 'Add Room',
-          backAction: () => Navigator.of(context).pop(),
-        ),
-        body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 15, 20, 30),
-            child: roomForm(theme),
+    return PopScope(
+      // Add Multiple: back asks first when rooms were entered.
+      canPop: !addMultiple,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) handleBack(theme);
+      },
+      child: GestureDetector(
+        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+        child: Scaffold(
+          appBar: appBar(
+            context: context,
+            title: pageTitle,
+            backAction: () => handleBack(theme),
+          ),
+          body: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!isEditing)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    child: addMultipleSwitch(theme),
+                  ),
+                Expanded(
+                  child:
+                      addMultiple
+                          ? multiRoomList(
+                            theme,
+                            padding: const EdgeInsets.fromLTRB(
+                              20,
+                              10,
+                              20,
+                              30,
+                            ),
+                          )
+                          : SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(20, 15, 20, 30),
+                            child: roomForm(theme),
+                          ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

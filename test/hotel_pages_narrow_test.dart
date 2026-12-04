@@ -83,6 +83,54 @@ void main() {
 
     testWidgets('Edit Room', (tester) async {
       await pumpHotel(tester, AddRoomPage(room: hotel.suite));
+      expect(find.text('Add Multiple'), findsNothing);
+      await expectClean(tester);
+    });
+
+    testWidgets('Add Room, Add Multiple with three cards', (tester) async {
+      await pumpHotel(tester, const AddRoomPage());
+      await tester.tap(find.text('Add Multiple'));
+      await settle(tester);
+      expect(find.text('Add Rooms'), findsOneWidget);
+      for (var i = 0; i < 2; i++) {
+        await tester.ensureVisible(find.text('Add Another Room'));
+        await tester.tap(find.text('Add Another Room'));
+        await settle(tester);
+      }
+      expect(find.text('Room 3'), findsOneWidget);
+      await expectClean(tester);
+    });
+
+    testWidgets('Add Multiple: switching back or leaving asks first', (
+      tester,
+    ) async {
+      await pumpHotel(tester, const AddRoomPage());
+      await tester.tap(find.text('Add Multiple'));
+      await settle(tester);
+      await tester.enterText(find.byType(TextField).first, 'Room 9');
+      await tester.tap(find.text('Add Multiple'));
+      await settle(tester);
+      expect(find.text('Add a Single Room?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await settle(tester);
+      await tester.binding.handlePopRoute();
+      await settle(tester);
+      expect(find.text('Leave Without Creating?'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Add Multiple at desktop width', (tester) async {
+      await pumpHotel(
+        tester,
+        const AddRoomPage(),
+        size: const Size(1280, 800),
+      );
+      await tester.tap(find.text('Add Multiple'));
+      await settle(tester);
+      await tester.ensureVisible(find.text('Add Another Room'));
+      await tester.tap(find.text('Add Another Room'));
+      await settle(tester);
+      expect(find.text('Room 2'), findsOneWidget);
       await expectClean(tester);
     });
 

@@ -202,6 +202,29 @@ class RoomsProvider extends ChangeNotifier {
     }
   }
 
+  // Add Room's "Add Multiple": createRoom for each room, but the list is
+  // reloaded and synced once. Returns the uuids of rooms that failed.
+  Future<List<String>> createRooms(List<RoomClass> rooms) async {
+    final failed = <String>[];
+    for (final room in rooms) {
+      try {
+        room.updatedAt = DateTime.now();
+        await RoomsFunc().put(room);
+        await CreatedRoomsFunc().put(CreatedRoom(room: room));
+      } catch (e) {
+        await mainLocalLog('Error Creating Room: $e');
+        failed.add(room.uuid);
+      }
+    }
+    try {
+      await getRoomsOffline();
+    } catch (e) {
+      await mainLocalLog('Error Reloading Rooms: $e');
+    }
+    syncData();
+    return failed;
+  }
+
   Future<int> updateRoom(RoomClass room, {bool sync = true}) async {
     try {
       room.updatedAt = DateTime.now();

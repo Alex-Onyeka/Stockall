@@ -81,6 +81,64 @@ String? validateRoomForm({
   return null;
 }
 
+// One card of Add Room's "Add Multiple" mode, as the batch rules see it.
+class RoomBatchEntry {
+  final String name;
+  final bool hasPrices;
+
+  const RoomBatchEntry({required this.name, required this.hasPrices});
+
+  // No name and no prices: skipped on create, and removed or cleared
+  // without asking.
+  bool get isBlank => name.trim().isEmpty && !hasPrices;
+}
+
+// Error for the whole batch, or null when valid. Cards are numbered from
+// 1 in list order (blank ones included, as on screen). Blank cards are
+// skipped. Names are compared trimmed and ignoring case, within the batch
+// and against [existingNames] (every room in the shop).
+String? validateRoomBatch({
+  required List<RoomBatchEntry> entries,
+  required Iterable<String> existingNames,
+}) {
+  String key(String name) => name.trim().toLowerCase();
+
+  final filled = <int>[
+    for (var i = 0; i < entries.length; i++)
+      if (!entries[i].isBlank) i,
+  ];
+  if (filled.isEmpty) {
+    return 'Add at least one room. Enter a name for each room you want to create.';
+  }
+
+  for (final i in filled) {
+    if (entries[i].name.trim().isEmpty) {
+      return 'Room ${i + 1} has no name. Enter a name, or remove the room.';
+    }
+  }
+
+  final byName = <String, List<int>>{};
+  for (final i in filled) {
+    byName.putIfAbsent(key(entries[i].name), () => []).add(i);
+  }
+  for (final cards in byName.values) {
+    if (cards.length > 1) {
+      final numbers = cards.map((i) => '${i + 1}').toList();
+      final list =
+          '${numbers.sublist(0, numbers.length - 1).join(', ')} and ${numbers.last}';
+      return 'Rooms $list are ${cards.length == 2 ? 'both' : 'all'} named "${entries[cards.first].name.trim()}". Each room needs its own name.';
+    }
+  }
+
+  final existing = existingNames.map(key).toSet();
+  for (final i in filled) {
+    if (existing.contains(key(entries[i].name))) {
+      return 'Room ${i + 1}: a room named "${entries[i].name.trim()}" already exists. Use another name.';
+    }
+  }
+  return null;
+}
+
 // Reads "10,000" or "10000.5"; null when not a number.
 double? parseRoomAmount(String text) {
   final cleaned = text.replaceAll(',', '').trim();

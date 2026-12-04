@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_rooms/room_class.dart';
 import 'package:stockall/classes/temp_rooms/room_form_logic.dart';
-import 'package:stockall/classes/temp_rooms/room_list_filter.dart';
 import 'package:stockall/classes/temp_rooms/room_price_class.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
@@ -9,9 +8,11 @@ import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/components/text_fields/number_textfield.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/rooms/add_room/components/multi_room_form.dart';
+import 'package:stockall/pages/rooms/add_room/components/room_draft.dart';
 import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 import 'package:stockall/pages/rooms/components/room_multi_select_sheet.dart';
-import 'package:stockall/pages/rooms/components/room_price_dialog.dart';
+import 'package:stockall/pages/rooms/components/room_price_list_editor.dart';
 import 'package:stockall/pages/rooms/room_categories/room_categories_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
@@ -45,7 +46,20 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
       : _defaultDepartments();
   bool isSaving = false;
 
+  // "Add Multiple" (adding only): one card per room. The single form's
+  // fields are kept meanwhile, so switching back restores them.
+  bool addMultiple = false;
+  List<RoomDraft> drafts = [];
+  final ScrollController draftsScroll = ScrollController();
+
   bool get isEditing => editingRoom != null;
+
+  String get pageTitle =>
+      isEditing
+          ? 'Edit Room'
+          : addMultiple
+          ? 'Add Rooms'
+          : 'Add Room';
 
   // A new room starts in the current department, if one is selected.
   List<String> _defaultDepartments() {
@@ -60,6 +74,10 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
   void dispose() {
     nameController.dispose();
     discountController.dispose();
+    draftsScroll.dispose();
+    for (final draft in drafts) {
+      draft.dispose();
+    }
     super.dispose();
   }
 
@@ -147,6 +165,201 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
   }
 
   //
+  // Back (app bar arrow and system back)
+  //
+
+  // Single Add Room and Edit Room just close. In Add Multiple, rooms
+  // that were entered need a confirm first.
+  Future<void> handleBack(ThemeProvider theme) async {
+    final filled = addMultiple ? _filledDraftCount : 0;
+    if (filled > 0) {
+      final ok = await confirmHotelAction(
+        context: context,
+        theme: theme,
+        title: 'Leave Without Creating?',
+        message:
+            'The ${_roomsCount(filled)} you\'ve entered will be lost. Are you sure you want to leave?',
+      );
+      if (!ok || !mounted) return;
+    }
+    Navigator.of(context).pop();
+  }
+
+  //
+  // Add Multiple
+  //
+
+  int get _filledDraftCount => drafts.where((d) => d.hasContent).length;
+
+  String _roomsCount(int n) => '$n ${n == 1 ? 'room' : 'rooms'}';
+
+  // Cards leave the tree this frame; their controllers go after it.
+  void _disposeDraftsLater(Iterable<RoomDraft> removed) {
+    final list = removed.toList();
+    if (list.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final draft in list) {
+        draft.dispose();
+      }
+    });
+  }
+
+  Future<void> toggleAddMultiple(ThemeProvider theme) async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (isSaving) return;
+    if (!addMultiple) {
+      setState(() {
+        addMultiple = true;
+        if (drafts.isEmpty) drafts = [RoomDraft()];
+      });
+      return;
+    }
+    final filled = _filledDraftCount;
+    if (filled > 0) {
+      final ok = await confirmHotelAction(
+        context: context,
+        theme: theme,
+        title: 'Add a Single Room?',
+        message:
+            'The ${_roomsCount(filled)} you\'ve entered will be cleared. Are you sure you want to switch to adding a single room?',
+      );
+      if (!ok || !mounted || !addMultiple) return;
+    }
+    final removed = drafts;
+    setState(() {
+      addMultiple = false;
+      drafts = [];
+    });
+    _disposeDraftsLater(removed);
+  }
+
+  // The "+" under the last card: adds an empty card, scrolls to it and
+  // puts the cursor in its name.
+  void addDraft() {
+    final draft = RoomDraft();
+    setState(() => drafts = [...drafts, draft]);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || !draftsScroll.hasClients) return;
+      await draftsScroll.animateTo(
+        draftsScroll.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+      if (mounted && drafts.contains(draft)) draft.nameFocus.requestFocus();
+    });
+  }
+
+  Future<void> removeDraft(ThemeProvider theme, RoomDraft draft) async {
+    if (drafts.length <= 1 || isSaving) return;
+    if (draft.hasContent) {
+      final number = drafts.indexOf(draft) + 1;
+      final ok = await confirmHotelAction(
+        context: context,
+        theme: theme,
+        title: 'Remove Room $number?',
+        message:
+            'Are you sure you want to remove Room $number? What you entered for it will be lost.',
+      );
+      if (!ok || !mounted || !drafts.contains(draft)) return;
+    }
+    if (draft.nameFocus.hasFocus) draft.nameFocus.unfocus();
+    setState(() => drafts = drafts.where((d) => d != draft).toList());
+    _disposeDraftsLater([draft]);
+  }
+
+  // Validates every card, confirms, then creates the filled ones (blank
+  // cards are skipped). New rooms start available, in the current
+  // department, with no categories or discount.
+  Future<void> createRooms(ThemeProvider theme) async {
+    if (isSaving) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final provider = returnRoomsProvider();
+    final error = validateRoomBatch(
+      entries: drafts.map((d) => d.toEntry()).toList(),
+      existingNames: provider.roomsMain.map((r) => r.name),
+    );
+    if (error != null) {
+      _info(theme, 'Check the Rooms', error);
+      return;
+    }
+    final filled = drafts.where((d) => d.hasContent).toList();
+    final ok = await confirmHotelAction(
+      context: context,
+      theme: theme,
+      title: 'Create Rooms?',
+      message:
+          'Are you sure you want to create ${_roomsCount(filled.length)}?',
+    );
+    if (!ok || !mounted || isSaving) return;
+    setState(() => isSaving = true);
+    final staff = currentUser();
+    final now = DateTime.now();
+    final rooms = [
+      for (final draft in filled)
+        RoomClass(
+          uuid: draft.uuid,
+          shopId: shopId(),
+          name: draft.nameController.text.trim(),
+          pricesList: draft.prices,
+          setCustomPrice: draft.setCustomPrice,
+          manageAvailability: draft.manageAvailability,
+          isAvailable: true,
+          categories: [],
+          departmentUuids: _defaultDepartments(),
+          staffUuid: staff.userId,
+          staffName: staff.name,
+          createdAt: now,
+        ),
+    ];
+    final failed = await provider.createRooms(rooms);
+    if (!mounted) return;
+    if (failed.isEmpty) {
+      setState(() => isSaving = false);
+      Navigator.of(context).pop(true);
+      return;
+    }
+    // Keep only the rooms that failed, so trying again doesn't create
+    // the others twice.
+    final removed = drafts.where((d) => !failed.contains(d.uuid)).toList();
+    setState(() {
+      isSaving = false;
+      drafts = drafts.where((d) => failed.contains(d.uuid)).toList();
+    });
+    _disposeDraftsLater(removed);
+    _info(
+      theme,
+      'An Error Occurred',
+      '${_roomsCount(failed.length)} of ${rooms.length} could not be created. They are still on this page so you can try again.',
+    );
+  }
+
+  Widget addMultipleSwitch(ThemeProvider theme) {
+    return AddMultipleRoomsSwitch(
+      theme: theme,
+      value: addMultiple,
+      onToggle: () => toggleAddMultiple(theme),
+    );
+  }
+
+  Widget multiRoomList(
+    ThemeProvider theme, {
+    required EdgeInsets padding,
+    double maxWidth = double.infinity,
+  }) {
+    return MultiRoomList(
+      theme: theme,
+      drafts: drafts,
+      controller: draftsScroll,
+      padding: padding,
+      maxWidth: maxWidth,
+      isSaving: isSaving,
+      onAdd: addDraft,
+      onRemove: (draft) => removeDraft(theme, draft),
+      onCreate: () => createRooms(theme),
+    );
+  }
+
+  //
   // Fields
   //
 
@@ -162,10 +375,15 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
           theme: theme,
         ),
         const SizedBox(height: 25),
-        _pricesSection(theme),
+        RoomPriceListEditor(
+          theme: theme,
+          roomUuid: roomUuid,
+          prices: prices,
+          onChanged: (p) => setState(() => prices = p),
+        ),
         const SizedBox(height: 10),
-        _toggleRow(
-          theme,
+        RoomCheckboxRow(
+          theme: theme,
           title: 'Allow Stockall to Manage Room Availability?',
           lines: const [
             'When on, the room shows as Booked during a booking, can\'t be booked again for that time, and is Available again when the booking ends.',
@@ -174,8 +392,8 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
           value: manageAvailability,
           onChanged: (v) => setState(() => manageAvailability = v),
         ),
-        _toggleRow(
-          theme,
+        RoomCheckboxRow(
+          theme: theme,
           title: 'Allow Custom Price?',
           lines: const [
             'When on, staff can type the amount for a booking instead of the calculated price.',
@@ -246,189 +464,6 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
       style: TextStyle(
         fontSize: theme.mobileTexts.b2.fontSize,
         fontWeight: FontWeight.bold,
-      ),
-    );
-  }
-
-  Widget _pricesSection(ThemeProvider theme) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            _label(theme, 'Prices'),
-            TextButton.icon(
-              onPressed: () => _editPrice(),
-              icon: const Icon(Icons.add, size: 18),
-              label: Text(
-                'Add Price',
-                style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
-              ),
-            ),
-          ],
-        ),
-        Text(
-          'Hourly, daily, weekly and monthly prices, each optional, plus custom named prices (e.g. a promo).',
-          style: TextStyle(
-            fontSize: theme.mobileTexts.b4.fontSize,
-            color: Colors.grey.shade700,
-          ),
-        ),
-        const SizedBox(height: 8),
-        if (prices.isEmpty)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(5),
-              border: Border.all(color: Colors.grey.shade300),
-            ),
-            child: Text(
-              'No prices yet. Add at least one so bookings can be priced automatically.',
-              style: TextStyle(
-                fontSize: theme.mobileTexts.b3.fontSize,
-                color: Colors.grey.shade600,
-              ),
-            ),
-          )
-        else
-          Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(5),
-              border: Border.all(color: Colors.grey.shade300),
-            ),
-            child: Column(
-              children: [
-                for (var i = 0; i < prices.length; i++) ...[
-                  if (i > 0)
-                    Divider(height: 1, color: Colors.grey.shade300),
-                  _priceRow(theme, prices[i]),
-                ],
-              ],
-            ),
-          ),
-      ],
-    );
-  }
-
-  Widget _priceRow(ThemeProvider theme, RoomPriceClass price) {
-    final subtitle =
-        price.isCustom
-            ? 'Custom price, one amount per booking'
-            : (price.name ?? RoomPriceUnit.label(price.unit));
-    return ListTile(
-      dense: true,
-      title: Text(
-        price.isCustom
-            ? price.displayName()
-            : RoomPriceUnit.label(price.unit),
-        style: TextStyle(
-          fontSize: theme.mobileTexts.b2.fontSize,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      subtitle: Text(
-        subtitle,
-        style: TextStyle(fontSize: theme.mobileTexts.b4.fontSize),
-      ),
-      trailing: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '${formatMoneyMid(amount: price.priceValue, context: context)}${price.isCustom ? '' : roomPriceSuffix(price)}',
-            style: TextStyle(
-              fontSize: theme.mobileTexts.b3.fontSize,
-              fontWeight: FontWeight.bold,
-              color: theme.lightModeColor.prColor300,
-            ),
-          ),
-          IconButton(
-            tooltip: 'Edit Price',
-            mouseCursor: SystemMouseCursors.click,
-            onPressed: () => _editPrice(price: price),
-            icon: const Icon(Icons.edit_outlined, size: 18),
-          ),
-          IconButton(
-            tooltip: 'Remove Price',
-            mouseCursor: SystemMouseCursors.click,
-            onPressed:
-                () => setState(
-                  () => prices = removeRoomPrice(prices, price.uuid),
-                ),
-            icon: Icon(
-              Icons.delete_outline_rounded,
-              size: 18,
-              color: Colors.red.shade600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _editPrice({RoomPriceClass? price}) async {
-    final result = await showRoomPriceDialog(
-      context: context,
-      roomUuid: roomUuid,
-      currentPrices: prices,
-      price: price,
-    );
-    if (result != null && mounted) {
-      setState(() => prices = upsertRoomPrice(prices, result));
-    }
-  }
-
-  Widget _toggleRow(
-    ThemeProvider theme, {
-    required String title,
-    required List<String> lines,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 20.0),
-      child: InkWell(
-        mouseCursor: SystemMouseCursors.click,
-        onTap: () {
-          onChanged(!value);
-          FocusManager.instance.primaryFocus?.unfocus();
-        },
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Flexible(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                spacing: 5,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: theme.mobileTexts.b1.fontSize,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  for (final line in lines)
-                    Text(
-                      line,
-                      style: TextStyle(
-                        fontSize: theme.mobileTexts.b4.fontSize,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            Checkbox(
-              activeColor: theme.lightModeColor.secColor100,
-              value: value,
-              onChanged: (v) {
-                onChanged(v ?? false);
-                FocusManager.instance.primaryFocus?.unfocus();
-              },
-            ),
-          ],
-        ),
       ),
     );
   }

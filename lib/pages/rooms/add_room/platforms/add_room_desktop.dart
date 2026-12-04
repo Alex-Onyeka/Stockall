@@ -3,6 +3,7 @@ import 'package:stockall/classes/temp_rooms/room_class.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/rooms/add_room/components/add_room_form_state.dart';
+import 'package:stockall/providers/theme_provider.dart';
 
 // The form in a centred card, so it stays readable on wide screens.
 class AddRoomDesktop extends StatefulWidget {
@@ -22,9 +23,56 @@ class _AddRoomDesktopState extends State<AddRoomDesktop>
   @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
-    return GestureDetector(
-      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-      child: Scaffold(
+    return PopScope(
+      // Add Multiple: back asks first when rooms were entered.
+      canPop: !addMultiple,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) handleBack(theme);
+      },
+      child: GestureDetector(
+        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+        child: addMultiple ? _multiple(theme) : _single(theme),
+      ),
+    );
+  }
+
+  // Add Multiple: full screen, one centred column of cards.
+  Widget _multiple(ThemeProvider theme) {
+    const maxWidth = 900.0;
+    return Scaffold(
+      backgroundColor: Colors.grey.shade100,
+      appBar: appBar(
+        context: context,
+        title: pageTitle,
+        backAction: () => handleBack(theme),
+      ),
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 25),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: maxWidth),
+                child: addMultipleSwitch(theme),
+              ),
+            ),
+          ),
+          Expanded(
+            child: multiRoomList(
+              theme,
+              padding: const EdgeInsets.fromLTRB(25, 10, 25, 30),
+              maxWidth: maxWidth,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _single(ThemeProvider theme) {
+    return Scaffold(
         backgroundColor: Colors.grey.shade100,
         body: Center(
           child: Container(
@@ -45,17 +93,28 @@ class _AddRoomDesktopState extends State<AddRoomDesktop>
               backgroundColor: Colors.white,
               appBar: appBar(
                 context: context,
-                title: isEditing ? 'Edit Room' : 'Add Room',
-                backAction: () => Navigator.of(context).pop(),
+                title: pageTitle,
+                backAction: () => handleBack(theme),
               ),
-              body: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(25, 15, 25, 30),
-                child: roomForm(theme),
+              body: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (!isEditing)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 25),
+                      child: addMultipleSwitch(theme),
+                    ),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(25, 15, 25, 30),
+                      child: roomForm(theme),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
         ),
-      ),
     );
   }
 }

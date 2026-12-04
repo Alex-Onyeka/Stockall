@@ -152,4 +152,61 @@ void main() {
       expect(parseRoomAmount('ten'), isNull);
     });
   });
+
+  group('add multiple rooms', () {
+    RoomBatchEntry entry(String name, {bool hasPrices = false}) =>
+        RoomBatchEntry(name: name, hasPrices: hasPrices);
+
+    String? check(List<RoomBatchEntry> entries, [List<String>? existing]) =>
+        validateRoomBatch(entries: entries, existingNames: existing ?? []);
+
+    test('valid batch', () {
+      expect(check([entry('101'), entry('102', hasPrices: true)]), isNull);
+    });
+
+    test('blank cards are skipped, but at least one room is needed', () {
+      expect(check([entry('101'), entry('  '), entry('')]), isNull);
+      expect(check([entry(''), entry(' ')]), contains('at least one room'));
+      expect(check([]), contains('at least one room'));
+    });
+
+    test('a card with prices needs a name, numbered as on screen', () {
+      final error = check([
+        entry('101'),
+        entry(''),
+        entry(' ', hasPrices: true),
+      ]);
+      expect(error, contains('Room 3 has no name'));
+    });
+
+    test('duplicates within the batch: trimmed, case ignored', () {
+      expect(
+        check([entry('Suite A'), entry('102'), entry(' suite a ')]),
+        contains('Rooms 1 and 3 are both named "Suite A"'),
+      );
+      expect(
+        check([entry('x'), entry('X'), entry('y'), entry('x ')]),
+        contains('Rooms 1, 2 and 4 are all named "x"'),
+      );
+    });
+
+    test('blank cards never count as duplicates', () {
+      expect(check([entry(''), entry('101'), entry('')]), isNull);
+    });
+
+    test('names already used by existing rooms', () {
+      expect(
+        check([entry('101'), entry(' room 7 ')], ['Room 7', 'Room 8']),
+        contains('Room 2: a room named "room 7" already exists'),
+      );
+      expect(check([entry('101')], ['Room 7']), isNull);
+    });
+
+    test('isBlank: an empty name and no prices', () {
+      expect(entry('').isBlank, isTrue);
+      expect(entry('  ').isBlank, isTrue);
+      expect(entry('', hasPrices: true).isBlank, isFalse);
+      expect(entry('101').isBlank, isFalse);
+    });
+  });
 }
