@@ -167,6 +167,16 @@ class SalesProvider extends ChangeNotifier {
     return null;
   }
 
+  // Items in [bookingUuid]'s New Order not checked out (0 without a cart).
+  int bookingCartItemCount(String bookingUuid) {
+    final mainCart = bookingMainCartFor(bookingUuid);
+    if (mainCart == null) return 0;
+    return mainCart.cartQueue.fold<int>(
+      0,
+      (count, cart) => count + cart.getCartItems().length,
+    );
+  }
+
   void _clearBookingSession() {
     activeBookingUuid = null;
     _returnMainCartId = '';

@@ -94,7 +94,7 @@ void main() {
           name: ' ',
           amountText: '5000',
         ),
-        isNotNull,
+        'Enter a name for the custom price (e.g. Weekend promo).',
       );
       expect(
         validateRoomPrice(
@@ -125,14 +125,17 @@ void main() {
             name: '',
             amountText: text,
           ),
-          isNotNull,
+          'Enter a price above zero.',
           reason: text,
         );
       }
     });
 
     test('room name is required', () {
-      expect(validateRoomForm(name: '  ', discountText: ''), isNotNull);
+      expect(
+        validateRoomForm(name: '  ', discountText: ''),
+        'Room name cannot be empty. Please enter a name and try again.',
+      );
       expect(validateRoomForm(name: 'Room 101', discountText: ''), isNull);
     });
 
@@ -140,9 +143,13 @@ void main() {
       expect(validateRoomForm(name: 'R', discountText: '10'), isNull);
       expect(validateRoomForm(name: 'R', discountText: '0'), isNull);
       expect(validateRoomForm(name: 'R', discountText: '100'), isNull);
-      expect(validateRoomForm(name: 'R', discountText: '101'), isNotNull);
-      expect(validateRoomForm(name: 'R', discountText: '-1'), isNotNull);
-      expect(validateRoomForm(name: 'R', discountText: 'x'), isNotNull);
+      for (final text in ['101', '-1', 'x']) {
+        expect(
+          validateRoomForm(name: 'R', discountText: text),
+          'Discount must be a percentage between 0 and 100.',
+          reason: text,
+        );
+      }
     });
 
     test('amounts with thousands separators', () {

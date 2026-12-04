@@ -1,4 +1,5 @@
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
+import 'package:stockall/classes/payment_entry/payment_method.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
@@ -275,6 +276,10 @@ class BookingMoney {
   // Negative when overpaid ("Overpaid by X").
   double get balance => roundMoney(roomBalance + invoicesOwed);
 
+  // What still counts as owed for the Unpaid tab: a cancelled booking's
+  // room owes nothing, but invoices made from it still do.
+  double get unpaidBalance => isCancelled ? invoicesOwed : balance;
+
   bool get owes => !isCancelled && balance > bookingMoneyTolerance;
 
   BookingPaymentStatus get status {
@@ -393,6 +398,19 @@ List<BookingPaymentPart> allocateBookingPayment({
     parts.add(BookingPaymentPart(entries: PaymentBreakdown(room).compact));
   }
   return parts;
+}
+
+// The bank details saved with one part's receipt: the one custom bank
+// among [entries], else null (plain Bank, or more than one custom bank).
+// [banks]: the custom banks the whole payment used, in the order added,
+// so each part gets its own bank rather than the payment's.
+PaymentMethod? bookingPartSelectedBank(
+  List<PaymentEntry> entries,
+  List<PaymentMethod> banks,
+) {
+  final keys = PaymentMethod.keysForEntries(entries, banks).toSet();
+  final used = banks.where((bank) => keys.contains(bank.uuid)).toList();
+  return used.length == 1 ? used.single : null;
 }
 
 // Account money is the booking customer's. An invoice made for another

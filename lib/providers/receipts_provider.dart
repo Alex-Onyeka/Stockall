@@ -634,6 +634,7 @@ class ReceiptsProvider extends ChangeNotifier {
                   .getReceipts()
                   .map((c) => c.receipt)
                   .toList(),
+          shopId: shopId,
         );
         await MainReceiptFunc().insertAllReceipts(
           _receipts,
@@ -683,7 +684,12 @@ class ReceiptsProvider extends ChangeNotifier {
   Future<List<TempMainReceipt>> loadReceiptsOffline(
     int shopId,
   ) async {
-    _receipts = MainReceiptFunc().getReceipts();
+    // This shop's only (receipts queued for another shop never show).
+    _receipts =
+        MainReceiptFunc()
+            .getReceipts()
+            .where((r) => r.shopId == shopId)
+            .toList();
     await mainLocalLog('Offline Receipts Gotten');
     await returnInvoicesProvider().loadInvoicesOffline(
       returnShopProvider().userShop()!.shopId!,

@@ -363,7 +363,41 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     return 'The amount is recalculated for the time stayed: ${money(out.amount)} (was ${money(booking.amount)}).';
   }
 
-  void checkOut(ThemeProvider theme, BookingRecord booking) {
+  // Check Out and Cancel wait while the booking's New Order has items not
+  // checked out (New Order can't be opened afterwards). True when there
+  // are none, or once Discard Order has discarded them.
+  Future<bool> _newOrderCleared(
+    ThemeProvider theme,
+    BookingRecord booking,
+  ) async {
+    final sales = returnSalesProvider();
+    final items = sales.bookingCartItemCount(booking.uuid);
+    if (items == 0) return true;
+    var discard = false;
+    await showDialog(
+      context: context,
+      builder: (confirmContext) {
+        return ConfirmationAlert(
+          theme: theme,
+          title: 'Finish or clear the New Order first',
+          message:
+              'This booking\'s New Order has $items item${items == 1 ? '' : 's'} not checked out. Check it out from New Order, or discard it to continue.',
+          actionButtonText: 'Discard Order',
+          action: () {
+            discard = true;
+            Navigator.of(confirmContext).pop();
+          },
+        );
+      },
+    );
+    if (!discard) return false;
+    await sales.discardBookingCart(booking.uuid);
+    return mounted;
+  }
+
+  Future<void> checkOut(ThemeProvider theme, BookingRecord booking) async {
+    if (!await _newOrderCleared(theme, booking)) return;
+    if (!mounted) return;
     final out = checkOutFor(booking, DateTime.now());
     showDialog(
       context: context,
@@ -424,7 +458,9 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  Future<void> cancel(BookingRecord booking) async {
+  Future<void> cancel(ThemeProvider theme, BookingRecord booking) async {
+    if (!await _newOrderCleared(theme, booking)) return;
+    if (!mounted) return;
     final result = await showCancelBookingDialog(
       context: context,
       booking: booking,
@@ -667,7 +703,7 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
           text: 'Cancel',
           icon: Icons.cancel_outlined,
           color: Colors.red.shade600,
-          onTap: () => cancel(booking),
+          onTap: () => cancel(theme, booking),
         ),
     ];
     return Column(

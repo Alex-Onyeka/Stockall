@@ -291,6 +291,48 @@ void main() {
     });
   });
 
+  // Booking Details' Check Out and Cancel wait while the New Order has
+  // items. The cart is filled on the real clock first (the last save in
+  // this file); the dialog is closed with Cancel, so nothing else saves.
+  group('Check Out and Cancel with a New Order at 360px', () {
+    testWidgets('both ask to finish or discard it first', (tester) async {
+      final uuid = hotel.activeBookingUuid;
+      await pumpHost(tester);
+      await prefill(tester, uuid, items: [waterLine(1), waterLine(2)]);
+      addTearDown(
+        // Back to empty in memory, so later tests see no items.
+        () => sales.bookingMainCartFor(uuid)?.cartQueue.first.cartItems.clear(),
+      );
+      await pumpHotel(tester, BookingDetailsPage(bookingUuid: uuid));
+      for (final action in ['Check Out', 'Cancel']) {
+        final button = find.text(action).last;
+        await tester.ensureVisible(button);
+        await settle(tester);
+        await tester.tap(button);
+        await settle(tester);
+        expect(
+          find.text('Finish or clear the New Order first'),
+          findsOneWidget,
+          reason: action,
+        );
+        expect(
+          find.text(
+            'This booking\'s New Order has 2 items not checked out. Check it out from New Order, or discard it to continue.',
+          ),
+          findsOneWidget,
+        );
+        expect(find.text('Discard Order'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text('Cancel').last);
+        await settle(tester);
+        expect(find.text('Finish or clear the New Order first'), findsNothing);
+        // Nothing changed: still active, the items still there.
+        expect(hotel.booking(uuid).holdsRoom, isTrue);
+        expect(sales.bookingCartItemCount(uuid), 2);
+      }
+    });
+  });
+
   group('Orders section at 360px', () {
     testWidgets('the booking\'s sale, invoice and order, newest first', (
       tester,

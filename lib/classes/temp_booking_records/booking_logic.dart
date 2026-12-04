@@ -108,9 +108,11 @@ extension BookingListTabLabel on BookingListTab {
 }
 
 // Active: holding the room now. Upcoming: not started yet. Past: ended,
-// checked out or cancelled. Unpaid: money still owed (not cancelled).
-// [balanceOf]: what a booking owes; defaults to the room's balance
-// (Booking Details' combined balance is passed by the Bookings page).
+// checked out or cancelled. Unpaid: money still owed.
+// [balanceOf]: what a booking owes, cancelled bookings included (the
+// Bookings page passes BookingMoney.unpaidBalance: a cancelled booking
+// stays unpaid while its invoices owe). Without it, the room's balance,
+// and a cancelled booking is never unpaid.
 bool bookingInTab(
   BookingRecord booking,
   BookingListTab tab,
@@ -127,8 +129,11 @@ bool bookingInTab(
     case BookingListTab.past:
       return !booking.holdsRoom || !booking.end.isAfter(now);
     case BookingListTab.unpaid:
+      if (balanceOf != null) {
+        return balanceOf(booking) > bookingMoneyTolerance;
+      }
       return !booking.isCancelled &&
-          (balanceOf ?? bookingBalance)(booking) > bookingMoneyTolerance;
+          bookingBalance(booking) > bookingMoneyTolerance;
   }
 }
 

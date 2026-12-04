@@ -232,9 +232,9 @@ class _HomeState extends State<Home> {
                               return const StoragePage(
                                 isMainTab: true,
                               );
-                            case roomsNavIndex:
+                            case roomsNavIndex when returnShopProvider(context: context).isHotelOn():
                               return const RoomsPage(isMainTab: true);
-                            case bookingsNavIndex:
+                            case bookingsNavIndex when returnShopProvider(context: context).isHotelOn():
                               return const BookingsPage(
                                 isMainTab: true,
                               );
@@ -282,9 +282,9 @@ class _HomeState extends State<Home> {
                       return const StoragePage(
                         isMainTab: true,
                       );
-                    case roomsNavIndex:
+                    case roomsNavIndex when returnShopProvider(context: context).isHotelOn():
                       return const RoomsPage(isMainTab: true);
-                    case bookingsNavIndex:
+                    case bookingsNavIndex when returnShopProvider(context: context).isHotelOn():
                       return const BookingsPage(isMainTab: true);
                     default:
                       return Dashboard(

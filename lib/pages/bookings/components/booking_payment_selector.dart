@@ -19,12 +19,18 @@ class BookingPaymentChoice {
   // and the entries they save.
   final List<BookingSplitRow> splitRows;
   final List<PaymentEntry> splitEntries;
+  // Every custom bank the payment uses, in the order added (Bank: the one
+  // picked; Split: each with an amount). Add Payment saves each part's
+  // own bank from these when it spreads the payment over invoices and the
+  // room.
+  final List<PaymentMethod> banks;
 
   const BookingPaymentChoice({
     this.option = BookingPaymentOption.cash,
     this.bank,
     this.splitRows = const [],
     this.splitEntries = const [],
+    this.banks = const [],
   });
 
   String? get bankName => bank?.displayName;
@@ -112,6 +118,13 @@ class _BookingPaymentSelectorState extends State<BookingPaymentSelector> {
               : null,
       splitRows: splitRows,
       splitEntries: isSplit ? bookingSplitEntries(splitRows, banks) : const [],
+      banks: [
+        if (isSplit)
+          for (final row in splitRows)
+            if (row.amount > 0) ...banks.where((b) => b.uuid == row.key)
+        else if (option == BookingPaymentOption.bank && bank != null)
+          bank!,
+      ],
     );
   }
 

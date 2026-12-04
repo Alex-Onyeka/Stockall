@@ -210,6 +210,10 @@ void main() {
       );
       expect(result.isOk, isFalse);
       expect(
+        result.error,
+        'The payment can\'t be more than the balance on the booking.',
+      );
+      expect(
         BookingRecordsFunc().getAll().where((b) => b.uuid == booking.uuid),
         isEmpty,
       );
@@ -243,6 +247,7 @@ void main() {
         refundAmount: 20000,
       );
       expect(result.isOk, isFalse);
+      expect(result.error, 'The refund can\'t be more than what was paid.');
       expect(stored(booking.uuid).holdsRoom, isTrue);
       expect(stored(booking.uuid).paid, 10000);
       expect(queuedReceiptsOf(booking.uuid), hasLength(1));
@@ -435,6 +440,7 @@ void main() {
       await provider.cancelWithRefund(booking: stored(booking.uuid));
       final result = await provider.editBooking(formCopy);
       expect(result.isOk, isFalse);
+      expect(result.error, 'Only an active booking can be changed.');
       expect(stored(booking.uuid).isCancelled, isTrue);
     });
 
@@ -649,7 +655,12 @@ void main() {
     test('a cancelled booking\'s customer can\'t change', () async {
       final booking = await bookWithPayment(20000);
       await provider.cancelWithRefund(booking: stored(booking.uuid));
-      expect((await provider.removeCustomer(stored(booking.uuid))).isOk, isFalse);
+      final result = await provider.removeCustomer(stored(booking.uuid));
+      expect(result.isOk, isFalse);
+      expect(
+        result.error,
+        'Only an active booking\'s customer can be changed.',
+      );
       expect(stored(booking.uuid).customerUuid, 'cust-1');
     });
 
@@ -730,8 +741,12 @@ void main() {
         service('rs-2'),
       );
       final remove = await provider.removeRoomService(booking.uuid, 'rs-1');
+      const cancelled =
+          'This booking is cancelled, so its room service can\'t be changed.';
       expect(add.isOk, isFalse);
+      expect(add.error, cancelled);
       expect(remove.isOk, isFalse);
+      expect(remove.error, cancelled);
       expect(stored(booking.uuid).getRoomServices().single.uuid, 'rs-1');
     });
 
@@ -748,11 +763,13 @@ void main() {
     });
 
     test('an unknown booking changes nothing', () async {
-      expect(
-        (await provider.saveRoomService('b-none', service('rs-1'))).isOk,
-        isFalse,
-      );
-      expect((await provider.removeRoomService('b-none', 'rs-1')).isOk, isFalse);
+      const gone = 'This booking no longer exists.';
+      final add = await provider.saveRoomService('b-none', service('rs-1'));
+      expect(add.isOk, isFalse);
+      expect(add.error, gone);
+      final remove = await provider.removeRoomService('b-none', 'rs-1');
+      expect(remove.isOk, isFalse);
+      expect(remove.error, gone);
     });
   });
 

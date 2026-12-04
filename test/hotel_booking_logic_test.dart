@@ -476,9 +476,18 @@ void main() {
 
   group('validation', () {
     test('dates: end after start; same day with a later hour is fine', () {
-      expect(validateBookingDates(start: null, end: now), isNotNull);
-      expect(validateBookingDates(start: now, end: null), isNotNull);
-      expect(validateBookingDates(start: now, end: now), isNotNull);
+      expect(
+        validateBookingDates(start: null, end: now),
+        'Choose when the booking starts.',
+      );
+      expect(
+        validateBookingDates(start: now, end: null),
+        'Choose when the booking ends.',
+      );
+      expect(
+        validateBookingDates(start: now, end: now),
+        'The end must be after the start.',
+      );
       expect(
         validateBookingDates(
           start: DateTime(2026, 12, 4, 12),
@@ -688,9 +697,18 @@ void main() {
     });
 
     test('part payment: above zero and not more than the amount', () {
-      expect(validatePartPayment(amount: null, total: 100), isNotNull);
-      expect(validatePartPayment(amount: 0, total: 100), isNotNull);
-      expect(validatePartPayment(amount: 120, total: 100), isNotNull);
+      expect(
+        validatePartPayment(amount: null, total: 100),
+        'Enter the part payment amount.',
+      );
+      expect(
+        validatePartPayment(amount: 0, total: 100),
+        'Enter the part payment amount.',
+      );
+      expect(
+        validatePartPayment(amount: 120, total: 100),
+        'The part payment can\'t be more than the booking amount.',
+      );
       expect(validatePartPayment(amount: 40, total: 100), isNull);
       expect(validatePartPayment(amount: 100, total: 100), isNull);
     });
@@ -709,15 +727,25 @@ void main() {
       );
       expect(check(), isNull);
       expect(check(discount: '15'), isNull);
-      expect(check(discount: '120'), isNotNull);
-      expect(check(discount: 'abc'), isNotNull);
-      expect(check(custom: 'x', allowCustom: true), isNotNull);
+      const percentError =
+          'The discount must be a percentage between 0 and 100.';
+      const noPrice =
+          'This room has no price for this booking. Choose a price, add prices in Edit Room.';
+      expect(check(discount: '120'), percentError);
+      expect(check(discount: 'abc'), percentError);
+      expect(
+        check(custom: 'x', allowCustom: true),
+        'Enter a valid custom amount.',
+      );
       // No price for this booking: blocked unless a custom amount is typed.
-      expect(check(hasRate: false), isNotNull);
-      expect(check(hasRate: false, allowCustom: true), isNotNull);
+      expect(check(hasRate: false), noPrice);
+      expect(
+        check(hasRate: false, allowCustom: true),
+        'This room has no price for this booking. Choose a price, add prices in Edit Room, or type a custom amount.',
+      );
       expect(check(hasRate: false, allowCustom: true, custom: '50,000'), isNull);
       // A custom amount on a room that doesn't allow it is ignored.
-      expect(check(hasRate: false, custom: '50,000'), isNotNull);
+      expect(check(hasRate: false, custom: '50,000'), noPrice);
     });
 
     test('form: a fixed discount is 0 up to the total', () {
@@ -735,8 +763,8 @@ void main() {
       expect(fixed('150'), isNull);
       expect(fixed('30,000'), isNull);
       expect(fixed('30,001'), 'The discount can\'t be more than the total.');
-      expect(fixed('-1'), isNotNull);
-      expect(fixed('abc'), isNotNull);
+      expect(fixed('-1'), 'Enter a valid discount amount.');
+      expect(fixed('abc'), 'Enter a valid discount amount.');
       // A custom amount takes no discount, so the cap doesn't apply.
       expect(fixed('40,000', custom: '25,000'), isNull);
     });
@@ -1016,12 +1044,18 @@ void main() {
       );
       expect(check(20000), isNull);
       expect(check(5000, method: 'GTBank'), isNull);
-      expect(check(0), isNotNull);
-      expect(check(20001), contains('overpaid'));
-      expect(check(5000, method: PaymentMethods.split), isNotNull);
+      expect(check(0), 'Enter a refund amount above zero.');
+      expect(
+        check(20001),
+        'The refund can\'t be more than the overpaid amount.',
+      );
+      expect(
+        check(5000, method: PaymentMethods.split),
+        'Choose how the refund is paid.',
+      );
       expect(
         check(5000, method: PaymentMethods.account, account: false),
-        isNotNull,
+        'A refund to the customer\'s account needs a saved customer and Manage Customer Account turned on.',
       );
       expect(check(5000, method: PaymentMethods.account), isNull);
     });

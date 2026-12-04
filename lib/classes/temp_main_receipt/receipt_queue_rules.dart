@@ -27,11 +27,15 @@ bool canPullReceipts({
 // device, so every receipt still waiting to upload is put back: this
 // device's copy when it has one, otherwise the queued copy. A server row
 // with the same uuid never replaces a queued receipt. Newest first.
+// Only [shopId]'s queued receipts: rejected ones of another shop stay
+// queued after a store switch, but never show in this shop.
 List<TempMainReceipt> keepQueuedReceipts({
   required List<TempMainReceipt> pulled,
   required List<TempMainReceipt> local,
   required List<TempMainReceipt> queued,
+  required int shopId,
 }) {
+  queued = queued.where((r) => r.shopId == shopId).toList();
   final queuedUuids = queued.map((r) => r.uuid).whereType<String>().toSet();
   if (queuedUuids.isEmpty) return pulled;
   final localByUuid = {

@@ -30,7 +30,12 @@ String bookingOwedText(
 }) {
   final m = totals ?? bookingMoneyOf(booking, const []);
   final balance = m.balance;
-  if (booking.isCancelled) return 'Paid ${money(m.paid)}';
+  if (booking.isCancelled) {
+    // Still in Unpaid while invoices made from it owe.
+    return m.invoicesOwed > bookingMoneyTolerance
+        ? 'Invoices owe ${money(m.invoicesOwed)}'
+        : 'Paid ${money(m.paid)}';
+  }
   if (m.status == BookingPaymentStatus.overpaid) {
     return 'Overpaid by ${money(-balance)}';
   }

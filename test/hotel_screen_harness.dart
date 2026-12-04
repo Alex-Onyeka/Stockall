@@ -612,14 +612,6 @@ Future<void> pumpHotel(
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
-  // takeException() only gives the summary ("A RenderFlex overflowed by
-  // 20 pixels"); print the full report so a failure names the widget.
-  final previous = FlutterError.onError;
-  FlutterError.onError = (details) {
-    debugPrint(details.toString());
-    previous?.call(details);
-  };
-  addTearDown(() => FlutterError.onError = previous);
   await tester.pumpWidget(
     MultiProvider(
       providers: [

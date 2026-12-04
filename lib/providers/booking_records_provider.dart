@@ -448,6 +448,14 @@ class BookingRecordsProvider extends ChangeNotifier {
     return BookingResult.ok(booking: edited);
   }
 
+  // Check Out and Cancel wait until the booking's New Order is checked out
+  // or discarded: once the booking stops holding the room, New Order can't
+  // be opened, so its items would stay in the cart for good.
+  String? _newOrderPendingError(String bookingUuid) =>
+      returnSalesProvider().bookingCartItemCount(bookingUuid) > 0
+          ? 'Finish or clear the New Order first.'
+          : null;
+
   // Ends the booking now (never later than the booked end) and frees the
   // room. When money is still owed, the amount is worked out again for
   // the time stayed, never below what was paid (checkOutFor). Works on
@@ -458,6 +466,8 @@ class BookingRecordsProvider extends ChangeNotifier {
     if (booking == null) {
       return BookingResult.error('This booking no longer exists.');
     }
+    final orderError = _newOrderPendingError(booking.uuid);
+    if (orderError != null) return BookingResult.error(orderError);
     final now = DateTime.now();
     if (!canCheckOut(booking, now)) {
       return BookingResult.error(
@@ -544,10 +554,14 @@ class BookingRecordsProvider extends ChangeNotifier {
   //
   // If one part fails, the parts before it stay saved and the message
   // says how much was recorded.
+  //
+  // [banks]: the custom banks the payment used, in the order added. Each
+  // receipt saves the one custom bank among its own part's entries
+  // (bookingPartSelectedBank).
   Future<BookingResult> addPaymentWithOrders({
     required BookingRecord booking,
     required List<PaymentEntry> entries,
-    PaymentMethod? selectedBank,
+    List<PaymentMethod> banks = const [],
   }) async {
     if (booking.isCancelled) {
       return BookingResult.error('A cancelled booking can\'t take payments.');
@@ -580,9 +594,7 @@ class BookingRecordsProvider extends ChangeNotifier {
           : 'Only ${formatLargeNumberDouble(saved)} of the payment was saved. Check Payments and Orders before adding the rest.',
     );
     PaymentMethod? bankFor(BookingPaymentPart part) =>
-        part.entries.any((e) => PaymentMethods.isBankMethod(e.method))
-            ? selectedBank
-            : null;
+        bookingPartSelectedBank(part.entries, banks);
 
     TempMainReceipt? roomReceipt;
     var updated = booking;
@@ -1007,6 +1019,8 @@ class BookingRecordsProvider extends ChangeNotifier {
     if (!booking.holdsRoom) {
       return BookingResult.error('Only an active booking can be cancelled.');
     }
+    final orderError = _newOrderPendingError(booking.uuid);
+    if (orderError != null) return BookingResult.error(orderError);
     final refund = roundMoney(refundAmount);
     if (refund > 0) {
       final error = validateRefund(
@@ -1460,6 +1474,9 @@ class BookingRecordsProvider extends ChangeNotifier {
       }
       if (BookingRecordsFunc().isSynced()) {
         await BookingRecordsFunc().insertAll(fetched);
+        await getBookingsOffline();
+        // Bookings deleted on another device are gone now.
+        await discardOrphanBookingCarts();
       }
       await mainLocalLog('Bookings Gotten: ${fetched.length}');
     } catch (e) {
@@ -1469,6 +1486,25 @@ class BookingRecordsProvider extends ChangeNotifier {
       await getBookingsOffline();
     }
     return bookingsMain;
+  }
+
+  // New Order carts whose booking is no longer on this device (deleted on
+  // another device) are discarded, so their items stop counting in stock
+  // across carts. Returns how many.
+  @visibleForTesting
+  Future<int> discardOrphanBookingCarts() async {
+    final sales = returnSalesProvider();
+    final kept = {for (final booking in bookingsMain) booking.uuid};
+    final orphans = [
+      for (final mainCart in sales.bookingMainCarts)
+        if (mainCart.bookingUuid != null &&
+            !kept.contains(mainCart.bookingUuid))
+          mainCart.bookingUuid!,
+    ];
+    for (final bookingUuid in orphans) {
+      await sales.discardBookingCart(bookingUuid);
+    }
+    return orphans.length;
   }
 
   Future<List<BookingRecord>> getBookingsOffline() async {

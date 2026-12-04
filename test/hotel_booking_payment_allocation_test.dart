@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
+import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
 import 'package:stockall/local_database/invoices/invoices_func.dart';
@@ -109,7 +110,7 @@ void main() {
         PaymentEntry(method: PaymentMethods.cash, amount: 15000),
         PaymentEntry(method: gtbBank.displayName, amount: 10000),
       ],
-      selectedBank: gtbBank,
+      banks: [gtbBank],
     );
     expect(result.isOk, isTrue, reason: result.error);
 
@@ -146,6 +147,83 @@ void main() {
       isTrue,
     );
     expect(returnBookingRecordsProvider(), same(provider));
+  });
+
+  // Each receipt of a split saves its own part's bank details, not one
+  // bank for every part.
+  group('the bank details on each part', () {
+    test('the one custom bank in a part, else none', () {
+      PaymentEntry entry(String method, double amount) =>
+          PaymentEntry(method: method, amount: amount);
+      final banks = [gtbBank, opayPos];
+      expect(
+        bookingPartSelectedBank([
+          entry(PaymentMethods.cash, 100),
+          entry(gtbBank.displayName, 200),
+        ], banks)?.uuid,
+        gtbBank.uuid,
+      );
+      expect(
+        bookingPartSelectedBank([entry(opayPos.displayName, 50)], banks)?.uuid,
+        opayPos.uuid,
+      );
+      // Plain Bank and Cash carry no bank details.
+      expect(
+        bookingPartSelectedBank([
+          entry(PaymentMethods.bank, 100),
+          entry(PaymentMethods.cash, 100),
+        ], banks),
+        isNull,
+      );
+      // Two custom banks in one part: neither is picked.
+      expect(
+        bookingPartSelectedBank([
+          entry(gtbBank.displayName, 100),
+          entry(opayPos.displayName, 100),
+        ], banks),
+        isNull,
+      );
+      // A bank the payment didn't use isn't matched.
+      expect(
+        bookingPartSelectedBank([entry(gtbBank.displayName, 100)], [opayPos]),
+        isNull,
+      );
+    });
+
+    test('GTBank then Opay over an invoice and the room: each receipt '
+        'keeps its own bank', () async {
+      // The upcoming booking: 50,000 on the room, nothing paid, plus a new
+      // 5,000 invoice.
+      final uuid = hotel.upcomingBookingUuid;
+      const invoiceUuid = 'b1e0ce04-0000-0000-0000-000000000004';
+      await saveInvoice(invoiceUuid, uuid, 5000);
+      InvoicesProvider().invoicesMain
+          .firstWhere((i) => i.uuid == invoiceUuid)
+          .items = [line()..uuid = 'inv-line-4'];
+      final result = await provider.addPaymentWithOrders(
+        booking: hotel.booking(uuid),
+        entries: [
+          PaymentEntry(method: gtbBank.displayName, amount: 5000),
+          PaymentEntry(method: opayPos.displayName, amount: 3000),
+        ],
+        banks: [gtbBank, opayPos],
+      );
+      expect(result.isOk, isTrue, reason: result.error);
+      final invoicePayment = ReceiptsProvider().receipts.firstWhere(
+        (r) => r.invoiceUuid == invoiceUuid,
+      );
+      expect(
+        invoicePayment.paymentEntries!.map((e) => '${e.method} ${e.amount}'),
+        ['${gtbBank.displayName} 5000.0'],
+      );
+      expect(invoicePayment.selectedBank?.uuid, gtbBank.uuid);
+      final roomPayment = result.receipt!;
+      expect(
+        roomPayment.paymentEntries!.map((e) => '${e.method} ${e.amount}'),
+        ['${opayPos.displayName} 3000.0'],
+      );
+      expect(roomPayment.selectedBank?.uuid, opayPos.uuid);
+    });
   });
 
   // The overpaid booking: 135,000 paid, then shortened to 90,000.

@@ -208,7 +208,7 @@ mixin BookingsPageState<T extends StatefulWidget> on State<T> {
       search: searchController.text,
       now: now,
       days: days,
-      balanceOf: (b) => totalsOf(b).balance,
+      balanceOf: (b) => totalsOf(b).unpaidBalance,
     );
     return Stack(
       children: [

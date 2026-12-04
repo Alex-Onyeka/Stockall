@@ -111,7 +111,7 @@ class _AddPaymentDialogState extends State<_AddPaymentDialog> {
     final result = await provider.addPaymentWithOrders(
       booking: booking,
       entries: entries,
-      selectedBank: usesBank ? choice.bank : null,
+      banks: usesBank ? choice.banks : const [],
     );
     if (!mounted) return;
     if (result.isOk) {

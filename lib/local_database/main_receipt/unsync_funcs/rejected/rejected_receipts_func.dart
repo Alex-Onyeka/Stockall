@@ -29,11 +29,15 @@ class RejectedReceiptsFunc {
     return _box!;
   }
 
-  Set<String> getAll() => box.values.toSet();
+  // Not opened (or closed): nothing stored, like the other queues.
+  bool get _isOpen => _box != null && _box!.isOpen;
 
-  bool contains(String uuid) => box.containsKey(uuid);
+  Set<String> getAll() => _isOpen ? box.values.toSet() : {};
+
+  bool contains(String uuid) => _isOpen && box.containsKey(uuid);
 
   Future<void> add(String uuid) async {
+    if (!_isOpen) return;
     try {
       await box.put(uuid, uuid);
     } catch (e) {
@@ -42,6 +46,7 @@ class RejectedReceiptsFunc {
   }
 
   Future<void> remove(String uuid) async {
+    if (!_isOpen) return;
     try {
       await box.delete(uuid);
     } catch (e) {

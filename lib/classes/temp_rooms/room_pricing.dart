@@ -1,7 +1,7 @@
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_rooms/room_price_class.dart';
 
-// Room booking prices (Alex's rules, docs/hotel_management_spec.md).
+// Room booking prices.
 // Pure functions: no Hive, providers or Flutter, so they are unit tested
 // in test/hotel_room_pricing_test.dart.
 //

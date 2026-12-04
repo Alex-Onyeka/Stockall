@@ -445,7 +445,17 @@ void main() {
           money,
           totals: bookingMoneyOf(cancelled, harnessOrders()),
         ),
-        'Paid ₦72000',
+        // Its invoice still owes 20,000 (why it stays in Unpaid).
+        'Invoices owe ₦20000',
+      );
+      final settled = room(status: BookingStatus.cancelled);
+      expect(
+        bookingOwedText(
+          settled,
+          money,
+          totals: bookingMoneyOf(settled, const []),
+        ),
+        'Paid ₦45000',
       );
     });
 
@@ -527,6 +537,42 @@ void main() {
           balanceOf: combined,
         ).map((b) => b.uuid),
         [booking],
+      );
+    });
+
+    test('a cancelled booking stays while its invoices owe, never for '
+        'its room', () {
+      final now = DateTime(2026, 12, 5);
+      // Both cancelled with 45,000 of the room unpaid; the first also has
+      // the harness orders (its invoice still owes 20,000).
+      final withInvoice = room(status: BookingStatus.cancelled);
+      final roomOnly = room(uuid: 'bk-2', status: BookingStatus.cancelled);
+      final orders = {booking: harnessOrders()};
+      BookingMoney totals(BookingRecord b) =>
+          bookingMoneyOf(b, orders[b.uuid] ?? const []);
+      expect(totals(withInvoice).unpaidBalance, 20000);
+      expect(totals(roomOnly).unpaidBalance, 0);
+      // Add Payment stays off on a cancelled booking.
+      expect(totals(withInvoice).owes, isFalse);
+      List<String> tab(BookingListTab t) => filterBookings(
+        bookings: [roomOnly, withInvoice],
+        tab: t,
+        search: '',
+        now: now,
+        balanceOf: (b) => totals(b).unpaidBalance,
+      ).map((b) => b.uuid).toList();
+      expect(tab(BookingListTab.unpaid), [booking]);
+      // All: with the unpaid ones, ahead of the past ones.
+      expect(tab(BookingListTab.all), [booking, 'bk-2']);
+      // Without balanceOf (the room alone) a cancelled booking never is.
+      expect(
+        filterBookings(
+          bookings: [withInvoice],
+          tab: BookingListTab.unpaid,
+          search: '',
+          now: now,
+        ),
+        isEmpty,
       );
     });
   });

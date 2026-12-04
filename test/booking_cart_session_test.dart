@@ -10,8 +10,10 @@ import 'package:stockall/classes/temp_main_cart/temp_main_cart.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
+import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/local_database/cart_func/cart_func.dart';
 import 'package:stockall/local_database/orders_func/orders_func.dart';
+import 'package:stockall/providers/booking_records_provider.dart';
 import 'package:stockall/providers/data_provider.dart';
 import 'package:stockall/providers/invoices_provider.dart';
 import 'package:stockall/providers/nav_provider.dart';
@@ -636,5 +638,91 @@ void main() {
         expect(AuthService().bookingWithUncheckedOrder(), isNull);
       },
     );
+  });
+
+  // Once a booking is checked out or cancelled, New Order can't be opened,
+  // so items left in its cart would stay for good (holding stock and
+  // blocking logout). Check Out and Cancel wait until it's checked out or
+  // discarded.
+  group('Check Out and Cancel with a New Order not checked out', () {
+    const blocked = 'Finish or clear the New Order first.';
+    // Read inside the tests: it needs Supabase, which setUpAll starts.
+    BookingRecordsProvider provider() => BookingRecordsProvider();
+
+    test('Check Out is refused while the cart has items, then works once '
+        'it is discarded', () async {
+      final uuid = hotel.activeBookingUuid;
+      await storeCarts([
+        mainCart('m1', [cart('c1')]),
+        storedBookingCart(uuid, items: [sodaLine(1), sodaLine(2)]),
+      ]);
+      expect(sales.bookingCartItemCount(uuid), 2);
+      final refused = await provider().checkOut(hotel.booking(uuid));
+      expect(refused.isOk, isFalse);
+      expect(refused.error, blocked);
+      expect(hotel.booking(uuid).holdsRoom, isTrue);
+
+      await sales.discardBookingCart(uuid);
+      expect(sales.bookingCartItemCount(uuid), 0);
+      final result = await provider().checkOut(hotel.booking(uuid));
+      expect(result.isOk, isTrue, reason: result.error);
+      expect(hotel.booking(uuid).status, BookingStatus.checkedOut);
+    });
+
+    test('Cancel is refused while the cart has items, then works once it '
+        'is discarded', () async {
+      final uuid = hotel.upcomingBookingUuid;
+      await storeCarts([
+        mainCart('m1', [cart('c1')]),
+        storedBookingCart(uuid, items: [sodaLine(1)]),
+      ]);
+      final refused = await provider().cancelWithRefund(
+        booking: hotel.booking(uuid),
+      );
+      expect(refused.isOk, isFalse);
+      expect(refused.error, blocked);
+      expect(hotel.booking(uuid).holdsRoom, isTrue);
+
+      await sales.discardBookingCart(uuid);
+      final result = await provider().cancelWithRefund(
+        booking: hotel.booking(uuid),
+      );
+      expect(result.isOk, isTrue, reason: result.error);
+      expect(hotel.booking(uuid).isCancelled, isTrue);
+    });
+
+    test('an empty New Order cart doesn\'t block them', () async {
+      final uuid = hotel.noCustomerBookingUuid;
+      await storeCarts([
+        mainCart('m1', [cart('c1')]),
+        storedBookingCart(uuid),
+      ]);
+      expect(sales.bookingCartItemCount(uuid), 0);
+      final result = await provider().cancelWithRefund(
+        booking: hotel.booking(uuid),
+      );
+      expect(result.isOk, isTrue, reason: result.error);
+    });
+
+    test('carts of bookings no longer on this device are discarded, the '
+        'rest kept', () async {
+      final kept = hotel.overpaidBookingUuid;
+      await storeCarts([
+        mainCart('m1', [cart('c1')]),
+        storedBookingCart('bk-deleted', items: [sodaLine(3)]),
+        storedBookingCart(kept, items: [sodaLine(1)]),
+      ]);
+      expect(sales.totalItemQuantityInAllCarts(product: soda()), 4);
+      expect(await provider().discardOrphanBookingCarts(), 1);
+      expect(sales.bookingMainCartFor('bk-deleted'), isNull);
+      expect(
+        CartFunc().getMainCart().where((m) => m.bookingUuid == 'bk-deleted'),
+        isEmpty,
+      );
+      expect(sales.bookingMainCartFor(kept), isNotNull);
+      // Its items no longer hold stock in Make Sales.
+      expect(sales.totalItemQuantityInAllCarts(product: soda()), 1);
+      expect(tabIds(), ['m1']);
+    });
   });
 }
