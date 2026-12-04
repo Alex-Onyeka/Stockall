@@ -1,0 +1,82 @@
+import 'package:flutter/material.dart';
+import 'package:stockall/classes/temp_booking_records/booking_record.dart';
+import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
+import 'package:stockall/constants/functions.dart';
+import 'package:stockall/main.dart';
+import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
+import 'package:stockall/providers/theme_provider.dart';
+
+// Delete Booking's confirmation (a cancelled or checked-out booking).
+// When the booking has payments or orders, a checkbox (off by default)
+// also deletes them: "Also delete payments and orders". It needs the
+// permissions their own Delete needs (sales, invoices, orders).
+//
+// Returns null when cancelled, otherwise whether to delete the records
+// too.
+Future<bool?> confirmDeleteBooking({
+  required BuildContext context,
+  required ThemeProvider theme,
+  required BookingRecord booking,
+}) {
+  final records = returnBookingRecordsProvider().deleteRecordsFor(booking.uuid);
+  final recordsText = records.text;
+  final canDeleteRecords =
+      authorization(authorized: Authorizations().deleteSale) &&
+      authorization(authorized: Authorizations().deleteInvoice) &&
+      authorization(authorized: Authorizations().deleteOrders);
+  // Items still in its New Order, not checked out.
+  final cart = returnSalesProvider().bookingMainCartFor(booking.uuid);
+  final cartItems =
+      cart == null
+          ? 0
+          : cart.cartQueue.fold<int>(0, (n, c) => n + c.cartItems.length);
+  final cartNote =
+      cartItems == 0
+          ? ''
+          : ' Its New Order has $cartItems item${cartItems == 1 ? '' : 's'} not checked out; they will be discarded.';
+  var alsoDelete = false;
+  return showDialog<bool>(
+    context: context,
+    builder: (confirmContext) {
+      return ConfirmationAlert(
+        theme: theme,
+        title: 'Delete Booking?',
+        message:
+            '${booking.roomName} for ${bookingCustomerText(booking)}, ${bookingDatesText(booking)}, will be deleted. This can\'t be undone.$cartNote',
+        actionButtonText: 'Delete',
+        content:
+            recordsText == null
+                ? null
+                : StatefulBuilder(
+                  builder:
+                      (context, setState) => CheckboxListTile(
+                        value: alsoDelete,
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        onChanged:
+                            canDeleteRecords
+                                ? (v) => setState(() => alsoDelete = v ?? false)
+                                : null,
+                        title: Text(
+                          'Also delete payments and orders',
+                          style: TextStyle(
+                            fontSize: theme.mobileTexts.b2.fontSize,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(
+                          canDeleteRecords
+                              ? 'Deletes its $recordsText. Items from its sales, invoices and deliveries go back in stock, as their own Delete does, and Account payments go back to the customer\'s account. Unticked, they stay as they are.'
+                              : 'Its $recordsText stay. Deleting them too needs the Delete Sales, Delete Invoice and Delete Orders permissions.',
+                          style: TextStyle(
+                            fontSize: theme.mobileTexts.b4.fontSize,
+                          ),
+                        ),
+                      ),
+                ),
+        action: () => Navigator.of(confirmContext).pop(alsoDelete),
+      );
+    },
+  );
+}

@@ -13,7 +13,8 @@ import 'package:stockall/pages/bookings/booking_details/components/refund_method
 import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 
 // Refund Overpayment on Booking Details: gives back what was paid above
-// the booking amount (up to that amount) by one method. Creates a refund
+// the booking amount, less what the booking's invoices still owe (up to
+// that amount), by one method. Creates a refund
 // receipt (type 5); a refund to Account credits the customer. The
 // booking stays as it is. Returns the receipt when saved.
 Future<TempMainReceipt?> showRefundOverpaymentDialog({
@@ -37,7 +38,9 @@ class _OverpaymentDialog extends StatefulWidget {
 
 class _OverpaymentDialogState extends State<_OverpaymentDialog> {
   late final TextEditingController amountController = TextEditingController(
-    text: formatLargeNumberDouble(overpaidAmount(widget.booking)),
+    text: formatLargeNumberDouble(
+      returnBookingRecordsProvider().refundableOverpayment(widget.booking),
+    ),
   );
   final noteController = TextEditingController();
   int method = BookingPaymentOption.cash;
@@ -70,7 +73,7 @@ class _OverpaymentDialogState extends State<_OverpaymentDialog> {
     final methodName = refundMethodName(method, bank);
     final check = validateOverpaymentRefund(
       amount: amount,
-      overpaid: overpaidAmount(booking),
+      overpaid: returnBookingRecordsProvider().refundableOverpayment(booking),
       method: methodName,
       accountAllowed: _accountAllowed,
     );
@@ -112,7 +115,9 @@ class _OverpaymentDialogState extends State<_OverpaymentDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
-    final overpaid = overpaidAmount(_booking);
+    final overpaid = returnBookingRecordsProvider().refundableOverpayment(
+      _booking,
+    );
     return Dialog(
       backgroundColor: Colors.white,
       insetPadding: const EdgeInsets.symmetric(horizontal: 15, vertical: 25),

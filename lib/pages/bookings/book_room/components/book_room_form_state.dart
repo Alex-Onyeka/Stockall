@@ -740,7 +740,10 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
             fontWeight: FontWeight.w600,
           ),
         ),
-        _hint(theme, 'The customer can\'t be changed once a booking is made.'),
+        _hint(
+          theme,
+          'To change the customer, remove them on Booking Details, then add another.',
+        ),
       ],
     );
   }

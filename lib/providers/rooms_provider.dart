@@ -147,8 +147,8 @@ class RoomsProvider extends ChangeNotifier {
   }
 
   // Copies the selected rooms in this shop, named like item copies.
-  // Prices, settings, categories and departments are copied; the copy
-  // starts available with no unavailable periods or bookings.
+  // Prices, settings, categories, departments and attendants are copied;
+  // the copy starts available with no unavailable periods or bookings.
   Future<int> duplicateSelectedRooms() async {
     var result = 1;
     final staff = currentUser();
@@ -259,6 +259,33 @@ class RoomsProvider extends ChangeNotifier {
                 .getUnavailablePeriods()
                 .where((p) => p.uuid != periodUuid)
                 .toList(),
+      ),
+    );
+  }
+
+  // Room Details: room attendants (sub-staff). Works on the stored room,
+  // so a change saved since the page opened is kept. Each uuid once.
+  Future<int> assignAttendants(String roomUuid, List<String> subStaffUuids) {
+    final room = roomByUuid(roomUuid);
+    if (room == null) return Future.value(0);
+    final current = room.getAttendantUuids();
+    return updateRoom(
+      room.copyWith(
+        attendantUuids: [
+          ...current,
+          ...subStaffUuids.where((u) => !current.contains(u)).toSet(),
+        ],
+      ),
+    );
+  }
+
+  Future<int> unassignAttendant(String roomUuid, String subStaffUuid) {
+    final room = roomByUuid(roomUuid);
+    if (room == null) return Future.value(0);
+    return updateRoom(
+      room.copyWith(
+        attendantUuids:
+            room.getAttendantUuids().where((u) => u != subStaffUuid).toList(),
       ),
     );
   }

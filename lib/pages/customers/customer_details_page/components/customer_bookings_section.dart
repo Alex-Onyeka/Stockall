@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
+import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
@@ -27,14 +28,20 @@ class CustomerBookingsSection extends StatelessWidget {
     final theme = returnTheme(context);
     final now = DateTime.now();
     final uuid = customer.uuid;
+    final provider = returnBookingRecordsProvider(context: context);
+    // Amounts include the bookings' orders (sales, invoices, orders).
+    returnReceiptProvider(context);
+    returnInvoicesProvider(context: context);
+    returnOrdersProvider(context: context);
     final bookings =
         uuid == null
             ? const <BookingRecord>[]
             : customerBookings(
-              returnBookingRecordsProvider(context: context).bookings(),
+              provider.bookings(),
               uuid,
               now,
             ).take(shown).toList();
+    final ordersIndex = bookings.isEmpty ? null : provider.bookingOrdersIndex();
 
     return Container(
       margin: const EdgeInsets.only(top: 10),
@@ -131,7 +138,15 @@ class CustomerBookingsSection extends StatelessWidget {
               spacing: 5,
               children: [
                 for (final booking in bookings)
-                  CustomerBookingRow(booking: booking, theme: theme, now: now),
+                  CustomerBookingRow(
+                    booking: booking,
+                    totals: provider.bookingMoneyFor(
+                      booking,
+                      index: ordersIndex,
+                    ),
+                    theme: theme,
+                    now: now,
+                  ),
               ],
             ),
         ],
@@ -140,15 +155,18 @@ class CustomerBookingsSection extends StatelessWidget {
   }
 }
 
-// One booking: room and state chip, dates, amount and what is owed.
+// One booking: room and state chip, dates, amount and what is owed (the
+// room plus its orders, [totals]).
 class CustomerBookingRow extends StatelessWidget {
   final BookingRecord booking;
+  final BookingMoney totals;
   final ThemeProvider theme;
   final DateTime now;
 
   const CustomerBookingRow({
     super.key,
     required this.booking,
+    required this.totals,
     required this.theme,
     required this.now,
   });
@@ -156,13 +174,10 @@ class CustomerBookingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     String money(double v) => formatMoneyMid(amount: v, context: context);
-    final owed = bookingOwedText(booking, money);
-    final owes =
-        !booking.isCancelled &&
-        bookingBalance(booking) > bookingMoneyTolerance;
+    final owed = bookingOwedText(booking, money, totals: totals);
+    final owes = totals.owes;
     final paid =
-        !booking.isCancelled &&
-        bookingPaymentStatus(booking) == BookingPaymentStatus.paid;
+        !booking.isCancelled && totals.status == BookingPaymentStatus.paid;
     return Material(
       type: MaterialType.transparency,
       child: InkWell(
@@ -220,7 +235,7 @@ class CustomerBookingRow extends StatelessWidget {
                   spacing: 4,
                   children: [
                     Text(
-                      formatMoneyBig(amount: booking.amount, context: context),
+                      formatMoneyBig(amount: totals.total, context: context),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(

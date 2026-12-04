@@ -2365,6 +2365,9 @@ void makePartPaymentAction({
                         items: invoice.items,
                         selectedBank: invoice.selectedBank,
                         paymentEntries: invoice.paymentEntries,
+                        // Kept so paying doesn't unlink the invoice
+                        // from its room booking.
+                        bookingUuid: invoice.bookingUuid,
                       );
 
                       var res =

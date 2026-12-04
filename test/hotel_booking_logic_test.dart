@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
+import 'package:stockall/classes/temp_booking_records/booking_room_service.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_rooms/room_price_class.dart';
 import 'package:stockall/classes/temp_rooms/room_pricing.dart';
@@ -1335,6 +1336,206 @@ void main() {
       expect(receipt('x', bookingUuid: null, type: 4).isBookingReceipt, isFalse);
       expect(receipt('y', bookingUuid: null, type: 5).isBookingReceipt, isFalse);
       expect(receipt('z', type: 1).isBookingReceipt, isFalse);
+    });
+  });
+
+  group('changing the customer', () {
+    // A booking payment (4) or refund (5) by [customerUuid].
+    TempMainReceipt byCustomer(
+      String uuid, {
+      String customerUuid = 'cust-1',
+      double cash = 0,
+      double account = 0,
+      int type = 4,
+      String? bookingUuid = 'b1',
+    }) => receipt(
+      uuid,
+      cash: cash,
+      account: account,
+      type: type,
+      bookingUuid: bookingUuid,
+    )..customerUuid = customerUuid;
+
+    test('the account part of payments, minus account refunds', () {
+      final b = booking(paid: 70000);
+      expect(
+        accountRefundOnRemove(b, [
+          // A split: only the account part counts.
+          byCustomer('p1', cash: 10000, account: 30000),
+          byCustomer('p2', account: 20000),
+          byCustomer('p3', cash: 10000),
+          // Refunded to the account earlier (negative).
+          byCustomer('r1', account: -5000, type: 5),
+          // Refunded in cash: not an account amount.
+          byCustomer('r2', cash: -2000, type: 5),
+        ]),
+        45000,
+      );
+    });
+
+    test('only this customer\'s payments on this booking count', () {
+      final b = booking(paid: 100000);
+      expect(
+        accountRefundOnRemove(b, [
+          byCustomer('p1', account: 20000),
+          byCustomer('other-customer', customerUuid: 'cust-2', account: 9000),
+          byCustomer('other-booking', bookingUuid: 'b2', account: 9000),
+          // A sale with the same booking uuid isn't a booking payment.
+          byCustomer('sale', type: 1, account: 9000),
+        ]),
+        20000,
+      );
+    });
+
+    test('never more than the amount paid; nothing below zero', () {
+      expect(
+        accountRefundOnRemove(booking(paid: 15000), [
+          byCustomer('p1', account: 20000),
+        ]),
+        15000,
+      );
+      expect(
+        accountRefundOnRemove(booking(paid: 0), [
+          byCustomer('p1', account: 5000),
+          byCustomer('r1', account: -5000, type: 5),
+        ]),
+        0,
+      );
+    });
+
+    test('nothing without a saved customer', () {
+      expect(
+        accountRefundOnRemove(booking(paid: 20000, customerUuid: null), [
+          byCustomer('p1', account: 20000),
+        ]),
+        0,
+      );
+    });
+
+    test('only while the booking holds the room', () {
+      expect(customerChangeBlockedReason(booking()), isNull);
+      expect(
+        customerChangeBlockedReason(booking(status: BookingStatus.checkedOut)),
+        isNotNull,
+      );
+      expect(
+        customerChangeBlockedReason(booking(status: BookingStatus.cancelled)),
+        isNotNull,
+      );
+    });
+
+    test('copyWith(clearCustomer) clears both fields; otherwise kept', () {
+      final b = booking();
+      final cleared = b.copyWith(clearCustomer: true, comment: 'x');
+      expect(cleared.customerUuid, isNull);
+      expect(cleared.customerName, isNull);
+      expect(cleared.comment, 'x');
+      expect(b.copyWith(comment: 'y').customerUuid, 'cust-1');
+    });
+  });
+
+  group('room service', () {
+    BookingRoomService record(
+      String uuid,
+      DateTime time, {
+      String note = 'Cleaning',
+      DateTime? createdAt,
+    }) => BookingRoomService(
+      uuid: uuid,
+      time: time,
+      note: note,
+      createdAt: createdAt ?? DateTime(2026, 12, 1),
+    );
+
+    test('a new record is added at the end; an edited one keeps its place', () {
+      final a = record('a', DateTime(2026, 12, 3, 9));
+      final b = record('b', DateTime(2026, 12, 3, 15));
+      final added = withRoomService([a], b);
+      expect(added.map((r) => r.uuid), ['a', 'b']);
+      final edited = withRoomService(
+        added,
+        record('a', DateTime(2026, 12, 3, 10), note: 'Towels'),
+      );
+      expect(edited.map((r) => r.uuid), ['a', 'b']);
+      expect(edited.first.note, 'Towels');
+      // The list given isn't changed.
+      expect(added.first.note, 'Cleaning');
+    });
+
+    test('listed latest time first, then the latest added', () {
+      final b =
+          booking()
+            ..roomServices = [
+              record('early', DateTime(2026, 12, 3, 9)),
+              record('late', DateTime(2026, 12, 4, 9)),
+              record(
+                'same-older',
+                DateTime(2026, 12, 3, 12),
+                createdAt: DateTime(2026, 12, 1),
+              ),
+              record(
+                'same-newer',
+                DateTime(2026, 12, 3, 12),
+                createdAt: DateTime(2026, 12, 2),
+              ),
+            ];
+      expect(roomServicesNewestFirst(b).map((r) => r.uuid), [
+        'late',
+        'same-newer',
+        'same-older',
+        'early',
+      ]);
+      expect(roomServicesNewestFirst(booking()), isEmpty);
+    });
+
+    test('a new record goes to the room\'s first attendant still on staff', () {
+      expect(
+        defaultRoomServiceAttendant(['gone', 'sub-2', 'sub-1'], ['sub-1', 'sub-2']),
+        'sub-2',
+      );
+      expect(defaultRoomServiceAttendant([], ['sub-1']), isNull);
+      expect(defaultRoomServiceAttendant(['gone'], ['sub-1']), isNull);
+    });
+
+    test('only a cancelled booking blocks room service', () {
+      expect(roomServiceBlockedReason(booking()), isNull);
+      expect(
+        roomServiceBlockedReason(booking(status: BookingStatus.checkedOut)),
+        isNull,
+      );
+      expect(
+        roomServiceBlockedReason(booking(status: BookingStatus.cancelled)),
+        isNotNull,
+      );
+    });
+
+    test('editing dates or price keeps the room service', () {
+      final base =
+          booking()..roomServices = [record('a', DateTime(2026, 12, 3, 9))];
+      final price = priceBooking(
+        prices: [
+          RoomPriceClass(
+            uuid: 'daily',
+            roomUuid: 'room-1',
+            unit: RoomPriceUnit.daily,
+            priceValue: 20000,
+            createdAt: DateTime(2026),
+          ),
+        ],
+        start: DateTime(2026, 12, 3, 12),
+        end: DateTime(2026, 12, 5, 12),
+        bookingType: BookingType.fullTime,
+      );
+      final saved = applyBookingPrice(
+        base: base,
+        roomUuid: 'room-1',
+        roomName: 'Room 101',
+        start: DateTime(2026, 12, 3, 12),
+        end: DateTime(2026, 12, 5, 12),
+        bookingType: BookingType.fullTime,
+        price: price,
+      );
+      expect(saved.getRoomServices().single.uuid, 'a');
     });
   });
 }

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
+import 'package:stockall/classes/temp_sub_staff/temp_sub_staff.dart';
+import 'package:stockall/components/major/desktop_page_container.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/book_room/book_room_page.dart';
 import 'package:stockall/pages/bookings/booking_details/booking_details_page.dart';
@@ -22,6 +24,7 @@ import 'package:stockall/pages/rooms/room_details/components/room_pill_switch.da
 import 'package:stockall/pages/rooms/room_details/components/unavailable_period_dialog.dart';
 import 'package:stockall/pages/rooms/room_details/room_details_page.dart';
 import 'package:stockall/pages/rooms/rooms_page.dart';
+import 'package:stockall/pages/sub_staffs/components/sub_staff_picker.dart';
 import 'package:stockall/providers/rooms_provider.dart';
 import 'package:stockall/providers/shop_provider.dart';
 
@@ -438,6 +441,401 @@ void main() {
       await scrollToEnd(tester);
       expect(find.byType(CustomerBookingsSection), findsNothing);
       expect(find.text('ALL BOOKINGS'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Room Attendants at 360px', () {
+    // These stop short of saving. Every save logs (mainLocalLog), and its
+    // logs go through one queue: a log started on a testWidgets fake clock
+    // never finishes, so every later log and save in the file waits
+    // forever. The saves themselves are tested in
+    // hotel_booking_provider_test.dart (room attendants).
+    Future<void> showSection(WidgetTester tester, String roomUuid) async {
+      await pumpHotel(tester, RoomDetailsPage(roomUuid: roomUuid));
+      await tester.ensureVisible(find.text('Room Attendants'));
+      await settle(tester);
+    }
+
+    testWidgets('lists the attendant (long name) with a remove button', (
+      tester,
+    ) async {
+      await showSection(tester, hotel.suiteUuid);
+      expect(find.text(longAttendantName), findsOneWidget);
+      expect(find.byTooltip('Remove Attendant'), findsOneWidget);
+      expect(find.text('Tunde Bello'), findsNothing);
+      await expectClean(tester);
+    });
+
+    testWidgets('a room without attendants says so', (tester) async {
+      await showSection(tester, hotel.standardUuid);
+      expect(find.text('No attendants assigned.'), findsOneWidget);
+      await expectClean(tester);
+    });
+
+    testWidgets('Assign opens the picker without the current attendant', (
+      tester,
+    ) async {
+      await showSection(tester, hotel.suiteUuid);
+      await tester.tap(find.text('Assign'));
+      await settle(tester);
+      expect(find.byType(SubStaffPickerDialog), findsOneWidget);
+      expect(find.text('Assign Room Attendants'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SubStaffPickerDialog),
+          matching: find.text(longAttendantName),
+        ),
+        findsNothing,
+      );
+      expect(find.text('Tunde Bello'), findsOneWidget);
+      await expectClean(tester);
+      // Closing picks nothing, so nothing is saved.
+      await tester.tap(find.byTooltip('Close'));
+      await settle(tester);
+      expect(find.byType(SubStaffPickerDialog), findsNothing);
+      expect(hotel.suite.getAttendantUuids(), [attendantUuid]);
+    });
+
+    testWidgets('the picker returns the ticked sub-staff', (tester) async {
+      List<TempSubStaff>? picked;
+      await pumpHotel(
+        tester,
+        dialogHost(
+          (context) async =>
+              picked = await showSubStaffPicker(
+                context: context,
+                title: 'Assign Room Attendants',
+                multiple: true,
+              ),
+        ),
+      );
+      await openDialog(tester);
+      // Nothing ticked yet: the button can't be used.
+      expect(find.text('Assign'), findsOneWidget);
+      await tester.tap(find.text('Tunde Bello'));
+      await settle(tester);
+      // A search that hides a ticked one keeps it ticked.
+      await tester.enterText(find.byType(TextField), 'chiamaka');
+      await settle(tester);
+      expect(find.text('Tunde Bello'), findsNothing);
+      await tester.tap(find.text(longAttendantName));
+      await settle(tester);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Assign (2)'));
+      await settle(tester);
+      expect(picked?.map((s) => s.uuid), [attendantUuid, spareSubStaffUuid]);
+    });
+
+    testWidgets('the picker with a search that matches nobody', (
+      tester,
+    ) async {
+      await pumpHotel(
+        tester,
+        dialogHost(
+          (context) => showSubStaffPicker(context: context, title: 'Pick'),
+        ),
+      );
+      await openDialog(tester);
+      await tester.enterText(find.byType(TextField), 'zzz');
+      await settle(tester);
+      expect(find.text('No sub-staff match this search.'), findsOneWidget);
+      await expectClean(tester);
+    });
+
+    testWidgets('remove asks first; Cancel keeps the attendant', (
+      tester,
+    ) async {
+      await showSection(tester, hotel.suiteUuid);
+      await tester.tap(find.byTooltip('Remove Attendant'));
+      await settle(tester);
+      expect(find.text('Remove Attendant?'), findsOneWidget);
+      expect(
+        find.textContaining('$longAttendantName will no longer be'),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Cancel'));
+      await settle(tester);
+      expect(find.text('Remove Attendant?'), findsNothing);
+      expect(hotel.suite.getAttendantUuids(), [attendantUuid]);
+    });
+  });
+
+  // Like Room Attendants, these stop short of saving (see there); the
+  // saves are tested in hotel_booking_provider_test.dart (room service).
+  group('Room Service at 360px', () {
+    Future<void> showSection(WidgetTester tester, String bookingUuid) async {
+      await pumpHotel(tester, BookingDetailsPage(bookingUuid: bookingUuid));
+      await tester.ensureVisible(find.text('Room Service'));
+      await settle(tester);
+    }
+
+    Finder inDialog(Finder finder) =>
+        find.descendant(of: find.byType(Dialog), matching: finder);
+
+    testWidgets('lists the record (long note and attendant)', (tester) async {
+      await showSection(tester, hotel.activeBookingUuid);
+      expect(
+        find.text(
+          'Full cleaning, fresh towels and bedding changed for two guests',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining(longAttendantName), findsOneWidget);
+      expect(find.byTooltip('Remove Room Service'), findsOneWidget);
+      await expectClean(tester);
+    });
+
+    testWidgets('none yet: says so, with Add', (tester) async {
+      await showSection(tester, hotel.upcomingBookingUuid);
+      expect(find.text('No room service yet.'), findsOneWidget);
+      expect(find.text('Add'), findsOneWidget);
+      await expectClean(tester);
+    });
+
+    testWidgets('a cancelled booking can\'t add or remove', (tester) async {
+      await showSection(tester, hotel.cancelledBookingUuid);
+      expect(find.text('Add'), findsNothing);
+      expect(find.byTooltip('Remove Room Service'), findsNothing);
+      await expectClean(tester);
+    });
+
+    testWidgets('Add: the room\'s attendant by default; X clears it', (
+      tester,
+    ) async {
+      await showSection(tester, hotel.activeBookingUuid);
+      await tester.tap(find.text('Add'));
+      await settle(tester);
+      expect(inDialog(find.text('Room Service')), findsOneWidget);
+      expect(inDialog(find.text(longAttendantName)), findsOneWidget);
+      expect(inDialog(find.text('Change')), findsOneWidget);
+      await expectClean(tester);
+      await tester.tap(inDialog(find.byTooltip('Remove Attendant')));
+      await settle(tester);
+      expect(inDialog(find.text('No attendant')), findsOneWidget);
+      expect(inDialog(find.text('Choose')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Add on a room without attendants: no attendant', (
+      tester,
+    ) async {
+      await showSection(tester, hotel.upcomingBookingUuid);
+      await tester.tap(find.text('Add'));
+      await settle(tester);
+      expect(inDialog(find.text('No attendant')), findsOneWidget);
+      await expectClean(tester);
+    });
+
+    testWidgets('Change picks another sub-staff for this record', (
+      tester,
+    ) async {
+      await showSection(tester, hotel.activeBookingUuid);
+      await tester.tap(find.text('Add'));
+      await settle(tester);
+      await tester.tap(inDialog(find.text('Change')));
+      await settle(tester);
+      expect(find.text('Choose Sub-Staff'), findsOneWidget);
+      await tester.tap(find.text('Tunde Bello'));
+      await settle(tester);
+      expect(find.byType(SubStaffPickerDialog), findsNothing);
+      expect(inDialog(find.text('Tunde Bello')), findsOneWidget);
+      expect(inDialog(find.text(longAttendantName)), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Save needs a note, then asks first', (tester) async {
+      await showSection(tester, hotel.activeBookingUuid);
+      await tester.tap(find.text('Add'));
+      await settle(tester);
+      await tester.tap(inDialog(find.text('Save')));
+      await settle(tester);
+      expect(find.text('Add a Note'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Close').last);
+      await settle(tester);
+      expect(find.text('Add a Note'), findsNothing);
+      await tester.enterText(
+        inDialog(find.byType(TextField)).first,
+        'Cleaning',
+      );
+      await tester.tap(inDialog(find.text('Save')));
+      await settle(tester);
+      expect(find.text('Add Room Service?'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Cancel').last);
+      await settle(tester);
+      // Back on the form, nothing saved.
+      expect(find.text('Add Room Service?'), findsNothing);
+      expect(
+        hotel.booking(hotel.activeBookingUuid).getRoomServices(),
+        hasLength(1),
+      );
+    });
+
+    testWidgets('tapping a record edits it', (tester) async {
+      await showSection(tester, hotel.activeBookingUuid);
+      await tester.tap(
+        find.text(
+          'Full cleaning, fresh towels and bedding changed for two guests',
+        ),
+      );
+      await settle(tester);
+      expect(inDialog(find.text('Edit Room Service')), findsOneWidget);
+      expect(
+        inDialog(
+          find.text(
+            'Full cleaning, fresh towels and bedding changed for two guests',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(inDialog(find.text(longAttendantName)), findsOneWidget);
+      await expectClean(tester);
+    });
+
+    testWidgets('remove asks first; Cancel keeps it', (tester) async {
+      await showSection(tester, hotel.activeBookingUuid);
+      await tester.tap(find.byTooltip('Remove Room Service'));
+      await settle(tester);
+      expect(find.text('Remove Room Service?'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      // The dialog's Cancel (the page has a Cancel booking button too).
+      await tester.tap(find.text('Cancel').last);
+      await settle(tester);
+      expect(find.text('Remove Room Service?'), findsNothing);
+      expect(
+        hotel.booking(hotel.activeBookingUuid).getRoomServices(),
+        hasLength(1),
+      );
+    });
+  });
+
+  group('filtered Bookings page on desktop', () {
+    // The white card sits between equal gaps (it used to keep a gap on
+    // the left only).
+    Future<void> expectCentred(WidgetTester tester, Widget page) async {
+      await pumpHotel(tester, page, size: const Size(1400, 900));
+      final card = tester.getRect(find.byType(DesktopPageContainer));
+      expect(card.left, greaterThan(0));
+      expect(card.left, moreOrLessEquals(1400 - card.right));
+      expect(tester.takeException(), isNull);
+    }
+
+    testWidgets('one room', (tester) async {
+      await expectCentred(tester, BookingsPage(roomUuid: hotel.suiteUuid));
+    });
+
+    testWidgets('one customer', (tester) async {
+      await expectCentred(
+        tester,
+        const BookingsPage(
+          customerUuid: adaUuid,
+          customerName: longCustomerName,
+        ),
+      );
+    });
+  });
+
+  // Stops short of saving (see Room Attendants); the saves are tested in
+  // hotel_booking_provider_test.dart (changing the customer).
+  group('changing the customer at 360px', () {
+    testWidgets('X asks first; no account payments, no refund option', (
+      tester,
+    ) async {
+      await pumpHotel(
+        tester,
+        BookingDetailsPage(bookingUuid: hotel.activeBookingUuid),
+      );
+      expect(find.text(longCustomerName), findsOneWidget);
+      await tester.tap(find.byTooltip('Remove Customer'));
+      await settle(tester);
+      expect(find.text('Remove Customer?'), findsOneWidget);
+      expect(find.byType(CheckboxListTile), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.text('Cancel').last);
+      await settle(tester);
+      expect(find.text('Remove Customer?'), findsNothing);
+      expect(hotel.booking(hotel.activeBookingUuid).customerUuid, adaUuid);
+    });
+
+    testWidgets('paid from their account: the refund is offered, ticked', (
+      tester,
+    ) async {
+      await pumpHotel(
+        tester,
+        BookingDetailsPage(bookingUuid: hotel.accountPaidBookingUuid),
+      );
+      await tester.tap(find.byTooltip('Remove Customer'));
+      await settle(tester);
+      final box = find.byType(CheckboxListTile);
+      expect(box, findsOneWidget);
+      expect(tester.widget<CheckboxListTile>(box).value, isTrue);
+      expect(
+        find.textContaining('to $bolaName\'s account'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('3,000'), findsWidgets);
+      expect(tester.takeException(), isNull);
+      // It can be unticked.
+      await tester.tap(box);
+      await settle(tester);
+      expect(
+        tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
+        isFalse,
+      );
+      await tester.tap(find.text('Cancel').last);
+      await settle(tester);
+      expect(
+        hotel.booking(hotel.accountPaidBookingUuid).customerUuid,
+        bolaUuid,
+      );
+    });
+
+    testWidgets('no customer: Add Customer opens the picker', (tester) async {
+      await pumpHotel(
+        tester,
+        BookingDetailsPage(bookingUuid: hotel.noCustomerBookingUuid),
+      );
+      expect(find.text('No customer'), findsOneWidget);
+      expect(find.byTooltip('Remove Customer'), findsNothing);
+      await expectClean(tester);
+      await tester.ensureVisible(find.text('Add Customer'));
+      await tester.tap(find.text('Add Customer'));
+      await settle(tester);
+      expect(find.text('Select Customer'), findsWidgets);
+      expect(find.text('Temporary Customer'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('checked out or cancelled: the customer can\'t change', (
+      tester,
+    ) async {
+      for (final uuid in [
+        hotel.checkedOutBookingUuid,
+        hotel.cancelledBookingUuid,
+      ]) {
+        await pumpHotel(tester, BookingDetailsPage(bookingUuid: uuid));
+        expect(find.byTooltip('Remove Customer'), findsNothing);
+        expect(find.text('Add Customer'), findsNothing);
+      }
+    });
+
+    testWidgets('Edit Booking says where the customer is changed', (
+      tester,
+    ) async {
+      await pumpHotel(
+        tester,
+        BookRoomPage(booking: hotel.booking(hotel.activeBookingUuid)),
+      );
+      await scrollToEnd(tester);
+      expect(
+        find.text(
+          'To change the customer, remove them on Booking Details, then add another.',
+        ),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
     });
   });

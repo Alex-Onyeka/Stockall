@@ -1,4 +1,5 @@
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/temp_booking_records/booking_room_service.dart';
 
 part 'booking_record.g.dart';
 
@@ -139,6 +140,11 @@ class BookingRecord extends HiveObject {
   @HiveField(30)
   int? discountType;
 
+  // Room service records (cleaning etc.), in the order they were added.
+  // Null until the first one is added.
+  @HiveField(31)
+  List<BookingRoomService>? roomServices;
+
   BookingRecord({
     required this.uuid,
     required this.shopId,
@@ -171,9 +177,12 @@ class BookingRecord extends HiveObject {
     this.updatedAt,
     this.amountPaid,
     this.discountType,
+    this.roomServices,
   });
 
   double get paid => amountPaid ?? 0;
+
+  List<BookingRoomService> getRoomServices() => roomServices ?? [];
 
   bool get isCancelled => status == BookingStatus.cancelled;
 
@@ -225,6 +234,10 @@ class BookingRecord extends HiveObject {
       updatedAt: date('updated_at'),
       amountPaid: (json['amount_paid'] as num?)?.toDouble(),
       discountType: json['discount_type'] as int?,
+      roomServices:
+          json['room_services'] == null
+              ? null
+              : BookingRoomService.listFromJson(json['room_services']),
     );
   }
 
@@ -261,6 +274,10 @@ class BookingRecord extends HiveObject {
       'updated_at': updatedAt?.toUtc().toIso8601String(),
       'amount_paid': paid,
       'discount_type': discountType,
+      // Sent only once room service was recorded, so bookings without it
+      // don't depend on the room_services column.
+      if (roomServices != null)
+        'room_services': roomServices!.map((e) => e.toJson()).toList(),
     };
   }
 
@@ -291,14 +308,17 @@ class BookingRecord extends HiveObject {
     DateTime? updatedAt,
     double? amountPaid,
     int? discountType,
+    List<BookingRoomService>? roomServices,
+    // Removes the customer (both fields), which the ?? fallbacks can't.
+    bool clearCustomer = false,
   }) {
     return BookingRecord(
       uuid: uuid,
       shopId: shopId,
       roomUuid: roomUuid ?? this.roomUuid,
       roomName: roomName ?? this.roomName,
-      customerUuid: customerUuid ?? this.customerUuid,
-      customerName: customerName ?? this.customerName,
+      customerUuid: clearCustomer ? null : (customerUuid ?? this.customerUuid),
+      customerName: clearCustomer ? null : (customerName ?? this.customerName),
       start: start ?? this.start,
       end: end ?? this.end,
       bookingType: bookingType ?? this.bookingType,
@@ -324,6 +344,7 @@ class BookingRecord extends HiveObject {
       updatedAt: updatedAt ?? this.updatedAt,
       amountPaid: amountPaid ?? this.amountPaid,
       discountType: discountType ?? this.discountType,
+      roomServices: roomServices ?? this.roomServices,
     );
   }
 }

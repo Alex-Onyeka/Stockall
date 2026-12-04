@@ -76,11 +76,31 @@ class SalesProvider extends ChangeNotifier {
     return false;
   }
 
+  // Make Sales' carts (its tabs). Booking carts are never in it.
   List<TempMainCart> mainCartQueue = [];
+
+  // Room bookings' carts (Booking Details' New Order), one per booking,
+  // kept in the same Hive box but apart from Make Sales' carts. They count
+  // in the stock-across-carts checks.
+  List<TempMainCart> bookingMainCarts = [];
+
+  // Every cart, for the stock-across-carts checks.
+  Iterable<TempMainCart> get _allMainCarts => [
+    ...mainCartQueue,
+    ...bookingMainCarts,
+  ];
 
   Future<String> fetchMainCart() async {
     try {
-      mainCartQueue = CartFunc().getMainCart();
+      final stored = CartFunc().getMainCart();
+      mainCartQueue = stored.where((c) => !c.isBookingCart).toList();
+      bookingMainCarts = stored.where((c) => c.isBookingCart).toList();
+      // A booking's cart is current while its dialog is open; Make Sales'
+      // current cart comes back when it closes (endBookingCart).
+      if (isBookingCartActive) {
+        notifyListeners();
+        return cartIdCache;
+      }
       await mainLocalLog(
         'Main Carts Gotten: ${mainCartQueue.length}',
       );
@@ -118,9 +138,153 @@ class SalesProvider extends ChangeNotifier {
   Future<void> deleteAllCarts() async {
     await CartFunc().clearMainCart();
     mainCartQueue.clear();
+    bookingMainCarts.clear();
+    _clearBookingSession();
     mainCartIdCache = '';
     cartIdCache = '';
     notifyListeners();
+  }
+
+  //
+  // Booking carts (Booking Details' New Order). While a booking's dialog
+  // is open its cart is the current cart, so the Make Sales pieces (item
+  // picker, add-to-cart dialog, cart lines, discount, totals, checkout)
+  // work on it unchanged. Make Sales' current cart is remembered and put
+  // back when the dialog closes.
+  //
+
+  // The booking whose cart is current, else null.
+  String? activeBookingUuid;
+  String _returnMainCartId = '';
+  String _returnCartId = '';
+
+  bool get isBookingCartActive => activeBookingUuid != null;
+
+  TempMainCart? bookingMainCartFor(String bookingUuid) {
+    for (final mainCart in bookingMainCarts) {
+      if (mainCart.bookingUuid == bookingUuid) return mainCart;
+    }
+    return null;
+  }
+
+  void _clearBookingSession() {
+    activeBookingUuid = null;
+    _returnMainCartId = '';
+    _returnCartId = '';
+  }
+
+  // Makes [bookingUuid]'s cart current, creating it (a Real Sale) the
+  // first time. Its customer is set from the booking each time, so a
+  // customer changed on the booking is used.
+  Future<void> startBookingCart({
+    required String bookingUuid,
+    String? customerUuid,
+    String? customerName,
+  }) async {
+    if (isBookingCartActive) endBookingCart();
+    var mainCart = bookingMainCartFor(bookingUuid);
+    if (mainCart == null || mainCart.cartQueue.isEmpty) {
+      if (mainCart != null) bookingMainCarts.remove(mainCart);
+      mainCart = TempMainCart(
+        mainCartId: uuidGen(),
+        bookingUuid: bookingUuid,
+        cartQueue: [
+          TempCart(
+            tempCartItems: null,
+            comment: null,
+            timeOfDay: null,
+            hasPrintedDocket: false,
+            subStaffName: null,
+            customDate: null,
+            departmentName: null,
+            departmentUuid: null,
+            staffId: currentUser().userId,
+            staffName: "${currentUser().name} ${currentUser().lastName}",
+            cartItems: [],
+            cartItemTypeIndex: 1,
+            id: uuidGen(),
+            orderUuidEdit: null,
+            bookingUuid: bookingUuid,
+          ),
+        ],
+      );
+      bookingMainCarts.add(mainCart);
+    }
+    final cart = mainCart.cartQueue.first;
+    cart.selectedCustomer = customerUuid;
+    cart.selectedCustomerName = customerName;
+    await CartFunc().updateMainCart(mainCart);
+    _returnMainCartId = mainCartIdCache;
+    _returnCartId = cartIdCache;
+    activeBookingUuid = bookingUuid;
+    mainCartIdCache = mainCart.mainCartId!;
+    cartIdCache = cart.id!;
+    notifyListeners();
+  }
+
+  // Puts Make Sales' cart back as the current cart. The booking's cart
+  // (and anything in it) is kept for the next New Order.
+  void endBookingCart() {
+    if (!isBookingCartActive) return;
+    mainCartIdCache = _returnMainCartId;
+    cartIdCache = _returnCartId;
+    _clearBookingSession();
+    notifyListeners();
+  }
+
+  // After a checkout from a booking's cart: the cart is deleted (the next
+  // New Order starts empty) and Make Sales' cart is current again.
+  Future<void> closeBookingCart() async {
+    final bookingUuid = activeBookingUuid;
+    if (bookingUuid == null) return;
+    final mainCart = bookingMainCartFor(bookingUuid);
+    endBookingCart();
+    if (mainCart != null) {
+      bookingMainCarts.remove(mainCart);
+      await CartFunc().deleteMainCart(mainCart.mainCartId!);
+    }
+    notifyListeners();
+  }
+
+  // Delete Booking: [bookingUuid]'s cart goes too, so its items no
+  // longer count in stock across carts. Make Sales' carts are untouched.
+  Future<void> discardBookingCart(String bookingUuid) async {
+    if (activeBookingUuid == bookingUuid) endBookingCart();
+    final mainCart = bookingMainCartFor(bookingUuid);
+    if (mainCart == null) return;
+    bookingMainCarts.remove(mainCart);
+    await CartFunc().deleteMainCart(mainCart.mainCartId!);
+    notifyListeners();
+  }
+
+  // The end of every checkout. Make Sales (as before): the cart is
+  // deleted, [reload] runs, then Make Sales goes back to its first tab.
+  // A booking's cart: it is closed instead (closeBookingCart), [reload]
+  // runs, and nothing navigates (the booking's dialog is still open).
+  @visibleForTesting
+  Future<void> endCheckoutCart({
+    required BuildContext context,
+    required Future<void> Function() reload,
+  }) async {
+    if (isBookingCartActive) {
+      await closeBookingCart();
+      await reload();
+      return;
+    }
+    try {
+      await deleteCart(cartId: cartIdCache, context: context);
+    } catch (e) {
+      await mainLocalLog(
+        "Error Deleting Cart Inside Checkout Function: ${e.toString()}",
+      );
+    }
+
+    if (context.mounted) {
+      await reload();
+      if (context.mounted) {
+        returnNavProvider(context, listen: false).navigate(0);
+      }
+    }
   }
 
   Future<String> initCart() async {
@@ -193,6 +357,12 @@ class SalesProvider extends ChangeNotifier {
   String mainCartIdCache = '';
 
   TempMainCart currentMainCart() {
+    // A booking's dialog is open: its cart is current.
+    if (isBookingCartActive) {
+      return bookingMainCarts.firstWhere(
+        (cart) => cart.mainCartId == mainCartIdCache,
+      );
+    }
     return mainCartQueue.firstWhere(
       (cart) => cart.mainCartId == mainCartIdCache,
     );
@@ -347,6 +517,7 @@ class SalesProvider extends ChangeNotifier {
     currentCart().orderUuid = cart.orderUuid;
     currentCart().splitPayments = cart.splitPayments;
     currentCart().draftUuid = cart.draftUuid;
+    currentCart().bookingUuid = cart.bookingUuid;
   }
 
   Future<void> updateCurrentCartItem(
@@ -553,6 +724,7 @@ class SalesProvider extends ChangeNotifier {
   }
 
   // Void lines are only a record of removed items, so they never block.
+  // Make Sales' carts only (the result is jumped to as a tab).
   ({TempMainCart mainCart, TempCart cart})?
   firstNonEmptyCart() {
     for (var mainCart in mainCartQueue) {
@@ -566,6 +738,17 @@ class SalesProvider extends ChangeNotifier {
   }
 
   bool isEmptyCart() => firstNonEmptyCart() == null;
+
+  // A booking's cart with items (New Order not checked out yet), for the
+  // logout check. Null when every booking cart is empty.
+  TempMainCart? firstNonEmptyBookingCart() {
+    for (final mainCart in bookingMainCarts) {
+      for (final cart in mainCart.cartQueue) {
+        if (cart.getCartItems().isNotEmpty) return mainCart;
+      }
+    }
+    return null;
+  }
 
   String mainCartLabel(TempMainCart mainCart) {
     return mainCart.cartName() ??
@@ -784,7 +967,7 @@ class SalesProvider extends ChangeNotifier {
 
     final currentCartType = currentCart().cartItemTypeIndex;
 
-    for (final mainCart in mainCartQueue) {
+    for (final mainCart in _allMainCarts) {
       for (final cart in mainCart.cartQueue) {
         if (isStockFreeCartType(currentCartType) &&
             isStockFreeCartType(cart.cartItemTypeIndex) &&
@@ -1712,6 +1895,8 @@ class SalesProvider extends ChangeNotifier {
         tempItems: null,
         salesTypeIndex: 1,
         orderUuid: salesCartItem.orderUuid,
+        // A sale from a booking's cart, or an edit of one.
+        bookingUuid: currentCart().bookingUuid,
         comment: currentCart().comment,
         subStaffName:
             currentCart().subStaffName ??
@@ -2243,29 +2428,13 @@ class SalesProvider extends ChangeNotifier {
               }
               // Step 5: Reset state
               // resetPaymentMethod();
-              try {
-                await deleteCart(
-                  cartId: cartIdCache,
-                  context: context,
-                );
-              } catch (e) {
-                await mainLocalLog(
-                  "Error Deleting Cart Inside Checkout Function: ${e.toString()}",
-                );
-              }
-
-              if (context.mounted) {
-                await returnReceiptProvider(
-                  context,
-                  listen: false,
-                ).loadReceiptsOffline(shopId);
-                if (context.mounted) {
-                  returnNavProvider(
-                    context,
-                    listen: false,
-                  ).navigate(0);
-                }
-              }
+              await endCheckoutCart(
+                // ignore: use_build_context_synchronously
+                context: context,
+                reload:
+                    () => returnReceiptProviderSingle()
+                        .loadReceiptsOffline(shopId),
+              );
               returnData().syncData();
               notifyListeners();
               return CheckoutResponse(receipt: receipt);
@@ -2382,6 +2551,8 @@ class SalesProvider extends ChangeNotifier {
         cartName:
             currentCart().cartName ??
             'Cart ${currentMainCart().cartQueue.length + 1}',
+        // An invoice from a booking's cart, or an edit of one.
+        bookingUuid: currentCart().bookingUuid,
       );
       TempInvoice? invoiceRes;
       List<TempProductSaleRecord> invoiceSaleRecords = [];
@@ -2970,29 +3141,13 @@ class SalesProvider extends ChangeNotifier {
               }
               // Step 5: Reset state
               // resetPaymentMethod();
-              try {
-                await deleteCart(
-                  cartId: cartIdCache,
-                  context: context,
-                );
-              } catch (e) {
-                await mainLocalLog(
-                  "Error Deleting Cart Inside Checkout Function: ${e.toString()}",
-                );
-              }
-
-              if (context.mounted) {
-                await returnReceiptProvider(
-                  context,
-                  listen: false,
-                ).loadReceiptsOffline(shopId);
-                if (context.mounted) {
-                  returnNavProvider(
-                    context,
-                    listen: false,
-                  ).navigate(0);
-                }
-              }
+              await endCheckoutCart(
+                // ignore: use_build_context_synchronously
+                context: context,
+                reload:
+                    () => returnReceiptProviderSingle()
+                        .loadReceiptsOffline(shopId),
+              );
               notifyListeners();
               returnData().syncData();
               return CheckoutResponse(invoice: invoiceRes);
@@ -3054,6 +3209,8 @@ class SalesProvider extends ChangeNotifier {
         subStaffUuid: currentMainCart().subStaff?.uuid,
         cartName: currentCart().cartName,
         total: calcFinalTotal(),
+        // An order from a booking's cart, or an edit of one.
+        bookingUuid: currentCart().bookingUuid,
       );
       final orderItems =
           salesCartItem.getCartItemsAll().map((cartItem) {
@@ -3386,27 +3543,14 @@ class SalesProvider extends ChangeNotifier {
               }
               // Step 5: Reset state
               // resetPaymentMethod();
-              try {
-                await deleteCart(
-                  cartId: cartIdCache,
-                  context: context,
-                );
-              } catch (e) {
-                await mainLocalLog(
-                  "Error Deleting Cart Inside Checkout Function: ${e.toString()}",
-                );
-              }
-
-              if (context.mounted) {
-                await returnOrdersProvider()
-                    .loadOrdersOffline(shopId);
-                if (context.mounted) {
-                  returnNavProvider(
-                    context,
-                    listen: false,
-                  ).navigate(0);
-                }
-              }
+              await endCheckoutCart(
+                // ignore: use_build_context_synchronously
+                context: context,
+                reload:
+                    () => returnOrdersProvider().loadOrdersOffline(
+                      shopId,
+                    ),
+              );
               returnData().syncData();
               notifyListeners();
               return CheckoutResponse(order: order);
@@ -3514,12 +3658,15 @@ class SalesProvider extends ChangeNotifier {
     return true;
   }
 
-  Future<void> clearCart() async {
+  // [keepCustomer]: a booking's New Order keeps the booking's customer.
+  Future<void> clearCart({bool keepCustomer = false}) async {
     currentCart().cartItems.clear();
     currentCart().cartItemTypeIndex = 1;
     currentCart().draftUuid = null;
-    currentCart().selectedCustomer = null;
-    currentCart().selectedCustomerName = null;
+    if (!keepCustomer) {
+      currentCart().selectedCustomer = null;
+      currentCart().selectedCustomerName = null;
+    }
     currentCart().paymentMethod = 0;
     currentCart().splitPayments = null;
     currentCart().discount = null;
@@ -3890,7 +4037,7 @@ class SalesProvider extends ChangeNotifier {
     final itemUuid =
         newCartItem.itemUuid ?? newCartItem.item.uuid;
 
-    for (var mainCart in mainCartQueue) {
+    for (var mainCart in _allMainCarts) {
       for (final cart in mainCart.cartQueue.where(
         (item) =>
             !isStockFreeCartType(item.cartItemTypeIndex),
@@ -3959,7 +4106,7 @@ class SalesProvider extends ChangeNotifier {
     required TempProductClass product,
   }) {
     double totalInAllCarts = 0;
-    for (var mainCart in mainCartQueue) {
+    for (var mainCart in _allMainCarts) {
       for (final cart in mainCart.cartQueue.where(
         (item) =>
             !isStockFreeCartType(item.cartItemTypeIndex),
@@ -5434,6 +5581,10 @@ class SalesProvider extends ChangeNotifier {
             selectedCustomer: newReceipt.customerUuid,
             selectedCustomerName: newReceipt.customerName,
             isReceiptEdit: true,
+            // A sale made from a booking stays linked to it. (Booking
+            // payments and refunds aren't edited here.)
+            bookingUuid:
+                newReceipt.isBookingReceipt ? null : newReceipt.bookingUuid,
           );
           await addNewCart(context, tempCart);
           await returnMultiDisplayProvider().updateWindow(

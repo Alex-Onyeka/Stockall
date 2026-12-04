@@ -147,6 +147,7 @@ import 'package:stockall/classes/temp_waybills/waybill_items.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
 import 'package:stockall/classes/utility_constants/utility_constants.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
+import 'package:stockall/classes/temp_booking_records/booking_room_service.dart';
 import 'package:stockall/classes/temp_booking_records/unsynced/created/created_booking_record.dart';
 import 'package:stockall/classes/temp_booking_records/unsynced/deleted/deleted_booking_record.dart';
 import 'package:stockall/classes/temp_booking_records/unsynced/updated/updated_booking_record.dart';
@@ -314,7 +315,7 @@ void registerAllHiveAdapters() {
   safeRegisterAdapter(TempUserClassAdapter());
   safeRegisterAdapter(UtilityConstantsAdapter());
   safeRegisterAdapter(NewFeaturePopUpClassAdapter());
-  // Hotel (typeIds 170-183)
+  // Hotel (typeIds 170-184)
   safeRegisterAdapter(RoomClassAdapter());
   safeRegisterAdapter(RoomPriceClassAdapter());
   safeRegisterAdapter(RoomUnavailablePeriodAdapter());
@@ -329,4 +330,5 @@ void registerAllHiveAdapters() {
   safeRegisterAdapter(CreatedBookingRecordAdapter());
   safeRegisterAdapter(UpdatedBookingRecordAdapter());
   safeRegisterAdapter(DeletedBookingRecordAdapter());
+  safeRegisterAdapter(BookingRoomServiceAdapter());
 }

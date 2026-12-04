@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
+import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/components/text_fields/general_textfield_only.dart';
@@ -179,6 +180,13 @@ mixin BookingsPageState<T extends StatefulWidget> on State<T> {
     final provider = returnBookingRecordsProvider(context: context);
     // The rooms' status timer rebuilds this when a booking starts or ends.
     returnRoomsProvider(context: context);
+    // Balances include the bookings' orders (sales, invoices, orders).
+    returnReceiptProvider(context);
+    returnInvoicesProvider(context: context);
+    returnOrdersProvider(context: context);
+    final ordersIndex = provider.bookingOrdersIndex();
+    BookingMoney totalsOf(BookingRecord b) =>
+        provider.bookingMoneyFor(b, index: ordersIndex);
     final now = DateTime.now();
     // Department rule: same as rooms and items.
     final room = roomUuid;
@@ -200,6 +208,7 @@ mixin BookingsPageState<T extends StatefulWidget> on State<T> {
       search: searchController.text,
       now: now,
       days: days,
+      balanceOf: (b) => totalsOf(b).balance,
     );
     return Stack(
       children: [
@@ -243,7 +252,14 @@ mixin BookingsPageState<T extends StatefulWidget> on State<T> {
               if (datedTab) _dateRow(theme, days, now),
               const SizedBox(height: 10),
               Expanded(
-                child: _list(theme, all.isEmpty, visible, now, datedTab),
+                child: _list(
+                  theme,
+                  all.isEmpty,
+                  visible,
+                  now,
+                  datedTab,
+                  totalsOf,
+                ),
               ),
             ],
           ),
@@ -262,6 +278,7 @@ mixin BookingsPageState<T extends StatefulWidget> on State<T> {
     List<BookingRecord> visible,
     DateTime now,
     bool datedTab,
+    BookingMoney Function(BookingRecord booking) totalsOf,
   ) {
     if (visible.isEmpty) {
       return RefreshIndicator(
@@ -298,6 +315,7 @@ mixin BookingsPageState<T extends StatefulWidget> on State<T> {
           final booking = visible[index];
           return BookingTile(
             booking: booking,
+            totals: totalsOf(booking),
             theme: theme,
             now: now,
             onTap: () => openBooking(booking.uuid),

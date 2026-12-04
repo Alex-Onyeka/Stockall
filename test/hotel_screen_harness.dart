@@ -7,30 +7,43 @@ import 'package:provider/provider.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
+import 'package:stockall/classes/temp_booking_records/booking_room_service.dart';
 import 'package:stockall/classes/subscription/subscription_class.dart';
 import 'package:stockall/classes/temp_current_shop/temp_current_shop.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
+import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
 import 'package:stockall/classes/temp_logged_in_user/logged_in_user.dart';
+import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
+import 'package:stockall/classes/temp_orders/orders.dart';
 import 'package:stockall/classes/temp_room_categories/room_category_class.dart';
 import 'package:stockall/classes/temp_rooms/room_class.dart';
 import 'package:stockall/classes/temp_rooms/room_price_class.dart';
 import 'package:stockall/classes/temp_rooms/room_unavailable_period.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
+import 'package:stockall/classes/temp_sub_staff/temp_sub_staff.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
 import 'package:stockall/constants/functions.dart';
+import 'package:stockall/local_database/invoices/invoices_func.dart';
 import 'package:stockall/local_database/logged_in_user/logged_in_user_func.dart';
 import 'package:stockall/local_database/main_database.dart';
+import 'package:stockall/local_database/main_receipt/main_receipt_func.dart';
+import 'package:stockall/local_database/orders_func/orders_func.dart';
 import 'package:stockall/local_database/shop_current/current_shop_func.dart';
 import 'package:stockall/providers/booking_records_provider.dart';
 import 'package:stockall/providers/comp_provider.dart';
 import 'package:stockall/providers/customers_provider.dart';
+import 'package:stockall/providers/data_provider.dart';
 import 'package:stockall/providers/department_provider.dart';
+import 'package:stockall/providers/invoices_provider.dart';
 import 'package:stockall/providers/nav_provider.dart';
+import 'package:stockall/providers/notifications_provider.dart';
+import 'package:stockall/providers/orders_provider.dart';
 import 'package:stockall/providers/receipts_provider.dart';
 import 'package:stockall/providers/room_categories_provider.dart';
 import 'package:stockall/providers/rooms_provider.dart';
 import 'package:stockall/providers/sales_provider.dart';
 import 'package:stockall/providers/shop_provider.dart';
+import 'package:stockall/providers/sub_staff_provider.dart';
 import 'package:stockall/providers/subscription_provider.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/providers/user_provider.dart';
@@ -73,6 +86,13 @@ class HotelFixture {
   late String overpaidBookingUuid;
   late String checkedOutBookingUuid;
   late String cancelledBookingUuid;
+  // Bola's (a second saved customer, so Ada's lists are unchanged).
+  late String accountPaidBookingUuid;
+  late String noCustomerBookingUuid;
+  // Made from the active booking (_seedBookingOrders).
+  final String bookingSaleUuid = 'a5a1e001-0000-0000-0000-000000000001';
+  final String bookingInvoiceUuid = 'b1e0ce01-0000-0000-0000-000000000001';
+  final String bookingOrderUuid = 'c0de0001-0000-0000-0000-000000000001';
 
   RoomClass get suite => RoomsProvider().roomByUuid(suiteUuid)!;
   BookingRecord booking(String uuid) =>
@@ -84,6 +104,8 @@ final hotel = HotelFixture();
 // A saved customer: the active, upcoming, overpaid and cancelled bookings
 // are theirs (the checked-out one is a walk-in name only).
 const adaUuid = 'cust-ada';
+const bolaUuid = 'cust-bola';
+const bolaName = 'Bolanle Adeyemi-Okafor';
 
 TempCustomersClass customerFixture({
   String uuid = adaUuid,
@@ -105,6 +127,22 @@ TempCustomersClass customerFixture({
     cashReward: 0,
   );
 }
+
+// Sub-staff: the suite's attendant has a long name; the other is free to
+// assign.
+const attendantUuid = 'sub-chiamaka';
+const longAttendantName = 'Chiamaka Oluwaseun-Abubakar';
+const spareSubStaffUuid = 'sub-tunde';
+
+TempSubStaff subStaffFixture(String uuid, String name) => TempSubStaff(
+  uuid: uuid,
+  staffName: name,
+  phone: '08011112222',
+  createdAt: DateTime.utc(2026),
+  shopId: 1,
+  departmentName: null,
+  departmentUuid: null,
+);
 
 RoomPriceClass _price(String uuid, int unit, double value, {String? name}) =>
     RoomPriceClass(
@@ -223,7 +261,7 @@ Future<void> setUpHotelHarness() async {
         email: '',
         role: 'Owner',
         departmentUuids: const [],
-        access: [Authorizations().viewDate],
+        access: [Authorizations().viewDate, Authorizations().makeSale],
       ),
     ),
   );
@@ -236,7 +274,14 @@ Future<void> setUpHotelHarness() async {
     oldPlan: 5,
     email: '',
   );
-  CustomersProvider().customers = [customerFixture()];
+  CustomersProvider().customers = [
+    customerFixture(),
+    customerFixture(uuid: bolaUuid, name: bolaName),
+  ];
+  SubStaffProvider().subStaffsMain = [
+    subStaffFixture(attendantUuid, longAttendantName),
+    subStaffFixture(spareSubStaffUuid, 'Tunde Bello'),
+  ];
   RoomCategoriesProvider().categoriesMain = [
     RoomCategoryClass(uuid: 'cat-top', shopId: 1, name: 'Top Floor'),
     RoomCategoryClass(
@@ -261,6 +306,7 @@ Future<void> setUpHotelHarness() async {
       setCustomPrice: true,
       discount: 10,
       categories: const ['cat-top', 'cat-wing'],
+      attendantUuids: const [attendantUuid],
       unavailablePeriods: [
         RoomUnavailablePeriod(
           uuid: 'period-1',
@@ -320,6 +366,18 @@ Future<void> setUpHotelHarness() async {
       PaymentEntry(method: PaymentMethods.cash, amount: 5000),
     ],
     selectedBank: gtbBank,
+  );
+  // A room service record with a long note and attendant name.
+  await provider.saveRoomService(
+    hotel.activeBookingUuid,
+    BookingRoomService(
+      uuid: 'rs-active-1',
+      time: now.subtract(const Duration(minutes: 30)),
+      note: 'Full cleaning, fresh towels and bedding changed for two guests',
+      subStaffUuid: attendantUuid,
+      subStaffName: longAttendantName,
+      createdAt: now,
+    ),
   );
   // Upcoming, unpaid.
   hotel.upcomingBookingUuid = await create(
@@ -389,6 +447,155 @@ Future<void> setUpHotelHarness() async {
     refundMethod: gtbBank.displayName,
     selectedBank: gtbBank,
   );
+  // Bola's: paid ₦3,000 from their account (balance ₦5,000) and ₦2,000
+  // cash, so removing the customer offers the refund.
+  final bolaBooking = await provider.createBookingWithPayment(
+    booking: _booking(
+      uuid: 'bk-account-0000-0000-0000-000000000006',
+      roomUuid: hotel.standardUuid,
+      roomName: 'Standard Room 202',
+      start: now.add(const Duration(days: 40)),
+      days: 2,
+      dayRate: 25000,
+      customer: bolaName,
+      customerUuid: bolaUuid,
+    ),
+    entries: [
+      PaymentEntry(method: PaymentMethods.account, amount: 3000),
+      PaymentEntry(method: PaymentMethods.cash, amount: 2000),
+    ],
+  );
+  if (!bolaBooking.isOk) {
+    throw StateError('Harness booking: ${bolaBooking.error}');
+  }
+  hotel.accountPaidBookingUuid = bolaBooking.booking!.uuid;
+  // Upcoming with no customer at all.
+  hotel.noCustomerBookingUuid = await create(
+    _booking(
+      uuid: 'bk-nocust-0000-0000-0000-000000000007',
+      roomUuid: hotel.standardUuid,
+      roomName: 'Standard Room 202',
+      start: now.add(const Duration(days: 50)),
+      days: 2,
+      dayRate: 25000,
+      customer: null,
+      customerUuid: null,
+    ),
+    0,
+  );
+  await _seedBookingOrders(now);
+}
+
+// Orders made from the active booking (New Order): a sale (₦12,000), an
+// invoice (₦30,000, ₦10,000 paid) and an order (₦20,000, ₦5,000
+// delivered). Stored directly, as checkout would have saved them.
+Future<void> _seedBookingOrders(DateTime now) async {
+  final booking = hotel.activeBookingUuid;
+  TempMainReceipt receipt(
+    String uuid, {
+    required int type,
+    required double cash,
+    required DateTime at,
+    String? bookingUuid,
+    String? invoiceUuid,
+    String? orderUuid,
+  }) => TempMainReceipt(
+    uuid: uuid,
+    barcode: '123456789012',
+    createdAt: at,
+    shopId: 1,
+    staffId: 'staff-a',
+    staffName: 'Ada',
+    paymentMethod: PaymentMethods.cash,
+    bank: 0,
+    cashAlt: cash,
+    customerAccount: 0,
+    isInvoice: type == 2,
+    salesTypeIndex: type,
+    departmentName: null,
+    departmentUuidNew: null,
+    cartName: null,
+    subStaffName: null,
+    comment: null,
+    customerName: longCustomerName,
+    customerUuid: adaUuid,
+    bookingUuid: bookingUuid,
+    invoiceUuid: invoiceUuid,
+    orderUuid: orderUuid,
+  );
+  await MainReceiptFunc().createReceipt(
+    receipt(
+      hotel.bookingSaleUuid,
+      type: 1,
+      cash: 12000,
+      at: now.subtract(const Duration(minutes: 50)),
+      bookingUuid: booking,
+    ),
+  );
+  await InvoicesFunc().createInvoices(
+    TempInvoice(
+      uuid: hotel.bookingInvoiceUuid,
+      createdAt: now.subtract(const Duration(minutes: 40)),
+      shopId: 1,
+      staffId: 'staff-a',
+      staffName: 'Ada',
+      paymentMethod: PaymentMethods.cash,
+      bank: 0,
+      cashAlt: 30000,
+      customerName: longCustomerName,
+      customerUuid: adaUuid,
+      departmentName: null,
+      departmentUuidNew: null,
+      cartName: null,
+      subStaffName: null,
+      comment: null,
+      bookingUuid: booking,
+    ),
+  );
+  await MainReceiptFunc().createReceipt(
+    receipt(
+      'inv-pay-0000-0000-0000-000000000001',
+      type: 2,
+      cash: 10000,
+      at: now.subtract(const Duration(minutes: 35)),
+      invoiceUuid: hotel.bookingInvoiceUuid,
+    ),
+  );
+  await OrdersFunc().createOrder(
+    Orders(
+      uuid: hotel.bookingOrderUuid,
+      createdAt: now.subtract(const Duration(minutes: 30)),
+      shopId: 1,
+      customerName: longCustomerName,
+      customerId: adaUuid,
+      orderItems: [],
+      updatedAt: null,
+      barcode: null,
+      vat: null,
+      comment: null,
+      originalCost: 20000,
+      balance: 20000,
+      total: 20000,
+      cartName: null,
+      fixedDiscount: null,
+      generalDiscount: null,
+      subStaffName: null,
+      subStaffUuid: null,
+      bookingUuid: booking,
+    ),
+  );
+  await MainReceiptFunc().createReceipt(
+    receipt(
+      'ord-del-0000-0000-0000-000000000001',
+      type: 3,
+      cash: 5000,
+      at: now.subtract(const Duration(minutes: 20)),
+      orderUuid: hotel.bookingOrderUuid,
+    ),
+  );
+  await ReceiptsProvider().loadReceiptsOffline(1);
+  await InvoicesProvider().loadInvoicesOffline(1);
+  await OrdersProvider().loadOrdersOffline(1);
 }
 
 // Call from tearDownAll: stops the rooms' status timer.
@@ -437,6 +644,22 @@ Future<void> pumpHotel(
         ),
         ChangeNotifierProvider<BookingRecordsProvider>.value(
           value: BookingRecordsProvider(),
+        ),
+        ChangeNotifierProvider<SubStaffProvider>.value(
+          value: SubStaffProvider(),
+        ),
+        // Booking Details' Orders and its New Order dialog.
+        ChangeNotifierProvider<InvoicesProvider>.value(
+          value: InvoicesProvider(),
+        ),
+        ChangeNotifierProvider<OrdersProvider>.value(value: OrdersProvider()),
+        ChangeNotifierProvider<DataProvider>.value(value: DataProvider()),
+        ChangeNotifierProvider<SubscriptionProvider>.value(
+          value: SubscriptionProvider(),
+        ),
+        // The desktop hotel frame's drawer badge.
+        ChangeNotifierProvider<NotificationProvider>(
+          create: (_) => NotificationProvider(),
         ),
       ],
       child: MaterialApp(

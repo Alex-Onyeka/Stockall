@@ -1,6 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
+import 'package:stockall/classes/temp_booking_records/booking_room_service.dart';
+import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
+import 'package:stockall/classes/temp_orders/orders.dart';
 import 'package:stockall/classes/temp_rooms/room_class.dart';
 import 'package:stockall/classes/temp_rooms/room_price_class.dart';
 import 'package:stockall/classes/temp_rooms/room_unavailable_period.dart';
@@ -138,6 +141,40 @@ void main() {
     expect(back.departmentUuids, ['dept-1']);
   });
 
+  group('RoomClass attendant_uuids', () {
+    RoomClass room({List<String>? attendants}) => RoomClass(
+      uuid: 'room-1',
+      shopId: 1,
+      name: 'Room 101',
+      createdAt: DateTime.utc(2026),
+      attendantUuids: attendants,
+    );
+
+    test('round-trips in order', () {
+      final json = room(attendants: ['sub-2', 'sub-1']).toJson();
+      expect(json['attendant_uuids'], ['sub-2', 'sub-1']);
+      expect(RoomClass.fromJson(json).getAttendantUuids(), ['sub-2', 'sub-1']);
+    });
+
+    test('not sent until attendants were set; an emptied list is sent', () {
+      expect(room().toJson().containsKey('attendant_uuids'), isFalse);
+      expect(room(attendants: []).toJson()['attendant_uuids'], isEmpty);
+    });
+
+    test('old room JSON without the key reads as none', () {
+      final json = room().toJson();
+      final back = RoomClass.fromJson(json);
+      expect(back.attendantUuids, isNull);
+      expect(back.getAttendantUuids(), isEmpty);
+    });
+
+    test('copyWith keeps them unless replaced', () {
+      final r = room(attendants: ['sub-1']);
+      expect(r.copyWith(name: 'Renamed').getAttendantUuids(), ['sub-1']);
+      expect(r.copyWith(attendantUuids: []).getAttendantUuids(), isEmpty);
+    });
+  });
+
   test('BookingRecord round-trips type, rate and amount', () {
     final booking = BookingRecord(
       uuid: 'b1',
@@ -198,6 +235,75 @@ void main() {
     expect(BookingRecord.fromJson(json..remove('amount_paid')).paid, 0);
   });
 
+  group('BookingRecord room_services', () {
+    BookingRecord make(List<BookingRoomService>? services) => BookingRecord(
+      uuid: 'b1',
+      shopId: 1,
+      roomUuid: 'room-1',
+      roomName: 'Room 101',
+      start: DateTime.utc(2026, 12, 5, 11),
+      end: DateTime.utc(2026, 12, 6, 11),
+      bookingType: BookingType.fullTime,
+      billedHours: 24,
+      subtotal: 10000,
+      amount: 10000,
+      createdAt: DateTime.utc(2026),
+      roomServices: services,
+    );
+    final service = BookingRoomService(
+      uuid: 'rs-1',
+      time: DateTime.utc(2026, 12, 5, 15, 30),
+      note: 'Cleaning',
+      subStaffUuid: 'sub-1',
+      subStaffName: 'Chiamaka',
+      createdAt: DateTime.utc(2026, 12, 5, 16),
+      staffId: 'staff-a',
+      staffName: 'Ada',
+    );
+
+    test('round-trips every field, times in UTC', () {
+      final json = make([service]).toJson();
+      final sent = (json['room_services'] as List).single as Map;
+      expect(sent['time'], '2026-12-05T15:30:00.000Z');
+      expect(sent['sub_staff_uuid'], 'sub-1');
+      final back = BookingRecord.fromJson(json).getRoomServices().single;
+      expect(back.uuid, 'rs-1');
+      expect(back.time.isAtSameMomentAs(service.time), isTrue);
+      expect(back.note, 'Cleaning');
+      expect(back.subStaffUuid, 'sub-1');
+      expect(back.subStaffName, 'Chiamaka');
+      expect(back.createdAt.isAtSameMomentAs(service.createdAt), isTrue);
+      expect(back.staffId, 'staff-a');
+      expect(back.staffName, 'Ada');
+    });
+
+    test('a record with no attendant round-trips without one', () {
+      final json =
+          make([
+            BookingRoomService(
+              uuid: 'rs-2',
+              time: DateTime.utc(2026, 12, 5),
+              note: 'Towels',
+              createdAt: DateTime.utc(2026, 12, 5),
+            ),
+          ]).toJson();
+      final back = BookingRecord.fromJson(json).getRoomServices().single;
+      expect(back.subStaffUuid, isNull);
+      expect(back.subStaffName, isNull);
+    });
+
+    test('not sent until recorded; an emptied list is sent', () {
+      expect(make(null).toJson().containsKey('room_services'), isFalse);
+      expect(make([]).toJson()['room_services'], isEmpty);
+    });
+
+    test('rows without the column read as none', () {
+      final back = BookingRecord.fromJson(make(null).toJson());
+      expect(back.roomServices, isNull);
+      expect(back.getRoomServices(), isEmpty);
+    });
+  });
+
   test('BookingRecord discount_type round-trips; missing reads as null', () {
     final booking = BookingRecord(
       uuid: 'b1',
@@ -224,5 +330,73 @@ void main() {
     expect(BookingDiscountType.isFixed(old.discountType), isFalse);
     // copyWith keeps it.
     expect(booking.copyWith(amount: 1).discountType, BookingDiscountType.fixed);
+  });
+
+  // Sales, invoices and orders made from a booking.
+  group('booking_uuid on invoices and orders', () {
+    TempInvoice invoice({String? bookingUuid}) => TempInvoice(
+      uuid: 'inv-1',
+      createdAt: DateTime.utc(2026, 12, 4),
+      shopId: 1,
+      staffId: 'staff-a',
+      staffName: 'Ada',
+      paymentMethod: 'Cash',
+      bank: 0,
+      cashAlt: 0,
+      departmentName: null,
+      departmentUuidNew: null,
+      cartName: null,
+      subStaffName: null,
+      comment: null,
+      bookingUuid: bookingUuid,
+    );
+    Orders order({String? bookingUuid}) => Orders(
+      uuid: 'ord-1',
+      createdAt: DateTime.utc(2026, 12, 4),
+      shopId: 1,
+      customerName: 'Ada',
+      orderItems: [],
+      updatedAt: null,
+      barcode: null,
+      vat: null,
+      comment: null,
+      originalCost: 0,
+      balance: 0,
+      cartName: null,
+      fixedDiscount: null,
+      generalDiscount: null,
+      subStaffName: null,
+      subStaffUuid: null,
+      bookingUuid: bookingUuid,
+    );
+
+    test('round-trips when set', () {
+      expect(invoice(bookingUuid: 'bk-1').toJson()['booking_uuid'], 'bk-1');
+      expect(
+        TempInvoice.fromJson({
+          ...invoice(bookingUuid: 'bk-1').toJson(),
+        }).bookingUuid,
+        'bk-1',
+      );
+      expect(order(bookingUuid: 'bk-1').toJson()['booking_uuid'], 'bk-1');
+      expect(
+        Orders.fromJson(order(bookingUuid: 'bk-1').toJson()).bookingUuid,
+        'bk-1',
+      );
+    });
+
+    test('not sent on other invoices and orders; old rows read as none', () {
+      expect(invoice().toJson().containsKey('booking_uuid'), isFalse);
+      expect(order().toJson().containsKey('booking_uuid'), isFalse);
+      expect(TempInvoice.fromJson(invoice().toJson()).bookingUuid, isNull);
+      expect(Orders.fromJson(order().toJson()).bookingUuid, isNull);
+    });
+
+    test('Orders.copyWith keeps it', () {
+      expect(
+        order(bookingUuid: 'bk-1').copyWith(comment: 'x').bookingUuid,
+        'bk-1',
+      );
+    });
   });
 }

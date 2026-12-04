@@ -102,6 +102,11 @@ class TempInvoice extends HiveObject {
   @HiveField(30)
   PaymentMethod? selectedBank;
 
+  // The room booking this invoice was made for (Booking Details' New
+  // Order), else null. (Fields 18, 19 and 21 are retired.)
+  @HiveField(31)
+  String? bookingUuid;
+
   TempInvoice({
     this.id,
     this.barcode,
@@ -133,6 +138,7 @@ class TempInvoice extends HiveObject {
     this.tempItems,
     this.paymentEntries,
     this.selectedBank,
+    this.bookingUuid,
   });
 
   factory TempInvoice.fromJson(Map<String, dynamic> json) {
@@ -186,6 +192,7 @@ class TempInvoice extends HiveObject {
       selectedBank: json['selected_bank'] != null
           ? PaymentMethod.fromJson(json['selected_bank'])
           : null,
+      bookingUuid: json['booking_uuid'] as String?,
     );
   }
 
@@ -224,6 +231,9 @@ class TempInvoice extends HiveObject {
         'payment_entries': paymentEntries!.map((e) => e.toJson()).toList(),
       if (selectedBank != null)
         'selected_bank': selectedBank!.toJson(),
+      // Only on invoices made from a booking, so other invoices don't
+      // depend on the booking_uuid column.
+      if (bookingUuid != null) 'booking_uuid': bookingUuid,
     };
   }
 

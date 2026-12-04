@@ -1,20 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/checkout_response.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
+import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
+import 'package:stockall/classes/temp_booking_records/booking_room_service.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/book_room/book_room_page.dart';
 import 'package:stockall/pages/bookings/book_room/components/booking_price_breakdown.dart';
 import 'package:stockall/pages/bookings/booking_details/components/booking_cancel_dialog.dart';
+import 'package:stockall/pages/bookings/booking_details/components/booking_delete_dialog.dart';
 import 'package:stockall/pages/bookings/booking_details/components/booking_overpayment_dialog.dart';
+import 'package:stockall/pages/bookings/booking_details/components/booking_order_dialog.dart';
+import 'package:stockall/pages/bookings/booking_details/components/booking_order_tile.dart';
 import 'package:stockall/pages/bookings/booking_details/components/booking_payment_dialog.dart';
+import 'package:stockall/pages/bookings/booking_details/components/room_service_dialog.dart';
 import 'package:stockall/pages/bookings/components/booking_chips.dart';
+import 'package:stockall/pages/bookings/components/booking_customer_picker.dart';
+import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -39,7 +48,41 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     if (!mounted) return;
     setState(() => isCheckingPayments = true);
     await returnBookingRecordsProvider().refreshBookingPayments(bookingUuid);
+    // Its sales, invoices and orders, including older ones.
+    await returnBookingRecordsProvider().loadBookingOrders(bookingUuid);
     if (mounted) setState(() => isCheckingPayments = false);
+  }
+
+  // New Order: the cart dialog; what it saves shows under Orders.
+  Future<void> newOrder(BookingRecord booking) async {
+    final res = await showBookingOrderDialog(
+      context: context,
+      booking: booking,
+    );
+    if (res == null) return;
+    _snack(
+      res.invoice != null
+          ? 'Invoice saved.'
+          : res.order != null
+          ? 'Order saved.'
+          : 'Sale saved.',
+    );
+  }
+
+  void openOrder(BookingOrderEntry entry) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder:
+            (_) => ReceiptPage(
+              isMain: false,
+              response: CheckoutResponse(
+                receipt: entry.receipt,
+                invoice: entry.invoice,
+                order: entry.order,
+              ),
+            ),
+      ),
+    );
   }
 
   void _setBusy(bool value) {
@@ -89,11 +132,11 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
   }
 
   Future<void> addPayment(BookingRecord booking) async {
-    final receipt = await showAddBookingPaymentDialog(
+    final saved = await showAddBookingPaymentDialog(
       context: context,
       booking: booking,
     );
-    if (receipt != null) _snack('Payment saved.');
+    if (saved) _snack('Payment saved.');
   }
 
   Future<void> refundOverpayment(BookingRecord booking) async {
@@ -102,6 +145,203 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
       booking: booking,
     );
     if (receipt != null) _snack('Refund saved.');
+  }
+
+  // Delete Booking, once it's cancelled or checked out (otherwise the
+  // button is grey and says why). The confirmation can also delete its
+  // payments and orders. Goes back to the previous page when done.
+  Future<void> deleteBooking(ThemeProvider theme, BookingRecord booking) async {
+    final blocked = deleteBookingBlockedReason(booking);
+    if (blocked != null) {
+      _info(theme, 'Can\'t Delete Yet', blocked);
+      return;
+    }
+    final withRecords = await confirmDeleteBooking(
+      context: context,
+      theme: theme,
+      booking: booking,
+    );
+    if (withRecords == null || !mounted) return;
+    _setBusy(true);
+    final result = await returnBookingRecordsProvider().deleteBooking(
+      booking,
+      withRecords: withRecords,
+    );
+    _setBusy(false);
+    if (!mounted) return;
+    if (!result.isOk) {
+      _info(theme, 'Booking Not Deleted', result.error ?? 'Please try again.');
+      return;
+    }
+    final messenger = ScaffoldMessenger.maybeOf(context);
+    await Navigator.of(context).maybePop();
+    messenger?.showSnackBar(
+      SnackBar(
+        content: Text(
+          withRecords
+              ? 'Booking and its payments and orders deleted.'
+              : 'Booking deleted.',
+          style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+        ),
+      ),
+    );
+  }
+
+  // Remove the customer. When they paid on this booking from their
+  // account, the confirmation also asks (ticked by default) whether to
+  // refund that to their account: one refund receipt; their payment
+  // receipts stay.
+  void removeCustomer(ThemeProvider theme, BookingRecord booking) {
+    final provider = returnBookingRecordsProvider();
+    String money(double v) => formatMoneyMid(amount: v, context: context);
+    final name = bookingCustomerText(booking);
+    final accountPaid = provider.accountRefundFor(booking);
+    final canRefund = accountPaid > 0 && provider.canRefundToAccount(booking);
+    var refund = canRefund;
+    final accountNote =
+        accountPaid > 0 && !canRefund
+            ? ' ${money(accountPaid)} was paid from their account; with Manage Customer Account off it can\'t be refunded to the account here.'
+            : '';
+    showDialog(
+      context: context,
+      builder: (confirmContext) {
+        return ConfirmationAlert(
+          theme: theme,
+          title: 'Remove Customer?',
+          message:
+              '$name will be removed from this booking. Payments already made stay on the booking, and you can add another customer afterwards.$accountNote',
+          actionButtonText: 'Remove',
+          content:
+              canRefund
+                  ? StatefulBuilder(
+                    builder:
+                        (context, setState) => CheckboxListTile(
+                          value: refund,
+                          dense: true,
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          onChanged: (v) => setState(() => refund = v ?? false),
+                          title: Text(
+                            'Refund ${money(accountPaid)} to $name\'s account',
+                            style: TextStyle(
+                              fontSize: theme.mobileTexts.b2.fontSize,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: Text(
+                            'What they paid from their account on this booking. The booking\'s balance goes up by this amount.',
+                            style: TextStyle(
+                              fontSize: theme.mobileTexts.b4.fontSize,
+                            ),
+                          ),
+                        ),
+                  )
+                  : null,
+          action: () async {
+            Navigator.of(confirmContext).pop();
+            _setBusy(true);
+            final result = await provider.removeCustomer(
+              booking,
+              refundAccount: refund,
+            );
+            _setBusy(false);
+            if (!result.isOk) {
+              _info(
+                theme,
+                'Customer Not Removed',
+                result.error ?? 'Please try again.',
+              );
+              return;
+            }
+            _snack(
+              result.receipt != null
+                  ? 'Customer removed and ${money(accountPaid)} refunded to their account.'
+                  : 'Customer removed.',
+            );
+          },
+        );
+      },
+    );
+  }
+
+  // Add a customer to a booking that has none, picked as on Book Room.
+  Future<void> addCustomer(ThemeProvider theme, BookingRecord booking) async {
+    final picked = await showBookingCustomerPicker(context: context);
+    if (picked == null || !mounted) return;
+    final ok = await confirmHotelAction(
+      context: context,
+      theme: theme,
+      title: 'Add Customer?',
+      message: 'Are you sure you want to add ${picked.name} to this booking?',
+    );
+    if (!ok || !mounted) return;
+    _setBusy(true);
+    final result = await returnBookingRecordsProvider().setCustomer(
+      booking.uuid,
+      customerUuid: picked.uuid,
+      customerName: picked.name,
+    );
+    _setBusy(false);
+    if (!result.isOk) {
+      _info(theme, 'Customer Not Added', result.error ?? 'Please try again.');
+      return;
+    }
+    _snack('${picked.name} added to the booking.');
+  }
+
+  // Room service: the dialog confirms, then the record is saved here.
+  Future<void> saveRoomService(
+    ThemeProvider theme,
+    BookingRecord booking, {
+    BookingRoomService? editing,
+  }) async {
+    final record = await showRoomServiceDialog(
+      context: context,
+      booking: booking,
+      editing: editing,
+    );
+    if (record == null || !mounted) return;
+    _setBusy(true);
+    final result = await returnBookingRecordsProvider().saveRoomService(
+      booking.uuid,
+      record,
+    );
+    _setBusy(false);
+    if (!result.isOk) {
+      _info(theme, 'Not Saved', result.error ?? 'Please try again.');
+      return;
+    }
+    _snack(editing == null ? 'Room service added.' : 'Room service updated.');
+  }
+
+  void removeRoomService(
+    ThemeProvider theme,
+    BookingRecord booking,
+    BookingRoomService record,
+  ) {
+    showDialog(
+      context: context,
+      builder: (confirmContext) {
+        return ConfirmationAlert(
+          theme: theme,
+          title: 'Remove Room Service?',
+          message:
+              '"${record.note ?? 'Room service'}" on ${formatDateWithTime(record.time)} will be removed from this booking. Are you sure you want to proceed?',
+          action: () async {
+            Navigator.of(confirmContext).pop();
+            _setBusy(true);
+            final result = await returnBookingRecordsProvider()
+                .removeRoomService(booking.uuid, record.uuid);
+            _setBusy(false);
+            if (!result.isOk) {
+              _info(theme, 'Not Removed', result.error ?? 'Please try again.');
+              return;
+            }
+            _snack('Room service removed.');
+          },
+        );
+      },
+    );
   }
 
   Future<void> editBooking(BookingRecord booking) async {
@@ -144,7 +384,9 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
               _snack('Checked out.');
               final updated = result.booking;
               if (updated != null &&
-                  bookingBalance(updated) > bookingMoneyTolerance) {
+                  returnBookingRecordsProvider()
+                      .bookingMoneyFor(updated)
+                      .owes) {
                 _offerPayment(theme, updated);
               }
             } else {
@@ -171,7 +413,7 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
           theme: theme,
           title: 'Balance Remaining',
           message:
-              'Checked out. ${formatMoneyMid(amount: bookingBalance(booking), context: context)} is still owed on this booking. Would you like to add a payment now?',
+              'Checked out. ${formatMoneyMid(amount: returnBookingRecordsProvider().bookingMoneyFor(booking).balance, context: context)} is still owed on this booking. Would you like to add a payment now?',
           actionButtonText: 'Add Payment',
           action: () {
             Navigator.of(dialogContext).pop();
@@ -204,6 +446,9 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     // Receipts list and the rooms' status timer.
     returnReceiptProvider(context);
     returnRoomsProvider(context: context);
+    // The Orders section.
+    returnInvoicesProvider(context: context);
+    returnOrdersProvider(context: context);
     final booking = provider.bookingByUuid(bookingUuid);
     if (booking == null) {
       return Padding(
@@ -218,7 +463,12 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
       );
     }
     final now = DateTime.now();
-    final receipts = provider.receiptsForBooking(booking.uuid);
+    // The booking's payments and refunds, and its invoices' payments.
+    final receipts = [
+      ...provider.receiptsForBooking(booking.uuid),
+      ...provider.invoicePaymentsForBooking(booking.uuid),
+    ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final money = provider.bookingMoneyFor(booking);
     return Stack(
       children: [
         Column(
@@ -226,11 +476,15 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
           children: [
             _header(theme, booking, now),
             const SizedBox(height: 15),
-            _actions(theme, booking, now),
+            _actions(theme, booking, money, now),
             const SizedBox(height: 25),
-            _moneySection(theme, booking),
+            _moneySection(theme, booking, money),
             const SizedBox(height: 25),
             _paymentsSection(theme, receipts),
+            const SizedBox(height: 25),
+            _ordersSection(theme, booking),
+            const SizedBox(height: 25),
+            _roomServiceSection(theme, booking),
             const SizedBox(height: 25),
             _section(theme, 'Price'),
             const SizedBox(height: 8),
@@ -241,6 +495,8 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
             ),
             const SizedBox(height: 25),
             _infoSection(theme, booking),
+            const SizedBox(height: 30),
+            _deleteButton(theme, booking),
             const SizedBox(height: 20),
           ],
         ),
@@ -304,13 +560,7 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
               BookingChip.state(bookingStateOf(booking, now), theme),
             ],
           ),
-          Text(
-            bookingCustomerText(booking),
-            style: TextStyle(
-              fontSize: theme.mobileTexts.b2.fontSize,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
+          _customerLine(theme, booking),
           Text(
             bookingDatesText(booking),
             style: TextStyle(
@@ -340,10 +590,60 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  Widget _actions(ThemeProvider theme, BookingRecord booking, DateTime now) {
-    final canPay =
-        !booking.isCancelled &&
-        bookingBalance(booking) > bookingMoneyTolerance;
+  // The customer, with X to remove them or Add Customer when there is
+  // none (only while the booking holds the room).
+  Widget _customerLine(ThemeProvider theme, BookingRecord booking) {
+    final canChange = customerChangeBlockedReason(booking) == null;
+    final hasCustomer =
+        booking.customerUuid != null || booking.customerName != null;
+    return Row(
+      spacing: 4,
+      children: [
+        Flexible(
+          child: Text(
+            bookingCustomerText(booking),
+            style: TextStyle(
+              fontSize: theme.mobileTexts.b2.fontSize,
+              fontWeight: FontWeight.w600,
+              color: hasCustomer ? null : Colors.grey.shade600,
+            ),
+          ),
+        ),
+        if (canChange && hasCustomer)
+          IconButton(
+            tooltip: 'Remove Customer',
+            mouseCursor: SystemMouseCursors.click,
+            visualDensity: VisualDensity.compact,
+            onPressed: isBusy ? null : () => removeCustomer(theme, booking),
+            icon: Icon(Icons.clear, size: 18, color: Colors.red.shade600),
+          ),
+        if (canChange && !hasCustomer)
+          TextButton.icon(
+            onPressed: isBusy ? null : () => addCustomer(theme, booking),
+            icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+            label: Text(
+              'Add Customer',
+              style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+            ),
+          ),
+      ],
+    );
+  }
+
+  // Add Payment while the room or the booking's invoices owe money
+  // (combined balance).
+  Widget _actions(
+    ThemeProvider theme,
+    BookingRecord booking,
+    BookingMoney money,
+    DateTime now,
+  ) {
+    final canPay = money.owes;
+    // The room's overpayment less what the invoices still owe.
+    final refundable =
+        booking.isCancelled
+            ? 0.0
+            : overpaidAmount(booking, invoicesOwed: money.invoicesOwed);
     final buttons = <Widget>[
       if (booking.holdsRoom)
         _outlinedButton(
@@ -380,11 +680,11 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
             text: 'Add Payment',
             action: () => addPayment(booking),
           ),
-        if (canRefundOverpayment(booking))
+        if (refundable > bookingMoneyTolerance)
           _outlinedButton(
             theme,
             text:
-                'Refund Overpayment (${formatMoneyMid(amount: overpaidAmount(booking), context: context)})',
+                'Refund Overpayment (${formatMoneyMid(amount: refundable, context: context)})',
             icon: Icons.undo_rounded,
             color: Colors.purple.shade700,
             onTap: () => refundOverpayment(booking),
@@ -406,14 +706,23 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  Widget _moneySection(ThemeProvider theme, BookingRecord booking) {
+  // Room (the booking's amount), Items (sales, invoices, and orders as
+  // far as delivered), their Total, what was Paid on both, and the
+  // Balance (bookingMoneyOf).
+  Widget _moneySection(
+    ThemeProvider theme,
+    BookingRecord booking,
+    BookingMoney totals,
+  ) {
     String money(double v) => formatMoneyMid(amount: v, context: context);
-    final balance = bookingBalance(booking);
-    final status = bookingPaymentStatus(booking);
+    final balance = totals.balance;
+    final status = totals.status;
     final overpaid = status == BookingPaymentStatus.overpaid;
     final rows = <(String, String, Color?)>[
-      ('Amount', money(booking.amount), null),
-      ('Amount paid', money(booking.paid), null),
+      ('Room', money(totals.room), null),
+      ('Items', money(totals.items), null),
+      ('Total', money(totals.total), null),
+      ('Paid', money(totals.paid), null),
       if (!booking.isCancelled)
         (
           overpaid ? 'Overpaid by' : 'Balance',
@@ -549,6 +858,7 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     bool isRejected,
   ) {
     final isRefund = receipt.salesTypeIndex == BookingReceiptType.refund;
+    final isInvoicePayment = receipt.invoiceUuid != null;
     final methods = receipt
         .displayPayments()
         .map((p) => p.method)
@@ -559,7 +869,11 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
       mouseCursor: SystemMouseCursors.click,
       onTap: () => openReceipt(receipt),
       title: Text(
-        '${isRefund ? 'Refund' : 'Payment'}  |  $methods',
+        '${isRefund
+            ? 'Refund'
+            : isInvoicePayment
+            ? 'Invoice payment'
+            : 'Payment'}  |  $methods',
         style: TextStyle(
           fontSize: theme.mobileTexts.b2.fontSize,
           fontWeight: FontWeight.w600,
@@ -594,6 +908,196 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
           ),
         ],
       ),
+    );
+  }
+
+  // Sales, invoices and orders made from this booking, newest first.
+  // New Order while the booking holds the room (upcoming included), for
+  // staff who can make sales.
+  Widget _ordersSection(ThemeProvider theme, BookingRecord booking) {
+    final entries = returnBookingRecordsProvider().ordersForBooking(
+      booking.uuid,
+    );
+    final canOrder =
+        newOrderBlockedReason(
+              holdsRoom: booking.holdsRoom,
+              isCancelled: booking.isCancelled,
+            ) ==
+            null &&
+        authorization(authorized: Authorizations().makeSale);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _section(
+          theme,
+          'Orders',
+          trailing:
+              canOrder
+                  ? TextButton.icon(
+                    onPressed: isBusy ? null : () => newOrder(booking),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text(
+                      'New Order',
+                      style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+                    ),
+                  )
+                  : null,
+        ),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          child:
+              entries.isEmpty
+                  ? Padding(
+                    padding: const EdgeInsets.all(15),
+                    child: Text(
+                      'No orders yet.',
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b3.fontSize,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  )
+                  : Column(
+                    children: [
+                      for (var i = 0; i < entries.length; i++) ...[
+                        if (i > 0)
+                          Divider(height: 1, color: Colors.grey.shade300),
+                        BookingOrderTile(
+                          theme: theme,
+                          entry: entries[i],
+                          onTap: () => openOrder(entries[i]),
+                        ),
+                      ],
+                    ],
+                  ),
+        ),
+      ],
+    );
+  }
+
+  // Latest first. Add, edit (tap) and remove, except on a cancelled
+  // booking.
+  Widget _roomServiceSection(ThemeProvider theme, BookingRecord booking) {
+    final records = roomServicesNewestFirst(booking);
+    final canChange = roomServiceBlockedReason(booking) == null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _section(
+          theme,
+          'Room Service',
+          trailing:
+              canChange
+                  ? TextButton.icon(
+                    onPressed:
+                        isBusy ? null : () => saveRoomService(theme, booking),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text(
+                      'Add',
+                      style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+                    ),
+                  )
+                  : null,
+        ),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          child:
+              records.isEmpty
+                  ? Padding(
+                    padding: const EdgeInsets.all(15),
+                    child: Text(
+                      'No room service yet.',
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b3.fontSize,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  )
+                  : Column(
+                    children: [
+                      for (var i = 0; i < records.length; i++) ...[
+                        if (i > 0)
+                          Divider(height: 1, color: Colors.grey.shade300),
+                        _roomServiceRow(theme, booking, records[i], canChange),
+                      ],
+                    ],
+                  ),
+        ),
+      ],
+    );
+  }
+
+  Widget _roomServiceRow(
+    ThemeProvider theme,
+    BookingRecord booking,
+    BookingRoomService record,
+    bool canChange,
+  ) {
+    return ListTile(
+      dense: true,
+      mouseCursor: canChange ? SystemMouseCursors.click : null,
+      onTap:
+          canChange && !isBusy
+              ? () => saveRoomService(theme, booking, editing: record)
+              : null,
+      title: Text(
+        record.note ?? 'Room service',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: theme.mobileTexts.b2.fontSize,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      subtitle: Text(
+        '${formatDateWithTime(record.time)}  |  ${record.subStaffName ?? 'No attendant'}',
+        style: TextStyle(fontSize: theme.mobileTexts.b4.fontSize),
+      ),
+      trailing:
+          canChange
+              ? IconButton(
+                tooltip: 'Remove Room Service',
+                mouseCursor: SystemMouseCursors.click,
+                onPressed:
+                    isBusy
+                        ? null
+                        : () => removeRoomService(theme, booking, record),
+                icon: Icon(
+                  Icons.delete_outline_rounded,
+                  size: 20,
+                  color: Colors.red.shade600,
+                ),
+              )
+              : null,
+    );
+  }
+
+  // Red once the booking is cancelled or checked out; grey before, and
+  // tapping it then says why.
+  Widget _deleteButton(ThemeProvider theme, BookingRecord booking) {
+    final blocked = deleteBookingBlockedReason(booking) != null;
+    return Row(
+      children: [
+        Expanded(
+          child: _outlinedButton(
+            theme,
+            text: 'Delete Booking',
+            icon: Icons.delete_outline_rounded,
+            color: blocked ? Colors.grey.shade500 : Colors.red.shade600,
+            onTap: isBusy ? () {} : () => deleteBooking(theme, booking),
+          ),
+        ),
+      ],
     );
   }
 

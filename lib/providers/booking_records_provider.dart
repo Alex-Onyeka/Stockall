@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
+import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
+import 'package:stockall/classes/temp_booking_records/booking_room_service.dart';
 import 'package:stockall/classes/temp_customer_account_receipts/customer_account_receipts.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
+import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/classes/temp_rooms/room_class.dart';
 import 'package:stockall/classes/temp_rooms/room_pricing.dart';
 import 'package:stockall/classes/temp_rooms/room_status.dart';
@@ -214,11 +217,12 @@ class BookingRecordsProvider extends ChangeNotifier {
 
   // A booking's receipts (payments and refunds), oldest first: this
   // device's, plus any read from the server, minus those waiting to be
-  // deleted. Each receipt once.
+  // deleted. Each receipt once. Sales made from the booking (which also
+  // carry its uuid) aren't payments and are left out.
   List<TempMainReceipt> receiptsForBooking(String bookingUuid) {
     final local =
         returnReceiptProviderSingle().receipts
-            .where((r) => r.bookingUuid == bookingUuid)
+            .where((r) => r.bookingUuid == bookingUuid && r.isBookingReceipt)
             .toList();
     return mergeBookingReceipts(
         server: _serverReceipts[bookingUuid] ?? const [],
@@ -401,9 +405,10 @@ class BookingRecordsProvider extends ChangeNotifier {
   // Saves edited dates, room, type, rate or amount. Payments are kept;
   // the amount can go below what was paid (shown as overpaid).
   //
-  // Amount paid and status come from the stored booking, not the form's
-  // copy: a payment, refund or cancel may have been saved since the
-  // form opened.
+  // Amount paid, status, room service and the customer come from the
+  // stored booking, not the form's copy: a payment, refund, cancel, room
+  // service record or customer change may have been saved since the
+  // form opened. (The form doesn't change the customer.)
   Future<BookingResult> editBooking(BookingRecord edited) async {
     final previous = bookingByUuid(edited.uuid);
     if (previous == null) {
@@ -418,6 +423,10 @@ class BookingRecordsProvider extends ChangeNotifier {
       amountPaid: previous.paid,
       status: previous.status,
     );
+    // Set directly: copyWith can't set these back to null.
+    edited.roomServices = previous.roomServices;
+    edited.customerUuid = previous.customerUuid;
+    edited.customerName = previous.customerName;
     final dateError = validateBookingDates(
       start: edited.start,
       end: edited.end,
@@ -468,6 +477,514 @@ class BookingRecordsProvider extends ChangeNotifier {
     if (await updateBooking(updated) != 1) {
       return BookingResult.error(
         'The booking could not be checked out. Please try again.',
+      );
+    }
+    return BookingResult.ok(booking: updated);
+  }
+
+  //
+  // Orders (Booking Details): sales, invoices and orders made from the
+  // booking with New Order.
+  //
+
+  // This device's records for [bookingUuid], newest first.
+  List<BookingOrderEntry> ordersForBooking(String bookingUuid) {
+    return bookingOrderEntries(
+      bookingUuid: bookingUuid,
+      receipts: returnReceiptProviderSingle().receipts,
+      invoices: returnInvoicesProvider().invoicesMain,
+      orders: returnOrdersProvider().orders,
+    );
+  }
+
+  // Every booking's orders on this device, by booking uuid: built once
+  // for a list of bookings (bookingMoneyFor).
+  Map<String, List<BookingOrderEntry>> bookingOrdersIndex() {
+    return bookingOrderEntriesByBooking(
+      receipts: returnReceiptProviderSingle().receipts,
+      invoices: returnInvoicesProvider().invoicesMain,
+      orders: returnOrdersProvider().orders,
+    );
+  }
+
+  // The room plus its orders: Room, Items, Total, Paid and Balance.
+  // [index] (bookingOrdersIndex) saves reading every record per booking
+  // in a list.
+  BookingMoney bookingMoneyFor(
+    BookingRecord booking, {
+    Map<String, List<BookingOrderEntry>>? index,
+  }) {
+    return bookingMoneyOf(
+      booking,
+      index == null
+          ? ordersForBooking(booking.uuid)
+          : index[booking.uuid] ?? const [],
+    );
+  }
+
+  // Payments on the booking's invoices (made on the invoice page or by
+  // Add Payment), oldest first. Shown with the booking's own payments.
+  List<TempMainReceipt> invoicePaymentsForBooking(String bookingUuid) {
+    final invoices = {
+      for (final e in ordersForBooking(bookingUuid))
+        if (e.kind == BookingOrderKind.invoice) e.uuid,
+    };
+    if (invoices.isEmpty) return [];
+    return returnReceiptProviderSingle().receipts
+        .where((r) => invoices.contains(r.invoiceUuid))
+        .toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+  }
+
+  // Add Payment: checked against the combined balance (the room plus the
+  // invoices), then settles the booking's unpaid invoices, oldest first,
+  // then the room (allocateBookingPayment). Each invoice it reaches gets
+  // its own invoice payment receipt, as paying on the invoice page does;
+  // the rest is one booking payment.
+  //
+  // If one part fails, the parts before it stay saved and the message
+  // says how much was recorded.
+  Future<BookingResult> addPaymentWithOrders({
+    required BookingRecord booking,
+    required List<PaymentEntry> entries,
+    PaymentMethod? selectedBank,
+  }) async {
+    if (booking.isCancelled) {
+      return BookingResult.error('A cancelled booking can\'t take payments.');
+    }
+    final orders = ordersForBooking(booking.uuid);
+    final money = bookingMoneyOf(booking, orders);
+    final total = roundMoney(PaymentBreakdown(entries).total);
+    final error = validateBookingPayment(
+      amount: total,
+      balance: money.balance,
+      entries: entries,
+      accountBalance: accountBalanceFor(booking.customerUuid),
+    );
+    if (error != null) return BookingResult.error(error);
+    final parts = allocateBookingPayment(
+      entries: entries,
+      orders: orders,
+      roomBalance: money.roomBalance,
+    );
+    final accountError = bookingPaymentAccountError(
+      parts: parts,
+      customerUuid: booking.customerUuid,
+    );
+    if (accountError != null) return BookingResult.error(accountError);
+
+    var saved = 0.0;
+    BookingResult partlySaved() => BookingResult.error(
+      saved <= 0
+          ? 'The payment could not be saved. Please try again.'
+          : 'Only ${formatLargeNumberDouble(saved)} of the payment was saved. Check Payments and Orders before adding the rest.',
+    );
+    PaymentMethod? bankFor(BookingPaymentPart part) =>
+        part.entries.any((e) => PaymentMethods.isBankMethod(e.method))
+            ? selectedBank
+            : null;
+
+    TempMainReceipt? roomReceipt;
+    var updated = booking;
+    for (final part in parts) {
+      if (part.isRoom) {
+        final result = await addPayment(
+          booking: bookingByUuid(booking.uuid) ?? booking,
+          entries: part.entries,
+          selectedBank: bankFor(part),
+        );
+        if (!result.isOk) {
+          if (saved > 0) syncData();
+          return partlySaved();
+        }
+        roomReceipt = result.receipt;
+        updated = result.booking ?? updated;
+      } else {
+        final invoice = part.invoice!.invoice!;
+        final amounts = PaymentBreakdown(part.entries);
+        final ok = await returnInvoicesProvider().makeInvoicePayment(
+          invoice: invoice,
+          salesRecords: invoice.getItemsNoVoid() ?? [],
+          currentPayment: part.total,
+          cashAmount: amounts.cash,
+          bankAmount: amounts.bank,
+          customerAmount: amounts.account,
+          entries: part.entries,
+          entriesBank: bankFor(part),
+          isMultiple: true,
+        );
+        if (ok != 1) {
+          if (saved > 0) syncData();
+          return partlySaved();
+        }
+      }
+      saved = roundMoney(saved + part.total);
+    }
+    // addPayment syncs; invoice payments alone don't.
+    if (roomReceipt == null) syncData();
+    notifyListeners();
+    return BookingResult.ok(booking: updated, receipt: roomReceipt);
+  }
+
+  // Online: reads the booking's sales, invoices and orders from the server
+  // (records are otherwise loaded by date, so older ones may be missing
+  // here), with the invoices' payments and the orders' deliveries, into
+  // the receipts, invoices and orders lists. Does nothing offline.
+  Future<void> loadBookingOrders(String bookingUuid) async {
+    if (!_hotelOn()) return;
+    try {
+      if (!await connectivity.isOnline()) return;
+      final sales = await supabase
+          .from('receipts')
+          .select('uuid')
+          .eq('shop_id', shopId())
+          .eq('booking_uuid', bookingUuid)
+          .eq('sale_type_index', 1);
+      final invoices = await supabase
+          .from('invoices')
+          .select('invoice_uuid')
+          .eq('shop_id', shopId())
+          .eq('booking_uuid', bookingUuid);
+      final orders = await supabase
+          .from('orders')
+          .select('uuid')
+          .eq('shop_id', shopId())
+          .eq('booking_uuid', bookingUuid);
+      final orderUuids = [for (final o in orders) o['uuid'] as String];
+      final deliveries =
+          orderUuids.isEmpty
+              ? const <Map<String, dynamic>>[]
+              : await supabase
+                  .from('receipts')
+                  .select('uuid')
+                  .eq('shop_id', shopId())
+                  .inFilter('order_uuid', orderUuids);
+      final receiptsProvider = returnReceiptProviderSingle();
+      for (final row in [...sales, ...deliveries]) {
+        await receiptsProvider.loadSingleReceipt(uuid: row['uuid'] as String);
+      }
+      for (final row in invoices) {
+        // Also loads the invoice's payment receipts.
+        await returnInvoicesProvider().loadSingleInvoice(
+          uuid: row['invoice_uuid'] as String,
+        );
+      }
+      for (final uuid in orderUuids) {
+        await returnOrdersProvider().loadSingleOrder(uuid: uuid);
+      }
+    } catch (e) {
+      await mainLocalLog('Error Loading Booking Orders: $e');
+    }
+  }
+
+  //
+  // Delete Booking (Booking Details): only once cancelled or checked out.
+  //
+
+  // What "Also delete payments and orders" would remove: this device's
+  // records for the booking, plus its payments read from the server.
+  BookingDeleteRecords deleteRecordsFor(String bookingUuid) {
+    return BookingDeleteRecords(
+      bookingReceipts: receiptsForBooking(bookingUuid),
+      orders: ordersForBooking(bookingUuid),
+    );
+  }
+
+  // Deletes the booking, and its New Order cart if it has one. With
+  // [withRecords], first everything deleteRecordsFor lists, each the way
+  // its own Delete does it:
+  //   sales: deleteReceipt (items back in stock);
+  //   invoices: their payments without touching stock, then deleteInvoice
+  //     (items back in stock once, not again for each payment);
+  //   orders: each delivery with deleteDeliveryReceipt (items back in
+  //     stock), then deleteOrder;
+  //   payments and refunds: deleteReceiptWithoutUpdatingInventory
+  //     (Account amounts go back to, or come off, the customer's account).
+  // Online, the booking's older records are read from the server first.
+  // If any of them can't be deleted, the booking is kept so a retry
+  // finds the rest. Without [withRecords] they stay, still carrying the
+  // booking's uuid (their pages cope with the booking being gone).
+  Future<BookingResult> deleteBooking(
+    BookingRecord shown, {
+    bool withRecords = false,
+  }) async {
+    final booking = bookingByUuid(shown.uuid);
+    if (booking == null) {
+      return BookingResult.error('This booking no longer exists.');
+    }
+    final blocked = deleteBookingBlockedReason(booking);
+    if (blocked != null) return BookingResult.error(blocked);
+    if (withRecords) {
+      await refreshBookingPayments(booking.uuid);
+      await loadBookingOrders(booking.uuid);
+      if (!await _deleteBookingRecords(deleteRecordsFor(booking.uuid))) {
+        syncData();
+        return BookingResult.error(
+          'Some of its payments or orders could not be deleted, so the booking was kept. What was deleted stays deleted; please try again.',
+        );
+      }
+    }
+    try {
+      await returnSalesProvider().discardBookingCart(booking.uuid);
+      await BookingRecordsFunc().delete(booking.uuid);
+      await UpdatedBookingRecordsFunc().delete(booking.uuid);
+      if (CreatedBookingRecordsFunc().contains(booking.uuid)) {
+        // Never uploaded: nothing to delete on the server.
+        await CreatedBookingRecordsFunc().delete(booking.uuid);
+      } else {
+        await DeletedBookingRecordsFunc().put(
+          DeletedBookingRecord(
+            bookingUuid: booking.uuid,
+            shopId: booking.shopId,
+          ),
+        );
+      }
+      _serverReceipts.remove(booking.uuid);
+      _repairQueue.remove(booking.uuid);
+      await getBookingsOffline();
+      syncData();
+      return BookingResult.ok(booking: booking);
+    } catch (e) {
+      await mainLocalLog('Error Deleting Booking: $e');
+      return BookingResult.error(
+        'The booking could not be deleted. Please try again.',
+      );
+    }
+  }
+
+  // True when every record was deleted. An invoice or order whose
+  // payments or deliveries failed is kept, so none are left without it.
+  Future<bool> _deleteBookingRecords(BookingDeleteRecords records) async {
+    final receipts = returnReceiptProviderSingle();
+    var allDeleted = true;
+    List<String> names(List<TempProductSaleRecord> items) =>
+        items.map((i) => i.productName).toList();
+    Future<bool> withoutStock(TempMainReceipt receipt) async {
+      try {
+        await receipts.deleteReceiptWithoutUpdatingInventory(receipt: receipt);
+        return true;
+      } catch (e) {
+        await mainLocalLog('Error Deleting Booking Record Receipt: $e');
+        return false;
+      }
+    }
+
+    for (final sale in records.sales) {
+      final receipt = sale.receipt!;
+      if (await receipts.deleteReceipt(
+            receipt,
+            names(receipt.getItemsNoVoid()),
+          ) !=
+          1) {
+        allDeleted = false;
+      }
+    }
+    for (final entry in records.invoices) {
+      final invoice = entry.invoice!;
+      var paymentsDeleted = true;
+      final payments =
+          receipts.receipts
+              .where((r) => r.invoiceUuid == invoice.uuid)
+              .toList();
+      for (final payment in payments) {
+        if (!await withoutStock(payment)) paymentsDeleted = false;
+      }
+      if (!paymentsDeleted ||
+          await returnInvoicesProvider().deleteInvoice(
+                invoice,
+                names(invoice.getItemsNoVoid() ?? []),
+              ) !=
+              1) {
+        allDeleted = false;
+      }
+    }
+    for (final entry in records.orderEntries) {
+      final order = entry.order!;
+      var deliveriesDeleted = true;
+      final deliveries =
+          receipts.receipts.where((r) => r.orderUuid == order.uuid).toList();
+      for (final delivery in deliveries) {
+        if (await returnOrdersProvider().deleteDeliveryReceipt(
+              receipt: delivery,
+              records: delivery.getItemsNoVoid(),
+              orderUuid: order.uuid,
+            ) !=
+            1) {
+          deliveriesDeleted = false;
+        }
+      }
+      if (!deliveriesDeleted ||
+          await returnOrdersProvider().deleteOrder(order, const []) != 1) {
+        allDeleted = false;
+      }
+    }
+    for (final receipt in records.bookingReceipts) {
+      if (!await withoutStock(receipt)) allDeleted = false;
+    }
+    return allDeleted;
+  }
+
+  //
+  // Changing the customer (Booking Details): remove, then add another.
+  //
+
+  // What removing the customer would refund to their account: the net
+  // Account paid on this booking by that customer.
+  double accountRefundFor(BookingRecord booking) =>
+      accountRefundOnRemove(booking, receiptsForBooking(booking.uuid));
+
+  // A refund can go to the customer's account (Manage Customer Account
+  // on and a saved customer).
+  bool canRefundToAccount(BookingRecord booking) =>
+      _accountAllowed() && booking.customerUuid != null;
+
+  // Removes the customer from the stored booking. With [refundAccount],
+  // what they paid from their account on it ([accountRefundFor]) goes
+  // back first as one refund receipt to Account (type 5, credited to
+  // their account); their payment receipts are kept. The refund is made
+  // while the customer is still on the booking, then the amount paid and
+  // the customer are saved together.
+  Future<BookingResult> removeCustomer(
+    BookingRecord shown, {
+    bool refundAccount = false,
+  }) async {
+    final booking = bookingByUuid(shown.uuid);
+    if (booking == null) {
+      return BookingResult.error('This booking no longer exists.');
+    }
+    final blocked = customerChangeBlockedReason(booking);
+    if (blocked != null) return BookingResult.error(blocked);
+    if (booking.customerUuid == null && booking.customerName == null) {
+      return BookingResult.error('This booking has no customer.');
+    }
+    final refund = refundAccount ? accountRefundFor(booking) : 0.0;
+    if (refund > 0 && !canRefundToAccount(booking)) {
+      return BookingResult.error(
+        'Refunds to a customer account need Manage Customer Account on.',
+      );
+    }
+    try {
+      TempMainReceipt? receipt;
+      var updated = booking.copyWith(clearCustomer: true);
+      if (refund > 0) {
+        receipt = await _createRefund(
+          booking: booking,
+          amount: refund,
+          method: PaymentMethods.account,
+          comment: 'Customer removed from the booking',
+        );
+        if (receipt == null) {
+          return BookingResult.error(
+            'The refund could not be saved, so the customer was not removed. Please try again.',
+          );
+        }
+        updated = updated.copyWith(
+          amountPaid: roundMoney(booking.paid - refund),
+        );
+      }
+      if (await updateBooking(updated, sync: false) != 1) {
+        if (receipt != null) {
+          // The refund is saved: the next sync corrects the amount paid.
+          markForRepair(booking.uuid);
+          syncData();
+          return BookingResult.error(
+            'The refund was saved, but the customer could not be removed. Please try again.',
+          );
+        }
+        return BookingResult.error(
+          'The customer could not be removed. Please try again.',
+        );
+      }
+      if (receipt != null) {
+        await returnReceiptProviderSingle().loadReceiptsOffline(shopId());
+      }
+      syncData();
+      return BookingResult.ok(booking: updated, receipt: receipt);
+    } catch (e) {
+      await mainLocalLog('Error Removing Booking Customer: $e');
+      return BookingResult.error(
+        'The customer could not be removed. Please try again.',
+      );
+    }
+  }
+
+  // Adds a customer to a stored booking that has none (remove the old one
+  // first). A saved customer has [customerUuid]; a temporary one only a
+  // name.
+  Future<BookingResult> setCustomer(
+    String bookingUuid, {
+    String? customerUuid,
+    required String customerName,
+  }) async {
+    final booking = bookingByUuid(bookingUuid);
+    if (booking == null) {
+      return BookingResult.error('This booking no longer exists.');
+    }
+    final blocked = customerChangeBlockedReason(booking);
+    if (blocked != null) return BookingResult.error(blocked);
+    if (booking.customerUuid != null || booking.customerName != null) {
+      return BookingResult.error(
+        'Remove the current customer before adding another.',
+      );
+    }
+    final name = customerName.trim();
+    if (name.isEmpty) return BookingResult.error('Enter the customer\'s name.');
+    final updated = booking.copyWith(
+      customerUuid: customerUuid,
+      customerName: name,
+    );
+    if (await updateBooking(updated) != 1) {
+      return BookingResult.error(
+        'The customer could not be added. Please try again.',
+      );
+    }
+    return BookingResult.ok(booking: updated);
+  }
+
+  // Room service (Booking Details): adds [record], or replaces the one
+  // with its uuid. Works on the stored booking, so a payment or check-out
+  // saved since the page opened is kept. Not on a cancelled booking.
+  Future<BookingResult> saveRoomService(
+    String bookingUuid,
+    BookingRoomService record,
+  ) async {
+    final booking = bookingByUuid(bookingUuid);
+    if (booking == null) {
+      return BookingResult.error('This booking no longer exists.');
+    }
+    final blocked = roomServiceBlockedReason(booking);
+    if (blocked != null) return BookingResult.error(blocked);
+    final updated = booking.copyWith(
+      roomServices: withRoomService(booking.getRoomServices(), record),
+    );
+    if (await updateBooking(updated) != 1) {
+      return BookingResult.error(
+        'The room service could not be saved. Please try again.',
+      );
+    }
+    return BookingResult.ok(booking: updated);
+  }
+
+  Future<BookingResult> removeRoomService(
+    String bookingUuid,
+    String recordUuid,
+  ) async {
+    final booking = bookingByUuid(bookingUuid);
+    if (booking == null) {
+      return BookingResult.error('This booking no longer exists.');
+    }
+    final blocked = roomServiceBlockedReason(booking);
+    if (blocked != null) return BookingResult.error(blocked);
+    final updated = booking.copyWith(
+      roomServices:
+          booking
+              .getRoomServices()
+              .where((r) => r.uuid != recordUuid)
+              .toList(),
+    );
+    if (await updateBooking(updated) != 1) {
+      return BookingResult.error(
+        'The room service could not be removed. Please try again.',
       );
     }
     return BookingResult.ok(booking: updated);
@@ -630,9 +1147,17 @@ class BookingRecordsProvider extends ChangeNotifier {
     }
   }
 
+  // The overpayment Refund Overpayment can give back: the room's, less
+  // what the booking's invoices still owe (0 when that leaves nothing).
+  double refundableOverpayment(BookingRecord booking) => overpaidAmount(
+    booking,
+    invoicesOwed: bookingMoneyFor(booking).invoicesOwed,
+  );
+
   // Booking Details: gives back what was paid above the booking amount
   // (after an edit lowered it). Any booking that isn't cancelled,
-  // including checked-out ones. Up to the overpaid amount, one method.
+  // including checked-out ones. Up to the overpaid amount less what its
+  // invoices still owe (refundableOverpayment), one method.
   Future<BookingResult> refundOverpayment({
     required BookingRecord booking,
     required double amount,
@@ -640,13 +1165,14 @@ class BookingRecordsProvider extends ChangeNotifier {
     PaymentMethod? selectedBank,
     String? comment,
   }) async {
-    if (!canRefundOverpayment(booking)) {
+    final invoicesOwed = bookingMoneyFor(booking).invoicesOwed;
+    if (!canRefundOverpayment(booking, invoicesOwed: invoicesOwed)) {
       return BookingResult.error('This booking has no overpayment to refund.');
     }
     final refund = roundMoney(amount);
     final error = validateOverpaymentRefund(
       amount: refund,
-      overpaid: overpaidAmount(booking),
+      overpaid: overpaidAmount(booking, invoicesOwed: invoicesOwed),
       method: method,
       accountAllowed: _accountAllowed() && booking.customerUuid != null,
     );
@@ -696,15 +1222,20 @@ class BookingRecordsProvider extends ChangeNotifier {
   // Called by syncData before the receipts are uploaded.
   Set<String> bookingsWithQueuedReceipts() {
     final uuids = <String>{..._repairQueue};
+    // Booking payments and refunds only (sales made from a booking don't
+    // change its amount paid).
     for (final created in CreatedReceiptsFunc().getReceipts()) {
       final bookingUuid = created.receipt.bookingUuid;
-      if (bookingUuid != null) uuids.add(bookingUuid);
+      if (bookingUuid != null && created.receipt.isBookingReceipt) {
+        uuids.add(bookingUuid);
+      }
     }
     final updatedUuids =
         UpdatedReceiptsFunc().getReceiptIds().map((u) => u.receiptUuid).toSet();
     if (updatedUuids.isNotEmpty) {
       for (final receipt in returnReceiptProviderSingle().receipts) {
         if (receipt.bookingUuid != null &&
+            receipt.isBookingReceipt &&
             updatedUuids.contains(receipt.uuid)) {
           uuids.add(receipt.bookingUuid!);
         }
@@ -740,6 +1271,12 @@ class BookingRecordsProvider extends ChangeNotifier {
               .select()
               .eq('shop_id', shopId())
               .inFilter('booking_uuid', part)
+              // Payments and refunds only, not sales made from the
+              // booking.
+              .inFilter('sale_type_index', [
+                BookingReceiptType.payment,
+                BookingReceiptType.refund,
+              ])
               .order('uuid')
               .range(from, from + pageSize - 1);
           server.addAll(data.map((json) => TempMainReceipt.fromJson(json)));
@@ -763,11 +1300,14 @@ class BookingRecordsProvider extends ChangeNotifier {
     Set<String> wanted,
     List<TempMainReceipt> server,
   ) async {
+    // Booking payments and refunds only (types 4 and 5): sales made from
+    // a booking carry its uuid too, but aren't payments on it.
+    server = server.where((r) => r.isBookingReceipt).toList();
     final localPending =
         CreatedReceiptsFunc()
             .getReceipts()
             .map((c) => c.receipt)
-            .where((r) => wanted.contains(r.bookingUuid))
+            .where((r) => wanted.contains(r.bookingUuid) && r.isBookingReceipt)
             .toList();
     final pendingDeletes =
         DeletedReceiptsFunc()

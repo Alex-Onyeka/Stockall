@@ -39,13 +39,14 @@ class RoomClassAdapter extends TypeAdapter<RoomClass> {
       staffName: fields[14] as String?,
       createdAt: fields[15] as DateTime,
       updatedAt: fields[16] as DateTime?,
+      attendantUuids: (fields[17] as List?)?.cast<String>(),
     );
   }
 
   @override
   void write(BinaryWriter writer, RoomClass obj) {
     writer
-      ..writeByte(17)
+      ..writeByte(18)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -79,7 +80,9 @@ class RoomClassAdapter extends TypeAdapter<RoomClass> {
       ..writeByte(15)
       ..write(obj.createdAt)
       ..writeByte(16)
-      ..write(obj.updatedAt);
+      ..write(obj.updatedAt)
+      ..writeByte(17)
+      ..write(obj.attendantUuids);
   }
 
   @override

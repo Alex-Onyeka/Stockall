@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
+import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_rooms/room_availability.dart';
 import 'package:stockall/classes/temp_rooms/room_status.dart';
@@ -18,15 +19,19 @@ String bookingDatesText(BookingRecord booking) =>
     '${formatDateWithTime(booking.start)} – ${formatDateWithTime(booking.end)}';
 
 // What is owed, as shown on booking rows (Bookings list, Customer
-// Details): "Paid X" for a cancelled booking, "Overpaid by X",
-// "Balance X" or "Fully paid". [money] formats an amount.
+// Details, Room Details' Active Booking): "Paid X" for a cancelled
+// booking, "Overpaid by X", "Balance X" or "Fully paid". [money] formats
+// an amount. [totals]: the room plus its orders (bookingMoneyOf);
+// without it, the room alone.
 String bookingOwedText(
   BookingRecord booking,
-  String Function(double amount) money,
-) {
-  final balance = bookingBalance(booking);
-  if (booking.isCancelled) return 'Paid ${money(booking.paid)}';
-  if (bookingPaymentStatus(booking) == BookingPaymentStatus.overpaid) {
+  String Function(double amount) money, {
+  BookingMoney? totals,
+}) {
+  final m = totals ?? bookingMoneyOf(booking, const []);
+  final balance = m.balance;
+  if (booking.isCancelled) return 'Paid ${money(m.paid)}';
+  if (m.status == BookingPaymentStatus.overpaid) {
     return 'Overpaid by ${money(-balance)}';
   }
   if (balance > bookingMoneyTolerance) return 'Balance ${money(balance)}';

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
+import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/pages/bookings/components/booking_chips.dart';
@@ -7,9 +8,11 @@ import 'package:stockall/pages/rooms/room_details/components/room_booking_text.d
 import 'package:stockall/providers/theme_provider.dart';
 
 // A booking in the Bookings list: room and customer, dates, amount with
-// what is owed, and its state and payment chips.
+// what is owed, and its state and payment chips. The amount, what is owed
+// and the payment chip are the room plus its orders ([totals]).
 class BookingTile extends StatelessWidget {
   final BookingRecord booking;
+  final BookingMoney totals;
   final ThemeProvider theme;
   final DateTime now;
   final VoidCallback onTap;
@@ -17,6 +20,7 @@ class BookingTile extends StatelessWidget {
   const BookingTile({
     super.key,
     required this.booking,
+    required this.totals,
     required this.theme,
     required this.now,
     required this.onTap,
@@ -25,8 +29,8 @@ class BookingTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     String money(double v) => formatMoneyMid(amount: v, context: context);
-    final payment = bookingPaymentStatus(booking);
-    final owedText = bookingOwedText(booking, money);
+    final payment = totals.status;
+    final owedText = bookingOwedText(booking, money, totals: totals);
     // Same card as RoomTile: a white box with a soft shadow.
     return Padding(
       padding: const EdgeInsets.all(5.0),
@@ -85,7 +89,7 @@ class BookingTile extends StatelessWidget {
                           TextSpan(
                             children: [
                               TextSpan(
-                                text: money(booking.amount),
+                                text: money(totals.total),
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   color: theme.lightModeColor.prColor300,

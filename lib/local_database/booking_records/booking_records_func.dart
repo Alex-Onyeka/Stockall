@@ -1,5 +1,6 @@
 import 'package:hive/hive.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
+import 'package:stockall/classes/temp_booking_records/booking_room_service.dart';
 import 'package:stockall/local_database/booking_records/unsync_funcs/created/created_booking_records_func.dart';
 import 'package:stockall/local_database/booking_records/unsync_funcs/deleted/deleted_booking_records_func.dart';
 import 'package:stockall/local_database/booking_records/unsync_funcs/updated/updated_booking_records_func.dart';
@@ -17,6 +18,7 @@ class BookingRecordsFunc {
   // Opens the main box, then its sync queue boxes.
   Future<void> init() async {
     safeRegisterAdapter(BookingRecordAdapter());
+    safeRegisterAdapter(BookingRoomServiceAdapter());
     _box = await openBoxSafely<BookingRecord>(boxName);
     try {
       await CreatedBookingRecordsFunc().init();

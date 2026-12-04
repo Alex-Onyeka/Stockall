@@ -468,5 +468,5 @@ class MainDatabase extends ChangeNotifier {
   }
 }
 
-// 160-169 are reserved for Services; hotel uses 170-183.
-int highestHiveClassIndex = 183;
+// 160-169 are reserved for Services; hotel uses 170-184.
+int highestHiveClassIndex = 184;

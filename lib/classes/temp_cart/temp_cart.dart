@@ -110,6 +110,12 @@ class TempCart extends HiveObject {
   @HiveField(32)
   PaymentMethod? selectedBank;
 
+  // Set on a booking's cart (Booking Details' New Order) and on the cart
+  // of an edit of a sale, invoice or order made from a booking, so
+  // checkout links what it saves to the booking.
+  @HiveField(33)
+  String? bookingUuid;
+
   TempCart({
     required this.cartItems,
     this.isInvoice = false,
@@ -144,6 +150,7 @@ class TempCart extends HiveObject {
     required this.tempCartItems,
     this.selectedBankName,
     this.selectedBank,
+    this.bookingUuid,
   });
 
   List<TempCartItem> getCartItemsAll() {
@@ -284,7 +291,8 @@ class TempCart extends HiveObject {
   // Drafts are only for new sales, never for edits of an
   // existing receipt, invoice or order.
   bool canUseDraft() {
-    return !isReceiptEdit && orderUuidEdit == null;
+    // Never a booking's cart: its types are Real Sale, Invoice and Order.
+    return !isReceiptEdit && orderUuidEdit == null && bookingUuid == null;
   }
 
   String getEditText() {

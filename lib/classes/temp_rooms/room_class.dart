@@ -64,6 +64,11 @@ class RoomClass extends HiveObject {
   @HiveField(16)
   DateTime? updatedAt;
 
+  // Sub-staff (TempSubStaff uuids) who look after the room. A new room
+  // service record on a booking defaults to the first one.
+  @HiveField(17)
+  List<String>? attendantUuids;
+
   RoomClass({
     required this.uuid,
     required this.shopId,
@@ -82,9 +87,12 @@ class RoomClass extends HiveObject {
     this.staffName,
     required this.createdAt,
     this.updatedAt,
+    this.attendantUuids,
   });
 
   List<RoomPriceClass> getPrices() => pricesList ?? [];
+
+  List<String> getAttendantUuids() => attendantUuids ?? [];
 
   List<RoomUnavailablePeriod> getUnavailablePeriods() =>
       unavailablePeriods ?? [];
@@ -123,6 +131,10 @@ class RoomClass extends HiveObject {
           json['updated_at'] != null
               ? DateTime.parse(json['updated_at']).toLocal()
               : null,
+      attendantUuids:
+          (json['attendant_uuids'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList(),
     );
   }
 
@@ -146,6 +158,9 @@ class RoomClass extends HiveObject {
       'staff_name': staffName,
       'created_at': createdAt.toUtc().toIso8601String(),
       'updated_at': updatedAt?.toUtc().toIso8601String(),
+      // Sent only once attendants were set, so rooms without any don't
+      // depend on the attendant_uuids column.
+      if (attendantUuids != null) 'attendant_uuids': attendantUuids,
     };
   }
 
@@ -167,6 +182,7 @@ class RoomClass extends HiveObject {
     String? staffName,
     DateTime? createdAt,
     DateTime? updatedAt,
+    List<String>? attendantUuids,
   }) {
     return RoomClass(
       uuid: uuid ?? this.uuid,
@@ -189,6 +205,7 @@ class RoomClass extends HiveObject {
       staffName: staffName ?? this.staffName,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      attendantUuids: attendantUuids ?? this.attendantUuids,
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
+import 'package:stockall/classes/temp_booking_records/booking_room_service.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_rooms/room_form_logic.dart';
 import 'package:stockall/classes/temp_rooms/room_price_class.dart';
@@ -108,7 +109,14 @@ extension BookingListTabLabel on BookingListTab {
 
 // Active: holding the room now. Upcoming: not started yet. Past: ended,
 // checked out or cancelled. Unpaid: money still owed (not cancelled).
-bool bookingInTab(BookingRecord booking, BookingListTab tab, DateTime now) {
+// [balanceOf]: what a booking owes; defaults to the room's balance
+// (Booking Details' combined balance is passed by the Bookings page).
+bool bookingInTab(
+  BookingRecord booking,
+  BookingListTab tab,
+  DateTime now, {
+  double Function(BookingRecord booking)? balanceOf,
+}) {
   switch (tab) {
     case BookingListTab.all:
       return true;
@@ -120,7 +128,7 @@ bool bookingInTab(BookingRecord booking, BookingListTab tab, DateTime now) {
       return !booking.holdsRoom || !booking.end.isAfter(now);
     case BookingListTab.unpaid:
       return !booking.isCancelled &&
-          bookingBalance(booking) > bookingMoneyTolerance;
+          (balanceOf ?? bookingBalance)(booking) > bookingMoneyTolerance;
   }
 }
 
@@ -193,10 +201,16 @@ class BookingDays {
 
 // The All tab's groups, in order: holding the room now, starting later,
 // money still owed, then the rest.
-int _allTabGroup(BookingRecord booking, DateTime now) {
+int _allTabGroup(
+  BookingRecord booking,
+  DateTime now,
+  double Function(BookingRecord booking)? balanceOf,
+) {
   if (bookingInTab(booking, BookingListTab.active, now)) return 0;
   if (bookingInTab(booking, BookingListTab.upcoming, now)) return 1;
-  if (bookingInTab(booking, BookingListTab.unpaid, now)) return 2;
+  if (bookingInTab(booking, BookingListTab.unpaid, now, balanceOf: balanceOf)) {
+    return 2;
+  }
   return 3;
 }
 
@@ -209,17 +223,20 @@ int _allTabGroup(BookingRecord booking, DateTime now) {
 // Order: the All tab goes active (soonest check-out first), upcoming
 // (soonest check-in first), unpaid, then past (both newest check-in
 // first). Other tabs: newest check-in first.
+//
+// [balanceOf]: what a booking owes, for Unpaid (see bookingInTab).
 List<BookingRecord> filterBookings({
   required Iterable<BookingRecord> bookings,
   required BookingListTab tab,
   required String search,
   required DateTime now,
   BookingDays? days,
+  double Function(BookingRecord booking)? balanceOf,
 }) {
   final query = search.trim().toLowerCase();
   final list =
       bookings
-          .where((b) => bookingInTab(b, tab, now))
+          .where((b) => bookingInTab(b, tab, now, balanceOf: balanceOf))
           .where(
             (b) =>
                 days == null ||
@@ -227,7 +244,8 @@ List<BookingRecord> filterBookings({
                 tab == BookingListTab.upcoming ||
                 tab == BookingListTab.unpaid ||
                 // Past, or All: only past bookings are limited.
-                (tab == BookingListTab.all && _allTabGroup(b, now) < 3) ||
+                (tab == BookingListTab.all &&
+                    _allTabGroup(b, now, balanceOf) < 3) ||
                 days.overlaps(b),
           )
           .where(
@@ -240,7 +258,9 @@ List<BookingRecord> filterBookings({
   if (tab != BookingListTab.all) {
     return list..sort((a, b) => b.start.compareTo(a.start));
   }
-  final groups = {for (final b in list) b.uuid: _allTabGroup(b, now)};
+  final groups = {
+    for (final b in list) b.uuid: _allTabGroup(b, now, balanceOf),
+  };
   return list..sort((a, b) {
     final ga = groups[a.uuid]!;
     final gb = groups[b.uuid]!;
@@ -587,8 +607,9 @@ String? validatePartPayment({
 }
 
 // [base] with a new room, dates, type and price. Identity, staff,
-// status, customer and amount paid are kept (payments stay with the
-// booking when it's edited). Built new so rate fields can become null.
+// status, customer, amount paid and room service are kept (payments stay
+// with the booking when it's edited). Built new so rate fields can
+// become null.
 BookingRecord applyBookingPrice({
   required BookingRecord base,
   required String roomUuid,
@@ -631,6 +652,7 @@ BookingRecord applyBookingPrice({
     amountPaid: base.amountPaid,
     // Saved only with a discount; null reads as a percentage.
     discountType: price.discount > 0 ? price.discountType : null,
+    roomServices: base.roomServices,
   );
 }
 
@@ -775,16 +797,19 @@ String? bookingReceiptDeleteError({
 // Refund Overpayment
 //
 
-// What was paid above the booking amount (0 when not overpaid).
-double overpaidAmount(BookingRecord booking) {
-  final balance = bookingBalance(booking);
+// What was paid above the booking amount, less what the booking's
+// invoices still owe ([invoicesOwed]: the overpayment covers them first),
+// so the combined overpayment. 0 when nothing is left over.
+double overpaidAmount(BookingRecord booking, {double invoicesOwed = 0}) {
+  final balance = roundMoney(bookingBalance(booking) + invoicesOwed);
   return balance < 0 ? -balance : 0;
 }
 
 // Any booking that isn't cancelled (checked-out ones too) can give back
-// an overpayment.
-bool canRefundOverpayment(BookingRecord booking) =>
-    !booking.isCancelled && overpaidAmount(booking) > bookingMoneyTolerance;
+// an overpayment, while there is one after its invoices ([invoicesOwed]).
+bool canRefundOverpayment(BookingRecord booking, {double invoicesOwed = 0}) =>
+    !booking.isCancelled &&
+    overpaidAmount(booking, invoicesOwed: invoicesOwed) > bookingMoneyTolerance;
 
 // Same rules as a cancel refund, limited to the overpaid amount.
 String? validateOverpaymentRefund({
@@ -899,6 +924,82 @@ BookingCheckOut checkOutFor(BookingRecord booking, DateTime now) {
     recalculated: true,
     stayedAmount: price.total,
   );
+}
+
+//
+// Changing the customer
+//
+
+// What [booking]'s customer paid from their account on it, net: Account
+// on its payments minus Account on its refunds (refund amounts are
+// negative). Only this customer's booking payments and refunds count,
+// and never more than the booking's amount paid. 0 without a saved
+// customer.
+double accountRefundOnRemove(
+  BookingRecord booking,
+  Iterable<TempMainReceipt> receipts,
+) {
+  final customerUuid = booking.customerUuid;
+  if (customerUuid == null) return 0;
+  var net = 0.0;
+  for (final receipt in receipts) {
+    if (!receipt.isBookingReceipt ||
+        receipt.bookingUuid != booking.uuid ||
+        receipt.customerUuid != customerUuid) {
+      continue;
+    }
+    net += receipt.customerAccount ?? 0;
+  }
+  net = roundMoney(net);
+  if (net <= bookingMoneyTolerance) return 0;
+  return net > booking.paid ? roundMoney(booking.paid) : net;
+}
+
+// Why the customer can't be removed or added now, or null. Only while
+// the booking holds the room (like Edit).
+String? customerChangeBlockedReason(BookingRecord booking) =>
+    booking.holdsRoom
+        ? null
+        : 'Only an active booking\'s customer can be changed.';
+
+//
+// Room service
+//
+
+// Why room service can't be added, changed or removed, or null.
+String? roomServiceBlockedReason(BookingRecord booking) =>
+    booking.isCancelled
+        ? 'This booking is cancelled, so its room service can\'t be changed.'
+        : null;
+
+// [records] with [record] added, or in place of the one with its uuid.
+List<BookingRoomService> withRoomService(
+  List<BookingRoomService> records,
+  BookingRoomService record,
+) {
+  final index = records.indexWhere((r) => r.uuid == record.uuid);
+  if (index < 0) return [...records, record];
+  return [...records]..[index] = record;
+}
+
+// Booking Details' list: latest time first (then the latest added).
+List<BookingRoomService> roomServicesNewestFirst(BookingRecord booking) =>
+    [...booking.getRoomServices()]..sort((a, b) {
+      final byTime = b.time.compareTo(a.time);
+      return byTime != 0 ? byTime : b.createdAt.compareTo(a.createdAt);
+    });
+
+// Who a new record is assigned to: the room's first attendant who is
+// still a sub-staff ([subStaffUuids]), else nobody.
+String? defaultRoomServiceAttendant(
+  List<String> roomAttendantUuids,
+  Iterable<String> subStaffUuids,
+) {
+  final existing = subStaffUuids.toSet();
+  for (final uuid in roomAttendantUuids) {
+    if (existing.contains(uuid)) return uuid;
+  }
+  return null;
 }
 
 //

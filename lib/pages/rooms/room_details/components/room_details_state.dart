@@ -26,6 +26,7 @@ import 'package:stockall/pages/rooms/room_details/components/room_booking_text.d
 import 'package:stockall/pages/rooms/room_details/components/room_calendar_dialog.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_pill_switch.dart';
 import 'package:stockall/pages/rooms/room_details/components/unavailable_period_dialog.dart';
+import 'package:stockall/pages/sub_staffs/components/sub_staff_picker.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 // Body and actions shared by room_details_mobile.dart and
@@ -44,6 +45,12 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
   RoomClass? watchRoom() {
     returnBookingRecordsProvider(context: context);
     returnRoomCategoriesProvider(context: context);
+    // Attendant names.
+    returnSubStaffProvider(context: context);
+    // The Active Booking's balance includes its orders.
+    returnReceiptProvider(context);
+    returnInvoicesProvider(context: context);
+    returnOrdersProvider(context: context);
     return returnRoomsProvider(context: context).roomByUuid(roomUuid);
   }
 
@@ -277,6 +284,53 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
+  // Room attendants: sub-staff picked from the shop's sub-staff list.
+  Future<void> assignAttendants(ThemeProvider theme, RoomClass room) async {
+    final picked = await showSubStaffPicker(
+      context: context,
+      title: 'Assign Room Attendants',
+      excludeUuids: room.getAttendantUuids().toSet(),
+      multiple: true,
+    );
+    if (picked.isEmpty || !mounted) return;
+    await _run(
+      theme,
+      () => returnRoomsProvider().assignAttendants(
+        room.uuid,
+        picked.map((s) => s.uuid!).toList(),
+      ),
+    );
+  }
+
+  void unassignAttendant(
+    ThemeProvider theme,
+    RoomClass room,
+    String name,
+    String subStaffUuid,
+  ) {
+    showDialog(
+      context: context,
+      builder: (confirmContext) {
+        return ConfirmationAlert(
+          theme: theme,
+          title: 'Remove Attendant?',
+          message:
+              '$name will no longer be an attendant of ${room.name}. Room service records already made keep their attendant. Are you sure you want to proceed?',
+          action: () {
+            Navigator.of(confirmContext).pop();
+            _run(
+              theme,
+              () => returnRoomsProvider().unassignAttendant(
+                room.uuid,
+                subStaffUuid,
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
   //
   // Body
   //
@@ -325,6 +379,8 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
               ],
             ),
             _activeBookingCard(theme, room),
+            const SizedBox(height: 25),
+            _attendantsSection(theme, room),
             const SizedBox(height: 25),
             _availabilitySection(theme, room),
             if (!room.manageAvailability) ...[
@@ -419,13 +475,9 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     );
     if (booking == null) return const SizedBox.shrink();
     String money(double v) => formatMoneyMid(amount: v, context: context);
-    final balance = bookingBalance(booking);
-    final balanceText =
-        balance < -bookingMoneyTolerance
-            ? 'Overpaid by ${money(-balance)}'
-            : balance > bookingMoneyTolerance
-            ? 'Balance ${money(balance)}'
-            : 'Fully paid';
+    // The room plus the booking's orders (sales, invoices, orders).
+    final totals = returnBookingRecordsProvider().bookingMoneyFor(booking);
+    final balanceText = bookingOwedText(booking, money, totals: totals);
     return Padding(
       padding: const EdgeInsets.only(top: 25),
       child: Column(
@@ -475,7 +527,7 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
                               ),
                             ),
                             Text(
-                              '${money(booking.amount)}   $balanceText',
+                              '${money(totals.total)}   $balanceText',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -694,6 +746,112 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
       ],
       value: room.manualBooked,
       onTap: () => toggleManualBooked(theme, room),
+    );
+  }
+
+  // Assigned sub-staff, in the order they were assigned. A sub-staff
+  // deleted since isn't listed.
+  Widget _attendantsSection(ThemeProvider theme, RoomClass room) {
+    final byUuid = {
+      for (final s in returnSubStaffProvider().subStaffsMain)
+        if (s.uuid != null) s.uuid!: s,
+    };
+    final attendants = [
+      for (final uuid in room.getAttendantUuids())
+        if (byUuid[uuid] != null) byUuid[uuid]!,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle(
+          theme,
+          'Room Attendants',
+          trailing: TextButton.icon(
+            onPressed: isBusy ? null : () => assignAttendants(theme, room),
+            icon: const Icon(Icons.add, size: 18),
+            label: Text(
+              'Assign',
+              style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+            ),
+          ),
+        ),
+        _smallText(
+          theme,
+          'Sub-staff who look after this room. New room service records use the first one.',
+        ),
+        const SizedBox(height: 8),
+        _box(
+          child:
+              attendants.isEmpty
+                  ? Padding(
+                    padding: const EdgeInsets.all(15),
+                    child: Text(
+                      'No attendants assigned.',
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b3.fontSize,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  )
+                  : Column(
+                    children: [
+                      for (var i = 0; i < attendants.length; i++) ...[
+                        if (i > 0)
+                          Divider(height: 1, color: Colors.grey.shade300),
+                        ListTile(
+                          dense: true,
+                          leading: CircleAvatar(
+                            radius: 16,
+                            backgroundColor: Colors.grey.shade200,
+                            child: Icon(
+                              Icons.person_outline_rounded,
+                              size: 18,
+                              color: Colors.grey.shade700,
+                            ),
+                          ),
+                          title: Text(
+                            attendants[i].staffName ?? 'Sub-staff',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: theme.mobileTexts.b3.fontSize,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle:
+                              attendants[i].phone?.isNotEmpty == true
+                                  ? Text(
+                                    attendants[i].phone!,
+                                    style: TextStyle(
+                                      fontSize: theme.mobileTexts.b4.fontSize,
+                                    ),
+                                  )
+                                  : null,
+                          trailing: IconButton(
+                            tooltip: 'Remove Attendant',
+                            mouseCursor: SystemMouseCursors.click,
+                            onPressed:
+                                isBusy
+                                    ? null
+                                    : () => unassignAttendant(
+                                      theme,
+                                      room,
+                                      attendants[i].staffName ??
+                                          'This sub-staff',
+                                      attendants[i].uuid!,
+                                    ),
+                            icon: Icon(
+                              Icons.clear,
+                              size: 20,
+                              color: Colors.red.shade600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+        ),
+      ],
     );
   }
 
