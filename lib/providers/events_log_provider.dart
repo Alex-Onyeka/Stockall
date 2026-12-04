@@ -22,6 +22,13 @@ class EventsLogProvider with ChangeNotifier {
   factory EventsLogProvider() => _instance;
   EventsLogProvider._internal();
 
+  /// Log title for a receipt or invoice: the last item and how
+  /// many others. A sale with no items still gets a title.
+  static String itemsTitle(List<String> productNames) {
+    if (productNames.isEmpty) return 'No items.';
+    return '${productNames.last} and (${productNames.length - 1}) others.';
+  }
+
   List<TempEventLogClass> logs = [];
   final Set<String> _fetchedDateKeys = {};
   int? _fetchedShopId;
@@ -513,8 +520,7 @@ class EventsLogProvider with ChangeNotifier {
     return TempEventLogClass(
       shopId: shopId(),
       tableName: 'receipts',
-      title:
-          '${productNames.last} and (${productNames.length - 1}) others.',
+      title: itemsTitle(productNames),
       event:
           event == 1
               ? 'created'
@@ -557,8 +563,7 @@ class EventsLogProvider with ChangeNotifier {
     return TempEventLogClass(
       shopId: shopId(),
       tableName: 'invoices',
-      title:
-          '${productNames.last} and (${productNames.length - 1}) others.',
+      title: itemsTitle(productNames),
       event:
           event == 1
               ? 'created'
