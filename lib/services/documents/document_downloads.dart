@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:stockall/classes/document_templates/document_template.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
 import 'package:stockall/classes/temp_item_purchase_record/temp_item_purchase_record.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
@@ -9,7 +10,8 @@ import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_rec
 import 'package:stockall/classes/temp_purchase/temp_purchase.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/constants/constants_main.dart' show shopRef;
-import 'package:stockall/main.dart' show returnShopProvider;
+import 'package:stockall/main.dart'
+    show returnDocumentTemplateProvider, returnShopProvider;
 import 'package:stockall/services/documents/a4_document_pdf.dart';
 import 'package:stockall/services/documents/document_mappers.dart';
 import 'package:stockall/services/documents/document_model.dart';
@@ -17,9 +19,10 @@ import 'package:stockall/services/documents/document_sections.dart';
 import 'package:stockall/services/documents/pdf_document_kit.dart';
 import 'package:universal_html/html.dart' as html;
 
-// What the download buttons call: the right mapper for each document,
-// the shop's details and the A4 PDF. Only DocShopAssets.current() reads
-// app state; everything else takes its inputs.
+// What the download and print buttons call: the right mapper for each
+// document, the shop's details as the document's template shows them,
+// and the A4 PDF. Only DocShopAssets.current() and currentTemplate()
+// read app state; everything else takes its inputs.
 
 // The shop's logo and reference, as the current prints read them.
 class DocShopAssets {
@@ -40,11 +43,24 @@ class DocShopAssets {
   }
 }
 
+// The shop's template for a kind of document in one format: the saved
+// one, or the one its receipt settings give until it saves one.
+DocumentTemplate currentTemplate(
+  TemplateDocType type,
+  TemplateFormat format,
+) => returnDocumentTemplateProvider().templateFor(type, format);
+
 DocFormat docFormatFor(TempShopClass shop) =>
     DocFormat(currency: shop.currency);
 
-DocShop _shop(TempShopClass shop, DocShopAssets assets) => docShopFrom(
+// The header as [template] shows it.
+DocShop templateDocShop(
+  TempShopClass shop,
+  DocShopAssets assets,
+  DocumentTemplate template,
+) => docShopFromTemplate(
   shop,
+  template,
   logo: assets.logo,
   logoIsWide: assets.logoIsWide,
   reference: assets.reference,
@@ -56,13 +72,14 @@ SalesDocument receiptDownloadDocument({
   required String staffName,
   required TempShopClass shop,
   required DocShopAssets assets,
+  required DocumentTemplate template,
 }) => receiptDocument(
   receipt: receipt,
   records: records,
   staffName: staffName,
-  shop: _shop(shop, assets),
+  shop: templateDocShop(shop, assets, template),
   fmt: docFormatFor(shop),
-  footerText: shop.bottomText,
+  footerText: template.closingRemark,
 );
 
 SalesDocument invoiceDownloadDocument({
@@ -72,14 +89,15 @@ SalesDocument invoiceDownloadDocument({
   required String staffName,
   required TempShopClass shop,
   required DocShopAssets assets,
+  required DocumentTemplate template,
 }) => invoiceDocument(
   invoice: invoice,
   records: records,
   receipts: receipts,
   staffName: staffName,
-  shop: _shop(shop, assets),
+  shop: templateDocShop(shop, assets, template),
   fmt: docFormatFor(shop),
-  footerText: shop.bottomText,
+  footerText: template.closingRemark,
 );
 
 SalesDocument orderDownloadDocument({
@@ -88,13 +106,14 @@ SalesDocument orderDownloadDocument({
   required TempShopClass shop,
   required DocShopAssets assets,
   List<OrderItems>? items,
+  required DocumentTemplate template,
 }) => orderDocument(
   order: order,
   items: items,
   receipts: receipts,
-  shop: _shop(shop, assets),
+  shop: templateDocShop(shop, assets, template),
   fmt: docFormatFor(shop),
-  footerText: shop.bottomText,
+  footerText: template.closingRemark,
 );
 
 SalesDocument purchaseDownloadDocument({
@@ -102,12 +121,13 @@ SalesDocument purchaseDownloadDocument({
   required List<TempItemPurchaseRecord> items,
   required TempShopClass shop,
   required DocShopAssets assets,
+  required DocumentTemplate template,
 }) => purchaseDocument(
   purchase: purchase,
   items: items,
-  shop: _shop(shop, assets),
+  shop: templateDocShop(shop, assets, template),
   fmt: docFormatFor(shop),
-  footerText: shop.bottomText,
+  footerText: template.closingRemark,
 );
 
 Future<Uint8List> salesDocumentA4Pdf(

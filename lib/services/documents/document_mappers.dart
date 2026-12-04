@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:stockall/classes/document_templates/document_template.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
 import 'package:stockall/classes/temp_item_purchase_record/temp_item_purchase_record.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
@@ -73,6 +74,62 @@ DocShop docShopFrom(
     reference: _hasText(reference) ? 'Shop ID: ${reference!.trim()}' : null,
   );
 }
+
+// Shop identity for the page header, as the document's template sets
+// it: logo (when shown and there is one), name, contact lines in the
+// order address, phone, email, Facebook, Instagram, the layout and the
+// logo size. Lines whose detail the shop hasn't set are left out.
+//
+// addressWithCityAndState: the address line also names the city and
+// state, as the report exports always printed it.
+DocShop docShopFromTemplate(
+  TempShopClass shop,
+  DocumentTemplate template, {
+  Uint8List? logo,
+  bool logoIsWide = false,
+  String? reference,
+  bool addressWithCityAndState = false,
+}) {
+  final address = [
+    shop.shopAddress,
+    if (addressWithCityAndState) ...[shop.city, shop.state],
+  ].where(_hasText).map((part) => part!.trim()).join(', ');
+  final lines = <String>[
+    if (template.showAddress && address.isNotEmpty) address,
+    if (template.showPhone && _hasText(shop.phoneNumber))
+      shop.phoneNumber!.trim(),
+    if (template.showEmail && _hasText(shop.email)) shop.email!.trim(),
+    if (template.showFacebook && _hasText(shop.faceBookHandle))
+      'Facebook: ${shop.faceBookHandle!.trim()}',
+    if (template.showInstagram && _hasText(shop.instaHandle))
+      'Instagram: ${shop.instaHandle!.trim()}',
+  ];
+  final hasLogo = template.showLogo && logo != null && logo.isNotEmpty;
+  return DocShop(
+    name: shop.name.trim(),
+    showName: template.showName,
+    logo: hasLogo ? logo : null,
+    logoIsWide: logoIsWide,
+    contactLines: lines,
+    reference: _hasText(reference) ? 'Shop ID: ${reference!.trim()}' : null,
+    layout: docHeaderLayoutOf(template.templateLayout),
+    logoSize: docLogoSizeOf(template.templateLogoSize),
+  );
+}
+
+DocHeaderLayout docHeaderLayoutOf(TemplateLayout layout) =>
+    switch (layout) {
+      TemplateLayout.standard => DocHeaderLayout.standard,
+      TemplateLayout.centred => DocHeaderLayout.centred,
+      TemplateLayout.compact => DocHeaderLayout.compact,
+      TemplateLayout.left => DocHeaderLayout.left,
+    };
+
+DocLogoSize docLogoSizeOf(TemplateLogoSize size) => switch (size) {
+  TemplateLogoSize.small => DocLogoSize.small,
+  TemplateLogoSize.medium => DocLogoSize.medium,
+  TemplateLogoSize.large => DocLogoSize.large,
+};
 
 // A sale, a payment on an invoice (salesTypeIndex 2) or a delivery on
 // an order (3). Payment and delivery receipts keep the invoice's or

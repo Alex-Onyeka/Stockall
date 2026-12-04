@@ -16,6 +16,7 @@ import 'package:stockall/local_database/customer_account_receipts/customer_accou
 import 'package:stockall/local_database/customers/customer_func.dart';
 import 'package:stockall/local_database/department_current/current_department_func.dart';
 import 'package:stockall/local_database/department_func/departments_func.dart';
+import 'package:stockall/local_database/document_templates/document_templates_func.dart';
 import 'package:stockall/local_database/drafts_func/drafts_func.dart';
 import 'package:stockall/local_database/error_log/error_log_func.dart';
 import 'package:stockall/local_database/events_log/events_log_func.dart';
@@ -146,6 +147,10 @@ class MainDatabase extends ChangeNotifier {
       await _safeInit(
         'ExpenseCategoriesFunc',
         () => ExpenseCategoriesFunc().init(),
+      );
+      await _safeInit(
+        'DocumentTemplatesFunc',
+        () => DocumentTemplatesFunc().init(),
       );
       await _safeInit(
         'NotificationFunc',
@@ -366,6 +371,10 @@ class MainDatabase extends ChangeNotifier {
       'ExpenseCategoriesFunc',
       () => ExpenseCategoriesFunc().clearAllCategories(),
     );
+    await _safeClear(
+      'DocumentTemplatesFunc',
+      () => DocumentTemplatesFunc().clearAllTemplates(),
+    );
     await _safeClear('MainReceiptFunc', () => MainReceiptFunc().clearReceipts());
     await _safeClear('InvoicesFunc', () => InvoicesFunc().clearInvoices());
     await _safeClear('OrdersFunc', () => OrdersFunc().clearOrders());
@@ -447,4 +456,4 @@ class MainDatabase extends ChangeNotifier {
   }
 }
 
-int highestHiveClassIndex = 159;
+int highestHiveClassIndex = 186;

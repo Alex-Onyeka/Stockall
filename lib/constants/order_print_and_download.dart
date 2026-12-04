@@ -7,13 +7,14 @@ import 'package:stockall/classes/temp_orders/order_items.dart';
 import 'package:stockall/classes/temp_orders/orders.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/constants/calculations.dart';
-import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart'
     show savePdfDesktop, savePdfMobile;
 import 'package:stockall/constants/generate_barcode.dart';
 import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/classes/document_templates/document_template.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
+import 'package:stockall/services/documents/roll_pdf_header.dart';
 import 'package:stockall/services/pos_printing/pos_print_dispatcher.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 import 'package:stockall/services/documents/pdf_document_kit.dart'
@@ -34,11 +35,19 @@ Future<Uint8List> _buildPdfRollOrder({
   required BuildContext context,
   required int printerType,
 }) async {
-  double headingText = printerType == 1 ? 12 : 14;
   double parText = printerType == 1 ? 7 : 9;
   double parTextAlt = printerType == 1 ? 5 : 7;
-  double totalText = printerType == 1 ? 8 : 10;
   final pdf = pw.Document();
+  // The receipt roll template: header and closing remark.
+  final rollTemplate = currentTemplate(
+    TemplateDocType.order,
+    TemplateFormat.roll,
+  );
+  final rollShop = templateDocShop(
+    shop,
+    DocShopAssets.current(),
+    rollTemplate,
+  );
   final ordersProvider = returnOrdersProvider();
 
   // Load Plus Jakarta Sans from assets
@@ -133,52 +142,6 @@ Future<Uint8List> _buildPdfRollOrder({
     );
   }
 
-  pw.Widget shopLine(String text, {bool bold = false}) {
-    return pw.Column(
-      children: [
-        pw.SizedBox(height: 1),
-        pw.Text(
-          textAlign: pw.TextAlign.center,
-          text,
-          style: pw.TextStyle(
-            font: bold ? fontBold : fontRegular,
-            fontSize: bold ? headingText : parText,
-          ),
-          overflow: pw.TextOverflow.clip,
-        ),
-      ],
-    );
-  }
-
-  pw.Widget socialLine(String label, String? handle) {
-    return pw.Column(
-      children: [
-        pw.SizedBox(height: 1),
-        pw.Row(
-          mainAxisAlignment: pw.MainAxisAlignment.center,
-          children: [
-            pw.Text(
-              textAlign: pw.TextAlign.center,
-              label,
-              style: pw.TextStyle(
-                font: fontBold,
-                fontSize: handle == null ? 1 : parTextAlt,
-              ),
-            ),
-            pw.Text(
-              textAlign: pw.TextAlign.center,
-              handle ?? '',
-              style: pw.TextStyle(
-                font: fontRegular,
-                fontSize: handle == null ? 1 : parText,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-
   String money(double amount) {
     return formatMoneyMid(amount: amount, context: context);
   }
@@ -214,65 +177,12 @@ Future<Uint8List> _buildPdfRollOrder({
               crossAxisAlignment:
                   pw.CrossAxisAlignment.center,
               children: [
-                if (returnShopProvider().selectedLogo !=
-                    null)
-                  pw.Container(
-                    height:
-                        (returnShopProvider().imageWidth ??
-                                    0) >
-                                (2 *
-                                    (returnShopProvider()
-                                            .imageHeight ??
-                                        0))
-                            ? 25
-                            : 75,
-                    width: 200,
-                    child: pw.Image(
-                      pw.MemoryImage(
-                        returnShopProvider().selectedLogo ??
-                            Uint8List(12),
-                      ),
-                      fit: pw.BoxFit.contain,
-                    ),
-                  ),
-                pw.SizedBox(height: 1),
-                pw.Row(
-                  mainAxisAlignment:
-                      pw.MainAxisAlignment.center,
-                  children: [
-                    pw.Text(
-                      textAlign: pw.TextAlign.center,
-                      "#Shop Id: ${shopRef()}",
-                      style: pw.TextStyle(
-                        font: fontBold,
-                        fontSize: parText,
-                      ),
-                    ),
-                  ],
+                rollPdfHeader(
+                  rollShop,
+                  regular: fontRegular,
+                  bold: fontBold,
+                  narrow: printerType == 1,
                 ),
-                if (returnShopProvider().selectedLogo !=
-                    null)
-                  pw.SizedBox(height: 2),
-                if (shop.showShopName!)
-                  shopLine(shop.name, bold: true),
-                if (shop.showEmail! && shop.email != null)
-                  shopLine(shop.email ?? ''),
-                if (shop.showPhone! &&
-                    shop.phoneNumber != null)
-                  shopLine(shop.phoneNumber ?? ''),
-                if (shop.showAddress! &&
-                    shop.shopAddress != null)
-                  shopLine(shop.shopAddress ?? ''),
-                if (shop.showFacebookTop!)
-                  socialLine(
-                    'Facebook:',
-                    shop.faceBookHandle,
-                  ),
-                if (shop.showInstaTop!)
-                  socialLine(
-                    'Instagram:',
-                    shop.instaHandle,
-                  ),
                 pw.SizedBox(height: 3),
                 pw.Divider(
                   color: PdfColor.fromHex('#1C1C1C'),
@@ -302,20 +212,18 @@ Future<Uint8List> _buildPdfRollOrder({
                 pw.SizedBox(height: 2),
 
                 // 🔹 ORDER DETAILS
-                if (shop.showFirst!)
-                  pw.Row(
-                    mainAxisAlignment:
-                        pw.MainAxisAlignment.spaceEvenly,
-                    children: [
-                      infoCell('Staff Name:', staffName),
-                      infoCell(
-                        'Customer Name:',
-                        order.customerName ?? 'Not Set',
-                      ),
-                    ],
-                  ),
-                if (shop.showSecond! &&
-                    order.subStaffName != null)
+                pw.Row(
+                  mainAxisAlignment:
+                      pw.MainAxisAlignment.spaceEvenly,
+                  children: [
+                    infoCell('Staff Name:', staffName),
+                    infoCell(
+                      'Customer Name:',
+                      order.customerName ?? 'Not Set',
+                    ),
+                  ],
+                ),
+                if (order.subStaffName != null)
                   infoRow([
                     infoCell(
                       'Waiter:',
@@ -326,17 +234,16 @@ Future<Uint8List> _buildPdfRollOrder({
                       order.cartName ?? 'Not Set',
                     ),
                   ]),
-                if (shop.showThird!)
-                  infoRow([
-                    infoCell(
-                      'Date:',
-                      formatDateTime(order.createdAt),
-                    ),
-                    infoCell(
-                      'Time:',
-                      formatTime(order.createdAt),
-                    ),
-                  ]),
+                infoRow([
+                  infoCell(
+                    'Date:',
+                    formatDateTime(order.createdAt),
+                  ),
+                  infoCell(
+                    'Time:',
+                    formatTime(order.createdAt),
+                  ),
+                ]),
                 infoRow([infoCell('#Ticket ID', ticketId)]),
                 if (order.comment != null &&
                     order.comment?.isNotEmpty == true)
@@ -502,23 +409,11 @@ Future<Uint8List> _buildPdfRollOrder({
                 ),
                 pw.Divider(height: 8),
                 pw.SizedBox(height: 5),
-                pw.Row(
-                  mainAxisAlignment:
-                      pw.MainAxisAlignment.center,
-                  children: [
-                    pw.Flexible(
-                      child: pw.Text(
-                        textAlign: pw.TextAlign.center,
-                        style: pw.TextStyle(
-                          fontSize: totalText,
-                          fontWeight: pw.FontWeight.bold,
-                        ),
-                        shop.bottomText?.toUpperCase() ??
-                            'Thank you for shopping with us'
-                                .toUpperCase(),
-                      ),
-                    ),
-                  ],
+                rollPdfRemark(
+                  rollTemplate.closingRemark,
+                  rollShop,
+                  bold: fontBold,
+                  narrow: printerType == 1,
                 ),
                 pw.SizedBox(height: 20),
                 // pw.Text(
@@ -563,6 +458,10 @@ Future<void> generateAndPreviewPdfRollOrder({
                     .toList(),
             shop: shop,
             assets: DocShopAssets.current(),
+            template: currentTemplate(
+              TemplateDocType.order,
+              TemplateFormat.roll,
+            ),
           ),
           format: docFormatFor(shop),
           shopPrintType: printerType,
@@ -680,6 +579,10 @@ Future<Uint8List> _buildPdfOrder(
       receipts: receipts,
       shop: shop,
       assets: DocShopAssets.current(),
+      template: currentTemplate(
+        TemplateDocType.order,
+        TemplateFormat.a4,
+      ),
     ),
     shop,
   );

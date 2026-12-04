@@ -6,6 +6,8 @@ import 'package:stockall/components/alert_dialogues/printer_settings_dialog.dart
 import 'package:stockall/main.dart' show mainLocalLog, returnShopProvider;
 import 'package:stockall/providers/pos_printer/device_service.dart';
 import 'package:stockall/services/documents/document_model.dart';
+import 'package:stockall/services/documents/document_sections.dart'
+    show DocHeaderLayout;
 import 'package:stockall/services/navigation_service.dart' show navigatorKey;
 import 'package:stockall/services/pos_printing/pos_print_rules.dart';
 import 'package:stockall/services/pos_printing/pos_printer_store.dart';
@@ -41,7 +43,12 @@ Future<void> printRollDocument({
               document,
               format,
               paper: target.paper,
-              logo: rollLogoBands(document.shop.logo, target.paper),
+              logo: rollLogoBands(
+                document.shop.logo,
+                target.paper,
+                size: document.shop.logoSize,
+                left: document.shop.layout == DocHeaderLayout.left,
+              ),
               cut: target.cut,
               feedLines: DeviceService.isPos ? 5 : 4,
             ).build(),

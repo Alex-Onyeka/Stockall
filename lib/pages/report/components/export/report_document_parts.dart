@@ -6,6 +6,10 @@
 
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:stockall/services/documents/document_sections.dart'
+    show DocHeaderLayout, DocShop;
+import 'package:stockall/services/documents/pdf_document_kit.dart'
+    show docLogoBox;
 
 class DocFonts {
   final pw.Font regular;
@@ -175,6 +179,126 @@ pw.Widget docHeader(
             ),
           ),
       ],
+    ),
+  );
+}
+
+/// The shop header as the Reports template sets it: logo (in its size),
+/// name, contact lines, in the standard, centred or compact layout, with
+/// the rule below. The standard layout with no logo looks like
+/// [docHeader].
+pw.Widget docTemplateHeader(DocStyle s, DocFonts f, DocShop shop) {
+  final box = docLogoBox(shop);
+  pw.Widget logo(pw.Alignment alignment, {double scale = 1}) =>
+      pw.ConstrainedBox(
+        constraints: pw.BoxConstraints(
+          maxWidth: box.width * scale,
+          maxHeight: box.height * scale,
+        ),
+        child: pw.Image(
+          pw.MemoryImage(shop.logo!),
+          fit: pw.BoxFit.contain,
+          alignment: alignment,
+        ),
+      );
+  final nameSize = shop.logo == null ? s.shopNameSize : s.shopNameSize - 3;
+  pw.Text name({pw.TextAlign? align}) => pw.Text(
+    shop.name,
+    textAlign: align,
+    style: _style(f, nameSize, bold: true, color: s.ink),
+  );
+  pw.Text detail(String d, pw.TextAlign align) => pw.Text(
+    d,
+    textAlign: align,
+    style: _style(f, s.shopDetailSize, color: s.muted),
+  );
+
+  final pw.Widget body;
+  switch (shop.layout) {
+    case DocHeaderLayout.centred:
+      body = pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
+        children: [
+          if (shop.logo != null) logo(pw.Alignment.center),
+          if (shop.printsName) ...[
+            if (shop.logo != null) pw.SizedBox(height: 4),
+            name(align: pw.TextAlign.center),
+          ],
+          if (shop.contactLines.isNotEmpty) pw.SizedBox(height: 3),
+          for (final d in shop.contactLines) detail(d, pw.TextAlign.center),
+        ],
+      );
+    case DocHeaderLayout.compact:
+      body = pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.center,
+            children: [
+              if (shop.logo != null) logo(pw.Alignment.centerLeft, scale: 0.75),
+              if (shop.logo != null && shop.printsName) pw.SizedBox(width: 8),
+              if (shop.printsName) pw.Expanded(child: name()),
+            ],
+          ),
+          if (shop.contactLines.isNotEmpty) ...[
+            pw.SizedBox(height: 4),
+            detail(shop.contactLines.join('  \u00B7  '), pw.TextAlign.left),
+          ],
+        ],
+      );
+    case DocHeaderLayout.standard:
+    case DocHeaderLayout.left:
+      body = pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Expanded(
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                if (shop.logo != null) logo(pw.Alignment.centerLeft),
+                if (shop.printsName) ...[
+                  if (shop.logo != null) pw.SizedBox(height: 4),
+                  name(),
+                ],
+              ],
+            ),
+          ),
+          if (shop.contactLines.isNotEmpty)
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(left: 12),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.end,
+                children: [
+                  for (final d in shop.contactLines)
+                    detail(d, pw.TextAlign.right),
+                ],
+              ),
+            ),
+        ],
+      );
+  }
+  return pw.Container(
+    width: double.infinity,
+    padding: const pw.EdgeInsets.only(bottom: 6),
+    decoration: pw.BoxDecoration(
+      border: pw.Border(
+        bottom: pw.BorderSide(color: s.ink, width: s.headerRuleWidth),
+      ),
+    ),
+    child: body,
+  );
+}
+
+/// The template's closing remark: centred, once, at the end.
+pw.Widget docClosingRemark(DocStyle s, DocFonts f, String text) {
+  return pw.Padding(
+    padding: const pw.EdgeInsets.only(top: 16),
+    child: pw.Center(
+      child: pw.Text(
+        text,
+        textAlign: pw.TextAlign.center,
+        style: _style(f, s.bodySize + 2, bold: true, color: s.ink),
+      ),
     ),
   );
 }

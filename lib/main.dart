@@ -33,6 +33,7 @@ import 'package:stockall/providers/customers_provider.dart';
 import 'package:stockall/providers/data_provider.dart';
 import 'package:stockall/providers/department_provider.dart';
 import 'package:stockall/providers/departments_dashboard_provider.dart';
+import 'package:stockall/providers/document_template_provider.dart';
 import 'package:stockall/providers/error_log_provider.dart';
 import 'package:stockall/providers/events_log_provider.dart';
 import 'package:stockall/providers/expenses_provider.dart';
@@ -573,6 +574,20 @@ ExpensesProvider returnExpensesProvider(
 
 ExpensesProvider returnExpensesProviderSingle() {
   return ExpensesProvider();
+}
+
+DocumentTemplateProvider returnDocumentTemplateProvider({
+  BuildContext? context,
+  bool listen = true,
+}) {
+  if (context == null) {
+    return DocumentTemplateProvider();
+  } else {
+    return Provider.of<DocumentTemplateProvider>(
+      context,
+      listen: listen,
+    );
+  }
 }
 
 AuthService returnAuth(
@@ -1401,6 +1416,9 @@ class _MyAppState extends State<MyApp>
         ),
         ChangeNotifierProvider(
           create: (_) => ExpensesProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => DocumentTemplateProvider(),
         ),
         ChangeNotifierProvider(
           create: (_) => ReportProvider(),

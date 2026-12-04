@@ -19,6 +19,14 @@ import 'package:stockall/pages/report/components/export/report_document_parts.da
 import 'package:stockall/pages/report/components/export/report_export_format.dart';
 import 'package:stockall/pages/report/components/export/report_export_resolve.dart';
 import 'package:stockall/pages/report/components/export/report_export_spec.dart';
+import 'package:stockall/services/documents/document_sections.dart'
+    show DocHeaderLayout, DocLogoSize, DocShop;
+import 'package:stockall/services/documents/roll_pdf_header.dart'
+    show rollLogoBox;
+import 'package:stockall/services/pos_printing/pos_print_rules.dart'
+    show PosPaper;
+import 'package:stockall/services/pos_printing/roll_document_escpos.dart'
+    show rollLogoBands;
 import 'package:stockall/services/printing/escpos_builder.dart';
 
 enum RollPaper { mm58, mm80 }
@@ -116,6 +124,23 @@ class RollGap extends RollLine {
   const RollGap();
 }
 
+/// The shop logo from the Reports roll template: raster bands on
+/// ESC/POS, an image in the roll PDF, in the template's size, centred or
+/// on the left.
+class RollLogo extends RollLine {
+  final Uint8List bytes;
+  final DocLogoSize size;
+  final bool wide;
+  final bool left;
+
+  const RollLogo(
+    this.bytes, {
+    this.size = DocLogoSize.medium,
+    this.wide = false,
+    this.left = false,
+  });
+}
+
 // ---------------------------------------------------------------------
 // Building the lines
 // ---------------------------------------------------------------------
@@ -165,18 +190,60 @@ List<RollLine> buildRollLines(
     align: ExportAlign.center,
     bold: true,
   ));
+
+  // The Reports roll template's closing remark, in capitals.
+  final header = ctx.rollHeader;
+  final remark = header?.remark?.trim();
+  if (header != null && remark != null && remark.isNotEmpty) {
+    lines.add(const RollGap());
+    lines.add(RollText(
+      remark.toUpperCase(),
+      align: _templateAlign(header.shop),
+      bold: true,
+    ));
+  }
   return lines;
+}
+
+ExportAlign _templateAlign(DocShop shop) =>
+    shop.layout == DocHeaderLayout.left ? ExportAlign.left : ExportAlign.center;
+
+/// The shop as the Reports roll template shows it: logo, name and
+/// contact lines.
+List<RollLine> _templateHeader(DocShop shop, RollPaper paper) {
+  final align = _templateAlign(shop);
+  return [
+    if (shop.logo != null)
+      RollLogo(
+        shop.logo!,
+        size: shop.logoSize,
+        wide: shop.logoIsWide,
+        left: align == ExportAlign.left,
+      ),
+    if (shop.printsName)
+      RollText(
+        shop.name,
+        align: align,
+        bold: true,
+        large: shop.name.length <= paper.chars ~/ 2,
+      ),
+    for (final line in shop.contactLines) RollText(line, align: align),
+  ];
 }
 
 List<RollLine> _header(ResolvedMeta m, RollPaper paper, ExportFormatter f) {
   final shop = m.context.shopName;
+  final template = m.context.rollHeader;
   return [
-    RollText(
-      shop,
-      align: ExportAlign.center,
-      bold: true,
-      large: shop.length <= paper.chars ~/ 2,
-    ),
+    if (template != null)
+      ..._templateHeader(template.shop, paper)
+    else
+      RollText(
+        shop,
+        align: ExportAlign.center,
+        bold: true,
+        large: shop.length <= paper.chars ~/ 2,
+      ),
     RollText(
       m.reportName.toUpperCase(),
       align: ExportAlign.center,
@@ -430,6 +497,14 @@ EscPosBuilder renderRollEscPos(List<RollLine> lines, RollPaper paper) {
       _escPair(b, line);
     } else if (line is RollGap) {
       b.feed(1);
+    } else if (line is RollLogo) {
+      final bands = rollLogoBands(
+        line.bytes,
+        paper == RollPaper.mm58 ? PosPaper.mm58 : PosPaper.mm80,
+        size: line.size,
+        left: line.left,
+      );
+      if (bands != null) b.raster(bands);
     }
   }
   b.feed(paper.endFeed);
@@ -552,6 +627,25 @@ pw.Document buildRollPdfDocument(
       ));
     } else if (line is RollGap) {
       widgets.add(pw.SizedBox(height: text));
+    } else if (line is RollLogo) {
+      final box = rollLogoBox(
+        DocShop(name: '', logoIsWide: line.wide, logoSize: line.size),
+      );
+      final alignment =
+          line.left ? pw.Alignment.centerLeft : pw.Alignment.center;
+      widgets.add(pw.Container(
+        height: box.height,
+        alignment: alignment,
+        child: pw.SizedBox(
+          width: box.width,
+          height: box.height,
+          child: pw.Image(
+            pw.MemoryImage(line.bytes),
+            fit: pw.BoxFit.contain,
+            alignment: alignment,
+          ),
+        ),
+      ));
     }
   }
   widgets.add(pw.SizedBox(height: math.max(12, paper.endFeed * 4.0)));

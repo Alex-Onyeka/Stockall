@@ -3,6 +3,9 @@ import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 import 'package:stockall/services/documents/document_model.dart';
+import 'package:stockall/services/documents/document_sections.dart';
+import 'package:stockall/services/documents/roll_pdf_header.dart'
+    show rollLogoBox;
 import 'package:stockall/services/documents/sales_document_layout.dart';
 import 'package:stockall/services/pos_printing/pos_print_rules.dart';
 import 'package:stockall/services/printing/escpos_builder.dart';
@@ -33,13 +36,16 @@ EscPosBuilder buildRollEscPos(
 }) {
   final b = EscPosBuilder(paperDots: paper.dots);
   final shop = doc.shop;
+  // The template's layout: centred, or everything on the left.
+  final headerAlign =
+      shop.layout == DocHeaderLayout.left ? EscAlign.left : EscAlign.center;
 
   // Header.
   if (logo != null && logo.isNotEmpty) b.raster(logo);
   if (shop.showName || logo == null || logo.isEmpty) {
     b.text(
       shop.name,
-      align: EscAlign.center,
+      align: headerAlign,
       bold: true,
       doubleHeight: true,
       doubleWidth:
@@ -47,10 +53,10 @@ EscPosBuilder buildRollEscPos(
     );
   }
   for (final line in shop.contactLines) {
-    b.text(line, align: EscAlign.center);
+    b.text(line, align: headerAlign);
   }
   if (shop.reference != null) {
-    b.text(shop.reference!, align: EscAlign.center, small: true);
+    b.text(shop.reference!, align: headerAlign, small: true);
   }
 
   b.divider();
@@ -146,8 +152,10 @@ EscPosBuilder buildRollEscPos(
     b.divider();
     b.ean13(doc.barcode!);
   }
-  if (doc.footerText != null) {
-    b.text(doc.footerText!.toUpperCase(), align: EscAlign.center, bold: true);
+  // The template's closing remark, in capitals.
+  final remark = doc.footerText?.trim();
+  if (remark != null && remark.isNotEmpty) {
+    b.text(remark.toUpperCase(), align: headerAlign, bold: true);
   }
   b.feed(feedLines);
   if (cut) b.cut();
@@ -171,10 +179,16 @@ void _leftRight(
   ], doubleHeight: doubleHeight);
 }
 
-// The shop logo as raster bands for the paper width: at most 200pt wide
-// and 25pt (wide logos) or 75pt tall, as on the roll PDF, centred.
-// Null when the bytes aren't an image.
-List<Uint8List>? rollLogoBands(Uint8List? logo, PosPaper paper) {
+// The shop logo as raster bands for the paper width, in the template's
+// logo size (rollLogoBox: medium is 200pt wide and 25pt (wide logos) or
+// 75pt tall, as before templates), centred or on the left. Null when
+// the bytes aren't an image.
+List<Uint8List>? rollLogoBands(
+  Uint8List? logo,
+  PosPaper paper, {
+  DocLogoSize size = DocLogoSize.medium,
+  bool left = false,
+}) {
   if (logo == null || logo.isEmpty) return null;
   img.Image? decoded;
   try {
@@ -186,9 +200,15 @@ List<Uint8List>? rollLogoBands(Uint8List? logo, PosPaper paper) {
     return null;
   }
   const pointsToDots = 203 / 72;
-  final boxWidth = min(paper.dots, (200 * pointsToDots).round());
-  final boxHeight =
-      ((decoded.width > 2 * decoded.height ? 25 : 75) * pointsToDots).round();
+  final box = rollLogoBox(
+    DocShop(
+      name: '',
+      logoIsWide: decoded.width > 2 * decoded.height,
+      logoSize: size,
+    ),
+  );
+  final boxWidth = min(paper.dots, (box.width * pointsToDots).round());
+  final boxHeight = (box.height * pointsToDots).round();
   final scale = min(
     boxWidth / decoded.width,
     boxHeight / decoded.height,
@@ -201,13 +221,13 @@ List<Uint8List>? rollLogoBands(Uint8List? logo, PosPaper paper) {
   );
   // Pad with white on the left to centre it; not every printer applies
   // ESC a alignment to raster images.
-  final left = (paper.dots - resized.width) ~/ 2;
+  final padding = left ? 0 : (paper.dots - resized.width) ~/ 2;
   final canvas = img.Image(
-    width: left + resized.width,
+    width: padding + resized.width,
     height: resized.height,
     numChannels: 4,
   );
   img.fill(canvas, color: img.ColorRgba8(255, 255, 255, 255));
-  img.compositeImage(canvas, resized, dstX: left);
+  img.compositeImage(canvas, resized, dstX: padding);
   return rasterImageBands(canvas);
 }
