@@ -387,6 +387,32 @@ class ItemImageService {
     required List<ItemImageDraft> drafts,
     required List<String> originalUrls,
   }) async {
+    // Fast-path: nothing to upload, delete, or reorder (e.g. when use_item_images is off)
+    final hasPicked = drafts.any((d) => d.pickedImage != null);
+    final draftUrls = drafts
+        .map((d) => d.existingUrl)
+        .whereType<String>()
+        .where((u) => u.isNotEmpty)
+        .toList();
+    if (!hasPicked &&
+        draftUrls.length == originalUrls.length &&
+        Set<String>.from(draftUrls).containsAll(originalUrls)) {
+      if (draftUrls.isEmpty) {
+        return const ItemImagesSaveResult(
+          primaryImageUrl: null,
+          imageUrls: [],
+        );
+      }
+      final primaryDraft = drafts.where((d) => d.isPrimary).firstOrNull;
+      final primaryUrl = primaryDraft?.existingUrl ?? draftUrls.first;
+      if (primaryUrl == originalUrls.first) {
+        return ItemImagesSaveResult(
+          primaryImageUrl: primaryUrl,
+          imageUrls: originalUrls,
+        );
+      }
+    }
+
     await _ensureInitialized();
     final isOnline = await ConnectivityProvider().isOnline();
 

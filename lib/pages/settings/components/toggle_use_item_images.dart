@@ -75,7 +75,7 @@ class ToggleUseItemImages extends StatelessWidget {
               theme: theme,
               message:
                   isEnabled
-                      ? 'Item images will be hidden across product tiles, cart items, and details pages. Are you sure you want to proceed?'
+                      ? 'Item images will be hidden across product tiles, cart items, and details pages (existing images will be preserved). Are you sure you want to proceed?'
                       : 'You can now upload and display images for products and storage items. Are you sure you want to proceed?',
               title:
                   isEnabled
