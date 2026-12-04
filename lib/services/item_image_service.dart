@@ -118,12 +118,15 @@ class ItemImageService {
 
   /// Deterministic, cross-isolate-safe cache key for a remote URL.
   String _urlCacheKey(String url) {
-    var hash = 0xcbf29ce484222325;
+    var h1 = 5381;
+    var h2 = 0x811c9dc5;
     for (var i = 0; i < url.length; i++) {
-      hash ^= url.codeUnitAt(i);
-      hash = (hash * 0x100000001b3) & 0x7fffffffffffffff;
+      final c = url.codeUnitAt(i);
+      h1 = ((h1 << 5) + h1 + c) & 0xffffffff;
+      h2 = (h2 ^ c) & 0xffffffff;
+      h2 = ((h2 << 5) - h2 + c) & 0xffffffff;
     }
-    return 'url_${hash.toRadixString(16)}';
+    return 'url_${h1.toRadixString(16)}_${h2.toRadixString(16)}';
   }
 
   String _extFromUrl(String url) {

@@ -601,6 +601,7 @@ class ItemImagePickerSection extends StatelessWidget {
   final String? itemName;
   final List<ItemImageDraft> drafts;
   final ValueChanged<List<ItemImageDraft>> onDraftsChanged;
+  final bool ignoreItemImagesSetting;
 
   const ItemImagePickerSection({
     super.key,
@@ -608,6 +609,7 @@ class ItemImagePickerSection extends StatelessWidget {
     this.itemName,
     required this.drafts,
     required this.onDraftsChanged,
+    this.ignoreItemImagesSetting = false,
   });
 
   List<LargeViewImageEntry> _buildLargeViewEntries() {
@@ -676,7 +678,7 @@ class ItemImagePickerSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shopProvider = returnShopProvider(context: context);
-    if (!shopProvider.isUseItemImagesEnabled()) {
+    if (!ignoreItemImagesSetting && !shopProvider.isUseItemImagesEnabled()) {
       return const SizedBox.shrink();
     }
 

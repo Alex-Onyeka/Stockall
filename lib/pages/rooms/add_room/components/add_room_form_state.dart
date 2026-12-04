@@ -4,6 +4,7 @@ import 'package:stockall/classes/temp_rooms/room_form_logic.dart';
 import 'package:stockall/classes/temp_rooms/room_price_class.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
+import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/components/text_fields/number_textfield.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -15,6 +16,7 @@ import 'package:stockall/pages/rooms/components/room_multi_select_sheet.dart';
 import 'package:stockall/pages/rooms/components/room_price_list_editor.dart';
 import 'package:stockall/pages/rooms/room_categories/room_categories_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
+import 'package:stockall/services/item_image_service.dart';
 
 // Add / Edit Room form shared by add_room_mobile.dart and
 // add_room_desktop.dart. Kept simple like Add Services: no cost price,
@@ -44,6 +46,19 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
   late List<String> departments = editingRoom?.departmentUuids != null
       ? [...editingRoom!.departmentUuids!]
       : _defaultDepartments();
+  late List<ItemImageDraft> imageDrafts = _initialImageDrafts();
+
+  List<ItemImageDraft> _initialImageDrafts() {
+    final urls = editingRoom?.effectiveImageUrls ?? const <String>[];
+    return [
+      for (var i = 0; i < urls.length; i++)
+        ItemImageDraft(
+          id: uuidGen(),
+          existingUrl: urls[i],
+          isPrimary: i == 0,
+        ),
+    ];
+  }
   bool isSaving = false;
 
   // "Add Multiple" (adding only): one card per room. The single form's
@@ -115,6 +130,14 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
     if (!ok || !mounted || isSaving) return;
     final discount = parseRoomAmount(discountController.text);
     setState(() => isSaving = true);
+    final originalUrls = editingRoom?.effectiveImageUrls ?? const <String>[];
+    final imageResult = await ItemImageService().syncItemImagesForSave(
+      itemUuid: roomUuid,
+      shopId: shopId(),
+      isStorage: false,
+      drafts: imageDrafts,
+      originalUrls: originalUrls,
+    );
     final provider = returnRoomsProvider();
     final int res;
     if (editingRoom == null) {
@@ -134,6 +157,8 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
           staffUuid: staff.userId,
           staffName: staff.name,
           createdAt: DateTime.now(),
+          imageUrl: imageResult.primaryImageUrl,
+          imageUrls: imageResult.imageUrls,
         ),
       );
     } else {
@@ -148,6 +173,8 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
       );
       // Nullable fields copyWith can't clear.
       room.discount = discount == 0 ? null : discount;
+      room.imageUrl = imageResult.primaryImageUrl;
+      room.imageUrls = imageResult.imageUrls;
       if (isAvailable) room.unavailableReason = null;
       res = await provider.updateRoom(room);
     }
@@ -387,6 +414,14 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
           controller: nameController,
           lines: 1,
           theme: theme,
+        ),
+        const SizedBox(height: 15),
+        ItemImagePickerSection(
+          itemUuid: roomUuid,
+          itemName: nameController.text.trim(),
+          drafts: imageDrafts,
+          onDraftsChanged: (next) => setState(() => imageDrafts = next),
+          ignoreItemImagesSetting: true,
         ),
         const SizedBox(height: 25),
         RoomPriceListEditor(

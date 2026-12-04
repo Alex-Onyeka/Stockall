@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_rooms/room_class.dart';
 import 'package:stockall/classes/temp_rooms/room_list_filter.dart';
 import 'package:stockall/classes/temp_rooms/room_status.dart';
+import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -90,15 +91,28 @@ class RoomTile extends StatelessWidget {
                     ),
                     const SizedBox(width: 10),
                   ],
-                  Container(
-                    height: 50,
-                    width: 30,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(5),
-                      color: Colors.grey.shade200,
+                  if (room.effectiveImageUrls.isNotEmpty)
+                    ItemImageWidget(
+                      itemUuid: room.uuid,
+                      imageUrl: room.effectiveImageUrls.first,
+                      allImageUrls: room.effectiveImageUrls,
+                      itemName: room.name,
+                      width: 45,
+                      height: 50,
+                      borderRadius: 5,
+                      fallbackIcon: Icons.hotel_rounded,
+                      iconSize: 18,
+                    )
+                  else
+                    Container(
+                      height: 50,
+                      width: 30,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(5),
+                        color: Colors.grey.shade200,
+                      ),
+                      child: const Icon(Icons.hotel_rounded, size: 18),
                     ),
-                    child: const Icon(Icons.hotel_rounded, size: 18),
-                  ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(

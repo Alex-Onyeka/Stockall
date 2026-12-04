@@ -12,6 +12,7 @@ import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
+import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
@@ -356,6 +357,7 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _header(theme, room, status),
+            _picturesSection(theme, room),
             const SizedBox(height: 15),
             Row(
               spacing: 10,
@@ -467,6 +469,51 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
 
   // Under Book Room / Calendar while a booking holds the room now:
   // customer, dates, amount and balance. Opens Booking Details.
+  Widget _picturesSection(ThemeProvider theme, RoomClass room) {
+    final images = room.effectiveImageUrls;
+    if (images.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 15),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          _sectionTitle(theme, 'Pictures'),
+          SizedBox(
+            height: 82,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: images.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, i) {
+                return InkWell(
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => showFullItemImageDialog(
+                    context,
+                    itemName: room.name,
+                    imageUrls: images,
+                    initialIndex: i,
+                  ),
+                  child: ItemImageWidget(
+                    itemUuid: room.uuid,
+                    imageUrl: images[i],
+                    allImageUrls: images,
+                    itemName: room.name,
+                    width: 80,
+                    height: 80,
+                    borderRadius: 8,
+                    fallbackIcon: Icons.hotel_rounded,
+                    enableClickToEnlarge: false,
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _activeBookingCard(ThemeProvider theme, RoomClass room) {
     final now = DateTime.now();
     final booking = activeBookingFor(

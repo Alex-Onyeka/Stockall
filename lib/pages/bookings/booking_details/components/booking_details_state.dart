@@ -10,6 +10,7 @@ import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/alert_dialogues/printer_settings_dialog.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
+import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/constants/booking_print_and_download.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/functions.dart';
@@ -627,12 +628,25 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
       ...provider.invoicePaymentsForBooking(booking.uuid),
     ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
     final money = provider.bookingMoneyFor(booking);
+    final room = returnRoomsProvider(
+      context: context,
+    ).roomByUuid(booking.roomUuid);
+    final roomImages = room?.effectiveImageUrls ?? const <String>[];
     return Stack(
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _header(theme, booking, now),
+            if (roomImages.isNotEmpty) ...[
+              const SizedBox(height: 15),
+              _roomPicturesSection(
+                theme,
+                roomName: booking.roomName,
+                roomUuid: room?.uuid ?? booking.roomUuid,
+                images: roomImages,
+              ),
+            ],
             const SizedBox(height: 15),
             _actions(theme, booking, money, now),
             const SizedBox(height: 25),
@@ -867,6 +881,51 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
   // Room (the booking's amount), Items (sales, invoices, and orders as
   // far as delivered), their Total, what was Paid on both, and the
   // Balance (bookingMoneyOf).
+  Widget _roomPicturesSection(
+    ThemeProvider theme, {
+    required String roomName,
+    required String roomUuid,
+    required List<String> images,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        _section(theme, 'Room Pictures'),
+        SizedBox(
+          height: 82,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: images.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, i) {
+              return InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: () => showFullItemImageDialog(
+                  context,
+                  itemName: roomName,
+                  imageUrls: images,
+                  initialIndex: i,
+                ),
+                child: ItemImageWidget(
+                  itemUuid: roomUuid,
+                  imageUrl: images[i],
+                  allImageUrls: images,
+                  itemName: roomName,
+                  width: 80,
+                  height: 80,
+                  borderRadius: 8,
+                  fallbackIcon: Icons.hotel_rounded,
+                  enableClickToEnlarge: false,
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _moneySection(
     ThemeProvider theme,
     BookingRecord booking,

@@ -69,6 +69,12 @@ class RoomClass extends HiveObject {
   @HiveField(17)
   List<String>? attendantUuids;
 
+  @HiveField(18)
+  String? imageUrl;
+
+  @HiveField(19)
+  List<String>? imageUrls;
+
   RoomClass({
     required this.uuid,
     required this.shopId,
@@ -88,7 +94,24 @@ class RoomClass extends HiveObject {
     required this.createdAt,
     this.updatedAt,
     this.attendantUuids,
+    this.imageUrl,
+    this.imageUrls,
   });
+
+  List<String> get effectiveImageUrls {
+    final list = <String>[];
+    if (imageUrl != null && imageUrl!.isNotEmpty) {
+      list.add(imageUrl!);
+    }
+    if (imageUrls != null) {
+      for (final u in imageUrls!) {
+        if (u.isNotEmpty && !list.contains(u)) {
+          list.add(u);
+        }
+      }
+    }
+    return list;
+  }
 
   List<RoomPriceClass> getPrices() => pricesList ?? [];
 
@@ -135,6 +158,12 @@ class RoomClass extends HiveObject {
           (json['attendant_uuids'] as List<dynamic>?)
               ?.map((e) => e.toString())
               .toList(),
+      imageUrl: json['image_url'] as String?,
+      imageUrls:
+          (json['image_urls'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .where((e) => e.isNotEmpty)
+              .toList(),
     );
   }
 
@@ -161,6 +190,8 @@ class RoomClass extends HiveObject {
       // Sent only once attendants were set, so rooms without any don't
       // depend on the attendant_uuids column.
       if (attendantUuids != null) 'attendant_uuids': attendantUuids,
+      if (imageUrl != null) 'image_url': imageUrl,
+      if (imageUrls != null) 'image_urls': imageUrls,
     };
   }
 
@@ -183,6 +214,8 @@ class RoomClass extends HiveObject {
     DateTime? createdAt,
     DateTime? updatedAt,
     List<String>? attendantUuids,
+    String? imageUrl,
+    List<String>? imageUrls,
   }) {
     return RoomClass(
       uuid: uuid ?? this.uuid,
@@ -206,6 +239,8 @@ class RoomClass extends HiveObject {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       attendantUuids: attendantUuids ?? this.attendantUuids,
+      imageUrl: imageUrl ?? this.imageUrl,
+      imageUrls: imageUrls ?? this.imageUrls,
     );
   }
 }

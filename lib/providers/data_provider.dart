@@ -1624,6 +1624,9 @@ class DataProvider extends ChangeNotifier {
               await returnRoomAttendantsProvider().deleteRoomAttendantsSync();
               await mainLocalLog('Finished Syncing Deleted Room Attendants');
             }
+            if (isOnline) {
+              await returnRoomsProvider().syncPendingRoomImages();
+            }
             if (CreatedRoomsFunc().getAll().isNotEmpty && isOnline) {
               await returnRoomsProvider().createRoomsSync();
               await mainLocalLog('Finished Syncing Created Rooms');

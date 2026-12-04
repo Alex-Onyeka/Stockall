@@ -16,6 +16,7 @@ import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/providers/booking_records_provider.dart';
 import 'package:stockall/providers/connectivity_provider.dart';
+import 'package:stockall/services/item_image_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class RoomsDeleteResult {
@@ -349,6 +350,12 @@ class RoomsProvider extends ChangeNotifier {
 
   Future<int> _deleteRoomLocal(RoomClass room) async {
     try {
+      await ItemImageService().removeAllItemImages(
+        itemUuid: room.uuid,
+        shopId: room.shopId,
+        isStorage: false,
+        urls: room.effectiveImageUrls,
+      );
       await RoomsFunc().delete(room.uuid);
       await UpdatedRoomsFunc().delete(room.uuid);
       if (CreatedRoomsFunc().contains(room.uuid)) {
@@ -491,5 +498,95 @@ class RoomsProvider extends ChangeNotifier {
     scheduleStatusRefresh();
     notifyListeners();
     return roomsMain;
+  }
+
+  Future<void> syncPendingRoomImages() async {
+    await ItemImageService().syncPendingImages(
+      isStorage: false,
+      onItemImagesSynced: (
+        itemUuid,
+        newPrimaryUrl,
+        addedUrls,
+        removedUrls,
+      ) async {
+        List<String> mergeUrls(
+          List<String> current,
+          String? primary,
+        ) {
+          final merged =
+              current
+                  .where((u) => u.isNotEmpty && !removedUrls.contains(u))
+                  .toList();
+          for (final u in addedUrls) {
+            if (u.isNotEmpty && !merged.contains(u)) merged.add(u);
+          }
+          if (primary != null && primary.isNotEmpty) {
+            merged.remove(primary);
+            merged.insert(0, primary);
+          }
+          return merged;
+        }
+
+        final local = RoomsFunc().getByUuid(itemUuid);
+        if (local != null) {
+          final merged = mergeUrls(
+            local.effectiveImageUrls,
+            newPrimaryUrl,
+          );
+          local.imageUrls = merged;
+          local.imageUrl = merged.isNotEmpty ? merged.first : null;
+          await RoomsFunc().put(local);
+        }
+
+        final createdMatch =
+            CreatedRoomsFunc()
+                .getAll()
+                .where((c) => c.room.uuid == itemUuid)
+                .toList();
+        if (createdMatch.isNotEmpty) {
+          final merged = mergeUrls(
+            createdMatch.first.room.effectiveImageUrls,
+            newPrimaryUrl,
+          );
+          createdMatch.first.room.imageUrls = merged;
+          createdMatch.first.room.imageUrl =
+              merged.isNotEmpty ? merged.first : null;
+          await CreatedRoomsFunc().put(createdMatch.first);
+          await getRoomsOffline();
+          return;
+        }
+
+        final updatedMatch =
+            UpdatedRoomsFunc()
+                .getAll()
+                .where((u) => u.room.uuid == itemUuid)
+                .toList();
+        if (updatedMatch.isNotEmpty) {
+          final merged = mergeUrls(
+            updatedMatch.first.room.effectiveImageUrls,
+            newPrimaryUrl,
+          );
+          updatedMatch.first.room.imageUrls = merged;
+          updatedMatch.first.room.imageUrl =
+              merged.isNotEmpty ? merged.first : null;
+          await UpdatedRoomsFunc().put(updatedMatch.first);
+          await getRoomsOffline();
+          return;
+        }
+
+        final merged =
+            local != null
+                ? local.effectiveImageUrls
+                : mergeUrls(const [], newPrimaryUrl);
+        await supabase
+            .from(tableName)
+            .update({
+              'image_url': merged.isNotEmpty ? merged.first : null,
+              'image_urls': merged,
+            })
+            .eq('uuid', itemUuid);
+        await getRoomsOffline();
+      },
+    );
   }
 }
