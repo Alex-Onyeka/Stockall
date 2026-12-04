@@ -8,6 +8,8 @@ class BookingsMobile extends StatefulWidget {
   final String? roomUuid;
   final String? customerUuid;
   final String? customerName;
+  final String? attendantUuid;
+  final String? attendantName;
 
   const BookingsMobile({
     super.key,
@@ -15,6 +17,8 @@ class BookingsMobile extends StatefulWidget {
     this.roomUuid,
     this.customerUuid,
     this.customerName,
+    this.attendantUuid,
+    this.attendantName,
   });
 
   @override
@@ -36,6 +40,12 @@ class _BookingsMobileState extends State<BookingsMobile>
   String? get customerName => widget.customerName;
 
   @override
+  String? get attendantUuid => widget.attendantUuid;
+
+  @override
+  String? get attendantName => widget.attendantName;
+
+  @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
     return Scaffold(
@@ -46,6 +56,7 @@ class _BookingsMobileState extends State<BookingsMobile>
         widget: refreshButton(),
       ),
       body: bookingsBody(theme),
+      floatingActionButton: createBookingButton(theme),
     );
   }
 }

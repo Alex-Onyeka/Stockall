@@ -183,8 +183,9 @@ class _RoomDraftCardState extends State<RoomDraftCard> {
   Widget build(BuildContext context) {
     final theme = widget.theme;
     final draft = widget.draft;
+    final roomName = draft.nameController.text.trim();
     return Container(
-      padding: const EdgeInsets.fromLTRB(15, 8, 15, 15),
+      padding: EdgeInsets.fromLTRB(15, 8, 15, draft.isExpanded ? 15 : 8),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(10),
@@ -193,65 +194,81 @@ class _RoomDraftCardState extends State<RoomDraftCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-            height: 40,
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Room ${widget.number}',
-                    style: TextStyle(
-                      fontSize: theme.mobileTexts.b1.fontSize,
-                      fontWeight: FontWeight.bold,
-                      color: theme.lightModeColor.prColor300,
+          InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            onTap: () => setState(() => draft.isExpanded = !draft.isExpanded),
+            child: SizedBox(
+              height: 40,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      !draft.isExpanded && roomName.isNotEmpty
+                          ? 'Entry ${widget.number} · $roomName'
+                          : 'Entry ${widget.number}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b1.fontSize,
+                        fontWeight: FontWeight.bold,
+                        color: theme.lightModeColor.prColor300,
+                      ),
                     ),
                   ),
-                ),
-                if (widget.canRemove)
-                  IconButton(
-                    tooltip: 'Remove Room',
-                    mouseCursor: SystemMouseCursors.click,
-                    onPressed: widget.onRemove,
-                    icon: Icon(
-                      Icons.delete_outline_rounded,
-                      size: 20,
-                      color: Colors.red.shade600,
+                  if (widget.canRemove)
+                    IconButton(
+                      tooltip: 'Remove Room',
+                      mouseCursor: SystemMouseCursors.click,
+                      onPressed: widget.onRemove,
+                      icon: Icon(
+                        Icons.delete_outline_rounded,
+                        size: 20,
+                        color: Colors.red.shade600,
+                      ),
                     ),
+                  Icon(
+                    draft.isExpanded
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: Colors.grey.shade700,
                   ),
-              ],
+                ],
+              ),
             ),
           ),
-          const SizedBox(height: 5),
-          GeneralTextField(
-            title: 'Room Name',
-            hint: 'e.g. Room 101',
-            controller: draft.nameController,
-            focusNode: draft.nameFocus,
-            lines: 1,
-            theme: theme,
-          ),
-          const SizedBox(height: 20),
-          RoomPriceListEditor(
-            theme: theme,
-            roomUuid: draft.uuid,
-            prices: draft.prices,
-            onChanged: (prices) => setState(() => draft.prices = prices),
-          ),
-          RoomCheckboxRow(
-            theme: theme,
-            title: 'Allow Stockall to Manage Room Availability?',
-            value: draft.manageAvailability,
-            onChanged:
-                (v) => setState(() => draft.manageAvailability = v),
-            topPadding: 15,
-          ),
-          RoomCheckboxRow(
-            theme: theme,
-            title: 'Allow Custom Price?',
-            value: draft.setCustomPrice,
-            onChanged: (v) => setState(() => draft.setCustomPrice = v),
-            topPadding: 5,
-          ),
+          if (draft.isExpanded) ...[
+            const SizedBox(height: 5),
+            GeneralTextField(
+              title: 'Room Name',
+              hint: 'e.g. Room 101',
+              controller: draft.nameController,
+              focusNode: draft.nameFocus,
+              lines: 1,
+              theme: theme,
+            ),
+            const SizedBox(height: 20),
+            RoomPriceListEditor(
+              theme: theme,
+              roomUuid: draft.uuid,
+              prices: draft.prices,
+              onChanged: (prices) => setState(() => draft.prices = prices),
+            ),
+            RoomCheckboxRow(
+              theme: theme,
+              title: 'Allow Stockall to Manage Room Availability?',
+              value: draft.manageAvailability,
+              onChanged:
+                  (v) => setState(() => draft.manageAvailability = v),
+              topPadding: 15,
+            ),
+            RoomCheckboxRow(
+              theme: theme,
+              title: 'Allow Custom Price?',
+              value: draft.setCustomPrice,
+              onChanged: (v) => setState(() => draft.setCustomPrice = v),
+              topPadding: 5,
+            ),
+          ],
         ],
       ),
     );

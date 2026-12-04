@@ -25,6 +25,10 @@ class _BookingDetailsMobileState extends State<BookingDetailsMobile>
         context: context,
         title: 'Booking Details',
         backAction: () => Navigator.of(context).pop(),
+        widget: Padding(
+          padding: const EdgeInsets.only(right: 6.0),
+          child: appBarActions(theme),
+        ),
       ),
       body: SafeArea(
         child: RefreshIndicator(

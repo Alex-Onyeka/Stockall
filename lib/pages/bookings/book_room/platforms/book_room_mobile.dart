@@ -25,18 +25,24 @@ class _BookRoomMobileState extends State<BookRoomMobile>
   @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
-    return GestureDetector(
-      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-      child: Scaffold(
-        appBar: appBar(
-          context: context,
-          title: isEditing ? 'Edit Booking' : 'Book Room',
-          backAction: () => Navigator.of(context).pop(),
-        ),
-        body: SafeArea(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
-            child: bookingForm(theme),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) handleBack(theme);
+      },
+      child: GestureDetector(
+        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+        child: Scaffold(
+          appBar: appBar(
+            context: context,
+            title: isEditing ? 'Edit Booking' : 'Book Room',
+            backAction: () => handleBack(theme),
+          ),
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
+              child: bookingForm(theme),
+            ),
           ),
         ),
       ),

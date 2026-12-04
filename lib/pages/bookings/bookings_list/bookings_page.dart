@@ -18,6 +18,8 @@ class BookingsPage extends StatefulWidget {
   final String? customerUuid;
   // For the title, e.g. "Bookings · Ada Obi".
   final String? customerName;
+  final String? attendantUuid;
+  final String? attendantName;
 
   const BookingsPage({
     super.key,
@@ -25,6 +27,8 @@ class BookingsPage extends StatefulWidget {
     this.roomUuid,
     this.customerUuid,
     this.customerName,
+    this.attendantUuid,
+    this.attendantName,
   });
 
   @override
@@ -52,6 +56,8 @@ class _BookingsPageState extends State<BookingsPage> {
             roomUuid: widget.roomUuid,
             customerUuid: widget.customerUuid,
             customerName: widget.customerName,
+            attendantUuid: widget.attendantUuid,
+            attendantName: widget.attendantName,
           );
         }
         return BookingsDesktop(
@@ -59,6 +65,8 @@ class _BookingsPageState extends State<BookingsPage> {
           roomUuid: widget.roomUuid,
           customerUuid: widget.customerUuid,
           customerName: widget.customerName,
+          attendantUuid: widget.attendantUuid,
+          attendantName: widget.attendantName,
         );
       },
     );

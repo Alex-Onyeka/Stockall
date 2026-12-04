@@ -59,6 +59,7 @@ import 'package:stockall/local_database/sub_staff/sub_staff_func.dart';
 import 'package:stockall/local_database/subscription/subscription_func.dart';
 import 'package:stockall/local_database/suppliers_func/suppliers_func.dart';
 import 'package:stockall/local_database/booking_records/booking_records_func.dart';
+import 'package:stockall/local_database/room_attendants/room_attendants_func.dart';
 import 'package:stockall/local_database/room_categories/room_categories_func.dart';
 import 'package:stockall/local_database/rooms/rooms_func.dart';
 import 'package:stockall/local_database/users/user_func.dart';
@@ -325,6 +326,10 @@ class MainDatabase extends ChangeNotifier {
         () => RoomCategoriesFunc().init(),
       );
       await _safeInit(
+        'RoomAttendantsFunc',
+        () => RoomAttendantsFunc().init(),
+      );
+      await _safeInit(
         'BookingRecordsFunc',
         () => BookingRecordsFunc().init(),
       );
@@ -457,6 +462,10 @@ class MainDatabase extends ChangeNotifier {
       () => RoomCategoriesFunc().clear(),
     );
     await _safeClear(
+      'RoomAttendantsFunc',
+      () => RoomAttendantsFunc().clear(),
+    );
+    await _safeClear(
       'BookingRecordsFunc',
       () => BookingRecordsFunc().clear(),
     );
@@ -468,5 +477,5 @@ class MainDatabase extends ChangeNotifier {
   }
 }
 
-// 160-169 are reserved for Services; hotel uses 170-184.
-int highestHiveClassIndex = 184;
+// 160-169 are reserved for Services; hotel uses 170-188.
+int highestHiveClassIndex = 188;

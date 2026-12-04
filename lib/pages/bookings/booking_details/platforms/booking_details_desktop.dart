@@ -43,12 +43,7 @@ class _BookingDetailsDesktopState extends State<BookingDetailsDesktop>
               backAction: () => Navigator.of(context).pop(),
               widget: Padding(
                 padding: const EdgeInsets.only(right: 10.0),
-                child: IconButton(
-                  tooltip: 'Check Payments',
-                  mouseCursor: SystemMouseCursors.click,
-                  onPressed: checkPayments,
-                  icon: const Icon(Icons.refresh_rounded),
-                ),
+                child: appBarActions(theme),
               ),
             ),
             body: SingleChildScrollView(

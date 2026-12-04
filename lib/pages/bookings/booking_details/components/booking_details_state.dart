@@ -7,8 +7,10 @@ import 'package:stockall/classes/temp_booking_records/booking_room_service.dart'
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
+import 'package:stockall/components/alert_dialogues/printer_settings_dialog.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
+import 'package:stockall/constants/booking_print_and_download.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
@@ -51,6 +53,126 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     // Its sales, invoices and orders, including older ones.
     await returnBookingRecordsProvider().loadBookingOrders(bookingUuid);
     if (mounted) setState(() => isCheckingPayments = false);
+  }
+
+  Widget appBarActions(ThemeProvider theme) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          tooltip: 'Check Payments',
+          mouseCursor: SystemMouseCursors.click,
+          onPressed: checkPayments,
+          icon: const Icon(Icons.refresh_rounded),
+        ),
+        PopupMenuButton<String>(
+          tooltip: 'More Options',
+          offset: const Offset(-10, 40),
+          color: Colors.white,
+          onSelected: (value) async {
+            if (value == 'settings') {
+              await showPrinterSettingsDialog(context);
+              return;
+            }
+            final provider = returnBookingRecordsProvider();
+            final booking = provider.bookingByUuid(bookingUuid);
+            if (booking == null) return;
+            final money = provider.bookingMoneyFor(booking);
+            final payments = [
+              ...provider.receiptsForBooking(booking.uuid),
+              ...provider.invoicePaymentsForBooking(booking.uuid),
+            ];
+            final orders = provider.ordersForBooking(booking.uuid);
+            final services = roomServicesNewestFirst(booking);
+            if (value == 'print') {
+              await printBookingDetails(
+                context: context,
+                theme: theme,
+                booking: booking,
+                money: money,
+                payments: payments,
+                orders: orders,
+                services: services,
+              );
+            } else if (value == 'download') {
+              await downloadBookingDetailsPdf(
+                context: context,
+                theme: theme,
+                booking: booking,
+                money: money,
+                payments: payments,
+                orders: orders,
+                services: services,
+              );
+            }
+          },
+          itemBuilder:
+              (_) => [
+                PopupMenuItem<String>(
+                  value: 'print',
+                  child: Row(
+                    spacing: 10,
+                    children: [
+                      Icon(
+                        Icons.print_outlined,
+                        size: 18,
+                        color: theme.lightModeColor.prColor300,
+                      ),
+                      Text(
+                        'Print',
+                        style: TextStyle(
+                          fontSize: theme.mobileTexts.b3.fontSize,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'download',
+                  child: Row(
+                    spacing: 10,
+                    children: [
+                      Icon(
+                        Icons.download_outlined,
+                        size: 18,
+                        color: theme.lightModeColor.prColor300,
+                      ),
+                      Text(
+                        'Download PDF',
+                        style: TextStyle(
+                          fontSize: theme.mobileTexts.b3.fontSize,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                PopupMenuItem<String>(
+                  value: 'settings',
+                  child: Row(
+                    spacing: 10,
+                    children: [
+                      Icon(
+                        Icons.settings_outlined,
+                        size: 18,
+                        color: Colors.grey.shade700,
+                      ),
+                      Text(
+                        'Printer Settings',
+                        style: TextStyle(
+                          fontSize: theme.mobileTexts.b3.fontSize,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+          icon: const Icon(Icons.more_vert_rounded),
+        ),
+      ],
+    );
   }
 
   // New Order: the cart dialog; what it saves shows under Orders.

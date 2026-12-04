@@ -78,6 +78,10 @@ import 'package:stockall/local_database/booking_records/booking_records_func.dar
 import 'package:stockall/local_database/booking_records/unsync_funcs/created/created_booking_records_func.dart';
 import 'package:stockall/local_database/booking_records/unsync_funcs/deleted/deleted_booking_records_func.dart';
 import 'package:stockall/local_database/booking_records/unsync_funcs/updated/updated_booking_records_func.dart';
+import 'package:stockall/local_database/room_attendants/room_attendants_func.dart';
+import 'package:stockall/local_database/room_attendants/unsync_funcs/created/created_room_attendants_func.dart';
+import 'package:stockall/local_database/room_attendants/unsync_funcs/deleted/deleted_room_attendants_func.dart';
+import 'package:stockall/local_database/room_attendants/unsync_funcs/updated/updated_room_attendants_func.dart';
 import 'package:stockall/local_database/room_categories/room_categories_func.dart';
 import 'package:stockall/local_database/room_categories/unsync_funcs/created/created_room_categories_func.dart';
 import 'package:stockall/local_database/room_categories/unsync_funcs/deleted/deleted_room_categories_func.dart';
@@ -1511,6 +1515,18 @@ class DataProvider extends ChangeNotifier {
               await mainLocalLog('Finished Syncing Deleted Room Categories');
               setSyncProgress(75);
             }
+            if (CreatedRoomAttendantsFunc().getAll().isNotEmpty && isOnline) {
+              await returnRoomAttendantsProvider().createRoomAttendantsSync();
+              await mainLocalLog('Finished Syncing Created Room Attendants');
+            }
+            if (UpdatedRoomAttendantsFunc().getAll().isNotEmpty && isOnline) {
+              await returnRoomAttendantsProvider().updateRoomAttendantsSync();
+              await mainLocalLog('Finished Syncing Updated Room Attendants');
+            }
+            if (DeletedRoomAttendantsFunc().getAll().isNotEmpty && isOnline) {
+              await returnRoomAttendantsProvider().deleteRoomAttendantsSync();
+              await mainLocalLog('Finished Syncing Deleted Room Attendants');
+            }
             if (CreatedRoomsFunc().getAll().isNotEmpty && isOnline) {
               await returnRoomsProvider().createRoomsSync();
               await mainLocalLog('Finished Syncing Created Rooms');
@@ -1748,6 +1764,7 @@ class DataProvider extends ChangeNotifier {
           UpdatedDraftsFunc().getDraftIds().isEmpty &&
           DeletedDraftsFunc().getDraftIds().isEmpty &&
           !RoomCategoriesFunc().hasPendingChanges() &&
+          !RoomAttendantsFunc().hasPendingChanges() &&
           !RoomsFunc().hasPendingChanges() &&
           !BookingRecordsFunc().hasPendingChanges()) {
         return 1;
@@ -2588,6 +2605,12 @@ class DataProvider extends ChangeNotifier {
           UpdatedRoomCategoriesFunc().getAll().length,
       'Deleted Room Categories':
           DeletedRoomCategoriesFunc().getAll().length,
+      'Created Room Attendants':
+          CreatedRoomAttendantsFunc().getAll().length,
+      'Updated Room Attendants':
+          UpdatedRoomAttendantsFunc().getAll().length,
+      'Deleted Room Attendants':
+          DeletedRoomAttendantsFunc().getAll().length,
       'Created Rooms': CreatedRoomsFunc().getAll().length,
       'Updated Rooms': UpdatedRoomsFunc().getAll().length,
       'Deleted Rooms': DeletedRoomsFunc().getAll().length,

@@ -14,6 +14,7 @@ import 'package:stockall/pages/report/events_log/events_log.dart';
 import 'package:stockall/pages/report/expenses_report/expenses_report_page.dart';
 import 'package:stockall/pages/report/general_report/general_report_page.dart';
 import 'package:stockall/pages/report/invoice_credit_report/invoice_credit_report_page.dart';
+import 'package:stockall/pages/report/hotel_report_/hotel_report/hotel_report_page.dart';
 import 'package:stockall/pages/report/items_report_/items_report/items_report_page.dart';
 import 'package:stockall/pages/report/order_report/order_report_page.dart';
 import 'package:stockall/pages/report/production_report/class/production_report_hub_logic.dart';
@@ -106,6 +107,27 @@ class ReportMobile extends StatelessWidget {
                             subText:
                                 'View your stock summary, items main report, analysis and history',
                             title: 'Items Report',
+                          ),
+                        ),
+                        Visibility(
+                          visible:
+                              returnShopProvider(
+                                context: context,
+                              ).isHotelOn(),
+                          child: ReportListTile(
+                            isActive: true,
+                            theme: theme,
+                            action: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => const HotelReportPage(),
+                                ),
+                              );
+                            },
+                            subText:
+                                'View your rooms, bookings, occupancy and revenue analysis',
+                            title: 'Hotel Report',
                           ),
                         ),
                         Visibility(

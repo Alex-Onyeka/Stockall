@@ -26,6 +26,7 @@ Future<DateTime?> showRoomDateTimePicker({
   required String title,
   DateTime? initial,
   DateTime? notBefore,
+  DateTime? minDay,
   String? ignoreBookingUuid,
 }) {
   return showDialog<DateTime>(
@@ -36,6 +37,7 @@ Future<DateTime?> showRoomDateTimePicker({
           title: title,
           initial: initial,
           notBefore: notBefore,
+          minDay: minDay,
           ignoreBookingUuid: ignoreBookingUuid,
         ),
   );
@@ -46,6 +48,7 @@ class _RoomDateTimeDialog extends StatefulWidget {
   final String title;
   final DateTime? initial;
   final DateTime? notBefore;
+  final DateTime? minDay;
   final String? ignoreBookingUuid;
 
   const _RoomDateTimeDialog({
@@ -53,6 +56,7 @@ class _RoomDateTimeDialog extends StatefulWidget {
     required this.title,
     this.initial,
     this.notBefore,
+    this.minDay,
     this.ignoreBookingUuid,
   });
 
@@ -82,9 +86,12 @@ class _RoomDateTimeDialogState extends State<_RoomDateTimeDialog> {
   );
 
   bool _enabled(DateTime day) {
+    final d = _local(day);
+    final minD = widget.minDay;
+    if (minD != null && d.isBefore(_local(minD))) return false;
     final limit = widget.notBefore;
     if (limit == null) return true;
-    return !_local(day).isBefore(roomDayStart(limit));
+    return !d.isBefore(roomDayStart(limit));
   }
 
   void _pickDay(DateTime day) {
@@ -123,6 +130,11 @@ class _RoomDateTimeDialogState extends State<_RoomDateTimeDialog> {
     final moment = picked;
     if (moment == null) {
       setState(() => error = 'Pick a day first.');
+      return;
+    }
+    final minD = widget.minDay;
+    if (minD != null && _local(moment).isBefore(_local(minD))) {
+      setState(() => error = 'Choose today or a future date.');
       return;
     }
     final limit = widget.notBefore;

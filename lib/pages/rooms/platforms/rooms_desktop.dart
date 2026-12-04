@@ -8,8 +8,15 @@ import 'package:stockall/pages/rooms/components/rooms_page_state.dart';
 // the page in a white card, right sidebar). See HotelTabShell.
 class RoomsDesktop extends StatefulWidget {
   final bool isMainTab;
+  final String? attendantUuid;
+  final String? attendantName;
 
-  const RoomsDesktop({super.key, this.isMainTab = false});
+  const RoomsDesktop({
+    super.key,
+    this.isMainTab = false,
+    this.attendantUuid,
+    this.attendantName,
+  });
 
   @override
   State<RoomsDesktop> createState() => _RoomsDesktopState();
@@ -21,6 +28,12 @@ class _RoomsDesktopState extends State<RoomsDesktop>
   bool get isMainTab => widget.isMainTab;
 
   @override
+  String? get attendantUuid => widget.attendantUuid;
+
+  @override
+  String? get attendantName => widget.attendantName;
+
+  @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
     return backScope(
@@ -29,7 +42,7 @@ class _RoomsDesktopState extends State<RoomsDesktop>
         child: Scaffold(
           appBar: appBar(
             context: context,
-            title: 'Rooms',
+            title: pageTitle,
             // A tab has no back arrow (the drawer is beside it), except
             // to leave select mode.
             turnOff:

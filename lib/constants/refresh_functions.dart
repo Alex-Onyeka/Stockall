@@ -664,6 +664,7 @@ class RefreshFunctions {
   // Room categories, rooms and bookings (Manage Hotel on).
   Future<void> getHotelData() async {
     await returnRoomCategoriesProvider().getCategories();
+    await returnRoomAttendantsProvider().getAttendants();
     await returnRoomsProvider().getRooms();
     await returnBookingRecordsProvider().getBookings();
   }
@@ -1036,6 +1037,7 @@ Future<void> loadAllDataOffline({
 
 Future<void> loadHotelDataOffline() async {
   await returnRoomCategoriesProvider().getCategoriesOffline();
+  await returnRoomAttendantsProvider().getAttendantsOffline();
   await returnRoomsProvider().getRoomsOffline();
   await returnBookingRecordsProvider().getBookingsOffline();
 }

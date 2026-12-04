@@ -2,15 +2,20 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
+import 'package:stockall/classes/temp_rooms/room_class.dart';
+import 'package:stockall/components/alert_dialogues/dialog_template.dart';
+import 'package:stockall/components/buttons/floating_action_butto.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/components/text_fields/general_textfield_only.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/date_picker_function.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/bookings/book_room/book_room_page.dart';
 import 'package:stockall/pages/bookings/booking_details/booking_details_page.dart';
 import 'package:stockall/pages/bookings/bookings_list/components/booking_tile.dart';
 import 'package:stockall/pages/products/compnents/product_filter_button.dart';
+import 'package:stockall/pages/rooms/room_details/room_details_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 // State and body shared by bookings_mobile.dart and bookings_desktop.dart.
@@ -26,6 +31,9 @@ mixin BookingsPageState<T extends StatefulWidget> on State<T> {
   // Set when opened from a customer's details: only their bookings.
   String? get customerUuid;
   String? get customerName;
+
+  String? get attendantUuid => null;
+  String? get attendantName => null;
 
   final TextEditingController searchController = TextEditingController();
   BookingListTab tab = BookingListTab.all;
@@ -51,6 +59,10 @@ mixin BookingsPageState<T extends StatefulWidget> on State<T> {
     if (customerUuid != null && name != null && name.isNotEmpty) {
       return 'Bookings · $name';
     }
+    final attName = attendantName?.trim();
+    if (attendantUuid != null && attName != null && attName.isNotEmpty) {
+      return 'Bookings · $attName';
+    }
     return 'Bookings';
   }
 
@@ -71,6 +83,132 @@ mixin BookingsPageState<T extends StatefulWidget> on State<T> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => BookingDetailsPage(bookingUuid: bookingUuid),
+      ),
+    );
+  }
+
+  Widget createBookingButton(ThemeProvider theme) {
+    return FloatingActionButtonMain(
+      theme: theme,
+      action: () => _pickRoomForBooking(theme),
+      color: theme.lightModeColor.secColor100,
+      text: 'Create Booking',
+    );
+  }
+
+  Future<void> _pickRoomForBooking(ThemeProvider theme) async {
+    final roomSearchController = TextEditingController();
+    final pickedRoom = await showDialog<RoomClass>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            final query = roomSearchController.text.trim().toLowerCase();
+            final rooms =
+                returnRoomsProvider(context: context).rooms().where((r) {
+                  if (query.isEmpty) return true;
+                  return r.name.toLowerCase().contains(query);
+                }).toList();
+            return DialogTemplate(
+              theme: theme,
+              title: 'Select a Room',
+              message: 'Choose a room to start creating a booking',
+              showBottomActionButtons: false,
+              topRightWidget: IconButton(
+                tooltip: 'Close',
+                mouseCursor: SystemMouseCursors.click,
+                onPressed: () => Navigator.of(dialogContext).pop(),
+                icon: const Icon(Icons.clear, size: 20),
+              ),
+              action: () {},
+              widget: Padding(
+                padding: const EdgeInsets.only(top: 12.0),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    GeneralTextfieldOnly(
+                      hint: 'Search Room Name',
+                      controller: roomSearchController,
+                      lines: 1,
+                      theme: theme,
+                      onChanged: (_) => setDialogState(() {}),
+                    ),
+                    const SizedBox(height: 10),
+                    if (rooms.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 25),
+                        child: Text(
+                          query.isEmpty
+                              ? 'No rooms available.'
+                              : 'No rooms match "$query".',
+                          style: TextStyle(
+                            fontSize: theme.mobileTexts.b3.fontSize,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
+                      )
+                    else
+                      SizedBox(
+                        width: 460,
+                        height: 300,
+                        child: ListView.separated(
+                          itemCount: rooms.length,
+                          separatorBuilder:
+                              (_, i) => Divider(
+                                height: 1,
+                                color: Colors.grey.shade200,
+                              ),
+                          itemBuilder: (_, i) {
+                            final r = rooms[i];
+                            return ListTile(
+                              dense: true,
+                              mouseCursor: SystemMouseCursors.click,
+                              leading: CircleAvatar(
+                                radius: 16,
+                                backgroundColor: Colors.grey.shade100,
+                                child: const Icon(
+                                  Icons.hotel_outlined,
+                                  size: 17,
+                                ),
+                              ),
+                              title: Text(
+                                r.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: theme.mobileTexts.b2.fontSize,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              trailing: Icon(
+                                Icons.arrow_forward_ios_rounded,
+                                size: 14,
+                                color: Colors.grey.shade400,
+                              ),
+                              onTap:
+                                  () => Navigator.of(dialogContext).pop(r),
+                            );
+                          },
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+    roomSearchController.dispose();
+    if (pickedRoom == null || !mounted) return;
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => RoomDetailsPage(roomUuid: pickedRoom.uuid),
+      ),
+    );
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => BookRoomPage(roomUuid: pickedRoom.uuid),
       ),
     );
   }
@@ -191,14 +329,24 @@ mixin BookingsPageState<T extends StatefulWidget> on State<T> {
     // Department rule: same as rooms and items.
     final room = roomUuid;
     final customer = customerUuid;
+    final att = attendantUuid;
+    final roomsProvider = returnRoomsProvider();
     final all =
         provider
             .bookings()
-            .where(
-              (b) =>
-                  (room == null || b.roomUuid == room) &&
-                  (customer == null || b.customerUuid == customer),
-            )
+            .where((b) {
+              if (room != null && b.roomUuid != room) return false;
+              if (customer != null && b.customerUuid != customer) return false;
+              if (att != null) {
+                final bRoom = roomsProvider.roomByUuid(b.roomUuid);
+                final onRoom = bRoom?.getAttendantUuids().contains(att) ?? false;
+                final onService = b.getRoomServices().any(
+                  (s) => s.subStaffUuid == att,
+                );
+                if (!onRoom && !onService) return false;
+              }
+              return true;
+            })
             .toList();
     final days = pickedDays ?? BookingDays.single(now);
     final datedTab = tab == BookingListTab.all || tab == BookingListTab.past;

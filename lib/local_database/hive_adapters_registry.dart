@@ -161,6 +161,10 @@ import 'package:stockall/classes/temp_rooms/room_unavailable_period.dart';
 import 'package:stockall/classes/temp_rooms/unsynced/created/created_room.dart';
 import 'package:stockall/classes/temp_rooms/unsynced/deleted/deleted_room.dart';
 import 'package:stockall/classes/temp_rooms/unsynced/updated/updated_room.dart';
+import 'package:stockall/classes/temp_room_attendants/room_attendant_class.dart';
+import 'package:stockall/classes/temp_room_attendants/unsynced/created/created_room_attendant.dart';
+import 'package:stockall/classes/temp_room_attendants/unsynced/deleted/deleted_room_attendant.dart';
+import 'package:stockall/classes/temp_room_attendants/unsynced/updated/updated_room_attendant.dart';
 import 'package:stockall/local_database/new_feature_pop_up_func/new_feature_pop_up_class.dart';
 import 'package:stockall/local_database/hive_box_helper.dart';
 
@@ -331,4 +335,8 @@ void registerAllHiveAdapters() {
   safeRegisterAdapter(UpdatedBookingRecordAdapter());
   safeRegisterAdapter(DeletedBookingRecordAdapter());
   safeRegisterAdapter(BookingRoomServiceAdapter());
+  safeRegisterAdapter(RoomAttendantClassAdapter());
+  safeRegisterAdapter(CreatedRoomAttendantAdapter());
+  safeRegisterAdapter(UpdatedRoomAttendantAdapter());
+  safeRegisterAdapter(DeletedRoomAttendantAdapter());
 }

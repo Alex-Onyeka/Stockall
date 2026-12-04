@@ -64,6 +64,7 @@ import 'package:stockall/providers/quantity_update_provider.dart';
 // import 'package:stockall/providers/product_suggestions_provider.dart';
 import 'package:stockall/providers/receipts_provider.dart';
 import 'package:stockall/providers/booking_records_provider.dart';
+import 'package:stockall/providers/room_attendants_provider.dart';
 import 'package:stockall/providers/room_categories_provider.dart';
 import 'package:stockall/providers/rooms_provider.dart';
 import 'package:stockall/providers/report_provider.dart';
@@ -1318,6 +1319,20 @@ RoomCategoriesProvider returnRoomCategoriesProvider({
   }
 }
 
+RoomAttendantsProvider returnRoomAttendantsProvider({
+  BuildContext? context,
+  bool listen = true,
+}) {
+  if (context == null) {
+    return RoomAttendantsProvider();
+  } else {
+    return Provider.of<RoomAttendantsProvider>(
+      context,
+      listen: listen,
+    );
+  }
+}
+
 BookingRecordsProvider returnBookingRecordsProvider({
   BuildContext? context,
   bool listen = true,
@@ -1572,6 +1587,9 @@ class _MyAppState extends State<MyApp>
         ChangeNotifierProvider(create: (_) => RoomsProvider()),
         ChangeNotifierProvider(
           create: (_) => RoomCategoriesProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => RoomAttendantsProvider(),
         ),
         ChangeNotifierProvider(
           create: (_) => BookingRecordsProvider(),

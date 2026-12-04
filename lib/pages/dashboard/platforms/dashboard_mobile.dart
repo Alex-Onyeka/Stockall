@@ -256,6 +256,22 @@ class _DashboardMobileState extends State<DashboardMobile> {
                               ),
                               SizedBox(height: 20),
                               StoreKeeperDepartmentSwitchWidget(),
+                              if (returnShopProvider(
+                                context: context,
+                              ).isHotelOn()) ...[
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: RoomsInfoTab(theme: theme),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: RoomBookingsInfoTab(theme: theme),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                              ],
                               Row(
                                 // spacing: 10,
                                 mainAxisAlignment:

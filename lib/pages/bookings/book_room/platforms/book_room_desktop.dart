@@ -26,9 +26,14 @@ class _BookRoomDesktopState extends State<BookRoomDesktop>
   @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
-    return GestureDetector(
-      onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-      child: Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) handleBack(theme);
+      },
+      child: GestureDetector(
+        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+        child: Scaffold(
         backgroundColor: Colors.grey.shade100,
         body: Center(
           child: Container(
@@ -47,7 +52,7 @@ class _BookRoomDesktopState extends State<BookRoomDesktop>
               appBar: appBar(
                 context: context,
                 title: isEditing ? 'Edit Booking' : 'Book Room',
-                backAction: () => Navigator.of(context).pop(),
+                backAction: () => handleBack(theme),
               ),
               body: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(25, 10, 25, 30),
@@ -57,6 +62,7 @@ class _BookRoomDesktopState extends State<BookRoomDesktop>
           ),
         ),
       ),
+    ),
     );
   }
 }

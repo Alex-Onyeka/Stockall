@@ -26,7 +26,7 @@ import 'package:stockall/pages/rooms/room_details/components/room_booking_text.d
 import 'package:stockall/pages/rooms/room_details/components/room_calendar_dialog.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_pill_switch.dart';
 import 'package:stockall/pages/rooms/room_details/components/unavailable_period_dialog.dart';
-import 'package:stockall/pages/sub_staffs/components/sub_staff_picker.dart';
+import 'package:stockall/pages/room_attendants/components/room_attendant_picker.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 // Body and actions shared by room_details_mobile.dart and
@@ -46,7 +46,7 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     returnBookingRecordsProvider(context: context);
     returnRoomCategoriesProvider(context: context);
     // Attendant names.
-    returnSubStaffProvider(context: context);
+    returnRoomAttendantsProvider(context: context);
     // The Active Booking's balance includes its orders.
     returnReceiptProvider(context);
     returnInvoicesProvider(context: context);
@@ -284,9 +284,9 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  // Room attendants: sub-staff picked from the shop's sub-staff list.
+  // Room attendants: picked from the shop's room attendants list.
   Future<void> assignAttendants(ThemeProvider theme, RoomClass room) async {
-    final picked = await showSubStaffPicker(
+    final picked = await showRoomAttendantPicker(
       context: context,
       title: 'Assign Room Attendants',
       excludeUuids: room.getAttendantUuids().toSet(),
@@ -297,7 +297,7 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
       theme,
       () => returnRoomsProvider().assignAttendants(
         room.uuid,
-        picked.map((s) => s.uuid!).toList(),
+        picked.map((a) => a.uuid).toList(),
       ),
     );
   }
@@ -749,12 +749,11 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  // Assigned sub-staff, in the order they were assigned. A sub-staff
+  // Assigned room attendants, in the order they were assigned. An attendant
   // deleted since isn't listed.
   Widget _attendantsSection(ThemeProvider theme, RoomClass room) {
     final byUuid = {
-      for (final s in returnSubStaffProvider().subStaffsMain)
-        if (s.uuid != null) s.uuid!: s,
+      for (final a in returnRoomAttendantsProvider().attendantsMain) a.uuid: a,
     };
     final attendants = [
       for (final uuid in room.getAttendantUuids())
@@ -777,7 +776,7 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
         ),
         _smallText(
           theme,
-          'Sub-staff who look after this room. New room service records use the first one.',
+          'Room attendants who look after this room. New room service records use the first one.',
         ),
         const SizedBox(height: 8),
         _box(
@@ -810,7 +809,7 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
                             ),
                           ),
                           title: Text(
-                            attendants[i].staffName ?? 'Sub-staff',
+                            attendants[i].name,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -836,9 +835,8 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
                                     : () => unassignAttendant(
                                       theme,
                                       room,
-                                      attendants[i].staffName ??
-                                          'This sub-staff',
-                                      attendants[i].uuid!,
+                                      attendants[i].name,
+                                      attendants[i].uuid,
                                     ),
                             icon: Icon(
                               Icons.clear,

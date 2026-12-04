@@ -22,8 +22,7 @@ class _AddRoomMobileState extends State<AddRoomMobile>
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
     return PopScope(
-      // Add Multiple: back asks first when rooms were entered.
-      canPop: !addMultiple,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) handleBack(theme);
       },

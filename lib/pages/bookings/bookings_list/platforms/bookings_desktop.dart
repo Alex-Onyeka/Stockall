@@ -11,6 +11,8 @@ class BookingsDesktop extends StatefulWidget {
   final String? roomUuid;
   final String? customerUuid;
   final String? customerName;
+  final String? attendantUuid;
+  final String? attendantName;
 
   const BookingsDesktop({
     super.key,
@@ -18,6 +20,8 @@ class BookingsDesktop extends StatefulWidget {
     this.roomUuid,
     this.customerUuid,
     this.customerName,
+    this.attendantUuid,
+    this.attendantName,
   });
 
   @override
@@ -39,6 +43,12 @@ class _BookingsDesktopState extends State<BookingsDesktop>
   String? get customerName => widget.customerName;
 
   @override
+  String? get attendantUuid => widget.attendantUuid;
+
+  @override
+  String? get attendantName => widget.attendantName;
+
+  @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
     return HotelTabShell(
@@ -53,6 +63,7 @@ class _BookingsDesktopState extends State<BookingsDesktop>
           widget: refreshButton(),
         ),
         body: bookingsBody(theme),
+        floatingActionButton: createBookingButton(theme),
       ),
     );
   }

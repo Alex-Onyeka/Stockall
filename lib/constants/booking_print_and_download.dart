@@ -1,0 +1,557 @@
+import 'dart:io';
+
+import 'package:file_saver/file_saver.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
+import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
+import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
+import 'package:stockall/classes/temp_booking_records/booking_record.dart';
+import 'package:stockall/classes/temp_booking_records/booking_room_service.dart';
+import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
+import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
+import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
+import 'package:stockall/components/alert_dialogues/printer_settings_dialog.dart';
+import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/subscription/sales_auth.dart';
+import 'package:stockall/main.dart';
+import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
+import 'package:stockall/providers/theme_provider.dart';
+import 'package:stockall/services/documents/document_downloads.dart';
+import 'package:stockall/services/documents/document_mappers.dart';
+import 'package:stockall/services/documents/document_sections.dart';
+import 'package:stockall/services/documents/pdf_document_kit.dart';
+import 'package:stockall/services/printing/app_printer_service.dart';
+
+String _shortBookingRef(BookingRecord booking) {
+  final head = booking.uuid.split('-').first;
+  return (head.length > 6 ? head.substring(0, 6) : head).toUpperCase();
+}
+
+String _bookingStatusText(BookingRecord booking, DateTime now) {
+  switch (booking.status) {
+    case BookingStatus.cancelled:
+      return 'Cancelled';
+    case BookingStatus.checkedOut:
+      return 'Checked Out';
+    default:
+      if (now.isBefore(booking.start)) return 'Upcoming';
+      if (now.isAfter(booking.end)) return 'Overdue';
+      return 'Active';
+  }
+}
+
+DocBadgeTone _bookingStatusTone(BookingRecord booking, DateTime now) {
+  switch (booking.status) {
+    case BookingStatus.cancelled:
+      return DocBadgeTone.alert;
+    case BookingStatus.checkedOut:
+      return DocBadgeTone.good;
+    default:
+      if (now.isAfter(booking.end)) return DocBadgeTone.warning;
+      return DocBadgeTone.good;
+  }
+}
+
+String _bookingDurationText(BookingRecord booking) {
+  if (booking.bookingType == BookingType.fullTime &&
+      booking.billedHours >= 24 &&
+      booking.billedHours % 24 == 0) {
+    final days = booking.billedHours ~/ 24;
+    return '$days ${days == 1 ? 'day' : 'days'} (${booking.billedHours} hrs)';
+  }
+  return '${booking.billedHours} ${booking.billedHours == 1 ? 'hour' : 'hours'}';
+}
+
+Future<Uint8List> buildBookingDetailsA4Pdf({
+  required BookingRecord booking,
+  required BookingMoney money,
+  required List<TempMainReceipt> payments,
+  required List<BookingOrderEntry> orders,
+  required List<BookingRoomService> services,
+  required TempShopClass shop,
+  required DocShopAssets assets,
+}) async {
+  final fmt = docFormatFor(shop);
+  final now = DateTime.now();
+  final ref = _shortBookingRef(booking);
+  final statusText = _bookingStatusText(booking, now);
+  final statusTone = _bookingStatusTone(booking, now);
+
+  final infoFields = <DocField>[
+    DocField('Room', booking.roomName),
+    DocField('Customer', bookingCustomerText(booking)),
+    DocField('Status', statusText),
+    DocField('Booking Type', BookingType.label(booking.bookingType)),
+    DocField('Check-in (Start)', formatDateWithTime(booking.start)),
+    DocField('Check-out (End)', formatDateWithTime(booking.end)),
+    DocField('Billed Duration', _bookingDurationText(booking)),
+    if (booking.rateName != null && booking.rateName!.isNotEmpty)
+      DocField('Rate', booking.rateName!),
+    if (booking.staffName != null && booking.staffName!.isNotEmpty)
+      DocField('Staff', booking.staffName!),
+    DocField('Created', formatDateWithTime(booking.createdAt)),
+    if (booking.status == BookingStatus.cancelled &&
+        booking.cancelledAt != null)
+      DocField('Cancelled At', formatDateWithTime(booking.cancelledAt!)),
+  ];
+
+  final totalRows = <DocTotalRow>[
+    DocTotalRow('Room Subtotal', fmt.money(booking.subtotal)),
+    if ((booking.discount ?? 0) > 0)
+      DocTotalRow(
+        BookingDiscountType.isFixed(booking.discountType)
+            ? 'Discount'
+            : 'Discount (${fmt.number(booking.discount!)}%)',
+        '- ${fmt.money(booking.subtotal - booking.amount)}',
+      ),
+    DocTotalRow('Room Total', fmt.money(money.room)),
+    if (orders.isNotEmpty)
+      DocTotalRow('Orders Total', fmt.money(money.items)),
+    DocTotalRow(
+      'Grand Total',
+      fmt.money(money.total),
+      emphasize: true,
+    ),
+    DocTotalRow('Amount Paid', fmt.money(money.paid)),
+    if (money.unpaidBalance > bookingMoneyTolerance)
+      DocTotalRow(
+        'Balance Due',
+        fmt.money(money.unpaidBalance),
+        emphasize: true,
+      )
+    else if (money.balance < -bookingMoneyTolerance)
+      DocTotalRow(
+        'Overpaid',
+        fmt.money(-money.balance),
+        emphasize: true,
+      )
+    else
+      const DocTotalRow('Balance', 'Settled'),
+  ];
+
+  final paymentRows = <DocRow>[
+    for (final p in payments)
+      DocRow([
+        formatDateWithTime(p.createdAt),
+        p.salesTypeIndex == 5 ? 'Refund' : 'Payment',
+        p.displayPayments().map((e) => e.method).join(', '),
+        p.staffName ?? '-',
+        '${p.salesTypeIndex == 5 ? '- ' : ''}${fmt.money(p.getTotalRevenue().abs())}',
+      ]),
+  ];
+
+  final orderRows = <DocRow>[
+    for (final o in orders)
+      DocRow([
+        '#${o.number}',
+        o.kind.label,
+        '${o.itemCount}',
+        fmt.money(o.total),
+        fmt.money(o.settled),
+      ]),
+  ];
+
+  final serviceRows = <DocRow>[
+    for (final s in services)
+      DocRow([
+        formatDateWithTime(s.time),
+        s.note ?? '-',
+        s.subStaffName ?? 'No attendant',
+        s.staffName ?? '-',
+      ]),
+  ];
+
+  final notes = <String>[
+    if (booking.comment != null && booking.comment!.trim().isNotEmpty)
+      'Comment: ${booking.comment!.trim()}',
+    if (booking.cancelReason != null && booking.cancelReason!.trim().isNotEmpty)
+      'Cancel Reason: ${booking.cancelReason!.trim()}',
+  ];
+
+  final layout = DocLayout(
+    title: 'Booking #$ref',
+    footer: DocFooter(
+      left: 'Booking #$ref',
+      message: shop.bottomText,
+    ),
+    sections: [
+      DocHeaderSection(
+        docShopFrom(
+          shop,
+          logo: assets.logo,
+          logoIsWide: assets.logoIsWide,
+          reference: assets.reference,
+        ),
+      ),
+      DocTitleSection(
+        'BOOKING DETAILS',
+        subtitle: booking.roomName,
+        note: 'Booking #$ref',
+        badge: statusText.toUpperCase(),
+        badgeTone: statusTone,
+      ),
+      DocInfoBoxSection('BOOKING INFORMATION', infoFields),
+      const DocBandSection('SUMMARY & TOTALS'),
+      DocTotalsSection(totalRows),
+      const DocBandSection('PAYMENTS & REFUNDS', dark: false),
+      DocTableSection(
+        const [
+          DocColumn('Date', flex: 3),
+          DocColumn('Type', flex: 2),
+          DocColumn('Method', flex: 2),
+          DocColumn('Staff', flex: 2),
+          DocColumn('Amount', flex: 2, align: DocAlign.right),
+        ],
+        paymentRows,
+        emptyText: 'No payments or refunds recorded.',
+      ),
+      const DocBandSection('ORDERS (SALES, INVOICES & ORDERS)', dark: false),
+      DocTableSection(
+        const [
+          DocColumn('Ref', flex: 2),
+          DocColumn('Type', flex: 2),
+          DocColumn('Items', flex: 1, align: DocAlign.center),
+          DocColumn('Total', flex: 2, align: DocAlign.right),
+          DocColumn('Settled', flex: 2, align: DocAlign.right),
+        ],
+        orderRows,
+        emptyText: 'No orders recorded for this booking.',
+      ),
+      const DocBandSection('ROOM SERVICES', dark: false),
+      DocTableSection(
+        const [
+          DocColumn('Time', flex: 3),
+          DocColumn('Service Note', flex: 4),
+          DocColumn('Attendant', flex: 2),
+          DocColumn('Staff', flex: 2),
+        ],
+        serviceRows,
+        emptyText: 'No room services recorded.',
+      ),
+      if (notes.isNotEmpty) DocTextSection(notes.join('\n')),
+    ],
+  );
+
+  final document = buildA4LayoutDocument(
+    layout,
+    fonts: await DocFonts.load(),
+    theme: DocTheme.standard,
+  );
+  return document.save();
+}
+
+Future<Uint8List> buildBookingDetailsRollPdf({
+  required BookingRecord booking,
+  required BookingMoney money,
+  required List<TempMainReceipt> payments,
+  required List<BookingOrderEntry> orders,
+  required List<BookingRoomService> services,
+  required TempShopClass shop,
+  required DocShopAssets assets,
+  required int printerType,
+}) async {
+  final docFonts = await DocFonts.load();
+  final fmt = docFormatFor(shop);
+  final docShop = docShopFrom(
+    shop,
+    logo: assets.logo,
+    logoIsWide: assets.logoIsWide,
+    reference: assets.reference,
+  );
+  final narrow = printerType == 1;
+  final size = narrow ? 7.0 : 9.0;
+  final now = DateTime.now();
+  final ref = _shortBookingRef(booking);
+  final statusText = _bookingStatusText(booking, now);
+
+  pw.Widget text(
+    String value, {
+    bool bold = false,
+    double? fontSize,
+    pw.TextAlign align = pw.TextAlign.left,
+  }) => pw.Text(
+    value,
+    textAlign: align,
+    style: pw.TextStyle(
+      fontSize: fontSize ?? size,
+      font: bold ? docFonts.bold : docFonts.regular,
+    ),
+  );
+
+  pw.Widget row(String left, String right, {bool bold = false}) => pw.Row(
+    crossAxisAlignment: pw.CrossAxisAlignment.start,
+    children: [
+      pw.Expanded(child: text(left, bold: bold)),
+      pw.SizedBox(width: 4),
+      text(right, bold: bold, align: pw.TextAlign.right),
+    ],
+  );
+
+  pw.Widget divider() => pw.Padding(
+    padding: const pw.EdgeInsets.symmetric(vertical: 3),
+    child: pw.Divider(height: 1, thickness: 0.5, color: PdfColors.grey600),
+  );
+
+  final pdf = pw.Document(theme: docFonts.theme);
+  pdf.addPage(
+    pw.Page(
+      pageTheme: docPageTheme(
+        pageFormat: narrow ? PdfPageFormat.roll57 : PdfPageFormat.roll80,
+        margin: const pw.EdgeInsets.fromLTRB(4, 5, 4, 10),
+        theme: docFonts.theme,
+      ),
+      build:
+          (_) => pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            children: [
+              if (docShop.logo != null)
+                pw.Center(
+                  child: pw.Image(
+                    pw.MemoryImage(docShop.logo!),
+                    height: docShop.logoIsWide ? 25 : 60,
+                    fit: pw.BoxFit.contain,
+                  ),
+                ),
+              if (docShop.showName)
+                text(
+                  docShop.name,
+                  bold: true,
+                  fontSize: size + 3,
+                  align: pw.TextAlign.center,
+                ),
+              for (final line in docShop.contactLines)
+                text(line, align: pw.TextAlign.center),
+              divider(),
+              text(
+                'BOOKING DETAILS',
+                bold: true,
+                fontSize: size + 2,
+                align: pw.TextAlign.center,
+              ),
+              text(
+                '${booking.roomName} · $statusText',
+                bold: true,
+                align: pw.TextAlign.center,
+              ),
+              divider(),
+              row('Booking #:', ref),
+              row('Customer:', bookingCustomerText(booking)),
+              row('Type:', BookingType.label(booking.bookingType)),
+              row('Start:', formatDateWithTime(booking.start)),
+              row('End:', formatDateWithTime(booking.end)),
+              row('Duration:', _bookingDurationText(booking)),
+              if (booking.staffName != null && booking.staffName!.isNotEmpty)
+                row('Staff:', booking.staffName!),
+              divider(),
+              row('Room Total:', fmt.money(money.room)),
+              if (orders.isNotEmpty)
+                row('Orders Total:', fmt.money(money.items)),
+              row('Grand Total:', fmt.money(money.total), bold: true),
+              row('Paid:', fmt.money(money.paid)),
+              if (money.unpaidBalance > bookingMoneyTolerance)
+                row('Balance Due:', fmt.money(money.unpaidBalance), bold: true)
+              else if (money.balance < -bookingMoneyTolerance)
+                row('Overpaid:', fmt.money(-money.balance), bold: true)
+              else
+                row('Balance:', 'Settled'),
+              if (payments.isNotEmpty) ...[
+                divider(),
+                text('PAYMENTS & REFUNDS', bold: true),
+                for (final p in payments) ...[
+                  row(
+                    '${p.salesTypeIndex == 5 ? 'Refund' : 'Payment'} (${p.displayPayments().map((e) => e.method).join(', ')})',
+                    '${p.salesTypeIndex == 5 ? '-' : ''}${fmt.money(p.getTotalRevenue().abs())}',
+                  ),
+                  text(formatDateWithTime(p.createdAt)),
+                ],
+              ],
+              if (orders.isNotEmpty) ...[
+                divider(),
+                text('ORDERS', bold: true),
+                for (final o in orders)
+                  row(
+                    '${o.kind.label} #${o.number} (${o.itemCount})',
+                    fmt.money(o.total),
+                  ),
+              ],
+              if (services.isNotEmpty) ...[
+                divider(),
+                text('ROOM SERVICES', bold: true),
+                for (final s in services) ...[
+                  text(s.note ?? '-', bold: true),
+                  text(
+                    '${formatDateWithTime(s.time)} | ${s.subStaffName ?? 'No attendant'}',
+                  ),
+                ],
+              ],
+              if (booking.comment != null &&
+                  booking.comment!.trim().isNotEmpty) ...[
+                divider(),
+                text('Note: ${booking.comment!.trim()}'),
+              ],
+              if (booking.cancelReason != null &&
+                  booking.cancelReason!.trim().isNotEmpty) ...[
+                divider(),
+                text('Cancel Reason: ${booking.cancelReason!.trim()}'),
+              ],
+              divider(),
+              text('Booking #$ref', align: pw.TextAlign.center),
+              if (shop.bottomText != null && shop.bottomText!.trim().isNotEmpty)
+                text(shop.bottomText!.trim(), align: pw.TextAlign.center),
+            ],
+          ),
+    ),
+  );
+  return pdf.save();
+}
+
+Future<void> downloadBookingDetailsPdf({
+  required BuildContext context,
+  required ThemeProvider theme,
+  required BookingRecord booking,
+  required BookingMoney money,
+  required List<TempMainReceipt> payments,
+  required List<BookingOrderEntry> orders,
+  required List<BookingRoomService> services,
+}) async {
+  SalesAuthAction().downloadReceiptAction(
+    context: context,
+    action: () {
+      showDialog(
+        context: context,
+        builder: (confirmDialog) {
+          return ConfirmationAlert(
+            theme: theme,
+            title: 'Download Booking PDF',
+            message:
+                'You are about to download this booking summary as PDF. Are you sure you want to proceed?',
+            action: () async {
+              Navigator.of(confirmDialog).pop();
+              try {
+                final shop = returnShopProvider().userShop()!;
+                final bytes = await buildBookingDetailsA4Pdf(
+                  booking: booking,
+                  money: money,
+                  payments: payments,
+                  orders: orders,
+                  services: services,
+                  shop: shop,
+                  assets: DocShopAssets.current(),
+                );
+                final now = DateTime.now();
+                final ref = _shortBookingRef(booking);
+                final fileName =
+                    'downloaded_booking_${ref}_${now.millisecondsSinceEpoch}';
+                if (kIsWeb) {
+                  downloadPdfBytesWeb(bytes, '$fileName.pdf');
+                  return;
+                }
+                if (Platform.isAndroid || Platform.isIOS) {
+                  await Printing.sharePdf(
+                    bytes: bytes,
+                    filename: '$fileName.pdf',
+                  );
+                } else {
+                  await FileSaver.instance.saveFile(
+                    name: fileName,
+                    fileExtension: 'pdf',
+                    bytes: bytes,
+                    mimeType: MimeType.pdf,
+                  );
+                }
+              } catch (e, s) {
+                await mainLocalLog('Error downloading booking PDF: $e\n$s');
+              }
+            },
+          );
+        },
+      );
+    },
+  );
+}
+
+Future<void> printBookingDetails({
+  required BuildContext context,
+  required ThemeProvider theme,
+  required BookingRecord booking,
+  required BookingMoney money,
+  required List<TempMainReceipt> payments,
+  required List<BookingOrderEntry> orders,
+  required List<BookingRoomService> services,
+}) async {
+  SalesAuthAction().printReceiptAction(
+    context: context,
+    action: () async {
+      final safeContext = context;
+      final printerSettings = await AppPrinterService.loadSettings();
+      if (!safeContext.mounted) return;
+      if (!kIsWeb &&
+          !printerSettings.hasPrinter &&
+          returnShopProvider().userShop()?.printType == null) {
+        final saved = await showPrinterSettingsDialog(safeContext);
+        if (saved == null || !safeContext.mounted) return;
+      }
+      if (!safeContext.mounted) return;
+      showDialog(
+        context: safeContext,
+        builder: (confirmDialog) {
+          return ConfirmationAlert(
+            theme: theme,
+            title: 'Print Booking',
+            message:
+                'You are about to print this booking summary. Are you sure you want to proceed?',
+            action: () async {
+              Navigator.of(confirmDialog).pop();
+              try {
+                final activeSettings = await AppPrinterService.loadSettings();
+                final shop = returnShopProvider().userShop()!;
+                final assets = DocShopAssets.current();
+                final ref = _shortBookingRef(booking);
+                if (activeSettings.documentType == AppPrintDocumentType.a4) {
+                  final bytes = await buildBookingDetailsA4Pdf(
+                    booking: booking,
+                    money: money,
+                    payments: payments,
+                    orders: orders,
+                    services: services,
+                    shop: shop,
+                    assets: assets,
+                  );
+                  await AppPrinterService.printPdf(
+                    onLayout: (_) async => bytes,
+                    name: 'Booking_$ref',
+                  );
+                } else {
+                  final pType = activeSettings.printerTypeInt;
+                  final bytes = await buildBookingDetailsRollPdf(
+                    booking: booking,
+                    money: money,
+                    payments: payments,
+                    orders: orders,
+                    services: services,
+                    shop: shop,
+                    assets: assets,
+                    printerType: pType,
+                  );
+                  await AppPrinterService.printPdf(
+                    onLayout: (_) async => bytes,
+                    name: 'Booking_$ref',
+                    format:
+                        pType == 1
+                            ? PdfPageFormat.roll57
+                            : PdfPageFormat.roll80,
+                  );
+                }
+              } catch (e, s) {
+                await mainLocalLog('Error printing booking: $e\n$s');
+              }
+            },
+          );
+        },
+      );
+    },
+  );
+}

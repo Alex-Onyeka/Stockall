@@ -910,6 +910,12 @@ class BookingRecordsProvider extends ChangeNotifier {
       if (receipt != null) {
         await returnReceiptProviderSingle().loadReceiptsOffline(shopId());
       }
+      await _syncBookingOrdersCustomer(
+        booking.uuid,
+        customerUuid: null,
+        customerName: null,
+        excludeReceiptUuid: receipt?.uuid,
+      );
       syncData();
       return BookingResult.ok(booking: updated, receipt: receipt);
     } catch (e) {
@@ -950,7 +956,70 @@ class BookingRecordsProvider extends ChangeNotifier {
         'The customer could not be added. Please try again.',
       );
     }
+    await _syncBookingOrdersCustomer(
+      booking.uuid,
+      customerUuid: customerUuid,
+      customerName: name,
+    );
+    syncData();
     return BookingResult.ok(booking: updated);
+  }
+
+  Future<void> _syncBookingOrdersCustomer(
+    String bookingUuid, {
+    required String? customerUuid,
+    required String? customerName,
+    String? excludeReceiptUuid,
+  }) async {
+    try {
+      final invoicesProvider = returnInvoicesProvider();
+      final invoiceUuids = <String>{};
+      for (final inv in invoicesProvider.invoicesMain.where(
+        (i) => i.bookingUuid == bookingUuid,
+      )) {
+        if (inv.uuid != null) invoiceUuids.add(inv.uuid!);
+        inv.customerUuid = customerUuid;
+        inv.customerName = customerName;
+        await invoicesProvider.updateInvoice(invoice: inv);
+      }
+
+      final ordersProvider = returnOrdersProvider();
+      final orderUuids = <String>{};
+      for (final ord in ordersProvider.orders.where(
+        (o) => o.bookingUuid == bookingUuid,
+      )) {
+        if (ord.uuid != null) orderUuids.add(ord.uuid!);
+        ord.customerId = customerUuid;
+        ord.customerName = customerName;
+        await ordersProvider.updateOrder(order: ord);
+      }
+
+      final receiptsProvider = returnReceiptProviderSingle();
+      final matchingReceipts =
+          receiptsProvider.receipts.where((r) {
+            if (excludeReceiptUuid != null && r.uuid == excludeReceiptUuid) {
+              return false;
+            }
+            if (r.bookingUuid == bookingUuid) return true;
+            if (r.invoiceUuid != null && invoiceUuids.contains(r.invoiceUuid)) {
+              return true;
+            }
+            if (r.orderUuid != null && orderUuids.contains(r.orderUuid)) {
+              return true;
+            }
+            return false;
+          }).toList();
+      for (final rec in matchingReceipts) {
+        rec.customerUuid = customerUuid;
+        rec.customerName = customerName;
+        if (customerUuid == null && customerName == null) {
+          rec.customerId = null;
+        }
+        await receiptsProvider.updateReceipt(rec);
+      }
+    } catch (e) {
+      await mainLocalLog('Error Syncing Booking Orders Customer: $e');
+    }
   }
 
   // Room service (Booking Details): adds [record], or replaces the one

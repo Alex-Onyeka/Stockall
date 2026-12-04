@@ -168,17 +168,28 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
   // Back (app bar arrow and system back)
   //
 
-  // Single Add Room and Edit Room just close. In Add Multiple, rooms
-  // that were entered need a confirm first.
   Future<void> handleBack(ThemeProvider theme) async {
-    final filled = addMultiple ? _filledDraftCount : 0;
-    if (filled > 0) {
+    if (addMultiple) {
+      final filled = _filledDraftCount;
+      if (filled > 0) {
+        final ok = await confirmHotelAction(
+          context: context,
+          theme: theme,
+          title: 'Leave Without Creating?',
+          message:
+              'The ${_roomsCount(filled)} you\'ve entered will be lost. Are you sure you want to leave?',
+        );
+        if (!ok || !mounted) return;
+      }
+    } else {
       final ok = await confirmHotelAction(
         context: context,
         theme: theme,
-        title: 'Leave Without Creating?',
+        title: isEditing ? 'Discard Changes?' : 'Leave Without Creating?',
         message:
-            'The ${_roomsCount(filled)} you\'ve entered will be lost. Are you sure you want to leave?',
+            isEditing
+                ? 'Your changes will not be saved if you exit. Are you sure you want to leave?'
+                : 'Any room details you entered will not be saved if you exit. Are you sure you want to leave?',
       );
       if (!ok || !mounted) return;
     }
@@ -233,9 +244,12 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
     _disposeDraftsLater(removed);
   }
 
-  // The "+" under the last card: adds an empty card, scrolls to it and
-  // puts the cursor in its name.
+  // The "+" under the last card: collapses previous cards, adds an empty
+  // expanded card, scrolls to it and puts the cursor in its name.
   void addDraft() {
+    for (final d in drafts) {
+      d.isExpanded = false;
+    }
     final draft = RoomDraft();
     setState(() => drafts = [...drafts, draft]);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -256,9 +270,9 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
       final ok = await confirmHotelAction(
         context: context,
         theme: theme,
-        title: 'Remove Room $number?',
+        title: 'Remove Entry $number?',
         message:
-            'Are you sure you want to remove Room $number? What you entered for it will be lost.',
+            'Are you sure you want to remove Entry $number? What you entered for it will be lost.',
       );
       if (!ok || !mounted || !drafts.contains(draft)) return;
     }

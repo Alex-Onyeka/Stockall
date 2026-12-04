@@ -29,6 +29,17 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
   // dashboard instead of popping.
   bool get isMainTab;
 
+  String? get attendantUuid => null;
+  String? get attendantName => null;
+
+  String get pageTitle {
+    final name = attendantName?.trim();
+    if (attendantUuid != null && name != null && name.isNotEmpty) {
+      return 'Rooms · $name';
+    }
+    return 'Rooms';
+  }
+
   final TextEditingController searchController = TextEditingController();
   RoomsTab tab = RoomsTab.all;
 
@@ -255,7 +266,15 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
     returnBookingRecordsProvider(context: context);
     returnRoomCategoriesProvider(context: context);
 
-    final rooms = roomsProvider.rooms();
+    final attUuid = attendantUuid;
+    final rooms =
+        roomsProvider
+            .rooms()
+            .where(
+              (r) =>
+                  attUuid == null || r.getAttendantUuids().contains(attUuid),
+            )
+            .toList();
     RoomStatus statusOf(RoomClass room) =>
         roomsProvider.statusOf(room).status;
     final visible = filterRooms(

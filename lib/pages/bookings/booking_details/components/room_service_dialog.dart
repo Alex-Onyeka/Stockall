@@ -9,7 +9,7 @@ import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/date_picker_function.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
-import 'package:stockall/pages/sub_staffs/components/sub_staff_picker.dart';
+import 'package:stockall/pages/room_attendants/components/room_attendant_picker.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/auth_service.dart';
 
@@ -34,14 +34,14 @@ Future<BookingRoomService?> showRoomServiceDialog({
     subStaffUuid = editing.subStaffUuid;
     subStaffName = editing.subStaffName;
   } else {
-    final subStaffs = returnSubStaffProvider().subStaffsMain;
+    final attendants = returnRoomAttendantsProvider().attendantsMain;
     final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
     subStaffUuid = defaultRoomServiceAttendant(
       room?.getAttendantUuids() ?? const [],
-      subStaffs.map((s) => s.uuid).whereType<String>(),
+      attendants.map((a) => a.uuid),
     );
     subStaffName =
-        subStaffs.where((s) => s.uuid == subStaffUuid).firstOrNull?.staffName;
+        attendants.where((a) => a.uuid == subStaffUuid).firstOrNull?.name;
   }
 
   return showDialog<BookingRoomService>(
@@ -50,15 +50,15 @@ Future<BookingRoomService?> showRoomServiceDialog({
       return StatefulBuilder(
         builder: (context, setState) {
           Future<void> changeAttendant() async {
-            final picked = await showSubStaffPicker(
+            final picked = await showRoomAttendantPicker(
               context: context,
-              title: 'Choose Sub-Staff',
+              title: 'Choose Room Attendant',
               excludeUuids: {if (subStaffUuid != null) subStaffUuid!},
             );
             if (picked.isEmpty) return;
             setState(() {
               subStaffUuid = picked.first.uuid;
-              subStaffName = picked.first.staffName;
+              subStaffName = picked.first.name;
             });
           }
 

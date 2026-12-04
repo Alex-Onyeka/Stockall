@@ -24,97 +24,67 @@ class _AddRoomDesktopState extends State<AddRoomDesktop>
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
     return PopScope(
-      // Add Multiple: back asks first when rooms were entered.
-      canPop: !addMultiple,
+      canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) handleBack(theme);
       },
       child: GestureDetector(
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: addMultiple ? _multiple(theme) : _single(theme),
+        child: _body(theme),
       ),
     );
   }
 
-  // Add Multiple: full screen, one centred column of cards.
-  Widget _multiple(ThemeProvider theme) {
-    const maxWidth = 900.0;
+  Widget _body(ThemeProvider theme) {
     return Scaffold(
       backgroundColor: Colors.grey.shade100,
-      appBar: appBar(
-        context: context,
-        title: pageTitle,
-        backAction: () => handleBack(theme),
-      ),
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 25),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: maxWidth),
-                child: addMultipleSwitch(theme),
+      body: Center(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 700),
+          margin: const EdgeInsets.symmetric(vertical: 30, horizontal: 20),
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(15),
+            boxShadow: const [
+              BoxShadow(
+                color: Color.fromARGB(39, 4, 1, 41),
+                blurRadius: 10,
               ),
-            ),
+            ],
           ),
-          Expanded(
-            child: multiRoomList(
-              theme,
-              padding: const EdgeInsets.fromLTRB(25, 10, 25, 30),
-              maxWidth: maxWidth,
+          child: Scaffold(
+            backgroundColor: Colors.white,
+            appBar: appBar(
+              context: context,
+              title: pageTitle,
+              backAction: () => handleBack(theme),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _single(ThemeProvider theme) {
-    return Scaffold(
-        backgroundColor: Colors.grey.shade100,
-        body: Center(
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 700),
-            margin: const EdgeInsets.symmetric(vertical: 30, horizontal: 20),
-            padding: const EdgeInsets.all(15),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(15),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color.fromARGB(39, 4, 1, 41),
-                  blurRadius: 10,
+            body: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!isEditing)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 25),
+                    child: addMultipleSwitch(theme),
+                  ),
+                Expanded(
+                  child:
+                      addMultiple
+                          ? multiRoomList(
+                            theme,
+                            padding: const EdgeInsets.fromLTRB(25, 10, 25, 30),
+                          )
+                          : SingleChildScrollView(
+                            padding: const EdgeInsets.fromLTRB(25, 15, 25, 30),
+                            child: roomForm(theme),
+                          ),
                 ),
               ],
             ),
-            child: Scaffold(
-              backgroundColor: Colors.white,
-              appBar: appBar(
-                context: context,
-                title: pageTitle,
-                backAction: () => handleBack(theme),
-              ),
-              body: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (!isEditing)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 25),
-                      child: addMultipleSwitch(theme),
-                    ),
-                  Expanded(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(25, 15, 25, 30),
-                      child: roomForm(theme),
-                    ),
-                  ),
-                ],
-              ),
-            ),
           ),
         ),
+      ),
     );
   }
 }

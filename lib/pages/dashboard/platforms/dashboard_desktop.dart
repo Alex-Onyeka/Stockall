@@ -431,6 +431,23 @@ class _DashboardDesktopState
                                                   MainAxisAlignment
                                                       .center,
                                               children: [
+                                                if (returnShopProvider(
+                                                      context: context,
+                                                    ).isHotelOn() &&
+                                                    !isStoreKeeper()) ...[
+                                                  Expanded(
+                                                    child: RoomsInfoTab(
+                                                      theme: theme,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 10),
+                                                  Expanded(
+                                                    child: RoomBookingsInfoTab(
+                                                      theme: theme,
+                                                    ),
+                                                  ),
+                                                  const SizedBox(width: 10),
+                                                ],
                                                 Expanded(
                                                   child: Row(
                                                     children: [
@@ -594,16 +611,15 @@ class _DashboardDesktopState
                                                             context,
                                                           ) >
                                                           tabletScreen &&
-                                                      !isStoreKeeper(),
+                                                      !isStoreKeeper() &&
+                                                      !returnShopProvider(
+                                                        context: context,
+                                                      ).isHotelOn(),
                                                   child: Expanded(
                                                     child: Row(
                                                       children: [
                                                         Expanded(
-                                                          // Manage Hotel on: Rooms instead.
-                                                          child:
-                                                              returnShopProvider(context: context).isHotelOn()
-                                                                  ? RoomsInfoTab(theme: theme)
-                                                                  : MainInfoTab(
+                                                          child: MainInfoTab(
                                                             theme:
                                                                 theme,
                                                             icon:
@@ -656,13 +672,12 @@ class _DashboardDesktopState
                                                 ),
                                                 Visibility(
                                                   visible:
-                                                      !isStoreKeeper(),
+                                                      !isStoreKeeper() &&
+                                                      !returnShopProvider(
+                                                        context: context,
+                                                      ).isHotelOn(),
                                                   child: Expanded(
-                                                    // Manage Hotel on: Room Bookings instead.
-                                                    child:
-                                                        returnShopProvider(context: context).isHotelOn()
-                                                            ? RoomBookingsInfoTab(theme: theme)
-                                                            : SubWrapper(
+                                                    child: SubWrapper(
                                                       isVisible:
                                                           !SalesAuthAction().invoiceManagementAction(
                                                             context:

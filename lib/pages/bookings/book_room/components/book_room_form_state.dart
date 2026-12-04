@@ -19,6 +19,7 @@ import 'package:stockall/pages/bookings/components/booking_customer_picker.dart'
 import 'package:stockall/pages/bookings/components/booking_discount_section.dart';
 import 'package:stockall/pages/bookings/components/booking_payment_selector.dart';
 import 'package:stockall/pages/bookings/components/room_date_time_picker.dart';
+import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 import 'package:stockall/pages/rooms/components/room_tile.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/auth_service.dart';
@@ -192,12 +193,41 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
   // Actions
   //
 
+  bool get _hasStartedBooking {
+    return start != null ||
+        end != null ||
+        customer != null ||
+        selectedPriceUuid != null ||
+        discountController.text.trim().isNotEmpty ||
+        fixedDiscountController.text.trim().isNotEmpty ||
+        customAmountController.text.trim().isNotEmpty ||
+        partController.text.trim().isNotEmpty ||
+        roomUuid != (initialRoomUuid ?? '');
+  }
+
+  Future<void> handleBack(ThemeProvider theme) async {
+    if (!isEditing && _hasStartedBooking) {
+      final ok = await confirmHotelAction(
+        context: context,
+        theme: theme,
+        title: 'Discard Booking?',
+        message:
+            'Your booking process will not be saved if you exit. Are you sure you want to leave?',
+      );
+      if (!ok || !mounted) return;
+    }
+    Navigator.of(context).pop();
+  }
+
   Future<void> _pickStart(ThemeProvider theme, RoomClass room) async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
     final picked = await showRoomDateTimePicker(
       context: context,
       room: room,
       title: 'Start',
       initial: start,
+      minDay: isEditing ? null : today,
       ignoreBookingUuid: editingBooking?.uuid,
     );
     if (picked == null || !mounted) return;

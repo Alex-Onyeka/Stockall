@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
+import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/bookings_list/bookings_page.dart';
 import 'package:stockall/pages/dashboard/components/button_tab.dart';
@@ -38,13 +38,13 @@ class RoomsInfoTab extends StatelessWidget {
         color: theme.lightModeColor.prColor250,
       ),
       number: '$count',
-      title: 'Rooms',
+      title: 'All Rooms',
       action: () => _openRooms(context),
     );
   }
 }
 
-// Info card: active and upcoming bookings.
+// Info card: active bookings only.
 class RoomBookingsInfoTab extends StatelessWidget {
   final ThemeProvider theme;
 
@@ -52,10 +52,11 @@ class RoomBookingsInfoTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final count = activeAndUpcomingBookings(
-      returnBookingRecordsProvider(context: context).bookings(),
-      DateTime.now(),
-    );
+    final count =
+        returnBookingRecordsProvider(context: context)
+            .bookings()
+            .where((b) => b.status == BookingStatus.active)
+            .length;
     return MainInfoTab(
       theme: theme,
       icon: '',

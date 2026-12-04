@@ -14,6 +14,7 @@ class RoomDraft {
   List<RoomPriceClass> prices = [];
   bool manageAvailability = true;
   bool setCustomPrice = false;
+  bool isExpanded = true;
 
   RoomBatchEntry toEntry() => RoomBatchEntry(
     name: nameController.text,
