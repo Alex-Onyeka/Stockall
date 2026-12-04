@@ -263,17 +263,11 @@ class ReceiptsReportRowBuilder {
 
   /// `#barcode`, or the digits of the uuid, as the printed receipt
   /// and the old receipts table show it.
-  /// `returnOnlyDigits` throws for a uuid with under 12 digits;
-  /// the uuid itself is shown then, so the row is never dropped.
   static String displayId(TempMainReceipt receipt) {
     final barcode = receipt.barcode;
     if (barcode != null) return '#$barcode';
     final uuid = receipt.uuid ?? '';
-    try {
-      return '#${returnOnlyDigits(uuid)}';
-    } on ArgumentError {
-      return '#$uuid';
-    }
+    return '#${returnOnlyDigits(uuid)}';
   }
 
   /// Same order as checkout's `calcDiscountMain`: fixed amount,

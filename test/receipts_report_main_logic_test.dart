@@ -281,14 +281,15 @@ void main() {
       );
     });
 
-    test('uuid with too few digits is shown as is', () {
+    test('uuid with too few digits is padded, as printed', () {
       final r = row(
         receipt(
           barcode: null,
           uuid: 'ab12cd34ef56gh78ij90k1',
         ),
       );
-      expect(r.displayId, '#ab12cd34ef56gh78ij90k1');
+      // 11 digits, padded from 'a', plus the checksum.
+      expect(r.displayId, '#1234567890173');
       expect(
         ReceiptsReportRowBuilder.buildAll(
           receipts: [r.receipt],
