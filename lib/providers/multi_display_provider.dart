@@ -165,11 +165,14 @@ class MultiDisplayProvider extends ChangeNotifier {
     }
 
     try {
+      final cartJson = cartClass.toJson()
+        ..['use_item_images'] =
+            returnShopProvider().isUseItemImagesEnabled();
       if (showCart == null) {
         await DesktopMultiWindow.invokeMethod(
           windowId,
           'update_cart',
-          jsonEncode(cartClass.toJson()),
+          jsonEncode(cartJson),
         );
       } else {
         await DesktopMultiWindow.invokeMethod(
@@ -177,7 +180,7 @@ class MultiDisplayProvider extends ChangeNotifier {
           'show_cart',
           jsonEncode({
             'show_cart': showCart,
-            'cart': cartClass.toJson(),
+            'cart': cartJson,
           }),
         );
       }

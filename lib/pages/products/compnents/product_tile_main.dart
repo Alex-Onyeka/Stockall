@@ -104,6 +104,7 @@ class _ProductTileMainState extends State<ProductTileMain> {
                           ? ItemImageWidget(
                             itemUuid: widget.product.uuid,
                             imageUrl: widget.product.imageUrl,
+                            allImageUrls: widget.product.effectiveImageUrls,
                             itemName: widget.product.name,
                             width: 45,
                             height: 50,

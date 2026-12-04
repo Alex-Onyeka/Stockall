@@ -122,6 +122,7 @@ class StorageProductTile extends StatelessWidget {
                       ? ItemImageWidget(
                         itemUuid: product.uuid,
                         imageUrl: product.imageUrl,
+                        allImageUrls: product.effectiveImageUrls,
                         itemName: product.name,
                         width: 45,
                         height: 50,

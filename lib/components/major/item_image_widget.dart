@@ -6,52 +6,157 @@ import 'package:stockall/constants/subscription/subscription_func.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/services/item_image_service.dart';
 
-/// Opens a modal dialog showing the item image enlarged with zoom/pan support.
+class LargeViewImageEntry {
+  final Uint8List? bytes;
+  final String? imageUrl;
+  final bool isPrimary;
+
+  const LargeViewImageEntry({
+    this.bytes,
+    this.imageUrl,
+    this.isPrimary = false,
+  });
+
+  bool get hasContent =>
+      bytes != null || (imageUrl != null && imageUrl!.isNotEmpty);
+}
+
+/// Opens a modal dialog showing the item image(s) enlarged with Next/Previous
+/// navigation and zoom/pan support.
 void showFullItemImageDialog(
   BuildContext context, {
   String? itemName,
   Uint8List? bytes,
   String? imageUrl,
+  List<String> imageUrls = const [],
+  List<LargeViewImageEntry>? entries,
+  int initialIndex = 0,
 }) {
-  if (bytes == null && (imageUrl == null || imageUrl.isEmpty)) {
-    return;
+  final List<LargeViewImageEntry> items = [];
+  if (entries != null && entries.isNotEmpty) {
+    items.addAll(entries.where((e) => e.hasContent));
+  } else if (imageUrls.isNotEmpty) {
+    for (var i = 0; i < imageUrls.length; i++) {
+      final url = imageUrls[i];
+      if (url.isNotEmpty) {
+        items.add(
+          LargeViewImageEntry(
+            imageUrl: url,
+            bytes: (i == initialIndex) ? bytes : null,
+            isPrimary: i == 0,
+          ),
+        );
+      }
+    }
+  } else if (bytes != null || (imageUrl != null && imageUrl.isNotEmpty)) {
+    items.add(
+      LargeViewImageEntry(
+        bytes: bytes,
+        imageUrl: imageUrl,
+        isPrimary: true,
+      ),
+    );
   }
+
+  if (items.isEmpty) return;
+
+  final safeInitial = initialIndex.clamp(0, items.length - 1);
+
   showDialog(
     context: context,
     barrierColor: Colors.black87,
     builder: (dialogContext) {
-      return Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.all(20),
-        child: Stack(
-          alignment: Alignment.center,
+      return _LargeImageViewerDialog(
+        items: items,
+        initialIndex: safeInitial,
+        itemName: itemName,
+      );
+    },
+  );
+}
+
+class _LargeImageViewerDialog extends StatefulWidget {
+  final List<LargeViewImageEntry> items;
+  final int initialIndex;
+  final String? itemName;
+
+  const _LargeImageViewerDialog({
+    required this.items,
+    required this.initialIndex,
+    this.itemName,
+  });
+
+  @override
+  State<_LargeImageViewerDialog> createState() =>
+      _LargeImageViewerDialogState();
+}
+
+class _LargeImageViewerDialogState
+    extends State<_LargeImageViewerDialog> {
+  late PageController _pageController;
+  late int _currentIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.initialIndex;
+    _pageController = PageController(initialPage: widget.initialIndex);
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  void _goTo(int index) {
+    if (index < 0 || index >= widget.items.length) return;
+    _pageController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOut,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final total = widget.items.length;
+    final hasMultiple = total > 1;
+    final current = widget.items[_currentIndex];
+
+    return Dialog(
+      backgroundColor: Colors.transparent,
+      insetPadding: const EdgeInsets.all(20),
+      child: Container(
+        constraints: const BoxConstraints(
+          maxWidth: 760,
+          maxHeight: 740,
+        ),
+        decoration: BoxDecoration(
+          color: Colors.black,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              constraints: const BoxConstraints(
-                maxWidth: 720,
-                maxHeight: 720,
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 10,
               ),
-              decoration: BoxDecoration(
-                color: Colors.black,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+              color: Colors.black87,
+              child: Row(
                 children: [
-                  if (itemName != null && itemName.isNotEmpty)
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      color: Colors.black54,
-                      child: Row(
-                        children: [
-                          Expanded(
+                  Expanded(
+                    child: Row(
+                      children: [
+                        if (widget.itemName != null &&
+                            widget.itemName!.isNotEmpty)
+                          Flexible(
                             child: Text(
-                              itemName,
+                              widget.itemName!,
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 15,
@@ -61,74 +166,204 @@ void showFullItemImageDialog(
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),
-                          IconButton(
-                            onPressed: () =>
-                                Navigator.of(dialogContext).pop(),
-                            icon: const Icon(
-                              Icons.close,
-                              color: Colors.white,
+                        if (hasMultiple) ...[
+                          const SizedBox(width: 10),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
                             ),
-                            tooltip: 'Close',
+                            decoration: BoxDecoration(
+                              color: Colors.white12,
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              '${_currentIndex + 1} / $total',
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
                           ),
-                        ],
-                      ),
-                    ),
-                  Flexible(
-                    child: InteractiveViewer(
-                      minScale: 0.8,
-                      maxScale: 4.0,
-                      child: bytes != null
-                          ? Image.memory(
-                              bytes,
-                              fit: BoxFit.contain,
-                            )
-                          : Image.network(
-                              imageUrl!,
-                              fit: BoxFit.contain,
-                              errorBuilder: (_, __, ___) =>
-                                  const Padding(
-                                padding: EdgeInsets.all(40),
-                                child: Icon(
-                                  Icons.image_not_supported_outlined,
-                                  color: Colors.white54,
-                                  size: 64,
+                          if (current.isPrimary) ...[
+                            const SizedBox(width: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.amber.shade700,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: const Text(
+                                'Primary',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
+                          ],
+                        ],
+                      ],
                     ),
+                  ),
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(
+                      Icons.close,
+                      color: Colors.white,
+                    ),
+                    tooltip: 'Close',
                   ),
                 ],
               ),
             ),
-            if (itemName == null || itemName.isEmpty)
-              Positioned(
-                top: 8,
-                right: 8,
-                child: IconButton(
-                  onPressed: () =>
-                      Navigator.of(dialogContext).pop(),
-                  style: IconButton.styleFrom(
-                    backgroundColor: Colors.black54,
+            Flexible(
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox(
+                    height: 520,
+                    child: PageView.builder(
+                      controller: _pageController,
+                      itemCount: total,
+                      onPageChanged: (idx) {
+                        setState(() {
+                          _currentIndex = idx;
+                        });
+                      },
+                      itemBuilder: (context, index) {
+                        final entry = widget.items[index];
+                        return InteractiveViewer(
+                          minScale: 0.8,
+                          maxScale: 4.0,
+                          child: Center(
+                            child: entry.bytes != null
+                                ? Image.memory(
+                                    entry.bytes!,
+                                    fit: BoxFit.contain,
+                                  )
+                                : Image.network(
+                                    entry.imageUrl!,
+                                    fit: BoxFit.contain,
+                                    loadingBuilder:
+                                        (context, child, progress) {
+                                      if (progress == null) return child;
+                                      return const Center(
+                                        child: CircularProgressIndicator(
+                                          color: Colors.white70,
+                                        ),
+                                      );
+                                    },
+                                    errorBuilder: (_, __, ___) =>
+                                        const Padding(
+                                      padding: EdgeInsets.all(40),
+                                      child: Icon(
+                                        Icons
+                                            .image_not_supported_outlined,
+                                        color: Colors.white54,
+                                        size: 64,
+                                      ),
+                                    ),
+                                  ),
+                          ),
+                        );
+                      },
+                    ),
                   ),
-                  icon: const Icon(
-                    Icons.close,
-                    color: Colors.white,
-                  ),
+                  if (hasMultiple && _currentIndex > 0)
+                    Positioned(
+                      left: 10,
+                      child: IconButton(
+                        onPressed: () => _goTo(_currentIndex - 1),
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.black54,
+                          foregroundColor: Colors.white,
+                        ),
+                        tooltip: 'Previous',
+                        icon: const Icon(
+                          Icons.chevron_left,
+                          size: 30,
+                        ),
+                      ),
+                    ),
+                  if (hasMultiple && _currentIndex < total - 1)
+                    Positioned(
+                      right: 10,
+                      child: IconButton(
+                        onPressed: () => _goTo(_currentIndex + 1),
+                        style: IconButton.styleFrom(
+                          backgroundColor: Colors.black54,
+                          foregroundColor: Colors.white,
+                        ),
+                        tooltip: 'Next',
+                        icon: const Icon(
+                          Icons.chevron_right,
+                          size: 30,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            if (hasMultiple)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                color: Colors.black87,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    TextButton.icon(
+                      onPressed: _currentIndex > 0
+                          ? () => _goTo(_currentIndex - 1)
+                          : null,
+                      icon: const Icon(Icons.arrow_back_ios, size: 14),
+                      label: const Text('Previous'),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        disabledForegroundColor: Colors.white30,
+                      ),
+                    ),
+                    const SizedBox(width: 24),
+                    TextButton.icon(
+                      onPressed: _currentIndex < total - 1
+                          ? () => _goTo(_currentIndex + 1)
+                          : null,
+                      icon: const Text('Next'),
+                      label: const Icon(
+                        Icons.arrow_forward_ios,
+                        size: 14,
+                      ),
+                      style: TextButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        disabledForegroundColor: Colors.white30,
+                      ),
+                    ),
+                  ],
                 ),
               ),
           ],
         ),
-      );
-    },
-  );
+      ),
+    );
+  }
 }
 
-/// Displays a product or storage product image from local cache or network,
+/// Displays a product or storage product primary image from local cache or network,
 /// falling back to a "no image" icon when unavailable.
-/// Clicking an available image opens an enlarged preview dialog.
+/// Clicking an available image opens the Large View (with Next/Previous when
+/// [allImageUrls] has multiple images).
 class ItemImageWidget extends StatefulWidget {
   final String? itemUuid;
   final String? imageUrl;
+  final List<String> allImageUrls;
   final String? itemName;
   final double width;
   final double height;
@@ -142,6 +377,7 @@ class ItemImageWidget extends StatefulWidget {
     super.key,
     required this.itemUuid,
     required this.imageUrl,
+    this.allImageUrls = const [],
     this.itemName,
     this.width = 45,
     this.height = 50,
@@ -158,7 +394,6 @@ class ItemImageWidget extends StatefulWidget {
 
 class _ItemImageWidgetState extends State<ItemImageWidget> {
   Uint8List? _localBytes;
-  bool _loadedLocal = false;
   bool _cacheTriggered = false;
 
   @override
@@ -179,11 +414,12 @@ class _ItemImageWidgetState extends State<ItemImageWidget> {
 
   Future<void> _loadLocal() async {
     final uuid = widget.itemUuid;
-    if (uuid == null || uuid.isEmpty) {
+    final url = widget.imageUrl;
+    if ((uuid == null || uuid.isEmpty) &&
+        (url == null || url.isEmpty)) {
       if (mounted) {
         setState(() {
           _localBytes = null;
-          _loadedLocal = true;
         });
       }
       return;
@@ -191,23 +427,22 @@ class _ItemImageWidgetState extends State<ItemImageWidget> {
 
     final bytes = await ItemImageService().getLocalImageBytes(
       uuid,
-      expectedRemoteUrl: widget.imageUrl,
+      expectedRemoteUrl: url,
     );
     if (mounted) {
       setState(() {
         _localBytes = bytes;
-        _loadedLocal = true;
       });
     }
 
     if (bytes == null &&
         !_cacheTriggered &&
-        widget.imageUrl != null &&
-        widget.imageUrl!.isNotEmpty) {
+        url != null &&
+        url.isNotEmpty) {
       _cacheTriggered = true;
       final downloaded = await ItemImageService().cacheRemoteImage(
         uuid,
-        widget.imageUrl!,
+        url,
       );
       if (downloaded != null && mounted) {
         setState(() {
@@ -252,12 +487,11 @@ class _ItemImageWidgetState extends State<ItemImageWidget> {
         },
         errorBuilder: (_, __, ___) => _buildNoImageIcon(),
       );
-    } else if (!_loadedLocal) {
-      content = _buildNoImageIcon();
     } else {
       content = _buildNoImageIcon();
     }
 
+    final multiCount = widget.allImageUrls.length;
     final box = Container(
       width: widget.width,
       height: widget.height,
@@ -266,7 +500,35 @@ class _ItemImageWidgetState extends State<ItemImageWidget> {
         color: widget.backgroundColor ?? Colors.grey.shade200,
       ),
       clipBehavior: Clip.antiAlias,
-      child: content,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          content,
+          if (multiCount > 1)
+            Positioned(
+              right: 2,
+              bottom: 2,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: 1,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+                child: Text(
+                  '$multiCount',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 9,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
 
     if (hasImage && widget.enableClickToEnlarge) {
@@ -274,12 +536,44 @@ class _ItemImageWidgetState extends State<ItemImageWidget> {
         cursor: SystemMouseCursors.click,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => showFullItemImageDialog(
-            context,
-            itemName: widget.itemName,
-            bytes: _localBytes,
-            imageUrl: widget.imageUrl,
-          ),
+          onTap: () async {
+            final urls = widget.allImageUrls.isNotEmpty
+                ? widget.allImageUrls
+                : (hasUrl ? [widget.imageUrl!] : <String>[]);
+
+            List<LargeViewImageEntry>? combinedEntries;
+            if (widget.itemUuid != null &&
+                widget.itemUuid!.isNotEmpty) {
+              final pendingBytes =
+                  await ItemImageService().getPendingUploadBytes(
+                widget.itemUuid!,
+              );
+              if (pendingBytes.isNotEmpty) {
+                combinedEntries = [
+                  for (var i = 0; i < urls.length; i++)
+                    LargeViewImageEntry(
+                      imageUrl: urls[i],
+                      isPrimary: i == 0,
+                    ),
+                  for (var i = 0; i < pendingBytes.length; i++)
+                    LargeViewImageEntry(
+                      bytes: pendingBytes[i],
+                      isPrimary: urls.isEmpty && i == 0,
+                    ),
+                ];
+              }
+            }
+
+            if (!context.mounted) return;
+            showFullItemImageDialog(
+              context,
+              itemName: widget.itemName,
+              bytes: _localBytes,
+              imageUrl: widget.imageUrl,
+              imageUrls: urls,
+              entries: combinedEntries,
+            );
+          },
           child: box,
         ),
       );
@@ -299,27 +593,85 @@ class _ItemImageWidgetState extends State<ItemImageWidget> {
   }
 }
 
-/// Image picker section shown on Add/Edit Product and Storage Product pages
+/// Multi-image picker section shown on Add/Edit Product and Storage Product pages
 /// when "Use Item Images" is enabled on the shop.
+/// Respects plan limits: Gold (4), Silver (3), Premium (1).
 class ItemImagePickerSection extends StatelessWidget {
   final String? itemUuid;
-  final String? existingImageUrl;
   final String? itemName;
-  final PickedItemImage? pickedImage;
-  final bool imageRemoved;
-  final ValueChanged<PickedItemImage> onImagePicked;
-  final VoidCallback onImageRemoved;
+  final List<ItemImageDraft> drafts;
+  final ValueChanged<List<ItemImageDraft>> onDraftsChanged;
 
   const ItemImagePickerSection({
     super.key,
     required this.itemUuid,
-    required this.existingImageUrl,
     this.itemName,
-    required this.pickedImage,
-    required this.imageRemoved,
-    required this.onImagePicked,
-    required this.onImageRemoved,
+    required this.drafts,
+    required this.onDraftsChanged,
   });
+
+  List<LargeViewImageEntry> _buildLargeViewEntries() {
+    return drafts.map((d) {
+      return LargeViewImageEntry(
+        bytes: d.pickedImage?.bytes,
+        imageUrl: d.existingUrl,
+        isPrimary: d.isPrimary,
+      );
+    }).toList();
+  }
+
+  void _setPrimary(int index) {
+    final updated = <ItemImageDraft>[];
+    for (var i = 0; i < drafts.length; i++) {
+      updated.add(drafts[i].copyWith(isPrimary: i == index));
+    }
+    onDraftsChanged(updated);
+  }
+
+  void _removeAt(int index) {
+    final updated = List<ItemImageDraft>.from(drafts)..removeAt(index);
+    if (updated.isNotEmpty && !updated.any((d) => d.isPrimary)) {
+      updated[0] = updated[0].copyWith(isPrimary: true);
+    }
+    onDraftsChanged(updated);
+  }
+
+  Future<void> _replaceAt(BuildContext context, int index) async {
+    final picked = await ItemImageService().pickImage();
+    if (picked == null) return;
+    final updated = List<ItemImageDraft>.from(drafts);
+    updated[index] = ItemImageDraft(
+      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      pickedImage: picked,
+      isPrimary: drafts[index].isPrimary,
+    );
+    onDraftsChanged(updated);
+  }
+
+  Future<void> _addImages(BuildContext context, int maxImages) async {
+    final remaining = maxImages - drafts.length;
+    if (remaining <= 0) return;
+    final pickedList = await ItemImageService().pickMultipleImages(
+      maxRemaining: remaining,
+    );
+    if (pickedList.isEmpty) return;
+
+    final updated = List<ItemImageDraft>.from(drafts);
+    final hasPrimary = updated.any((d) => d.isPrimary);
+    for (var i = 0; i < pickedList.length; i++) {
+      updated.add(
+        ItemImageDraft(
+          id: '${DateTime.now().microsecondsSinceEpoch}_$i',
+          pickedImage: pickedList[i],
+          isPrimary: !hasPrimary && updated.isEmpty && i == 0,
+        ),
+      );
+    }
+    if (updated.length == 1) {
+      updated[0] = updated[0].copyWith(isPrimary: true);
+    }
+    onDraftsChanged(updated);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -332,136 +684,203 @@ class ItemImagePickerSection extends StatelessWidget {
     final canUpload = GeneralSettingsAuthAction().useItemImagesAction(
       context: context,
     );
-    final hasExisting = !imageRemoved &&
-        existingImageUrl != null &&
-        existingImageUrl!.isNotEmpty;
-    final hasImage = pickedImage != null || hasExisting;
+    final maxImages = GeneralSettingsAuthAction().maxItemImagesAllowed();
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: SubWrapper(
         isVisible: !canUpload,
         mainWidget: Container(
+          width: double.infinity,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
             color: Colors.grey.shade50,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: Colors.grey.shade300),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (pickedImage != null)
-                MouseRegion(
-                  cursor: SystemMouseCursors.click,
-                  child: GestureDetector(
-                    onTap: () => showFullItemImageDialog(
-                      context,
-                      itemName: itemName,
-                      bytes: pickedImage!.bytes,
-                    ),
-                    child: Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(8),
-                        color: Colors.grey.shade200,
-                      ),
-                      clipBehavior: Clip.antiAlias,
-                      child: Image.memory(
-                        pickedImage!.bytes,
-                        fit: BoxFit.cover,
-                      ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Item Images (${drafts.length}/$maxImages)',
+                    style: TextStyle(
+                      fontSize: theme.mobileTexts.b2.fontSize,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                )
-              else
-                ItemImageWidget(
-                  itemUuid: imageRemoved ? null : itemUuid,
-                  imageUrl: imageRemoved ? null : existingImageUrl,
-                  itemName: itemName,
-                  width: 64,
-                  height: 64,
-                  borderRadius: 8,
-                  iconSize: 26,
-                ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Item Image',
-                      style: TextStyle(
-                        fontSize: theme.mobileTexts.b2.fontSize,
-                        fontWeight: FontWeight.w600,
+                  if (drafts.length < maxImages)
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        GeneralSettingsAuthAction().useItemImagesAction(
+                          context: context,
+                          action: () => _addImages(context, maxImages),
+                        );
+                      },
+                      icon: const Icon(
+                        Icons.add_photo_alternate_outlined,
+                        size: 16,
+                      ),
+                      label: Text(
+                        drafts.isEmpty ? 'Upload Image' : 'Add Image',
+                        style: const TextStyle(fontSize: 12),
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      hasImage
-                          ? 'Tap image to preview'
-                          : 'Optional product image (Premium+)',
-                      style: TextStyle(
-                        fontSize: theme.mobileTexts.b3.fontSize,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 6,
-                      children: [
-                        OutlinedButton.icon(
-                          onPressed: () {
-                            GeneralSettingsAuthAction()
-                                .useItemImagesAction(
-                              context: context,
-                              action: () async {
-                                final picked =
-                                    await ItemImageService()
-                                        .pickImage();
-                                if (picked != null) {
-                                  onImagePicked(picked);
-                                }
-                              },
-                            );
-                          },
-                          icon: const Icon(
-                            Icons.upload_outlined,
-                            size: 16,
-                          ),
-                          label: Text(
-                            hasImage ? 'Change' : 'Upload Image',
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                        ),
-                        if (hasImage)
-                          TextButton.icon(
-                            onPressed: () {
-                              GeneralSettingsAuthAction()
-                                  .useItemImagesAction(
-                                context: context,
-                                action: onImageRemoved,
-                              );
-                            },
-                            icon: Icon(
-                              Icons.delete_outline,
-                              size: 16,
-                              color: Colors.red.shade600,
-                            ),
-                            label: Text(
-                              'Remove',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.red.shade600,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                drafts.isEmpty
+                    ? 'Upload up to $maxImages image${maxImages == 1 ? '' : 's'} on your plan.'
+                    : 'Tap an image to preview. ${drafts.length > 1 ? 'Select a primary image for tiles.' : ''}',
+                style: TextStyle(
+                  fontSize: theme.mobileTexts.b3.fontSize,
+                  color: Colors.grey.shade600,
                 ),
               ),
+              if (drafts.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: List.generate(drafts.length, (index) {
+                    final draft = drafts[index];
+                    return Container(
+                      width: 104,
+                      padding: const EdgeInsets.all(6),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: draft.isPrimary
+                              ? theme.lightModeColor.prColor250
+                              : Colors.grey.shade300,
+                          width: draft.isPrimary ? 1.5 : 1,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (draft.pickedImage != null)
+                            MouseRegion(
+                              cursor: SystemMouseCursors.click,
+                              child: GestureDetector(
+                                onTap: () => showFullItemImageDialog(
+                                  context,
+                                  itemName: itemName,
+                                  entries: _buildLargeViewEntries(),
+                                  initialIndex: index,
+                                ),
+                                child: Container(
+                                  width: 90,
+                                  height: 76,
+                                  decoration: BoxDecoration(
+                                    borderRadius:
+                                        BorderRadius.circular(6),
+                                    color: Colors.grey.shade200,
+                                  ),
+                                  clipBehavior: Clip.antiAlias,
+                                  child: Image.memory(
+                                    draft.pickedImage!.bytes,
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                              ),
+                            )
+                          else
+                            MouseRegion(
+                              cursor: SystemMouseCursors.click,
+                              child: GestureDetector(
+                                onTap: () => showFullItemImageDialog(
+                                  context,
+                                  itemName: itemName,
+                                  entries: _buildLargeViewEntries(),
+                                  initialIndex: index,
+                                ),
+                                child: ItemImageWidget(
+                                  itemUuid: itemUuid,
+                                  imageUrl: draft.existingUrl,
+                                  itemName: itemName,
+                                  width: 90,
+                                  height: 76,
+                                  borderRadius: 6,
+                                  enableClickToEnlarge: false,
+                                ),
+                              ),
+                            ),
+                          const SizedBox(height: 6),
+                          if (draft.isPrimary)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: theme.lightModeColor.prColor250
+                                    .withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                              child: Text(
+                                'Primary',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color:
+                                      theme.lightModeColor.prColor250,
+                                ),
+                              ),
+                            )
+                          else
+                            InkWell(
+                              onTap: () => _setPrimary(index),
+                              child: Text(
+                                'Set Primary',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                  color: Colors.grey.shade700,
+                                  decoration: TextDecoration.underline,
+                                ),
+                              ),
+                            ),
+                          const SizedBox(height: 4),
+                          Row(
+                            mainAxisAlignment:
+                                MainAxisAlignment.spaceEvenly,
+                            children: [
+                              InkWell(
+                                onTap: () =>
+                                    _replaceAt(context, index),
+                                child: Tooltip(
+                                  message: 'Replace',
+                                  child: Icon(
+                                    Icons.swap_horiz,
+                                    size: 16,
+                                    color: Colors.grey.shade700,
+                                  ),
+                                ),
+                              ),
+                              InkWell(
+                                onTap: () => _removeAt(index),
+                                child: Tooltip(
+                                  message: 'Remove',
+                                  child: Icon(
+                                    Icons.delete_outline,
+                                    size: 16,
+                                    color: Colors.red.shade600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ),
+              ],
             ],
           ),
         ),
@@ -477,6 +896,7 @@ class ItemImagePickerSection extends StatelessWidget {
 class ItemDetailsHeaderSection extends StatelessWidget {
   final String? itemUuid;
   final String? imageUrl;
+  final List<String> allImageUrls;
   final String name;
   final String dateCreatedText;
   final double? nameFontSize;
@@ -488,6 +908,7 @@ class ItemDetailsHeaderSection extends StatelessWidget {
     super.key,
     required this.itemUuid,
     required this.imageUrl,
+    this.allImageUrls = const [],
     required this.name,
     required this.dateCreatedText,
     this.nameFontSize,
@@ -540,6 +961,7 @@ class ItemDetailsHeaderSection extends StatelessWidget {
           ItemImageWidget(
             itemUuid: itemUuid,
             imageUrl: imageUrl,
+            allImageUrls: allImageUrls,
             itemName: name,
             width: 68,
             height: 68,

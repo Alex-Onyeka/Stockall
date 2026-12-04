@@ -476,6 +476,8 @@ class AltDisplayState extends State<AltDisplay> {
                                                                                 items[index],
                                                                             currency:
                                                                                 cartClass!.currency,
+                                                                            useItemImages:
+                                                                                cartClass!.useItemImages,
                                                                           );
                                                                         },
                                                                       );
@@ -831,6 +833,7 @@ class AltCartClass {
   final double? percentDiscount;
   final String currency;
   final bool manageCustomerReward;
+  final bool useItemImages;
   // final String? customerUuid;
 
   AltCartClass({
@@ -842,6 +845,7 @@ class AltCartClass {
     this.fixedDiscount,
     this.percentDiscount,
     required this.manageCustomerReward,
+    this.useItemImages = false,
     // required this.customerUuid,
   });
 
@@ -854,6 +858,7 @@ class AltCartClass {
     'percent_discount': percentDiscount,
     'cash_back': cashBack,
     'manage_customer_reward': manageCustomerReward,
+    'use_item_images': useItemImages,
     // 'customer_uuid': customerUuid,
   };
 
@@ -878,6 +883,8 @@ class AltCartClass {
       currency: json['currency'] as String,
       manageCustomerReward:
           json['manage_customer_reward'] as bool,
+      useItemImages:
+          json['use_item_images'] as bool? ?? false,
       // customerUuid: json['customer_uuid'] as String?,
     );
   }
@@ -940,10 +947,12 @@ class _EmptyWidgetAltScreenState
 class CartItemAlt extends StatefulWidget {
   final String currency;
   final TempCartItem cartItem;
+  final bool useItemImages;
   const CartItemAlt({
     super.key,
     required this.cartItem,
     required this.currency,
+    this.useItemImages = false,
   });
 
   @override
@@ -985,12 +994,12 @@ class _CartItemAltState extends State<CartItemAlt> {
 
             child: Row(
               children: [
-                returnShopProvider(
-                      context: context,
-                    ).isUseItemImagesEnabled()
+                widget.useItemImages
                     ? ItemImageWidget(
                       itemUuid: widget.cartItem.item.uuid,
                       imageUrl: widget.cartItem.item.imageUrl,
+                      allImageUrls:
+                          widget.cartItem.item.effectiveImageUrls,
                       itemName: widget.cartItem.item.name,
                       width: 50,
                       height: 50,

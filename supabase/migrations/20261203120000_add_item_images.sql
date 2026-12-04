@@ -4,13 +4,15 @@
 ALTER TABLE public.shops
   ADD COLUMN IF NOT EXISTS use_item_images BOOLEAN NOT NULL DEFAULT FALSE;
 
--- 2. Add image_url column to products
+-- 2. Add image_url and image_urls columns to products
 ALTER TABLE public.products
-  ADD COLUMN IF NOT EXISTS image_url TEXT;
+  ADD COLUMN IF NOT EXISTS image_url TEXT,
+  ADD COLUMN IF NOT EXISTS image_urls TEXT[] NOT NULL DEFAULT '{}';
 
--- 3. Add image_url column to storage_products
+-- 3. Add image_url and image_urls columns to storage_products
 ALTER TABLE public.storage_products
-  ADD COLUMN IF NOT EXISTS image_url TEXT;
+  ADD COLUMN IF NOT EXISTS image_url TEXT,
+  ADD COLUMN IF NOT EXISTS image_urls TEXT[] NOT NULL DEFAULT '{}';
 
 -- 4. Create public storage bucket for item images (if it does not exist)
 INSERT INTO storage.buckets (id, name, public)

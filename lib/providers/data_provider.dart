@@ -259,12 +259,40 @@ class DataProvider extends ChangeNotifier {
   Future<void> syncPendingProductImages() async {
     await ItemImageService().syncPendingImages(
       isStorage: false,
-      onImageUrlSynced: (itemUuid, newImageUrl) async {
+      onItemImagesSynced: (
+        itemUuid,
+        newPrimaryUrl,
+        addedUrls,
+        removedUrls,
+      ) async {
+        List<String> mergeUrls(
+          List<String> current,
+          String? primary,
+        ) {
+          final merged =
+              current
+                  .where((u) => u.isNotEmpty && !removedUrls.contains(u))
+                  .toList();
+          for (final u in addedUrls) {
+            if (u.isNotEmpty && !merged.contains(u)) merged.add(u);
+          }
+          if (primary != null && primary.isNotEmpty) {
+            merged.remove(primary);
+            merged.insert(0, primary);
+          }
+          return merged;
+        }
+
         final local = ProductsFunc().getSingleProduct(
           uuid: itemUuid,
         );
         if (local != null) {
-          local.imageUrl = newImageUrl;
+          final merged = mergeUrls(
+            local.effectiveImageUrls,
+            newPrimaryUrl,
+          );
+          local.imageUrls = merged;
+          local.imageUrl = merged.isNotEmpty ? merged.first : null;
           await ProductsFunc().updateProduct(local);
         }
 
@@ -274,7 +302,13 @@ class DataProvider extends ChangeNotifier {
                 .where((c) => c.product.uuid == itemUuid)
                 .toList();
         if (createdMatch.isNotEmpty) {
-          createdMatch.first.product.imageUrl = newImageUrl;
+          final merged = mergeUrls(
+            createdMatch.first.product.effectiveImageUrls,
+            newPrimaryUrl,
+          );
+          createdMatch.first.product.imageUrls = merged;
+          createdMatch.first.product.imageUrl =
+              merged.isNotEmpty ? merged.first : null;
           await CreatedProductFunc().updateProduct(
             createdMatch.first,
           );
@@ -287,16 +321,29 @@ class DataProvider extends ChangeNotifier {
                 .where((u) => u.product.uuid == itemUuid)
                 .toList();
         if (updatedMatch.isNotEmpty) {
-          updatedMatch.first.product.imageUrl = newImageUrl;
+          final merged = mergeUrls(
+            updatedMatch.first.product.effectiveImageUrls,
+            newPrimaryUrl,
+          );
+          updatedMatch.first.product.imageUrls = merged;
+          updatedMatch.first.product.imageUrl =
+              merged.isNotEmpty ? merged.first : null;
           await UpdatedProductsFunc().createUpdatedProduct(
             updatedMatch.first,
           );
           return;
         }
 
+        final merged =
+            local != null
+                ? local.effectiveImageUrls
+                : mergeUrls(const [], newPrimaryUrl);
         await supabase
             .from('products')
-            .update({'image_url': newImageUrl})
+            .update({
+              'image_url': merged.isNotEmpty ? merged.first : null,
+              'image_urls': merged,
+            })
             .eq('uuid', itemUuid);
       },
     );
@@ -3200,11 +3247,11 @@ class DataProvider extends ChangeNotifier {
     required ItemHistory? itemHistory,
   }) async {
     await ProductsFunc().deleteProduct(product.uuid!);
-    await ItemImageService().removeItemImage(
+    await ItemImageService().removeAllItemImages(
       itemUuid: product.uuid!,
       shopId: product.shopId,
       isStorage: false,
-      currentImageUrl: product.imageUrl,
+      urls: product.effectiveImageUrls,
     );
     var containsCreated =
         CreatedProductFunc()
@@ -4429,7 +4476,9 @@ class DataProvider extends ChangeNotifier {
           createdAt: DateTime.now(),
           quantity: newQty,
           globalProductId: uuidGen(),
-        );
+        )
+          ..imageUrl = null
+          ..imageUrls = const [];
 
         List<ProductUnitsClass> tempItems =
             (newProduct.unitsList ?? [])
@@ -4542,7 +4591,9 @@ class DataProvider extends ChangeNotifier {
             quantity: newQty,
             globalProductId: clusterId,
             globalDepartmentProductId: uuidGen(),
-          );
+          )
+            ..imageUrl = null
+            ..imageUrls = const [];
           List<ProductUnitsClass> tempItems =
               (newProduct.unitsList ?? [])
                   .map((item) => item.copyWith())
@@ -4644,7 +4695,9 @@ class DataProvider extends ChangeNotifier {
             quantity: newQty,
             globalDepartmentProductId: deptClusterId,
             globalProductId: uuidGen(),
-          );
+          )
+            ..imageUrl = null
+            ..imageUrls = const [];
 
           List<ProductUnitsClass> tempItems =
               (newProduct.unitsList ?? [])

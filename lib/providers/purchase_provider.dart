@@ -968,10 +968,12 @@ class PurchaseProvider extends ChangeNotifier {
                     title: 'Purchase Deleted',
                     createdAt: DateTime.now(),
                     storageDepartmentName:
+                        purchase.departmentName ??
                         returnDepartmentProvider()
                             .currentDepartment()
                             ?.name,
                     storageDepartmentUuid:
+                        purchase.departmentUuid ??
                         returnDepartmentProvider()
                             .currentDepartment()
                             ?.uuid,
@@ -1113,13 +1115,15 @@ class PurchaseProvider extends ChangeNotifier {
                           product: newPro,
                         ),
                   ),
-                  title: 'Purchased Deleted',
+                  title: 'Purchase Deleted',
                   quantityChange: rec.quantity,
                   departmentName:
+                      purchase.departmentName ??
                       returnDepartmentProvider()
                           .currentDepartment()
                           ?.name,
                   departmentUuid:
+                      purchase.departmentUuid ??
                       returnDepartmentProvider()
                           .currentDepartment()
                           ?.uuid,
@@ -1144,6 +1148,7 @@ class PurchaseProvider extends ChangeNotifier {
                 isQuantityUpdate: true,
                 quantityChange: rpcQuantityChange,
                 isIncrement: false,
+                isMultipleUpdate: true,
               );
             }
           }
@@ -1531,10 +1536,12 @@ class PurchaseProvider extends ChangeNotifier {
             title: 'Stock In From Purchase',
             createdAt: DateTime.now(),
             storageDepartmentName:
+                parentPurchase?.departmentName ??
                 returnDepartmentProvider()
                     .currentDepartment()
                     ?.name,
             storageDepartmentUuid:
+                parentPurchase?.departmentUuid ??
                 returnDepartmentProvider()
                     .currentDepartment()
                     ?.uuid,
@@ -1660,10 +1667,12 @@ class PurchaseProvider extends ChangeNotifier {
             title: 'Item Purchased',
             quantityChange: item.quantity,
             departmentName:
+                parentPurchase?.departmentName ??
                 returnDepartmentProvider()
                     .currentDepartment()
                     ?.name,
             departmentUuid:
+                parentPurchase?.departmentUuid ??
                 returnDepartmentProvider()
                     .currentDepartment()
                     ?.uuid,
@@ -1896,10 +1905,12 @@ class PurchaseProvider extends ChangeNotifier {
             title: 'Purchase Updated',
             createdAt: createdAt,
             storageDepartmentName:
+                parentPurchase?.departmentName ??
                 returnDepartmentProvider()
                     .currentDepartment()
                     ?.name,
             storageDepartmentUuid:
+                parentPurchase?.departmentUuid ??
                 returnDepartmentProvider()
                     .currentDepartment()
                     ?.uuid,
@@ -2012,10 +2023,12 @@ class PurchaseProvider extends ChangeNotifier {
             quantityChange:
                 isIncrease ? primaryChange : -primaryChange,
             departmentName:
+                parentPurchase?.departmentName ??
                 returnDepartmentProvider()
                     .currentDepartment()
                     ?.name,
             departmentUuid:
+                parentPurchase?.departmentUuid ??
                 returnDepartmentProvider()
                     .currentDepartment()
                     ?.uuid,

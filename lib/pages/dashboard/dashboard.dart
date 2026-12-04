@@ -25,12 +25,13 @@ class _DashboardState extends State<Dashboard> {
   // bool stillLoading = true;
 
   Future<void> _handlePostFrameLogic() async {
+    if (!mounted) return;
     await returnNavProvider(
       context,
       listen: false,
     ).validate(context);
-    clearDate();
     if (!mounted) return;
+    clearDate();
   }
 
   Future<void> getMainReceipts() async {
@@ -40,7 +41,9 @@ class _DashboardState extends State<Dashboard> {
     ).loadReceipts(
       returnShopProvider().userShop()!.shopId!,
     );
-    setState(() {});
+    if (mounted) {
+      setState(() {});
+    }
   }
 
   @override
@@ -50,9 +53,9 @@ class _DashboardState extends State<Dashboard> {
       await mainLocalLog(
         returnShopProvider().userShop()?.name,
       );
-      _handlePostFrameLogic();
+      if (!mounted) return;
+      await _handlePostFrameLogic();
     });
-    setState(() {});
   }
 
   @override

@@ -18,6 +18,7 @@ class GeneralSettingsAuth {
   final bool manageCustomersAccountAndPoints;
   final bool useCustomPrints;
   final bool useItemImages;
+  final int maxItemImages;
 
   GeneralSettingsAuth({
     required this.addSocials,
@@ -34,6 +35,7 @@ class GeneralSettingsAuth {
     required this.manageCustomersAccountAndPoints,
     required this.useCustomPrints,
     required this.useItemImages,
+    required this.maxItemImages,
   });
 }
 
@@ -355,5 +357,14 @@ class GeneralSettingsAuthAction {
       }
       return false;
     }
+  }
+
+  int maxItemImagesAllowed() {
+    var plan = SubscriptionProvider().subscription?.plan;
+    if (plan == null) return 0;
+    return subPlans
+        .firstWhere((pl) => pl.plan == plan)
+        .generalSettingsAuth
+        .maxItemImages;
   }
 }

@@ -46,8 +46,7 @@ class AddStorageItemMobileState extends State<AddStorageItemMobile> {
   bool isLoading = false;
   bool showSuccess = false;
   int quantityType = 1;
-  PickedItemImage? _pickedImage;
-  bool _imageRemoved = false;
+  List<ItemImageDraft> _imageDrafts = [];
 
   void switchQuantityType(int index) {
     setState(() {
@@ -103,21 +102,19 @@ class AddStorageItemMobileState extends State<AddStorageItemMobile> {
               });
 
               final dataProvider = returnStorageProductProvider();
-              String? uploadedImageUrl;
               final itemUuidForImage =
                   createdProductUuid ?? uuidGen();
-              if (_pickedImage != null) {
-                uploadedImageUrl = await ItemImageService()
-                    .saveAndUploadItemImage(
-                  itemUuid: itemUuidForImage,
-                  shopId: shopId(),
-                  isStorage: true,
-                  bytes: _pickedImage!.bytes,
-                  ext: _pickedImage!.ext,
-                );
-              }
+              final imageResult = await ItemImageService()
+                  .syncItemImagesForSave(
+                itemUuid: itemUuidForImage,
+                shopId: shopId(),
+                isStorage: true,
+                drafts: _imageDrafts,
+                originalUrls: const [],
+              );
               var product = TempStorageProducts(
-                imageUrl: uploadedImageUrl,
+                imageUrl: imageResult.primaryImageUrl,
+                imageUrls: imageResult.imageUrls,
                 unitsList: returnData().getFinalUnitList(),
                 useGroupUnit: returnData().useGroupUnit,
                 shopId: shopId(),
@@ -236,36 +233,25 @@ class AddStorageItemMobileState extends State<AddStorageItemMobile> {
               setState(() {
                 isLoading = true;
               });
-              String? finalImageUrl =
-                  _imageRemoved
-                      ? null
-                      : widget.storageProduct?.imageUrl;
+              String? finalImageUrl = widget.storageProduct?.imageUrl;
+              List<String> finalImageUrls =
+                  widget.storageProduct?.effectiveImageUrls ?? const [];
               final editUuid =
                   widget.storageProduct?.uuid ?? createdProductUuid;
               if (editUuid != null) {
-                if (_pickedImage != null) {
-                  finalImageUrl = await ItemImageService()
-                      .saveAndUploadItemImage(
-                    itemUuid: editUuid,
-                    shopId:
-                        widget.storageProduct?.shopId ?? shopId(),
-                    isStorage: true,
-                    bytes: _pickedImage!.bytes,
-                    ext: _pickedImage!.ext,
-                    previousImageUrl:
-                        widget.storageProduct?.imageUrl,
-                  );
-                } else if (_imageRemoved &&
-                    widget.storageProduct?.imageUrl != null) {
-                  await ItemImageService().removeItemImage(
-                    itemUuid: editUuid,
-                    shopId:
-                        widget.storageProduct?.shopId ?? shopId(),
-                    isStorage: true,
-                    currentImageUrl:
-                        widget.storageProduct?.imageUrl,
-                  );
-                }
+                final imageResult = await ItemImageService()
+                    .syncItemImagesForSave(
+                  itemUuid: editUuid,
+                  shopId:
+                      widget.storageProduct?.shopId ?? shopId(),
+                  isStorage: true,
+                  drafts: _imageDrafts,
+                  originalUrls:
+                      widget.storageProduct?.effectiveImageUrls ??
+                      const [],
+                );
+                finalImageUrl = imageResult.primaryImageUrl;
+                finalImageUrls = imageResult.imageUrls;
               }
               var res = await provider.updateProduct(
                 isIncrement: null,
@@ -273,6 +259,7 @@ class AddStorageItemMobileState extends State<AddStorageItemMobile> {
                 quantityChange: null,
                 product: TempStorageProducts(
                   imageUrl: finalImageUrl,
+                  imageUrls: finalImageUrls,
                   unitsList:
                       returnData().getFinalUnitList(),
                   useGroupUnit: returnData().useGroupUnit,
@@ -355,6 +342,16 @@ class AddStorageItemMobileState extends State<AddStorageItemMobile> {
       createdProductUuid = uuidGen();
     } else {
       createdProductUuid = widget.storageProduct?.uuid;
+      final existingUrls =
+          widget.storageProduct?.effectiveImageUrls ?? const [];
+      _imageDrafts = [
+        for (var i = 0; i < existingUrls.length; i++)
+          ItemImageDraft(
+            id: 'existing_$i',
+            existingUrl: existingUrls[i],
+            isPrimary: i == 0,
+          ),
+      ];
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       clearFields();
@@ -456,10 +453,6 @@ class AddStorageItemMobileState extends State<AddStorageItemMobile> {
                               ItemImagePickerSection(
                                 itemUuid:
                                     widget.storageProduct?.uuid,
-                                existingImageUrl:
-                                    widget
-                                        .storageProduct
-                                        ?.imageUrl,
                                 itemName:
                                     widget
                                             .nameController
@@ -471,18 +464,10 @@ class AddStorageItemMobileState extends State<AddStorageItemMobile> {
                                         : widget
                                             .storageProduct
                                             ?.name,
-                                pickedImage: _pickedImage,
-                                imageRemoved: _imageRemoved,
-                                onImagePicked: (picked) {
+                                drafts: _imageDrafts,
+                                onDraftsChanged: (updated) {
                                   setState(() {
-                                    _pickedImage = picked;
-                                    _imageRemoved = false;
-                                  });
-                                },
-                                onImageRemoved: () {
-                                  setState(() {
-                                    _pickedImage = null;
-                                    _imageRemoved = true;
+                                    _imageDrafts = updated;
                                   });
                                 },
                               ),

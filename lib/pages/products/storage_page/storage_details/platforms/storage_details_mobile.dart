@@ -110,6 +110,7 @@ class _StorageDetailsMobileState extends State<StorageDetailsMobile> {
                           ItemDetailsHeaderSection(
                             itemUuid: product.uuid,
                             imageUrl: product.imageUrl,
+                            allImageUrls: product.effectiveImageUrls,
                             name: product.name,
                             dateCreatedText:
                                 'Date Created: ${formatDateTime(product.createdAt ?? DateTime.now())}',

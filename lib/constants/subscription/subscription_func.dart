@@ -81,6 +81,7 @@ List<SubplanClass> subPlans = [
       manageCustomersAccountAndPoints: true,
       useCustomPrints: true,
       useItemImages: true,
+      maxItemImages: 4,
     ),
     multipleStoresAuth: MultipleStoresAuth(
       createMultipleStores: true,
@@ -169,6 +170,7 @@ List<SubplanClass> subPlans = [
       manageCustomersAccountAndPoints: true,
       useCustomPrints: true,
       useItemImages: true,
+      maxItemImages: 3,
     ),
     multipleStoresAuth: MultipleStoresAuth(
       createMultipleStores: true,
@@ -258,6 +260,7 @@ List<SubplanClass> subPlans = [
       manageCustomersAccountAndPoints: true,
       useCustomPrints: true,
       useItemImages: true,
+      maxItemImages: 1,
     ),
     multipleStoresAuth: MultipleStoresAuth(
       createMultipleStores: true,
@@ -347,6 +350,7 @@ List<SubplanClass> subPlans = [
       manageCustomersAccountAndPoints: false,
       useCustomPrints: false,
       useItemImages: false,
+      maxItemImages: 0,
     ),
     multipleStoresAuth: MultipleStoresAuth(
       createMultipleStores: true,
@@ -436,6 +440,7 @@ List<SubplanClass> subPlans = [
       manageCustomersAccountAndPoints: false,
       useCustomPrints: false,
       useItemImages: false,
+      maxItemImages: 0,
     ),
     multipleStoresAuth: MultipleStoresAuth(
       createMultipleStores: true,
@@ -521,6 +526,7 @@ List<SubplanClass> subPlans = [
       manageCustomersAccountAndPoints: false,
       useCustomPrints: false,
       useItemImages: false,
+      maxItemImages: 0,
     ),
     multipleStoresAuth: MultipleStoresAuth(
       createMultipleStores: false,

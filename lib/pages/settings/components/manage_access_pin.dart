@@ -182,7 +182,8 @@ class _ManagePinWidgetState extends State<ManagePinWidget> {
                       children: [
                         if (authorization(
                           authorized:
-                              Authorizations().generateAccessPin,
+                              Authorizations()
+                                  .generateAccessPin,
                         ))
                           IconButton(
                             mouseCursor:
@@ -191,9 +192,10 @@ class _ManagePinWidgetState extends State<ManagePinWidget> {
                             onPressed:
                                 shopProvider.isUpdatePin
                                     ? null
-                                    : () => _generateNewAccessPin(
-                                      context,
-                                    ),
+                                    : () =>
+                                        _generateNewAccessPin(
+                                          context,
+                                        ),
                             icon: Icon(
                               Icons.refresh,
                               size: 28,

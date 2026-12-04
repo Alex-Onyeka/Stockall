@@ -231,7 +231,11 @@ class PurchaseActionProvider extends ChangeNotifier {
         }
         await returnData().getProductsOffline(shopId());
       }
-      await returnPurchaseProvider().createItemPurchaseRecord(purchaseRecords);
+      if (updateInventory != false) {
+        await returnPurchaseProvider().createItemPurchaseRecord(
+          purchaseRecords,
+        );
+      }
       clearAll();
       if (isManageStorage) {
         await returnStorageProductProvider().getStorageProductsOffline(

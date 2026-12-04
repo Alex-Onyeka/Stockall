@@ -69,13 +69,32 @@ class _CartItemMainState extends State<CartItemMain> {
                         returnShopProvider(
                           context: context,
                         ).isUseItemImagesEnabled())
-                    ? ItemImageWidget(
-                      itemUuid: widget.cartItem.item.uuid,
-                      imageUrl: widget.cartItem.item.imageUrl,
-                      itemName: widget.cartItem.item.name,
-                      width: 45,
-                      height: 50,
-                      borderRadius: 5,
+                    ? Builder(
+                      builder: (context) {
+                        final liveProduct =
+                            widget.cartItem.itemUuid != null
+                                ? returnData(context: context)
+                                    .productListMain
+                                    .where(
+                                      (p) =>
+                                          p.uuid ==
+                                          widget.cartItem.itemUuid,
+                                    )
+                                    .firstOrNull
+                                : null;
+                        final displayProduct =
+                            liveProduct ?? widget.cartItem.item;
+                        return ItemImageWidget(
+                          itemUuid: displayProduct.uuid,
+                          imageUrl: displayProduct.imageUrl,
+                          allImageUrls:
+                              displayProduct.effectiveImageUrls,
+                          itemName: displayProduct.name,
+                          width: 45,
+                          height: 50,
+                          borderRadius: 5,
+                        );
+                      },
                     )
                     : Container(
                       height: 50,

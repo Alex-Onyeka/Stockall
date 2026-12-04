@@ -121,7 +121,7 @@ class MainDatabase extends ChangeNotifier {
       );
       await _safeInit(
         'ItemImageService',
-        () => ItemImageService().init(),
+        () => ItemImageService().init(withHive: true),
       );
       await _safeInit(
         'FloatingButtonVisibilityBox',

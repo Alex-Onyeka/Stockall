@@ -37,13 +37,14 @@ class TempStorageProductsAdapter extends TypeAdapter<TempStorageProducts> {
       dimensionUnit: fields[17] as String?,
       dimensionUnitConversion: fields[18] as double?,
       imageUrl: fields[19] as String?,
+      imageUrls: (fields[20] as List?)?.cast<String>(),
     );
   }
 
   @override
   void write(BinaryWriter writer, TempStorageProducts obj) {
     writer
-      ..writeByte(20)
+      ..writeByte(21)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -83,7 +84,9 @@ class TempStorageProductsAdapter extends TypeAdapter<TempStorageProducts> {
       ..writeByte(18)
       ..write(obj.dimensionUnitConversion)
       ..writeByte(19)
-      ..write(obj.imageUrl);
+      ..write(obj.imageUrl)
+      ..writeByte(20)
+      ..write(obj.imageUrls);
   }
 
   @override

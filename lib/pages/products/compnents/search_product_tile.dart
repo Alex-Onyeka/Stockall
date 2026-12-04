@@ -26,6 +26,7 @@ class SearchProductTile extends StatelessWidget {
               ? ItemImageWidget(
                 itemUuid: product.uuid,
                 imageUrl: product.imageUrl,
+                allImageUrls: product.effectiveImageUrls,
                 itemName: product.name,
                 width: 42,
                 height: 42,

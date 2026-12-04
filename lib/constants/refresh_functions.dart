@@ -156,7 +156,7 @@ class RefreshFunctions {
     bool fetchAll = false,
     bool forceRefresh = false,
   }) async {
-    await mainLocalLog('Starting to get receipts');
+    await mainLocalLog('Starting to get invoices');
     await invoicesProvider.loadInvoices(
       shopProvider.userShop()!.shopId!,
       startDate: startDate,
@@ -587,6 +587,9 @@ class RefreshFunctions {
   //
 
   Future<SubscriptionClass?> loadSubscription() async {
+    if (!context.mounted) {
+      return SubscriptionProvider().subscription;
+    }
     return await returnSubcsription(
       context,
       listen: false,
@@ -683,18 +686,17 @@ class RefreshFunctions {
   Future<void> _fetchDashboardStartup(
     BuildContext safeContext,
   ) async {
-    await _safeStep(
-      'loadDashboardDataOffline',
-      loadDashboardDataOffline,
-    );
+    final isOnline = returnConnectivityProvider().isConnected;
+    if (!isOnline) {
+      await _safeStep(
+        'loadDashboardDataOffline',
+        loadDashboardDataOffline,
+      );
+    }
     if (returnShopProvider().userShops.isEmpty) {
       await _safeStep('getUserShop', getUserShop);
     }
-    SubscriptionClass? subs =
-        returnSubcsription(
-          safeContext,
-          listen: false,
-        ).subscription;
+    SubscriptionClass? subs = SubscriptionProvider().subscription;
     if (subs == null) {
       await _safeStep('loadSubscription', () async {
         subs = await loadSubscription();
@@ -703,13 +705,13 @@ class RefreshFunctions {
     await mainLocalLog(
       "Subscription Plan RefreshDashboard: ${subs?.plan}",
     );
-    if (safeContext.mounted) {
-      dataProvider.setAllowedRange(plan: subs?.plan);
+    dataProvider.setAllowedRange(plan: subs?.plan);
+    if (utilityConstantProvider.utilityConstants == null) {
+      await _safeStep(
+        'getUtilityConstants',
+        () => utilityConstantProvider.getUtilityConstants(),
+      );
     }
-    await _safeStep(
-      'getUtilityConstants',
-      () => utilityConstantProvider.getUtilityConstants(),
-    );
     if (shopProvider.userShop()?.manageDepartments ==
         true) {
       await _safeStep(
@@ -729,17 +731,12 @@ class RefreshFunctions {
     await _safeStep('getDrafts', () => getDrafts());
     await _safeStep('getExpenses', () => getExpenses());
     if (safeContext.mounted &&
-        returnUserProvider(
-              safeContext,
-              listen: false,
-            ).currentUserMain ==
-            null) {
+        returnUserProviderSingle().currentUserMain == null) {
       await _safeStep(
         'fetchCurrentUser',
-        () => returnUserProvider(
+        () => returnUserProviderSingle().fetchCurrentUser(
           safeContext,
-          listen: false,
-        ).fetchCurrentUser(safeContext),
+        ),
       );
     }
     await _safeStep(
@@ -748,29 +745,38 @@ class RefreshFunctions {
     );
   }
 
+  static bool _isRefreshingDashboard = false;
+
   Future<void> refreshDashboard(
     BuildContext context, {
     bool isManualRefresh = false,
   }) async {
-    if (!isSyncing()) {
+    if (!isSyncing() && !_isRefreshingDashboard) {
       var safeContext = context;
+      if (!safeContext.mounted) return;
+      _isRefreshingDashboard = true;
       var navPro = returnNavProvider(
-        context,
+        safeContext,
         listen: false,
       );
 
       dataProvider.toggleRefreshing(true);
 
       try {
-        List<TempShopClass> shop = await getUserShop(
-          forceRefresh: isManualRefresh,
-        );
+        List<TempShopClass> shop =
+            (!isManualRefresh && shopProvider.userShops.isNotEmpty)
+                ? shopProvider.userShops
+                : await getUserShop(
+                  forceRefresh: isManualRefresh,
+                );
         if (shop.isEmpty) {
-          navPro.nullShop(
-            logoutAction: () {
-              navPro.navPush(context);
-            },
-          );
+          if (safeContext.mounted) {
+            navPro.nullShop(
+              logoutAction: () {
+                navPro.navPush(safeContext);
+              },
+            );
+          }
         } else {
           bool isOnline =
               returnConnectivityProvider().isConnected;
@@ -828,6 +834,7 @@ class RefreshFunctions {
           stackTrace: s,
         );
       } finally {
+        _isRefreshingDashboard = false;
         dataProvider.toggleRefreshing(false);
       }
     }

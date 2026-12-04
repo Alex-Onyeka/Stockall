@@ -89,14 +89,41 @@ class StorageProductProvider extends ChangeNotifier {
   Future<void> syncPendingStorageProductImages() async {
     await ItemImageService().syncPendingImages(
       isStorage: true,
-      onImageUrlSynced: (itemUuid, newImageUrl) async {
+      onItemImagesSynced: (
+        itemUuid,
+        newPrimaryUrl,
+        addedUrls,
+        removedUrls,
+      ) async {
+        List<String> mergeUrls(
+          List<String> current,
+          String? primary,
+        ) {
+          final merged =
+              current
+                  .where((u) => u.isNotEmpty && !removedUrls.contains(u))
+                  .toList();
+          for (final u in addedUrls) {
+            if (u.isNotEmpty && !merged.contains(u)) merged.add(u);
+          }
+          if (primary != null && primary.isNotEmpty) {
+            merged.remove(primary);
+            merged.insert(0, primary);
+          }
+          return merged;
+        }
+
         final local = StorageProductsFunc()
             .storageProductsBox
             .get(itemUuid);
         if (local != null) {
-          local.imageUrl = newImageUrl;
-          await StorageProductsFunc()
-              .updateStorageProduct(local);
+          final merged = mergeUrls(
+            local.effectiveImageUrls,
+            newPrimaryUrl,
+          );
+          local.imageUrls = merged;
+          local.imageUrl = merged.isNotEmpty ? merged.first : null;
+          await StorageProductsFunc().updateStorageProduct(local);
         }
 
         final createdMatch =
@@ -105,8 +132,13 @@ class StorageProductProvider extends ChangeNotifier {
                 .where((c) => c.storageProduct.uuid == itemUuid)
                 .toList();
         if (createdMatch.isNotEmpty) {
+          final merged = mergeUrls(
+            createdMatch.first.storageProduct.effectiveImageUrls,
+            newPrimaryUrl,
+          );
+          createdMatch.first.storageProduct.imageUrls = merged;
           createdMatch.first.storageProduct.imageUrl =
-              newImageUrl;
+              merged.isNotEmpty ? merged.first : null;
           await CreatedStorageProductsFunc()
               .updateCreatedStorageProduct(createdMatch.first);
           return;
@@ -121,16 +153,32 @@ class StorageProductProvider extends ChangeNotifier {
                 )
                 .toList();
         if (updatedMatch.isNotEmpty) {
+          final merged = mergeUrls(
+            updatedMatch
+                .first
+                .updatedStorageProduct
+                .effectiveImageUrls,
+            newPrimaryUrl,
+          );
+          updatedMatch.first.updatedStorageProduct.imageUrls =
+              merged;
           updatedMatch.first.updatedStorageProduct.imageUrl =
-              newImageUrl;
+              merged.isNotEmpty ? merged.first : null;
           await UpdatedStorageProductsFunc()
               .updateUpdatedStorageProduct(updatedMatch.first);
           return;
         }
 
+        final merged =
+            local != null
+                ? local.effectiveImageUrls
+                : mergeUrls(const [], newPrimaryUrl);
         await supabase
             .from(tableName)
-            .update({'image_url': newImageUrl})
+            .update({
+              'image_url': merged.isNotEmpty ? merged.first : null,
+              'image_urls': merged,
+            })
             .eq('uuid', itemUuid);
       },
     );
@@ -851,11 +899,11 @@ class StorageProductProvider extends ChangeNotifier {
     await StorageProductsFunc().deleteStorageProduct(
       product.uuid!,
     );
-    await ItemImageService().removeItemImage(
+    await ItemImageService().removeAllItemImages(
       itemUuid: product.uuid!,
       shopId: product.shopId,
       isStorage: true,
-      currentImageUrl: product.imageUrl,
+      urls: product.effectiveImageUrls,
     );
     var containsCreated =
         CreatedStorageProductsFunc()

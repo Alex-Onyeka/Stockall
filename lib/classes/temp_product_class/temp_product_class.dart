@@ -156,6 +156,24 @@ class TempProductClass {
   @HiveField(47)
   String? imageUrl;
 
+  @HiveField(48)
+  List<String>? imageUrls;
+
+  List<String> get effectiveImageUrls {
+    final list = <String>[];
+    if (imageUrl != null && imageUrl!.isNotEmpty) {
+      list.add(imageUrl!);
+    }
+    if (imageUrls != null) {
+      for (final u in imageUrls!) {
+        if (u.isNotEmpty && !list.contains(u)) {
+          list.add(u);
+        }
+      }
+    }
+    return list;
+  }
+
   List<String> get effectiveDepartmentUuids {
     if (departmentUuids != null && departmentUuids!.isNotEmpty) {
       return departmentUuids!;
@@ -215,6 +233,7 @@ class TempProductClass {
     this.globalDepartmentProductId,
     this.departmentUuids,
     this.imageUrl,
+    this.imageUrls,
   });
 
   factory TempProductClass.fromJson(
@@ -336,6 +355,11 @@ class TempProductClass {
               ? [json['department_uuid'] as String]
               : []),
       imageUrl: json['image_url'] as String?,
+      imageUrls:
+          (json['image_urls'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .where((e) => e.isNotEmpty)
+              .toList(),
     );
   }
 
@@ -408,6 +432,7 @@ class TempProductClass {
         'global_department_product_id': globalDepartmentProductId,
         'department_uuids': departmentUuids ?? [],
         'image_url': imageUrl,
+        'image_urls': imageUrls ?? (imageUrl != null ? [imageUrl!] : []),
       };
     } else {
       return {
@@ -475,6 +500,7 @@ class TempProductClass {
         'global_department_product_id': globalDepartmentProductId,
         'department_uuids': departmentUuids ?? [],
         'image_url': imageUrl,
+        'image_urls': imageUrls ?? (imageUrl != null ? [imageUrl!] : []),
       };
     }
   }
@@ -528,6 +554,7 @@ class TempProductClass {
     String? globalDepartmentProductId,
     List<String>? departmentUuids,
     String? imageUrl,
+    List<String>? imageUrls,
   }) {
     return TempProductClass(
       id: id ?? this.id,
@@ -589,6 +616,7 @@ class TempProductClass {
           this.globalDepartmentProductId,
       departmentUuids: departmentUuids ?? this.departmentUuids,
       imageUrl: imageUrl ?? this.imageUrl,
+      imageUrls: imageUrls ?? this.imageUrls,
     );
   }
 

@@ -155,6 +155,8 @@ class _ProductDetailsDesktopState
                                     ItemDetailsHeaderSection(
                                       itemUuid: product.uuid,
                                       imageUrl: product.imageUrl,
+                                      allImageUrls:
+                                          product.effectiveImageUrls,
                                       name: product.name,
                                       dateCreatedText:
                                           'Date Created:  ${formatDateTime(product.createdAt!)}',

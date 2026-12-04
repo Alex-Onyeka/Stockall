@@ -82,8 +82,7 @@ class _AddProductMobileState
   //
 
   bool isSizedTypeOpen = false;
-  PickedItemImage? _pickedImage;
-  bool _imageRemoved = false;
+  List<ItemImageDraft> _imageDrafts = [];
 
   TextEditingController expiryDateC =
       TextEditingController();
@@ -214,25 +213,23 @@ class _AddProductMobileState
                 oldValue: '0',
               );
 
-              String? uploadedImageUrl;
               final itemUuidForImage =
                   createdProductUuid ?? uuidGen();
-              if (_pickedImage != null) {
-                uploadedImageUrl = await ItemImageService()
-                    .saveAndUploadItemImage(
-                  itemUuid: itemUuidForImage,
-                  shopId: shopId(),
-                  isStorage: false,
-                  bytes: _pickedImage!.bytes,
-                  ext: _pickedImage!.ext,
-                );
-              }
+              final imageResult = await ItemImageService()
+                  .syncItemImagesForSave(
+                itemUuid: itemUuidForImage,
+                shopId: shopId(),
+                isStorage: false,
+                drafts: _imageDrafts,
+                originalUrls: const [],
+              );
 
               await dataProvider.createProduct(
                 isMultiple: false,
                 itemHistory: itemHistory,
                 product: TempProductClass(
-                  imageUrl: uploadedImageUrl,
+                  imageUrl: imageResult.primaryImageUrl,
+                  imageUrls: imageResult.imageUrls,
                   manageSalesWastage:
                       dataProvider.manageWastage,
                   deriveQuantityFromPrice:
@@ -630,29 +627,22 @@ class _AddProductMobileState
                 updatedDeptClusterId ??= uuidGen();
               }
 
-              String? finalImageUrl =
-                  _imageRemoved ? null : widget.product?.imageUrl;
+              String? finalImageUrl = widget.product?.imageUrl;
+              List<String> finalImageUrls =
+                  widget.product?.effectiveImageUrls ?? const [];
               final editUuid = widget.product?.uuid;
               if (editUuid != null) {
-                if (_pickedImage != null) {
-                  finalImageUrl = await ItemImageService()
-                      .saveAndUploadItemImage(
-                    itemUuid: editUuid,
-                    shopId: widget.product!.shopId,
-                    isStorage: false,
-                    bytes: _pickedImage!.bytes,
-                    ext: _pickedImage!.ext,
-                    previousImageUrl: widget.product?.imageUrl,
-                  );
-                } else if (_imageRemoved &&
-                    widget.product?.imageUrl != null) {
-                  await ItemImageService().removeItemImage(
-                    itemUuid: editUuid,
-                    shopId: widget.product!.shopId,
-                    isStorage: false,
-                    currentImageUrl: widget.product?.imageUrl,
-                  );
-                }
+                final imageResult = await ItemImageService()
+                    .syncItemImagesForSave(
+                  itemUuid: editUuid,
+                  shopId: widget.product!.shopId,
+                  isStorage: false,
+                  drafts: _imageDrafts,
+                  originalUrls:
+                      widget.product?.effectiveImageUrls ?? const [],
+                );
+                finalImageUrl = imageResult.primaryImageUrl;
+                finalImageUrls = imageResult.imageUrls;
               }
 
               var res = await provider.updateProduct(
@@ -663,6 +653,7 @@ class _AddProductMobileState
                 quantityChange: null,
                 product: TempProductClass(
                   imageUrl: finalImageUrl,
+                  imageUrls: finalImageUrls,
                   manageSalesWastage:
                       provider.manageWastage,
                   deriveQuantityFromPrice:
@@ -916,6 +907,15 @@ class _AddProductMobileState
       }
     } else {
       createdProductUuid = widget.product?.uuid;
+      final existingUrls = widget.product!.effectiveImageUrls;
+      _imageDrafts = [
+        for (var i = 0; i < existingUrls.length; i++)
+          ItemImageDraft(
+            id: 'existing_$i',
+            existingUrl: existingUrls[i],
+            isPrimary: i == 0,
+          ),
+      ];
     }
     // setShop();
   }
@@ -1105,8 +1105,6 @@ class _AddProductMobileState
                               children: [
                                 ItemImagePickerSection(
                                   itemUuid: widget.product?.uuid,
-                                  existingImageUrl:
-                                      widget.product?.imageUrl,
                                   itemName:
                                       widget
                                               .nameController
@@ -1116,18 +1114,10 @@ class _AddProductMobileState
                                               .nameController
                                               .text
                                           : widget.product?.name,
-                                  pickedImage: _pickedImage,
-                                  imageRemoved: _imageRemoved,
-                                  onImagePicked: (picked) {
+                                  drafts: _imageDrafts,
+                                  onDraftsChanged: (updated) {
                                     setState(() {
-                                      _pickedImage = picked;
-                                      _imageRemoved = false;
-                                    });
-                                  },
-                                  onImageRemoved: () {
-                                    setState(() {
-                                      _pickedImage = null;
-                                      _imageRemoved = true;
+                                      _imageDrafts = updated;
                                     });
                                   },
                                 ),
