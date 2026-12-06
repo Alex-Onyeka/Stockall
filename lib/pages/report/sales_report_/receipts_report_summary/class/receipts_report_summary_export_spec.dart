@@ -193,6 +193,10 @@ ReportExportSpec receiptsSummaryExportSpec({
           count('Sales Receipts', s.typeCount(ReceiptType.sales)),
           count('Invoice Payments', s.typeCount(ReceiptType.invoicePayment)),
           count('Order Deliveries', s.typeCount(ReceiptType.orderDelivery)),
+          if (s.typeCount(ReceiptType.bookingPayment) > 0)
+            count('Booking Payments', s.typeCount(ReceiptType.bookingPayment)),
+          if (s.typeCount(ReceiptType.bookingRefund) > 0)
+            count('Booking Refunds', s.typeCount(ReceiptType.bookingRefund)),
           money('Total Revenue', s.totalRevenue, note: 'All receipt types'),
           if (canSeeCost)
             money(

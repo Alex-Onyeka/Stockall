@@ -319,7 +319,10 @@ class _CustomerSelectionWidgetState
 }
 
 class CreateTemporaryCustomerWidget extends StatefulWidget {
-  const CreateTemporaryCustomerWidget({super.key});
+  // Hands the typed name to the caller (e.g. a room booking) instead of
+  // putting it on the current cart. Closes the same two dialogs either way.
+  final void Function(String name)? onSelected;
+  const CreateTemporaryCustomerWidget({super.key, this.onSelected});
 
   @override
   State<CreateTemporaryCustomerWidget> createState() =>
@@ -367,13 +370,19 @@ class _CreateTemporaryCustomerWidgetState
                         setState(() {
                           isLoading = true;
                         });
-                        returnCustomers(
-                          context,
-                          listen: false,
-                        ).selectCustomer(
-                          name: nameController.text,
-                          context: context,
-                        );
+                        if (widget.onSelected != null) {
+                          widget.onSelected!(
+                            nameController.text.trim(),
+                          );
+                        } else {
+                          returnCustomers(
+                            context,
+                            listen: false,
+                          ).selectCustomer(
+                            name: nameController.text,
+                            context: context,
+                          );
+                        }
 
                         Navigator.of(context).pop();
                         Navigator.of(context).pop();

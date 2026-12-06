@@ -36,7 +36,7 @@ class ReceiptsSummaryGroup {
       salesCount == 0 ? 0 : salesRevenue / salesCount;
 
   void add(ReceiptsReportRow r) {
-    receiptCount++;
+    if (r.countsAsReceipt) receiptCount++;
     revenue += r.revenue;
     if (r.profit != null) {
       knownProfit += r.profit!;
@@ -434,15 +434,15 @@ class ReceiptsSummaryBuilder {
     }).toList();
   }
 
-  /// Sales, Invoice Payment and Order Delivery always; Unknown
-  /// only when there is one.
+  /// Sales, Invoice Payment and Order Delivery always; Booking
+  /// Payment, Booking Refund and Unknown only when there is one.
   static List<ReceiptsTypeSummary> types(
     List<ReceiptsReportRow> rows,
   ) {
     final out = <ReceiptsTypeSummary>[];
     for (final t in ReceiptType.values) {
       final of = rows.where((r) => r.type == t).toList();
-      if (t == ReceiptType.unknown && of.isEmpty) continue;
+      if (t.hiddenWhenEmpty && of.isEmpty) continue;
       double value = 0;
       double profit = 0;
       int known = 0;
@@ -505,12 +505,19 @@ class ReceiptsTrendPoint {
   int sales = 0;
   int invoicePayments = 0;
   int orderDeliveries = 0;
+  int bookingPayments = 0;
+  int bookingRefunds = 0;
   int unknown = 0;
 
   ReceiptsTrendPoint(this.start);
 
   int get receiptCount =>
-      sales + invoicePayments + orderDeliveries + unknown;
+      sales +
+      invoicePayments +
+      orderDeliveries +
+      bookingPayments +
+      bookingRefunds +
+      unknown;
 }
 
 /// Trend buckets by business date, using the same closing time as
@@ -687,6 +694,12 @@ class ReceiptsTrendBuilder {
         break;
       case ReceiptType.orderDelivery:
         p.orderDeliveries++;
+        break;
+      case ReceiptType.bookingPayment:
+        p.bookingPayments++;
+        break;
+      case ReceiptType.bookingRefund:
+        p.bookingRefunds++;
         break;
       case ReceiptType.unknown:
         p.unknown++;

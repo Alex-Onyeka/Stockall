@@ -190,7 +190,7 @@ class _SearchReceiptDesktopState
                                       ),
                                       ValueSummaryTabSmall(
                                         value:
-                                            receipts.length
+                                            receipts.where(countsAsSale).length
                                                 .toDouble(),
                                         title:
                                             'Sales Number',

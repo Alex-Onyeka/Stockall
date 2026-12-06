@@ -7,6 +7,7 @@ import 'package:stockall/main.dart';
 import 'package:stockall/pages/shop_setup/document_templates/components/template_labels.dart';
 import 'package:stockall/pages/shop_setup/document_templates/template_editor_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
+import 'package:stockall/services/documents/document_template_rules.dart';
 
 // General Settings → Edit Templates: every kind of document, each with
 // its A4 and receipt roll template.
@@ -39,6 +40,9 @@ class _EditTemplatesPageState extends State<EditTemplatesPage> {
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
     final templates = returnDocumentTemplateProvider(context: context);
+    // Booking is listed only while Manage Hotel is on.
+    final manageHotel =
+        returnShopProvider(context: context).userShop()?.manageHotel == true;
     final isMobile = MediaQuery.of(context).size.width < mobileScreen;
 
     final body = Scaffold(
@@ -70,7 +74,9 @@ class _EditTemplatesPageState extends State<EditTemplatesPage> {
             ),
           ),
           const SizedBox(height: 14),
-          for (final type in TemplateDocType.values) ...[
+          for (final type in editableTemplateTypes(
+            manageHotel: manageHotel,
+          )) ...[
             _TemplateTypeCard(
               type: type,
               a4: templates.templateFor(type, TemplateFormat.a4),

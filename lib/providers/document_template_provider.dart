@@ -35,6 +35,16 @@ class DocumentTemplateProvider extends ChangeNotifier {
       DocumentTemplate.keyOf(id, type, format),
     );
     if (saved != null) return normalizedTemplate(saved);
+    // Booking receipts printed with the Receipt template until now: a
+    // shop with a saved Receipt template and no Booking one keeps it.
+    if (type == TemplateDocType.booking) {
+      final receipt = DocumentTemplatesFunc().getTemplate(
+        DocumentTemplate.keyOf(id, TemplateDocType.receipt, format),
+      );
+      if (receipt != null) {
+        return normalizedTemplate(bookingTemplateFromReceipt(receipt));
+      }
+    }
     return legacyDocumentTemplate(
       shopId: id,
       shop: current,

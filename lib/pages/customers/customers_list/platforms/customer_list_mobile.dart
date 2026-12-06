@@ -16,11 +16,14 @@ class CustomerListMobile extends StatefulWidget {
   final TextEditingController searchController;
   final bool? isSales;
   final bool? isWaybill;
+  // See CustomerList.onSelected.
+  final void Function(TempCustomersClass customer)? onSelected;
   const CustomerListMobile({
     super.key,
     required this.searchController,
     this.isSales,
     this.isWaybill,
+    this.onSelected,
   });
 
   @override
@@ -246,6 +249,16 @@ class _CustomerListMobileState
                                   return CustomersMainTile(
                                     action: () {
                                       if (widget.isSales !=
+                                              null &&
+                                          widget.onSelected !=
+                                              null) {
+                                        widget.onSelected!(
+                                          customer,
+                                        );
+                                        Navigator.of(
+                                          context,
+                                        ).pop(context);
+                                      } else if (widget.isSales !=
                                           null) {
                                         returnCustomers(
                                           context,

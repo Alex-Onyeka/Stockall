@@ -703,7 +703,8 @@ class StaffReportRowBuilder {
               ? StaffReportRow.nameOf(user)
               : slice.base.recordNames[key] ?? 'Not Set',
       receiptSales: receiptSales,
-      receiptCount: receipts.length,
+      // Booking refunds net out of sales but are not counted.
+      receiptCount: receipts.where((r) => r.countsAsReceipt).length,
       invoiceSales: invoiceSales,
       invoiceCount: invoices.length,
       orderTotal: orderTotal,

@@ -306,6 +306,10 @@ class _ReceiptsReportSummaryViewState
         return Colors.deepPurple;
       case ReceiptType.orderDelivery:
         return Colors.teal;
+      case ReceiptType.bookingPayment:
+        return Colors.indigo;
+      case ReceiptType.bookingRefund:
+        return Colors.pink.shade700;
       case ReceiptType.unknown:
         return Colors.orange.shade800;
     }
@@ -687,6 +691,7 @@ class _ReceiptsReportSummaryViewState
           departmentsEnabled: _departmentsEnabled,
           subStaffEnabled: _subStaffEnabled,
           onApply: _apply,
+          showBookingTypes: returnShopProvider().isHotelOn(),
         ),
       ),
     );
@@ -889,6 +894,16 @@ class _ReceiptsReportSummaryViewState
           'Order Deliveries',
           n(s.typeCount(ReceiptType.orderDelivery)),
         ),
+        if (s.typeCount(ReceiptType.bookingPayment) > 0)
+          stat(
+            'Booking Payments',
+            n(s.typeCount(ReceiptType.bookingPayment)),
+          ),
+        if (s.typeCount(ReceiptType.bookingRefund) > 0)
+          stat(
+            'Booking Refunds',
+            n(s.typeCount(ReceiptType.bookingRefund)),
+          ),
         stat(
           'Total Revenue',
           _money(s.totalRevenue),
@@ -1156,6 +1171,14 @@ class _ReceiptsReportSummaryViewState
           p.orderDeliveries,
           _typeColor(ReceiptType.orderDelivery),
         ),
+        (
+          p.bookingPayments,
+          _typeColor(ReceiptType.bookingPayment),
+        ),
+        (
+          p.bookingRefunds,
+          _typeColor(ReceiptType.bookingRefund),
+        ),
         (p.unknown, _typeColor(ReceiptType.unknown)),
       ];
       final stack = <BarChartRodStackItem>[];
@@ -1191,7 +1214,7 @@ class _ReceiptsReportSummaryViewState
         children: [
           _legend([
             for (final t in ReceiptType.values)
-              if (t != ReceiptType.unknown ||
+              if (!t.hiddenWhenEmpty ||
                   _stats.typeCount(t) > 0)
                 (t.label, _typeColor(t)),
           ]),
@@ -1246,6 +1269,8 @@ class _ReceiptsReportSummaryViewState
                         'Sales: ${p.sales}\n'
                         'Invoice Payments: ${p.invoicePayments}\n'
                         'Order Deliveries: ${p.orderDeliveries}'
+                        '${p.bookingPayments > 0 ? '\nBooking Payments: ${p.bookingPayments}' : ''}'
+                        '${p.bookingRefunds > 0 ? '\nBooking Refunds: ${p.bookingRefunds}' : ''}'
                         '${p.unknown > 0 ? '\nUnknown: ${p.unknown}' : ''}',
                         const TextStyle(
                           fontSize: 10,

@@ -11,6 +11,7 @@ import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/alt_display/alt_hotel_view.dart';
 import 'package:stockall/theme/main_theme.dart';
 
 class AltDisplayWaiting extends StatefulWidget {
@@ -136,6 +137,7 @@ class AltDisplayState extends State<AltDisplay> {
           final data = jsonDecode(call.arguments as String);
           final cart = AltCartClass.fromJson(data);
           setState(() {
+            hotelPayload = null;
             cartClass = cart;
             showCart = null;
           });
@@ -152,14 +154,28 @@ class AltDisplayState extends State<AltDisplay> {
             final bool? show =
                 decoded['show_cart'] as bool?;
             setState(() {
+              hotelPayload = null;
               cartClass = cart;
               showCart = show == true ? null : false;
             });
           } else {
             setState(() {
+              hotelPayload = null;
               showCart = false;
             });
           }
+          break;
+        case 'update_hotel':
+          final decoded =
+              jsonDecode(call.arguments as String) as Map<String, dynamic>;
+          setState(() {
+            hotelPayload = decoded;
+          });
+          break;
+        case 'clear_hotel':
+          setState(() {
+            hotelPayload = null;
+          });
           break;
 
         default:
@@ -175,6 +191,7 @@ class AltDisplayState extends State<AltDisplay> {
   }
 
   bool? showCart = true;
+  Map<String, dynamic>? hotelPayload;
 
   @override
   void initState() {
@@ -266,6 +283,9 @@ class AltDisplayState extends State<AltDisplay> {
   Widget build(BuildContext context) {
     return Builder(
       builder: (context) {
+        if (hotelPayload != null) {
+          return AltHotelView(payload: hotelPayload!);
+        }
         if (showCart == null) {
           return Container(
             decoration: BoxDecoration(

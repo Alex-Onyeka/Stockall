@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_logged_in_user/logged_in_user.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
@@ -11,6 +12,7 @@ import 'package:stockall/local_database/shop_current/current_shop_func.dart';
 import 'package:stockall/local_database/users/user_func.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/authentication/auth_screens/auth_screens_page.dart';
+import 'package:stockall/pages/bookings/booking_details/booking_details_page.dart';
 import 'package:stockall/providers/connectivity_provider.dart';
 import 'package:stockall/providers/nav_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -566,6 +568,25 @@ class AuthService extends ChangeNotifier {
     return res.ok ? 1 : 0;
   }
 
+  // The booking whose New Order cart has items not checked out, for the
+  // logout check. A cart whose booking no longer exists can't be opened,
+  // so it doesn't block.
+  @visibleForTesting
+  BookingRecord? bookingWithUncheckedOrder() {
+    for (final mainCart in returnSalesProvider().bookingMainCarts) {
+      final bookingUuid = mainCart.bookingUuid;
+      if (bookingUuid == null ||
+          !mainCart.cartQueue.any((c) => c.getCartItems().isNotEmpty)) {
+        continue;
+      }
+      final booking = returnBookingRecordsProvider().bookingByUuid(
+        bookingUuid,
+      );
+      if (booking != null) return booking;
+    }
+    return null;
+  }
+
   Future<int> signOut({
     required BuildContext context,
     required bool allowLogout,
@@ -616,6 +637,33 @@ class AuthService extends ChangeNotifier {
                     ),
                   );
                 }
+              },
+            );
+          },
+        );
+        return 0;
+      } else if (bookingWithUncheckedOrder() != null && !allowLogout) {
+        // Like a Make Sales tab: a booking's New Order with items.
+        final booking = bookingWithUncheckedOrder()!;
+        showDialog(
+          context: context,
+          builder: (errorContext) {
+            return ConfirmationAlert(
+              theme: returnTheme(context, listen: false),
+              message:
+                  'You currently have some Items in a New Order for the booking of ${booking.roomName} that you have not checked out. Please check it out or clear it, before Logging out.',
+              title: 'Order Not Empty',
+              actionButtonText: 'Go to Booking',
+              action: () {
+                Navigator.of(errorContext).pop();
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder:
+                        (context) =>
+                            BookingDetailsPage(bookingUuid: booking.uuid),
+                  ),
+                );
               },
             );
           },

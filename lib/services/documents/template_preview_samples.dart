@@ -3,7 +3,11 @@ import 'dart:typed_data';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:stockall/classes/document_templates/document_template.dart';
+import 'package:stockall/classes/payment_entry/payment_entry.dart';
+import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
+import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
+import 'package:stockall/services/documents/booking_roll_pdf.dart';
 import 'package:stockall/services/documents/docket_document.dart';
 import 'package:stockall/services/documents/document_mappers.dart';
 import 'package:stockall/services/documents/document_model.dart';
@@ -55,13 +59,61 @@ List<DocLine> _sampleLines({bool order = false}) => [
 
 const double _sampleTotal = 133500;
 
+// A sample booking payment receipt, built by the real mapper from a
+// sample booking (Room 101, two nights, a part payment).
+SalesDocument sampleBookingReceiptDocument(
+  DocShop shop,
+  DocFormat fmt, {
+  String? remark,
+}) {
+  final booking = BookingRecord(
+    uuid: '61112222-3333-4444-5555-666677778888',
+    shopId: 0,
+    roomUuid: 'sample-room',
+    roomName: 'Room 101',
+    customerName: 'Chioma Obi',
+    start: DateTime(2026, 12, 4, 12),
+    end: DateTime(2026, 12, 6, 12),
+    bookingType: BookingType.fullTime,
+    billedHours: 48,
+    subtotal: 100000,
+    amount: 100000,
+    createdAt: _sampleDate,
+    amountPaid: 0,
+  );
+  return receiptDocument(
+    receipt: buildBookingPaymentReceipt(
+      booking: booking,
+      entries: [PaymentEntry(method: PaymentMethods.cash, amount: 60000)],
+      uuid: '71112222-3333-4444-5555-666677778888',
+      createdAt: _sampleDate,
+      staffId: null,
+      staffName: 'Tunde Bello',
+    ),
+    records: const [],
+    staffName: 'Tunde Bello',
+    shop: shop,
+    fmt: fmt,
+    footerText: remark,
+  );
+}
+
 // A sample receipt, invoice, order, purchase or expense with the shop's
-// header and the template's remark.
+// header and the template's remark. A booking is a booking payment
+// receipt (sampleBookingReceiptDocument).
 SalesDocument sampleSalesDocument(
   TemplateDocType type,
   DocShop shop, {
   String? remark,
+  DocFormat? fmt,
 }) {
+  if (type == TemplateDocType.booking) {
+    return sampleBookingReceiptDocument(
+      shop,
+      fmt ?? DocFormat(currency: ''),
+      remark: remark,
+    );
+  }
   final docType = switch (type) {
     TemplateDocType.invoice => DocType.invoice,
     TemplateDocType.order => DocType.order,
@@ -196,7 +248,7 @@ DocLayout sampleA4Layout(
     default:
       // The real sales layout, which ends with the remark.
       return salesDocumentLayout(
-        sampleSalesDocument(type, shop, remark: remark),
+        sampleSalesDocument(type, shop, remark: remark, fmt: fmt),
         fmt,
       );
   }
@@ -212,6 +264,15 @@ Future<Uint8List> sampleRollPdf(
   String? remark,
 }) {
   final narrow = paper == PosPaper.mm58;
+  // A booking receipt's roll is the real booking roll PDF.
+  if (type == TemplateDocType.booking) {
+    return buildBookingRollPdf(
+      sampleBookingReceiptDocument(shop, fmt, remark: remark),
+      fmt,
+      printerType: narrow ? 1 : 2,
+      fonts: fonts,
+    );
+  }
   final textSize = narrow ? 7.0 : 9.0;
   final regular = pw.TextStyle(font: fonts.regular, fontSize: textSize);
   final boldStyle = pw.TextStyle(font: fonts.bold, fontSize: textSize);

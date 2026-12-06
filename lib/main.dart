@@ -64,6 +64,10 @@ import 'package:stockall/providers/purchase_provider.dart';
 import 'package:stockall/providers/quantity_update_provider.dart';
 // import 'package:stockall/providers/product_suggestions_provider.dart';
 import 'package:stockall/providers/receipts_provider.dart';
+import 'package:stockall/providers/booking_records_provider.dart';
+import 'package:stockall/providers/room_attendants_provider.dart';
+import 'package:stockall/providers/room_categories_provider.dart';
+import 'package:stockall/providers/rooms_provider.dart';
 import 'package:stockall/providers/report_provider.dart';
 import 'package:stockall/providers/sales_provider.dart';
 import 'package:stockall/providers/shop_dashboard_provider.dart';
@@ -1305,6 +1309,59 @@ returnStorageItemHistoryProvider({
   }
 }
 
+RoomsProvider returnRoomsProvider({
+  BuildContext? context,
+  bool listen = true,
+}) {
+  if (context == null) {
+    return RoomsProvider();
+  } else {
+    return Provider.of<RoomsProvider>(context, listen: listen);
+  }
+}
+
+RoomCategoriesProvider returnRoomCategoriesProvider({
+  BuildContext? context,
+  bool listen = true,
+}) {
+  if (context == null) {
+    return RoomCategoriesProvider();
+  } else {
+    return Provider.of<RoomCategoriesProvider>(
+      context,
+      listen: listen,
+    );
+  }
+}
+
+RoomAttendantsProvider returnRoomAttendantsProvider({
+  BuildContext? context,
+  bool listen = true,
+}) {
+  if (context == null) {
+    return RoomAttendantsProvider();
+  } else {
+    return Provider.of<RoomAttendantsProvider>(
+      context,
+      listen: listen,
+    );
+  }
+}
+
+BookingRecordsProvider returnBookingRecordsProvider({
+  BuildContext? context,
+  bool listen = true,
+}) {
+  if (context == null) {
+    return BookingRecordsProvider();
+  } else {
+    return Provider.of<BookingRecordsProvider>(
+      context,
+      listen: listen,
+    );
+  }
+}
+
 Widget colorWidget(
   Widget widget,
   bool isPrimary,
@@ -1544,6 +1601,16 @@ class _MyAppState extends State<MyApp>
         ),
         ChangeNotifierProvider(
           create: (_) => StorageItemHistoryProvider(),
+        ),
+        ChangeNotifierProvider(create: (_) => RoomsProvider()),
+        ChangeNotifierProvider(
+          create: (_) => RoomCategoriesProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => RoomAttendantsProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => BookingRecordsProvider(),
         ),
       ],
       child: MaterialApp(

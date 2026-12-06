@@ -7,6 +7,7 @@ import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/customers/customer_account_transactions_page/customer_transactions_page.dart';
 import 'package:stockall/pages/customers/customer_details_page/components/customer_account_details_section_widget.dart';
+import 'package:stockall/pages/customers/customer_details_page/components/customer_bookings_section.dart';
 import 'package:stockall/pages/customers/customer_details_page/components/customer_details_section_widget.dart';
 import 'package:stockall/pages/customers/customer_details_page/components/customer_invoices_section.dart';
 import 'package:stockall/pages/customers/customer_details_page/components/customer_orders_section.dart';
@@ -605,6 +606,21 @@ class _CustomerDetailsMobileState
                                       ),
                                     ],
                                   ),
+                                  // Room bookings (Manage Hotel on).
+                                  if (returnShopProvider(
+                                    context: context,
+                                  ).isHotelOn())
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child:
+                                              CustomerBookingsSection(
+                                                customer:
+                                                    customer,
+                                              ),
+                                        ),
+                                      ],
+                                    ),
                                   SizedBox(height: 30),
                                 ],
                               ),

@@ -193,7 +193,8 @@ class GeneralReportFigures {
           profitVisible ? stats.costMissingCount : null,
       noItemDataCount:
           profitVisible ? stats.profitUnknownCount : null,
-      receiptCount: receipts.length,
+      // Booking refunds net out of revenue but are not counted.
+      receiptCount: receipts.where((r) => r.countsAsReceipt).length,
       purchaseCount: purchases.length,
       expenseCount: periodExpenses.length,
       receiptRows: receipts,

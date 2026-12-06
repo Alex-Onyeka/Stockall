@@ -117,9 +117,16 @@ class DocTotals {
   });
 }
 
-// What a receipt is for: a sale, a payment on an invoice, or a delivery
-// on an order (TempMainReceipt.salesTypeIndex 1, 2 and 3).
-enum DocReceiptKind { sale, invoicePayment, orderDelivery }
+// What a receipt is for: a sale, a payment on an invoice, a delivery on
+// an order, or a payment or refund on a room booking
+// (TempMainReceipt.salesTypeIndex 1, 2, 3, 4 and 5).
+enum DocReceiptKind {
+  sale,
+  invoicePayment,
+  orderDelivery,
+  bookingPayment,
+  bookingRefund,
+}
 
 class SalesDocument {
   final DocType type;

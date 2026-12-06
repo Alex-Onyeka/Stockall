@@ -15,6 +15,7 @@ import 'package:stockall/main.dart';
 import 'package:stockall/pages/report/general_report/class/general_report_class.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/classes/document_templates/document_template.dart';
+import 'package:stockall/services/documents/booking_roll_pdf.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
 import 'package:stockall/services/documents/roll_pdf_header.dart';
 import 'package:stockall/services/pos_printing/pos_print_dispatcher.dart';
@@ -548,7 +549,7 @@ Future<void> generateAndPreviewPdfRoll({
             shop: shop,
             assets: DocShopAssets.current(),
             template: currentTemplate(
-              TemplateDocType.receipt,
+              receiptTemplateType(receipt),
               TemplateFormat.roll,
             ),
           ),
@@ -616,7 +617,7 @@ Future<Uint8List> _buildPdf(
       shop: shop,
       assets: DocShopAssets.current(),
       template: currentTemplate(
-        TemplateDocType.receipt,
+        receiptTemplateType(receipt),
         TemplateFormat.a4,
       ),
     ),
@@ -632,6 +633,26 @@ Future<Uint8List> _buildPdfRoll(
   BuildContext context,
   int printerType,
 ) async {
+  // Booking payments and refunds have no item lines; their roll is drawn
+  // from the shared document (lib/services/documents/booking_roll_pdf.dart),
+  // with the Booking roll template's header and remark.
+  if (receipt.isBookingReceipt) {
+    return buildBookingRollPdf(
+      receiptDownloadDocument(
+        receipt: receipt,
+        records: records,
+        staffName: staffName,
+        shop: shop,
+        assets: DocShopAssets.current(),
+        template: currentTemplate(
+          TemplateDocType.booking,
+          TemplateFormat.roll,
+        ),
+      ),
+      docFormatFor(shop),
+      printerType: printerType,
+    );
+  }
   double parText = printerType == 1 ? 7 : 9;
   double parTextAlt = printerType == 1 ? 5 : 7;
   double totalText = printerType == 1 ? 8 : 10;

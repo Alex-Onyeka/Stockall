@@ -357,6 +357,10 @@ class _ItemSalesAnalysisViewState
         return Colors.deepPurple;
       case ReceiptType.orderDelivery:
         return Colors.teal;
+      case ReceiptType.bookingPayment:
+        return Colors.indigo;
+      case ReceiptType.bookingRefund:
+        return Colors.pink.shade700;
       case ReceiptType.unknown:
         return Colors.orange.shade800;
     }
@@ -1250,7 +1254,7 @@ class _ItemSalesAnalysisViewState
         children: [
           _legend([
             for (final t in ReceiptType.values)
-              if (t != ReceiptType.unknown ||
+              if (!t.hiddenWhenEmpty ||
                   _stats.typeCount(t) > 0)
                 (t.label, _typeColor(t)),
           ]),

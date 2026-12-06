@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/date_picker_function.dart';
 import 'package:stockall/constants/subscription/multiple_stores_auth.dart';
@@ -288,6 +289,7 @@ class _ShopDashboardMobileState
                                       context: context,
                                     )
                                     .returnReceipts()
+                                    .where(countsAsSale)
                                     .length
                                     .toDouble(),
                           ),

@@ -32,6 +32,10 @@ class _MakeSalesPageState extends State<MakeSalesPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await returnMultiDisplayProvider().getAllSubWindows();
       await returnSalesProvider().fetchMainCart();
+      final cartId = returnSalesProvider().currentCart().id;
+      if (cartId != null) {
+        await returnSalesProvider().selectCart(cartId);
+      }
       if (widget.cartItemTypeIndex != 1 &&
           widget.cartItemTypeIndex != null) {
         if (returnSalesProvider()

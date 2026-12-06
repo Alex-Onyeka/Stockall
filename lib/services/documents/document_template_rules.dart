@@ -45,8 +45,9 @@ String? _text(String? value) {
 // - docket: name only, as the docket printed it;
 // - report: name, address, phone and email (shown when unset, as the
 //   report exports did), no logo;
+// - booking: as a receipt (booking payments and refunds are receipts);
 // - remark: the shop's footer text, or the usual thank-you line for
-//   receipts, invoices, orders and dockets; none for reports.
+//   receipts, invoices, orders, dockets and bookings; none for reports.
 DocumentTemplate legacyDocumentTemplate({
   required int shopId,
   required TempShopClass? shop,
@@ -75,7 +76,8 @@ DocumentTemplate legacyDocumentTemplate({
     TemplateDocType.receipt ||
     TemplateDocType.invoice ||
     TemplateDocType.order ||
-    TemplateDocType.docket => bottomText ?? defaultClosingRemark,
+    TemplateDocType.docket ||
+    TemplateDocType.booking => bottomText ?? defaultClosingRemark,
     TemplateDocType.purchase || TemplateDocType.expense => bottomText,
     TemplateDocType.report => null,
   };
@@ -96,6 +98,36 @@ DocumentTemplate legacyDocumentTemplate({
     closingRemark: remark,
   );
 }
+
+// Booking receipts printed with the Receipt template before they had
+// their own. Until a shop saves a Booking template it keeps printing
+// with its saved Receipt template of the same format ([receipt]), as
+// the backfill in 20261206120000_add_booking_document_template.sql
+// copies it.
+DocumentTemplate bookingTemplateFromReceipt(DocumentTemplate receipt) {
+  return DocumentTemplate(
+    shopId: receipt.shopId,
+    documentType: TemplateDocType.booking.name,
+    format: receipt.format,
+    layout: receipt.layout,
+    showLogo: receipt.showLogo,
+    showName: receipt.showName,
+    logoSize: receipt.logoSize,
+    showAddress: receipt.showAddress,
+    showPhone: receipt.showPhone,
+    showEmail: receipt.showEmail,
+    showFacebook: receipt.showFacebook,
+    showInstagram: receipt.showInstagram,
+    closingRemark: receipt.closingRemark,
+  );
+}
+
+// The document types Edit Templates lists: Booking only when the shop
+// manages a hotel.
+List<TemplateDocType> editableTemplateTypes({required bool manageHotel}) => [
+  for (final type in TemplateDocType.values)
+    if (type != TemplateDocType.booking || manageHotel) type,
+];
 
 // A template made safe to print and store: a layout its format offers,
 // the logo or the name on (never neither), and a trimmed remark.

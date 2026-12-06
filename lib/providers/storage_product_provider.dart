@@ -164,9 +164,10 @@ class StorageProductProvider extends ChangeNotifier {
               merged;
           updatedMatch.first.updatedStorageProduct.imageUrl =
               merged.isNotEmpty ? merged.first : null;
+          updatedMatch.first.updatedStorageProduct.updatedAt =
+              DateTime.now().toUtc();
           await UpdatedStorageProductsFunc()
               .updateUpdatedStorageProduct(updatedMatch.first);
-          return;
         }
 
         final merged =

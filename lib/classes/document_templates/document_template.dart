@@ -12,6 +12,9 @@ enum TemplateDocType {
   expense,
   docket,
   report,
+
+  // Booking payment and refund receipts (Manage Hotel).
+  booking,
 }
 
 // A4 page or receipt roll. The names are the format values in Supabase.
@@ -27,7 +30,7 @@ enum TemplateLogoSize { small, medium, large }
 // How one kind of document looks in one format: which parts of the
 // header show, the logo size, the layout and the closing remark. One row
 // per shop, document type and format; the logo itself is the shop's.
-@HiveType(typeId: 185)
+@HiveType(typeId: 189)
 class DocumentTemplate extends HiveObject {
   @HiveField(0)
   int shopId;

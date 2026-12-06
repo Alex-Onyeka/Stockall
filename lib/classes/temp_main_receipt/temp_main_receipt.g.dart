@@ -49,22 +49,25 @@ class TempMainReceiptAdapter
       customerAccount: fields[27] as double?,
       orderUuid: fields[28] as String?,
       salesTypeIndex: fields[29] as int?,
-      items:
-          (fields[30] as List?)
-              ?.cast<TempProductSaleRecord>(),
-      tempItems:
-          (fields[31] as List?)
-              ?.cast<TempProductSaleRecord>(),
-      paymentEntries:
-          (fields[32] as List?)?.cast<PaymentEntry>(),
+      items: (fields[30] as List?)
+          ?.cast<TempProductSaleRecord>(),
+      tempItems: (fields[31] as List?)
+          ?.cast<TempProductSaleRecord>(),
+      paymentEntries: (fields[32] as List?)
+          ?.cast<PaymentEntry>(),
       selectedBank: fields[33] as PaymentMethod?,
+      bookingUuid: fields[34] as String?,
+      roomUuid: fields[35] as String?,
+      roomName: fields[36] as String?,
+      bookingStart: fields[37] as DateTime?,
+      bookingEnd: fields[38] as DateTime?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempMainReceipt obj) {
     writer
-      ..writeByte(34)
+      ..writeByte(39)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -132,7 +135,17 @@ class TempMainReceiptAdapter
       ..writeByte(32)
       ..write(obj.paymentEntries)
       ..writeByte(33)
-      ..write(obj.selectedBank);
+      ..write(obj.selectedBank)
+      ..writeByte(34)
+      ..write(obj.bookingUuid)
+      ..writeByte(35)
+      ..write(obj.roomUuid)
+      ..writeByte(36)
+      ..write(obj.roomName)
+      ..writeByte(37)
+      ..write(obj.bookingStart)
+      ..writeByte(38)
+      ..write(obj.bookingEnd);
   }
 
   @override

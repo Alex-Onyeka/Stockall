@@ -654,6 +654,9 @@ class RefreshFunctions {
         true) {
       await returnDepartmentProvider().getDepartments();
     }
+    if (shopProvider.isHotelOn()) {
+      await getHotelData();
+    }
     await getProducts();
     await getMainReceipts(forceRefresh: true);
     await getInvoices(forceRefresh: true, fetchAll: true);
@@ -675,6 +678,13 @@ class RefreshFunctions {
     // Documents print the logo from memory; load it from the cache.
     shopProvider.loadCachedLogo();
     await returnDocumentTemplateProvider().getTemplates(shopId);
+  }
+
+  // Rooms and active bookings (Manage Hotel on).
+  // Categories and room attendants are loaded on their respective pages.
+  Future<void> getHotelData() async {
+    await returnRoomsProvider().getRooms();
+    await returnBookingRecordsProvider().getActiveBookings();
   }
 
   Future<void> _safeStep(
@@ -727,6 +737,9 @@ class RefreshFunctions {
         'getDepartments',
         () => returnDepartmentProvider().getDepartments(),
       );
+    }
+    if (shopProvider.isHotelOn()) {
+      await _safeStep('getHotelData', getHotelData);
     }
     await _safeStep('getProducts', () => getProducts());
     await _safeStep(
@@ -796,7 +809,7 @@ class RefreshFunctions {
           if (isSynced() == 0 &&
               context.mounted &&
               isOnline) {
-            showDialog(
+            final proceed = await showDialog<bool>(
               context: context,
               builder: (confirmDialog) {
                 return ConfirmationAlert(
@@ -807,31 +820,28 @@ class RefreshFunctions {
                   message:
                       'You have unsynced Records, are you sure you want to proceed?',
                   title: 'Unsynced Records Detected',
-                  action: () async {
-                    Navigator.of(confirmDialog).pop();
-                    dataProvider.toggleRefreshing(true);
-                    try {
-                      if (safeContext.mounted) {
-                        await returnData().syncData(
-                          context: safeContext,
-                        );
-                      }
-                      if (isManualRefresh) {
-                        await _fetchDashboardOnline(
-                          safeContext,
-                        );
-                      } else {
-                        await _fetchDashboardStartup(
-                          safeContext,
-                        );
-                      }
-                    } finally {
-                      dataProvider.toggleRefreshing(false);
-                    }
+                  action: () {
+                    Navigator.of(confirmDialog).pop(true);
                   },
                 );
               },
             );
+            if (proceed == true) {
+              if (safeContext.mounted) {
+                await returnData().syncData(
+                  context: safeContext,
+                );
+              }
+              if (isManualRefresh) {
+                await _fetchDashboardOnline(
+                  safeContext,
+                );
+              } else {
+                await _fetchDashboardStartup(
+                  safeContext,
+                );
+              }
+            }
           } else {
             if (isManualRefresh) {
               await _fetchDashboardOnline(safeContext);
@@ -1048,6 +1058,12 @@ Future<void> loadAllDataOffline({
       .getProductionRecordsOffline();
   await returnOrdersProvider().loadOrdersOffline(shopId());
   await returnDraftsProvider().loadDraftsOffline(shopId());
+  await loadHotelDataOffline();
+}
+
+Future<void> loadHotelDataOffline() async {
+  await returnRoomsProvider().getRoomsOffline();
+  await returnBookingRecordsProvider().getBookingsOffline();
 }
 
 Future<void> loadDashboardDataOffline() async {
@@ -1070,4 +1086,5 @@ Future<void> loadDashboardDataOffline() async {
     shopId(),
   );
   await returnData().getProductsOffline(shopId());
+  await loadHotelDataOffline();
 }

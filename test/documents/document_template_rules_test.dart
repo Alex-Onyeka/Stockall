@@ -148,6 +148,80 @@ void main() {
     });
   });
 
+  group('booking', () {
+    test('before a shop saves one: as its receipt settings give', () {
+      for (final format in TemplateFormat.values) {
+        final booking = _legacy(TemplateDocType.booking, format: format);
+        final receipt = _legacy(TemplateDocType.receipt, format: format);
+        expect(booking.documentType, 'booking');
+        expect(booking.type, TemplateDocType.booking);
+        expect(booking.format, format.name);
+        // Everything else is the receipt's.
+        expect(
+          bookingTemplateFromReceipt(receipt).sameSettingsAs(booking),
+          isTrue,
+          reason: format.name,
+        );
+      }
+    });
+
+    test('the thank-you line when the shop has no footer text', () {
+      expect(
+        _legacy(
+          TemplateDocType.booking,
+          edit: (shop) => shop.bottomText = null,
+        ).closingRemark,
+        defaultClosingRemark,
+      );
+    });
+
+    test('bookingTemplateFromReceipt copies a saved Receipt template', () {
+      final receipt = _legacy(
+        TemplateDocType.receipt,
+        format: TemplateFormat.roll,
+      ).copyWith(
+        layout: 'left',
+        logoSize: 'large',
+        showLogo: false,
+        showName: true,
+        showPhone: false,
+        closingRemark: 'See you again',
+        updatedAt: DateTime(2026, 12, 1),
+      );
+      final booking = bookingTemplateFromReceipt(receipt);
+      expect(booking.templateKey, '7:booking:roll');
+      expect(booking.layout, 'left');
+      expect(booking.logoSize, 'large');
+      expect(booking.showLogo, isFalse);
+      expect(booking.showName, isTrue);
+      expect(booking.showPhone, isFalse);
+      expect(booking.showAddress, receipt.showAddress);
+      expect(booking.showEmail, receipt.showEmail);
+      expect(booking.showFacebook, receipt.showFacebook);
+      expect(booking.showInstagram, receipt.showInstagram);
+      expect(booking.closingRemark, 'See you again');
+      // A copy to print with, not a saved row.
+      expect(booking.updatedAt, isNull);
+      // The receipt itself is untouched.
+      expect(receipt.documentType, 'receipt');
+    });
+
+    test('Edit Templates lists Booking only with Manage Hotel on', () {
+      final without = editableTemplateTypes(manageHotel: false);
+      final withHotel = editableTemplateTypes(manageHotel: true);
+      expect(without, isNot(contains(TemplateDocType.booking)));
+      expect(without, hasLength(TemplateDocType.values.length - 1));
+      expect(withHotel, TemplateDocType.values);
+      expect(withHotel.last, TemplateDocType.booking);
+    });
+
+    test('JSON carries the booking type', () {
+      final json = _legacy(TemplateDocType.booking).toJson();
+      expect(json['document_type'], 'booking');
+      expect(DocumentTemplate.fromJson(json).type, TemplateDocType.booking);
+    });
+  });
+
   group('normalizedTemplate', () {
     DocumentTemplate base() => _legacy(TemplateDocType.receipt);
 

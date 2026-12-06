@@ -9,7 +9,7 @@ part of 'updated_document_template.dart';
 class UpdatedDocumentTemplateAdapter
     extends TypeAdapter<UpdatedDocumentTemplate> {
   @override
-  final int typeId = 186;
+  final int typeId = 190;
 
   @override
   UpdatedDocumentTemplate read(BinaryReader reader) {
