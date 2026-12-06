@@ -22,7 +22,7 @@ String templateDocTypeDescription(TemplateDocType type) => switch (type) {
   TemplateDocType.expense => 'Expense records',
   TemplateDocType.docket => 'Order dockets from the Sales page',
   TemplateDocType.report => 'Every report, customer and staff record',
-  TemplateDocType.booking => 'Booking payment and refund receipts',
+  TemplateDocType.booking => 'Booking receipts and booking summaries',
 };
 
 IconData templateDocTypeIcon(TemplateDocType type) => switch (type) {

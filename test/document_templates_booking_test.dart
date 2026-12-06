@@ -121,7 +121,7 @@ void main() {
         await scrollToEnd(tester);
         expect(find.text('Booking'), findsOneWidget);
         expect(
-          find.text('Booking payment and refund receipts'),
+          find.text('Booking receipts and booking summaries'),
           findsOneWidget,
         );
         expect(tester.takeException(), isNull);

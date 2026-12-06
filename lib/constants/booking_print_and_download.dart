@@ -10,6 +10,7 @@ import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_booking_records/booking_room_service.dart';
+import 'package:stockall/classes/document_templates/document_template.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
@@ -20,9 +21,9 @@ import 'package:stockall/main.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
-import 'package:stockall/services/documents/document_mappers.dart';
 import 'package:stockall/services/documents/document_sections.dart';
 import 'package:stockall/services/documents/pdf_document_kit.dart';
+import 'package:stockall/services/documents/roll_pdf_header.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 
 String _shortBookingRef(BookingRecord booking) {
@@ -72,7 +73,10 @@ String _bookingDurationText(BookingRecord booking) {
   return '${booking.billedHours} ${booking.billedHours == 1 ? 'hour' : 'hours'}';
 }
 
-Future<Uint8List> buildBookingDetailsA4Pdf({
+// The booking summary's A4 sections. The header and the closing remark
+// are the Booking A4 template's ([template]), as on booking receipts:
+// the remark once, at the end.
+DocLayout bookingDetailsLayout({
   required BookingRecord booking,
   required BookingMoney money,
   required List<TempMainReceipt> payments,
@@ -80,7 +84,8 @@ Future<Uint8List> buildBookingDetailsA4Pdf({
   required List<BookingRoomService> services,
   required TempShopClass shop,
   required DocShopAssets assets,
-}) async {
+  required DocumentTemplate template,
+}) {
   final fmt = docFormatFor(shop);
   final now = DateTime.now();
   final ref = _shortBookingRef(booking);
@@ -196,21 +201,13 @@ Future<Uint8List> buildBookingDetailsA4Pdf({
       'Cancel Reason: ${booking.cancelReason!.trim()}',
   ];
 
-  final layout = DocLayout(
+  final remark = template.closingRemark?.trim();
+
+  return DocLayout(
     title: 'Booking #$ref',
-    footer: DocFooter(
-      left: 'Booking #$ref',
-      message: shop.bottomText,
-    ),
+    footer: DocFooter(left: 'Booking #$ref'),
     sections: [
-      DocHeaderSection(
-        docShopFrom(
-          shop,
-          logo: assets.logo,
-          logoIsWide: assets.logoIsWide,
-          reference: assets.reference,
-        ),
-      ),
+      DocHeaderSection(templateDocShop(shop, assets, template)),
       DocTitleSection(
         'BOOKING DETAILS',
         subtitle: booking.roomName,
@@ -269,12 +266,34 @@ Future<Uint8List> buildBookingDetailsA4Pdf({
         emptyText: 'No room services recorded.',
       ),
       if (notes.isNotEmpty) DocTextSection(notes.join('\n')),
+      if (remark != null && remark.isNotEmpty) DocRemarkSection(remark),
     ],
   );
+}
 
+Future<Uint8List> buildBookingDetailsA4Pdf({
+  required BookingRecord booking,
+  required BookingMoney money,
+  required List<TempMainReceipt> payments,
+  required List<BookingOrderEntry> orders,
+  required List<BookingRoomService> services,
+  required TempShopClass shop,
+  required DocShopAssets assets,
+  required DocumentTemplate template,
+  DocFonts? fonts,
+}) async {
   final document = buildA4LayoutDocument(
-    layout,
-    fonts: await DocFonts.load(),
+    bookingDetailsLayout(
+      booking: booking,
+      money: money,
+      payments: payments,
+      orders: orders,
+      services: services,
+      shop: shop,
+      assets: assets,
+      template: template,
+    ),
+    fonts: fonts ?? await DocFonts.load(),
     theme: DocTheme.standard,
   );
   return document.save();
@@ -288,16 +307,14 @@ Future<Uint8List> buildBookingDetailsRollPdf({
   required List<BookingRoomService> services,
   required TempShopClass shop,
   required DocShopAssets assets,
+  required DocumentTemplate template,
   required int printerType,
+  DocFonts? fonts,
 }) async {
-  final docFonts = await DocFonts.load();
+  final docFonts = fonts ?? await DocFonts.load();
   final fmt = docFormatFor(shop);
-  final docShop = docShopFrom(
-    shop,
-    logo: assets.logo,
-    logoIsWide: assets.logoIsWide,
-    reference: assets.reference,
-  );
+  // The Booking roll template's header and remark.
+  final docShop = templateDocShop(shop, assets, template);
   final narrow = printerType == 1;
   final size = narrow ? 7.0 : 9.0;
   final now = DateTime.now();
@@ -344,23 +361,12 @@ Future<Uint8List> buildBookingDetailsRollPdf({
           (_) => pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
-              if (docShop.logo != null)
-                pw.Center(
-                  child: pw.Image(
-                    pw.MemoryImage(docShop.logo!),
-                    height: docShop.logoIsWide ? 25 : 60,
-                    fit: pw.BoxFit.contain,
-                  ),
-                ),
-              if (docShop.showName)
-                text(
-                  docShop.name,
-                  bold: true,
-                  fontSize: size + 3,
-                  align: pw.TextAlign.center,
-                ),
-              for (final line in docShop.contactLines)
-                text(line, align: pw.TextAlign.center),
+              rollPdfHeader(
+                docShop,
+                regular: docFonts.regular,
+                bold: docFonts.bold,
+                narrow: narrow,
+              ),
               divider(),
               text(
                 'BOOKING DETAILS',
@@ -436,8 +442,13 @@ Future<Uint8List> buildBookingDetailsRollPdf({
               ],
               divider(),
               text('Booking #$ref', align: pw.TextAlign.center),
-              if (shop.bottomText != null && shop.bottomText!.trim().isNotEmpty)
-                text(shop.bottomText!.trim(), align: pw.TextAlign.center),
+              pw.SizedBox(height: 4),
+              rollPdfRemark(
+                template.closingRemark,
+                docShop,
+                bold: docFonts.bold,
+                narrow: narrow,
+              ),
             ],
           ),
     ),
@@ -477,6 +488,10 @@ Future<void> downloadBookingDetailsPdf({
                   services: services,
                   shop: shop,
                   assets: DocShopAssets.current(),
+                  template: currentTemplate(
+                    TemplateDocType.booking,
+                    TemplateFormat.a4,
+                  ),
                 );
                 final now = DateTime.now();
                 final ref = _shortBookingRef(booking);
@@ -556,6 +571,10 @@ Future<void> printBookingDetails({
                     services: services,
                     shop: shop,
                     assets: assets,
+                    template: currentTemplate(
+                      TemplateDocType.booking,
+                      TemplateFormat.a4,
+                    ),
                   );
                   await AppPrinterService.printPdf(
                     onLayout: (_) async => bytes,
@@ -571,6 +590,10 @@ Future<void> printBookingDetails({
                     services: services,
                     shop: shop,
                     assets: assets,
+                    template: currentTemplate(
+                      TemplateDocType.booking,
+                      TemplateFormat.roll,
+                    ),
                     printerType: pType,
                   );
                   await AppPrinterService.printPdf(

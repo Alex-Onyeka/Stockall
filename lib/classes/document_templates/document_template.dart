@@ -13,7 +13,8 @@ enum TemplateDocType {
   docket,
   report,
 
-  // Booking payment and refund receipts (Manage Hotel).
+  // Booking payment and refund receipts and the booking summary
+  // (Manage Hotel).
   booking,
 }
 
