@@ -23,6 +23,7 @@ import 'package:stockall/pages/bookings/booking_details/components/booking_overp
 import 'package:stockall/pages/bookings/booking_details/components/booking_order_dialog.dart';
 import 'package:stockall/pages/bookings/booking_details/components/booking_order_tile.dart';
 import 'package:stockall/pages/bookings/booking_details/components/booking_payment_dialog.dart';
+import 'package:stockall/pages/bookings/booking_details/components/extra_service_dialog.dart';
 import 'package:stockall/pages/bookings/booking_details/components/room_service_dialog.dart';
 import 'package:stockall/pages/bookings/components/booking_chips.dart';
 import 'package:stockall/pages/bookings/components/booking_customer_picker.dart';
@@ -40,11 +41,88 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
 
   bool isBusy = false;
   bool isCheckingPayments = false;
+  String? _lastAltKey;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => checkPayments());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final booking = returnBookingRecordsProvider().bookingByUuid(bookingUuid);
+      if (booking != null) _projectBookingDetails(booking);
+      checkPayments();
+    });
+  }
+
+  @override
+  void dispose() {
+    returnMultiDisplayProvider().clearHotelView();
+    super.dispose();
+  }
+
+  void _projectBookingDetails(BookingRecord booking) {
+    final now = DateTime.now();
+    final provider = returnBookingRecordsProvider();
+    final money = provider.bookingMoneyFor(booking);
+    final orders = provider.ordersForBooking(booking.uuid);
+    final services = roomServicesNewestFirst(booking);
+    final payload = <String, dynamic>{
+      'mode': 'booking_details',
+      'window_title': booking.roomName,
+      'room_name': booking.roomName,
+      'status_label': bookingStateOf(booking, now).label,
+      'customer_name': bookingCustomerText(booking),
+      'dates_text': bookingDatesText(booking),
+      'booking_type_label':
+          '${BookingType.label(booking.bookingType)} • ${billedTimeText(bookingPriceOf(booking), booking.bookingType)}',
+      'room_amount': money.room,
+      'extra_services_amount': money.extraServices,
+      'items_amount': money.items,
+      'total': money.total,
+      'paid': money.paid,
+      'balance': money.balance,
+      'is_cancelled': booking.isCancelled,
+      'payment_status_label':
+          booking.isCancelled ? '' : bookingPaymentStatusLabel(money.status),
+      'extra_services': [
+        for (final es in extraServicesNewestFirst(booking).take(6))
+          {
+            'title': es.note?.trim().isNotEmpty == true ? es.note!.trim() : 'Extra Service',
+            'subtitle': formatDateWithTime(es.time),
+            'total': es.amount ?? 0,
+          },
+      ],
+      'orders': [
+        for (final o in orders.take(6))
+          {
+            'title': '${o.kind.label} #${o.number}',
+            'subtitle': formatDateWithTime(o.createdAt),
+            'total': o.total,
+          },
+      ],
+      'services': [
+        for (final s in services.take(6))
+          {
+            'title': s.note?.trim().isNotEmpty == true ? s.note!.trim() : 'Room Service',
+            'subtitle': formatDateWithTime(s.time),
+          },
+      ],
+    };
+    final key = payload.toString();
+    if (key == _lastAltKey) return;
+    _lastAltKey = key;
+    returnMultiDisplayProvider().showHotelView(payload);
+  }
+
+  void _projectRoomGallery(String roomName, List<String> images, int index) {
+    _lastAltKey = null;
+    returnMultiDisplayProvider().showHotelView({
+      'mode': 'room_gallery',
+      'window_title': '$roomName - Photos',
+      'room_name': roomName,
+      'images': images,
+      'current_index': index,
+    });
   }
 
   Future<void> checkPayments() async {
@@ -178,10 +256,25 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
 
   // New Order: the cart dialog; what it saves shows under Orders.
   Future<void> newOrder(BookingRecord booking) async {
+    final now = DateTime.now();
+    final blocked = newOrderBlockedReason(
+      holdsRoom: booking.holdsRoom,
+      isCancelled: booking.isCancelled,
+      isEnded: booking.holdsRoom && !booking.end.isAfter(now),
+    );
+    if (blocked != null) {
+      _info(returnTheme(context, listen: false), 'Not Allowed', blocked);
+      return;
+    }
     final res = await showBookingOrderDialog(
       context: context,
       booking: booking,
     );
+    _lastAltKey = null;
+    if (mounted) {
+      final latest = returnBookingRecordsProvider().bookingByUuid(bookingUuid);
+      if (latest != null) _projectBookingDetails(latest);
+    }
     if (res == null) return;
     _snack(
       res.invoice != null
@@ -259,6 +352,11 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
       context: context,
       booking: booking,
     );
+    _lastAltKey = null;
+    if (mounted) {
+      final latest = returnBookingRecordsProvider().bookingByUuid(bookingUuid);
+      if (latest != null) _projectBookingDetails(latest);
+    }
     if (saved) _snack('Payment saved.');
   }
 
@@ -418,6 +516,11 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     BookingRecord booking, {
     BookingRoomService? editing,
   }) async {
+    final blocked = roomServiceBlockedReason(booking);
+    if (blocked != null) {
+      _info(theme, 'Not Allowed', blocked);
+      return;
+    }
     final record = await showRoomServiceDialog(
       context: context,
       booking: booking,
@@ -442,6 +545,11 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     BookingRecord booking,
     BookingRoomService record,
   ) {
+    final blocked = roomServiceBlockedReason(booking);
+    if (blocked != null) {
+      _info(theme, 'Not Allowed', blocked);
+      return;
+    }
     showDialog(
       context: context,
       builder: (confirmContext) {
@@ -467,11 +575,159 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
+  Future<void> saveExtraService(
+    ThemeProvider theme,
+    BookingRecord booking, {
+    BookingRoomService? editing,
+  }) async {
+    final blocked = roomServiceBlockedReason(booking);
+    if (blocked != null) {
+      _info(theme, 'Not Allowed', blocked);
+      return;
+    }
+    final res = await showExtraServiceDialog(
+      context: context,
+      booking: booking,
+      editing: editing,
+    );
+    if (res == null || !mounted) return;
+    _setBusy(true);
+    final result = await returnBookingRecordsProvider().addExtraService(
+      bookingUuid: booking.uuid,
+      service: res.service,
+      payNow: res.payNow,
+      entries:
+          res.payNow && res.paymentChoice != null
+              ? res.paymentChoice!.entriesFor(res.service.amount ?? 0)
+              : const [],
+      selectedBank: res.paymentChoice?.bank,
+    );
+    _setBusy(false);
+    if (!result.isOk) {
+      _info(theme, 'Not Saved', result.error ?? 'Please try again.');
+      return;
+    }
+    _snack(
+      editing == null
+          ? (res.payNow ? 'Extra service saved & paid.' : 'Extra service added to bill.')
+          : 'Extra service updated.',
+    );
+  }
+
+  void removeExtraService(
+    ThemeProvider theme,
+    BookingRecord booking,
+    BookingRoomService record,
+  ) {
+    final blocked = roomServiceBlockedReason(booking);
+    if (blocked != null) {
+      _info(theme, 'Not Allowed', blocked);
+      return;
+    }
+    showDialog(
+      context: context,
+      builder: (confirmContext) {
+        return ConfirmationAlert(
+          theme: theme,
+          title: 'Remove Extra Service?',
+          message:
+              '"${record.note ?? 'Extra service'}" (${formatMoneyMid(amount: record.amount ?? 0, context: context)}) will be removed from this booking\'s bill. Are you sure you want to proceed?',
+          action: () async {
+            Navigator.of(confirmContext).pop();
+            _setBusy(true);
+            final result = await returnBookingRecordsProvider()
+                .removeRoomService(booking.uuid, record.uuid);
+            _setBusy(false);
+            if (!result.isOk) {
+              _info(theme, 'Not Removed', result.error ?? 'Please try again.');
+              return;
+            }
+            _snack('Extra service removed.');
+          },
+        );
+      },
+    );
+  }
+
   Future<void> editBooking(BookingRecord booking) async {
+    if (!booking.holdsRoom) {
+      _info(
+        returnTheme(context, listen: false),
+        'Not Allowed',
+        'Only an active or reserved booking can be edited.',
+      );
+      return;
+    }
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => BookRoomPage(booking: booking)),
     );
+    _lastAltKey = null;
+    if (mounted) {
+      final latest = returnBookingRecordsProvider().bookingByUuid(bookingUuid);
+      if (latest != null) _projectBookingDetails(latest);
+    }
     if (saved == true) _snack('Booking updated.');
+  }
+
+  Future<void> checkInBooking(ThemeProvider theme, BookingRecord booking) async {
+    final now = DateTime.now();
+    final isEarly = now.isBefore(booking.start);
+    final ok = await confirmHotelAction(
+      context: context,
+      theme: theme,
+      title: isEarly ? 'Early Check-In?' : 'Check In Guest?',
+      message:
+          isEarly
+              ? '${bookingCustomerText(booking)} is checking in early. The stay start will update from ${formatDateWithTime(booking.start)} to Now and the bill will recalculate for the extra time.'
+              : 'Check in ${bookingCustomerText(booking)} to ${booking.roomName}?',
+    );
+    if (!ok || !mounted) return;
+    _setBusy(true);
+    final res = await returnBookingRecordsProvider().checkIn(booking);
+    _setBusy(false);
+    if (!res.isOk) {
+      final msg =
+          res.conflicts != null && !res.conflicts!.isEmpty
+              ? 'This room is not available between now and ${formatDateWithTime(booking.start)}.'
+              : (res.error ?? 'Please try again.');
+      _info(theme, 'Not Checked In', msg);
+      return;
+    }
+    _snack('Guest checked in.');
+  }
+
+  Future<void> markNoShowBooking(
+    ThemeProvider theme,
+    BookingRecord booking,
+  ) async {
+    final ok = await confirmHotelAction(
+      context: context,
+      theme: theme,
+      title: 'Mark No-Show?',
+      message:
+          'Mark ${bookingCustomerText(booking)} as No-Show and free ${booking.roomName}?',
+    );
+    if (!ok || !mounted) return;
+    _setBusy(true);
+    final res = await returnBookingRecordsProvider().markNoShow(booking);
+    _setBusy(false);
+    if (!res.isOk) {
+      _info(theme, 'Not Updated', res.error ?? 'Please try again.');
+      return;
+    }
+    _snack('Booking marked as No-Show.');
+  }
+
+  Future<void> rebookBooking(BookingRecord booking) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => BookRoomPage(rebookFrom: booking)),
+    );
+    _lastAltKey = null;
+    if (mounted) {
+      final latest = returnBookingRecordsProvider().bookingByUuid(bookingUuid);
+      if (latest != null) _projectBookingDetails(latest);
+    }
+    if (saved == true) _snack('Booking created.');
   }
 
   // What happens to the amount, for the check-out confirmation.
@@ -632,6 +888,9 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
       context: context,
     ).roomByUuid(booking.roomUuid);
     final roomImages = room?.effectiveImageUrls ?? const <String>[];
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _projectBookingDetails(booking);
+    });
     return Stack(
       children: [
         Column(
@@ -655,6 +914,8 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
             _paymentsSection(theme, receipts),
             const SizedBox(height: 25),
             _ordersSection(theme, booking),
+            const SizedBox(height: 25),
+            _extraServicesSection(theme, booking),
             const SizedBox(height: 25),
             _roomServiceSection(theme, booking),
             const SizedBox(height: 25),
@@ -816,11 +1077,28 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
         booking.isCancelled
             ? 0.0
             : overpaidAmount(booking, invoicesOwed: money.invoicesOwed);
+    final isOverstay = booking.isCheckedIn && !booking.end.isAfter(now);
     final buttons = <Widget>[
+      if (booking.isReserved) ...[
+        _outlinedButton(
+          theme,
+          text: 'Check In',
+          icon: Icons.login_rounded,
+          color: Colors.green.shade700,
+          onTap: () => checkInBooking(theme, booking),
+        ),
+        _outlinedButton(
+          theme,
+          text: 'No-Show',
+          icon: Icons.person_off_outlined,
+          color: Colors.orange.shade800,
+          onTap: () => markNoShowBooking(theme, booking),
+        ),
+      ],
       if (booking.holdsRoom)
         _outlinedButton(
           theme,
-          text: 'Edit',
+          text: isOverstay ? 'Extend Stay' : 'Edit',
           icon: Icons.edit_outlined,
           color: theme.lightModeColor.prColor300,
           onTap: () => editBooking(booking),
@@ -833,13 +1111,21 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
           color: theme.lightModeColor.prColor300,
           onTap: () => checkOut(theme, booking),
         ),
-      if (booking.holdsRoom)
+      if (booking.holdsRoom && !isOverstay)
         _outlinedButton(
           theme,
           text: 'Cancel',
           icon: Icons.cancel_outlined,
           color: Colors.red.shade600,
           onTap: () => cancel(theme, booking),
+        ),
+      if (!booking.holdsRoom || isOverstay)
+        _outlinedButton(
+          theme,
+          text: 'Rebook',
+          icon: Icons.replay_rounded,
+          color: theme.lightModeColor.prColor300,
+          onTap: () => rebookBooking(booking),
         ),
     ];
     return Column(
@@ -866,7 +1152,9 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
             spacing: 10,
             children: [for (final b in buttons) Expanded(child: b)],
           ),
-        if (booking.holdsRoom && !canCheckOut(booking, now))
+        if (booking.holdsRoom &&
+            booking.end.isAfter(now) &&
+            !canCheckOut(booking, now))
           Text(
             'Check out is available once the booking has started.',
             style: TextStyle(
@@ -906,6 +1194,13 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
                   itemName: roomName,
                   imageUrls: images,
                   initialIndex: i,
+                  onPageChanged: (idx) => _projectRoomGallery(roomName, images, idx),
+                  onClose: () {
+                    if (mounted) {
+                      final latest = returnBookingRecordsProvider().bookingByUuid(bookingUuid);
+                      if (latest != null) _projectBookingDetails(latest);
+                    }
+                  },
                 ),
                 child: ItemImageWidget(
                   itemUuid: roomUuid,
@@ -937,6 +1232,8 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     final overpaid = status == BookingPaymentStatus.overpaid;
     final rows = <(String, String, Color?)>[
       ('Room', money(totals.room), null),
+      if (totals.extraServices > 0)
+        ('Extra Services', money(totals.extraServices), null),
       ('Items', money(totals.items), null),
       ('Total', money(totals.total), null),
       ('Paid', money(totals.paid), null),
@@ -1139,6 +1436,7 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
         newOrderBlockedReason(
               holdsRoom: booking.holdsRoom,
               isCancelled: booking.isCancelled,
+              isEnded: booking.holdsRoom && !booking.end.isAfter(DateTime.now()),
             ) ==
             null &&
         authorization(authorized: Authorizations().makeSale);
@@ -1194,6 +1492,121 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
                   ),
         ),
       ],
+    );
+  }
+
+  Widget _extraServicesSection(ThemeProvider theme, BookingRecord booking) {
+    final records = extraServicesNewestFirst(booking);
+    final canChange = roomServiceBlockedReason(booking) == null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _section(
+          theme,
+          'Extra Services',
+          trailing:
+              canChange
+                  ? TextButton.icon(
+                    onPressed:
+                        isBusy ? null : () => saveExtraService(theme, booking),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text(
+                      'Add',
+                      style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+                    ),
+                  )
+                  : null,
+        ),
+        const SizedBox(height: 8),
+        Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(color: Colors.grey.shade300),
+          ),
+          child:
+              records.isEmpty
+                  ? Padding(
+                    padding: const EdgeInsets.all(15),
+                    child: Text(
+                      'No extra services yet.',
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b3.fontSize,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  )
+                  : Column(
+                    children: [
+                      for (var i = 0; i < records.length; i++) ...[
+                        if (i > 0)
+                          Divider(height: 1, color: Colors.grey.shade300),
+                        _extraServiceRow(theme, booking, records[i], canChange),
+                      ],
+                    ],
+                  ),
+        ),
+      ],
+    );
+  }
+
+  Widget _extraServiceRow(
+    ThemeProvider theme,
+    BookingRecord booking,
+    BookingRoomService record,
+    bool canChange,
+  ) {
+    final amountText = formatMoneyMid(
+      amount: record.amount ?? 0,
+      context: context,
+    );
+    final staffPart =
+        record.subStaffName != null ? '  |  ${record.subStaffName}' : '';
+    return ListTile(
+      dense: true,
+      mouseCursor: canChange ? SystemMouseCursors.click : null,
+      onTap:
+          canChange && !isBusy
+              ? () => saveExtraService(theme, booking, editing: record)
+              : null,
+      title: Text(
+        record.note ?? 'Extra service',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: theme.mobileTexts.b2.fontSize,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      subtitle: Text(
+        '${formatDateWithTime(record.time)}$staffPart',
+        style: TextStyle(fontSize: theme.mobileTexts.b4.fontSize),
+      ),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            amountText,
+            style: TextStyle(
+              fontSize: theme.mobileTexts.b2.fontSize,
+              fontWeight: FontWeight.bold,
+              color: theme.lightModeColor.prColor300,
+            ),
+          ),
+          if (canChange)
+            IconButton(
+              tooltip: 'Remove',
+              mouseCursor: SystemMouseCursors.click,
+              onPressed:
+                  isBusy ? null : () => removeExtraService(theme, booking, record),
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                size: 18,
+                color: Colors.red.shade600,
+              ),
+            ),
+        ],
+      ),
     );
   }
 

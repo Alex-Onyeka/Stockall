@@ -5,7 +5,7 @@ import 'package:stockall/classes/temp_rooms/room_status.dart';
 // Pure helpers behind the Rooms page (tabs, search, category filter,
 // tile price). Tested in test/hotel_rooms_page_logic_test.dart.
 
-enum RoomsTab { all, booked, available, unavailable }
+enum RoomsTab { all, booked, available, unavailable, needsCleaning }
 
 extension RoomsTabLabel on RoomsTab {
   String get label {
@@ -18,6 +18,8 @@ extension RoomsTabLabel on RoomsTab {
         return 'Available';
       case RoomsTab.unavailable:
         return 'Unavailable';
+      case RoomsTab.needsCleaning:
+        return 'Needs Cleaning';
     }
   }
 }
@@ -25,6 +27,7 @@ extension RoomsTabLabel on RoomsTab {
 bool roomInTab(RoomsTab tab, RoomStatus status) {
   switch (tab) {
     case RoomsTab.all:
+    case RoomsTab.needsCleaning:
       return true;
     case RoomsTab.booked:
       return status == RoomStatus.booked;
@@ -52,6 +55,9 @@ List<RoomClass> filterRooms({
     if (categoryUuid != null &&
         !(room.categories?.contains(categoryUuid) ?? false)) {
       return false;
+    }
+    if (tab == RoomsTab.needsCleaning) {
+      return room.housekeeping != RoomHousekeepingStatus.clean;
     }
     return roomInTab(tab, statusOf(room));
   }).toList();

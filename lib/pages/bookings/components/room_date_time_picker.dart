@@ -105,6 +105,22 @@ class _RoomDateTimeDialogState extends State<_RoomDateTimeDialog> {
     });
   }
 
+  void _setToNow() {
+    final now = DateTime.now();
+    final moment = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      now.hour,
+      now.minute,
+    );
+    setState(() {
+      picked = moment;
+      focusedDay = moment;
+      error = null;
+    });
+  }
+
   Future<void> _pickTime(ThemeProvider theme) async {
     final current = picked;
     if (current == null) return;
@@ -194,36 +210,84 @@ class _RoomDateTimeDialogState extends State<_RoomDateTimeDialog> {
               if (current != null) ...[
                 _dayStatus(theme, _info(current)),
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        formatDateWithDay(current),
-                        style: TextStyle(
-                          fontSize: theme.mobileTexts.b2.fontSize,
-                          fontWeight: FontWeight.bold,
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final nowLabel =
+                        constraints.maxWidth >= 380
+                            ? 'Current Time'
+                            : constraints.maxWidth >= 320
+                            ? 'Set to Now'
+                            : 'Now';
+                    return Row(
+                      spacing: 8,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            formatDateWithDay(current),
+                            style: TextStyle(
+                              fontSize: theme.mobileTexts.b2.fontSize,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => _pickTime(theme),
-                      icon: const Icon(Icons.access_time_rounded, size: 18),
-                      label: Text(
-                        formatTime(current),
-                        style: TextStyle(
-                          fontSize: theme.mobileTexts.b3.fontSize,
+                        OutlinedButton.icon(
+                          onPressed: _setToNow,
+                          icon: const Icon(Icons.schedule_rounded, size: 16),
+                          label: Text(
+                            nowLabel,
+                            style: TextStyle(
+                              fontSize: theme.mobileTexts.b3.fontSize,
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ],
+                        OutlinedButton.icon(
+                          onPressed: () => _pickTime(theme),
+                          icon: const Icon(Icons.access_time_rounded, size: 18),
+                          label: Text(
+                            formatTime(current),
+                            style: TextStyle(
+                              fontSize: theme.mobileTexts.b3.fontSize,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ] else
-                Text(
-                  'Pick a day. The time starts at 12:00 PM and can be changed.',
-                  style: TextStyle(
-                    fontSize: theme.mobileTexts.b3.fontSize,
-                    color: Colors.grey.shade700,
-                  ),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final nowLabel =
+                        constraints.maxWidth >= 380
+                            ? 'Current Time'
+                            : constraints.maxWidth >= 320
+                            ? 'Set to Now'
+                            : 'Now';
+                    return Row(
+                      spacing: 8,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Pick a day. The time starts at 12:00 PM and can be changed.',
+                            style: TextStyle(
+                              fontSize: theme.mobileTexts.b3.fontSize,
+                              color: Colors.grey.shade700,
+                            ),
+                          ),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _setToNow,
+                          icon: const Icon(Icons.schedule_rounded, size: 16),
+                          label: Text(
+                            nowLabel,
+                            style: TextStyle(
+                              fontSize: theme.mobileTexts.b3.fontSize,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               if (error != null) ...[
                 const SizedBox(height: 8),

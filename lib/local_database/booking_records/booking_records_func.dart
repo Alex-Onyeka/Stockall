@@ -92,6 +92,29 @@ class BookingRecordsFunc {
     }
   }
 
+  // Replaces only active bookings for [shopId] with a fresh list from Supabase,
+  // preserving any cached past/cancelled/checked-out bookings.
+  Future<int> replaceActiveBookings(
+    int shopId,
+    List<BookingRecord> items,
+  ) async {
+    try {
+      final staleKeys = [
+        for (final entry in box.toMap().entries)
+          if (entry.value.shopId == shopId && entry.value.holdsRoom)
+            entry.key,
+      ];
+      if (staleKeys.isNotEmpty) {
+        await box.deleteAll(staleKeys);
+      }
+      await box.putAll({for (final item in items) item.uuid: item});
+      return 1;
+    } catch (e) {
+      await mainLocalLog('Offline Active Booking Records insert failed ❌: $e');
+      return 0;
+    }
+  }
+
   Future<int> put(BookingRecord item) async {
     try {
       await box.put(item.uuid, item);

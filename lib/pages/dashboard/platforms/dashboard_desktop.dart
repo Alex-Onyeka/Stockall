@@ -94,6 +94,7 @@ class _DashboardDesktopState
         context,
         listen: false,
       ).isLoaded) {
+        returnData().toggleRefreshing(true);
         try {
           await RefreshFunctions(context).refreshDashboard(context);
         } finally {

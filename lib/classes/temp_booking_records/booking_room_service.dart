@@ -35,6 +35,16 @@ class BookingRoomService extends HiveObject {
   @HiveField(7)
   String? staffName;
 
+  // Non-null / > 0 for paid Extra Services (e.g. Drycleaning, Hair Cut).
+  @HiveField(8)
+  double? amount;
+
+  @HiveField(9)
+  bool isExtra;
+
+  @HiveField(10)
+  String? receiptUuid;
+
   BookingRoomService({
     required this.uuid,
     required this.time,
@@ -44,6 +54,9 @@ class BookingRoomService extends HiveObject {
     required this.createdAt,
     this.staffId,
     this.staffName,
+    this.amount,
+    this.isExtra = false,
+    this.receiptUuid,
   });
 
   factory BookingRoomService.fromJson(Map<String, dynamic> json) {
@@ -59,6 +72,9 @@ class BookingRoomService extends HiveObject {
               : DateTime.now(),
       staffId: json['staff_id'] as String?,
       staffName: json['staff_name'] as String?,
+      amount: (json['amount'] as num?)?.toDouble(),
+      isExtra: json['is_extra'] as bool? ?? false,
+      receiptUuid: json['receipt_uuid'] as String?,
     );
   }
 
@@ -72,6 +88,9 @@ class BookingRoomService extends HiveObject {
       'created_at': createdAt.toUtc().toIso8601String(),
       'staff_id': staffId,
       'staff_name': staffName,
+      if (amount != null) 'amount': amount,
+      if (isExtra) 'is_extra': isExtra,
+      if (receiptUuid != null) 'receipt_uuid': receiptUuid,
     };
   }
 

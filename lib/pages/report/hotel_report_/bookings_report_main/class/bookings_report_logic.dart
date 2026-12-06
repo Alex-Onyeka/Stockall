@@ -6,21 +6,33 @@ import 'package:stockall/classes/temp_rooms/room_class.dart';
 import 'package:stockall/classes/temp_rooms/room_pricing.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
 
-enum BookingsReportStatusFilter { active, upcoming, overdue, checkedOut, cancelled }
+enum BookingsReportStatusFilter {
+  reserved,
+  active,
+  upcoming,
+  overdue,
+  checkedOut,
+  cancelled,
+  noShow,
+}
 
 extension BookingsReportStatusFilterLabel on BookingsReportStatusFilter {
   String get label {
     switch (this) {
+      case BookingsReportStatusFilter.reserved:
+        return 'Reserved';
       case BookingsReportStatusFilter.active:
         return 'Active';
       case BookingsReportStatusFilter.upcoming:
         return 'Upcoming';
       case BookingsReportStatusFilter.overdue:
-        return 'Overdue';
+        return 'Due for Check-Out';
       case BookingsReportStatusFilter.checkedOut:
         return 'Checked Out';
       case BookingsReportStatusFilter.cancelled:
         return 'Cancelled';
+      case BookingsReportStatusFilter.noShow:
+        return 'No-Show';
     }
   }
 }
@@ -138,6 +150,7 @@ class BookingsReportRow {
   final List<String> attendantUuids;
   final String departmentName;
   final double roomAmount;
+  final double extraServicesAmount;
   final double ordersAmount;
   final double totalAmount;
   final double amountPaid;
@@ -160,6 +173,7 @@ class BookingsReportRow {
     required this.attendantUuids,
     required this.departmentName,
     required this.roomAmount,
+    this.extraServicesAmount = 0.0,
     required this.ordersAmount,
     required this.totalAmount,
     required this.amountPaid,
@@ -176,6 +190,7 @@ class BookingsReportTotals {
   final int cancelledCount;
   final int billedHours;
   final double roomAmount;
+  final double extraServicesAmount;
   final double ordersAmount;
   final double totalAmount;
   final double amountPaid;
@@ -188,6 +203,7 @@ class BookingsReportTotals {
     required this.cancelledCount,
     required this.billedHours,
     required this.roomAmount,
+    this.extraServicesAmount = 0.0,
     required this.ordersAmount,
     required this.totalAmount,
     required this.amountPaid,
@@ -216,6 +232,10 @@ class BookingsReportBuilder {
         return BookingsReportStatusFilter.cancelled;
       case BookingStatus.checkedOut:
         return BookingsReportStatusFilter.checkedOut;
+      case BookingStatus.noShow:
+        return BookingsReportStatusFilter.noShow;
+      case BookingStatus.reserved:
+        return BookingsReportStatusFilter.reserved;
       default:
         if (now.isBefore(b.start)) return BookingsReportStatusFilter.upcoming;
         if (now.isAfter(b.end)) return BookingsReportStatusFilter.overdue;
@@ -299,6 +319,7 @@ class BookingsReportBuilder {
           attendantUuids: attIds,
           departmentName: deptName,
           roomAmount: m.room,
+          extraServicesAmount: m.extraServices,
           ordersAmount: m.items,
           totalAmount: m.total,
           amountPaid: m.paid,
@@ -410,6 +431,7 @@ class BookingsReportBuilder {
     var cancelled = 0;
     var hours = 0;
     var roomAmt = 0.0;
+    var extraAmt = 0.0;
     var ordersAmt = 0.0;
     var totalAmt = 0.0;
     var paid = 0.0;
@@ -419,10 +441,12 @@ class BookingsReportBuilder {
       if (r.booking.status == BookingStatus.active) active++;
       if (r.booking.status == BookingStatus.checkedOut) checkedOut++;
       if (r.booking.status == BookingStatus.cancelled) cancelled++;
-      if (r.booking.status != BookingStatus.cancelled) {
+      if (r.booking.status != BookingStatus.cancelled &&
+          r.booking.status != BookingStatus.noShow) {
         hours += r.booking.billedHours;
       }
       roomAmt += r.roomAmount;
+      extraAmt += r.extraServicesAmount;
       ordersAmt += r.ordersAmount;
       totalAmt += r.totalAmount;
       paid += r.amountPaid;
@@ -436,6 +460,7 @@ class BookingsReportBuilder {
       cancelledCount: cancelled,
       billedHours: hours,
       roomAmount: roundMoney(roomAmt),
+      extraServicesAmount: roundMoney(extraAmt),
       ordersAmount: roundMoney(ordersAmt),
       totalAmount: roundMoney(totalAmt),
       amountPaid: roundMoney(paid),

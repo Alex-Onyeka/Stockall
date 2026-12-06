@@ -15,16 +15,57 @@ import 'package:stockall/providers/theme_provider.dart';
 // categories; like item categories, a new one belongs to the current
 // department.
 mixin RoomCategoriesState<T extends StatefulWidget> on State<T> {
+  bool isRefreshing = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) refreshCategories();
+    });
+  }
+
+  Future<void> refreshCategories() async {
+    if (isRefreshing || !mounted) return;
+    setState(() => isRefreshing = true);
+    try {
+      await returnRoomCategoriesProvider().getCategories();
+    } finally {
+      if (mounted) setState(() => isRefreshing = false);
+    }
+  }
+
   Widget addCategoryButton(ThemeProvider theme) {
     return Padding(
-      padding: const EdgeInsets.only(right: 10.0),
-      child: TextButton.icon(
-        onPressed: () => _editDialog(theme),
-        icon: const Icon(Icons.add, size: 18),
-        label: Text(
-          'Add Category',
-          style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
-        ),
+      padding: const EdgeInsets.only(right: 6.0),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          TextButton.icon(
+            onPressed: () => _editDialog(theme),
+            icon: const Icon(Icons.add, size: 18),
+            label: Text(
+              'Add',
+              style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Refresh',
+            mouseCursor: SystemMouseCursors.click,
+            onPressed: isRefreshing ? null : refreshCategories,
+            icon:
+                isRefreshing
+                    ? SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: theme.lightModeColor.prColor300,
+                      ),
+                    )
+                    : const Icon(Icons.refresh_rounded, size: 20),
+          ),
+        ],
       ),
     );
   }

@@ -52,13 +52,14 @@ class BookingRecordAdapter
       discountType: fields[30] as int?,
       roomServices:
           (fields[31] as List?)?.cast<BookingRoomService>(),
+      checkedInAt: fields[32] as DateTime?,
     );
   }
 
   @override
   void write(BinaryWriter writer, BookingRecord obj) {
     writer
-      ..writeByte(32)
+      ..writeByte(33)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -122,7 +123,9 @@ class BookingRecordAdapter
       ..writeByte(30)
       ..write(obj.discountType)
       ..writeByte(31)
-      ..write(obj.roomServices);
+      ..write(obj.roomServices)
+      ..writeByte(32)
+      ..write(obj.checkedInAt);
   }
 
   @override

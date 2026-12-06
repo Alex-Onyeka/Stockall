@@ -42,13 +42,14 @@ class RoomClassAdapter extends TypeAdapter<RoomClass> {
       attendantUuids: (fields[17] as List?)?.cast<String>(),
       imageUrl: fields[18] as String?,
       imageUrls: (fields[19] as List?)?.cast<String>(),
+      housekeepingStatus: fields[20] as int?,
     );
   }
 
   @override
   void write(BinaryWriter writer, RoomClass obj) {
     writer
-      ..writeByte(20)
+      ..writeByte(21)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -88,7 +89,9 @@ class RoomClassAdapter extends TypeAdapter<RoomClass> {
       ..writeByte(18)
       ..write(obj.imageUrl)
       ..writeByte(19)
-      ..write(obj.imageUrls);
+      ..write(obj.imageUrls)
+      ..writeByte(20)
+      ..write(obj.housekeepingStatus);
   }
 
   @override

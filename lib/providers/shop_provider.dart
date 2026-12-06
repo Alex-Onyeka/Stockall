@@ -83,6 +83,7 @@ class ShopProvider extends ChangeNotifier {
   ) async {
     shop.manageInventoryStorage = false;
     shop.bulkSale = false;
+    shop.useItemImages = false;
     shop.updatedAt = DateTime.now();
     shop.employees = [];
     shop.refCode = shop.refCode?.toLowerCase();
@@ -802,7 +803,10 @@ class ShopProvider extends ChangeNotifier {
     // Receipts the server rejected (23514) don't block the switch: they
     // stay queued on this device and are sent again on the next sync.
     final blocked =
-        returnData().isSynced(ignoreRejectedReceipts: true) == 0;
+        returnData().isSynced(
+          ignoreRejectedReceipts: true,
+        ) ==
+        0;
     // ignore: use_build_context_synchronously
     if (blocked && isOnline) {
       showDialog(
@@ -821,7 +825,9 @@ class ShopProvider extends ChangeNotifier {
       returnData().syncData();
     } else {
       final rejected =
-          returnReceiptProviderSingle().rejectedReceipts().length;
+          returnReceiptProviderSingle()
+              .rejectedReceipts()
+              .length;
       if (rejected > 0 && context.mounted) {
         ScaffoldMessenger.maybeOf(context)?.showSnackBar(
           SnackBar(
@@ -1231,9 +1237,17 @@ class ShopProvider extends ChangeNotifier {
 
   Future<int> generateNewShopPin() async {
     final random = Random.secure();
-    final newPin = random.nextInt(10000).toString().padLeft(4, '0');
-    final expiresAt = DateTime.now().add(const Duration(minutes: 4));
-    return updateShopPin(newPin: newPin, expiresAt: expiresAt);
+    final newPin = random
+        .nextInt(10000)
+        .toString()
+        .padLeft(4, '0');
+    final expiresAt = DateTime.now().add(
+      const Duration(minutes: 4),
+    );
+    return updateShopPin(
+      newPin: newPin,
+      expiresAt: expiresAt,
+    );
   }
 
   Future<void> refreshShopAccessPin() async {
@@ -1242,11 +1256,12 @@ class ShopProvider extends ChangeNotifier {
     try {
       bool isOnline = await connectivity.isOnline();
       if (!isOnline) return;
-      final res = await supabase
-          .from('shops')
-          .select()
-          .eq('shop_id', shop!.shopId!)
-          .maybeSingle();
+      final res =
+          await supabase
+              .from('shops')
+              .select()
+              .eq('shop_id', shop!.shopId!)
+              .maybeSingle();
       if (res != null) {
         await _applyUpdatedShopResponse(res);
         notifyListeners();
@@ -1266,7 +1281,8 @@ class ShopProvider extends ChangeNotifier {
     isUpdatePin = true;
     notifyListeners();
     final effectiveExpiresAt =
-        expiresAt ?? DateTime.now().add(const Duration(minutes: 4));
+        expiresAt ??
+        DateTime.now().add(const Duration(minutes: 4));
     final accessPinPayload = TempShopClass.accessPinToJson(
       newPin,
       effectiveExpiresAt,
@@ -1298,7 +1314,8 @@ class ShopProvider extends ChangeNotifier {
         try {
           userShop()!.updatedAt = DateTime.now();
           userShop()!.accessPin = newPin;
-          userShop()!.accessPinExpiresAt = effectiveExpiresAt;
+          userShop()!.accessPinExpiresAt =
+              effectiveExpiresAt;
           await ShopFunc().updateShop(userShop()!);
           if (userShop() != null) {
             await UpdatedShopFunc().createUpdatedShop(
@@ -1480,7 +1497,9 @@ class ShopProvider extends ChangeNotifier {
                 .select()
                 .maybeSingle();
         if (res == null) {
-          await mainLocalLog('Use Item Images Update Failed');
+          await mainLocalLog(
+            'Use Item Images Update Failed',
+          );
           isUseItemImagesLoading = false;
           notifyListeners();
           return 0;
@@ -1564,9 +1583,7 @@ class ShopProvider extends ChangeNotifier {
         Map<String, dynamic>? res =
             await supabase
                 .from('shops')
-                .update({
-                  'bulk_sale': nextBulkSale,
-                })
+                .update({'bulk_sale': nextBulkSale})
                 .eq('shop_id', userShop()!.shopId!)
                 .select()
                 .maybeSingle();
@@ -1822,7 +1839,9 @@ class ShopProvider extends ChangeNotifier {
   // (Basic and above).
   bool isHotelOn() {
     return userShop()?.manageHotel == true &&
-        GeneralSettingsAuthAction().manageHotel(context: null);
+        GeneralSettingsAuthAction().manageHotel(
+          context: null,
+        );
   }
 
   bool manageHotelLoading = false;
@@ -1842,7 +1861,9 @@ class ShopProvider extends ChangeNotifier {
                 .select()
                 .maybeSingle();
         if (res == null) {
-          await mainLocalLog('Toggle Manage Hotel Update Failed');
+          await mainLocalLog(
+            'Toggle Manage Hotel Update Failed',
+          );
           return 0;
         }
         await _applyUpdatedShopResponse(res);
@@ -1855,7 +1876,8 @@ class ShopProvider extends ChangeNotifier {
         );
       }
       if (turnOn) {
-        await returnRoomCategoriesProvider().getCategories();
+        await returnRoomCategoriesProvider()
+            .getCategories();
         await returnRoomsProvider().getRooms();
         await returnBookingRecordsProvider().getBookings();
       }

@@ -218,15 +218,20 @@ String bookingOrderStatusText(
 }
 
 // Why New Order can't be used on a booking, or null: only while it holds
-// the room (not cancelled or checked out; upcoming included).
+// the room and has not ended (not cancelled, checked out, or ended).
 String? newOrderBlockedReason({
   required bool holdsRoom,
   required bool isCancelled,
+  bool isEnded = false,
 }) {
-  if (holdsRoom) return null;
-  return isCancelled
-      ? 'This booking is cancelled, so it can\'t take new orders.'
-      : 'This booking is checked out, so it can\'t take new orders.';
+  if (holdsRoom && !isEnded) return null;
+  if (isCancelled) {
+    return 'This booking is cancelled, so it can\'t take new orders.';
+  }
+  if (isEnded) {
+    return 'This booking has ended, so it can\'t take new orders.';
+  }
+  return 'This booking is checked out, so it can\'t take new orders.';
 }
 
 // Invoices and orders need a saved customer, as in Make Sales (a typed
@@ -252,6 +257,7 @@ String? bookingOrderTypeBlockedReason({
 // So Balance = what the room still owes + what the invoices still owe.
 class BookingMoney {
   final double room;
+  final double extraServices;
   final double roomPaid;
   final double items;
   final double itemsPaid;
@@ -260,6 +266,7 @@ class BookingMoney {
 
   const BookingMoney({
     required this.room,
+    this.extraServices = 0.0,
     required this.roomPaid,
     required this.items,
     required this.itemsPaid,
@@ -267,11 +274,11 @@ class BookingMoney {
     required this.isCancelled,
   });
 
-  double get total => roundMoney(room + items);
+  double get total => roundMoney(room + extraServices + items);
   double get paid => roundMoney(roomPaid + itemsPaid);
 
-  // Negative when the room was overpaid.
-  double get roomBalance => roundMoney(room - roomPaid);
+  // Negative when the room + extra services were overpaid.
+  double get roomBalance => roundMoney(room + extraServices - roomPaid);
 
   // Negative when overpaid ("Overpaid by X").
   double get balance => roundMoney(roomBalance + invoicesOwed);
@@ -315,6 +322,7 @@ BookingMoney bookingMoneyOf(
   }
   return BookingMoney(
     room: roundMoney(booking.amount),
+    extraServices: roundMoney(booking.extraServicesTotal),
     roomPaid: roundMoney(booking.paid),
     items: roundMoney(items),
     itemsPaid: roundMoney(itemsPaid),

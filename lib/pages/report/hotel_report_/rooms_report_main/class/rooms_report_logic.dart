@@ -233,6 +233,7 @@ class RoomsReportBuilder {
       var cancelled = 0;
       var hours = 0;
       var roomRev = 0.0;
+      var extraRev = 0.0;
       var ordersRev = 0.0;
       var paid = 0.0;
       var balance = 0.0;
@@ -242,9 +243,11 @@ class RoomsReportBuilder {
         if (b.status == BookingStatus.checkedOut) checkedOut++;
         if (b.status == BookingStatus.cancelled) cancelled++;
         final m = moneyOf(b);
-        if (b.status != BookingStatus.cancelled) {
+        if (b.status != BookingStatus.cancelled &&
+            b.status != BookingStatus.noShow) {
           hours += b.billedHours;
           roomRev += m.room;
+          extraRev += m.extraServices;
         }
         ordersRev += m.items;
         paid += m.paid;
@@ -268,7 +271,7 @@ class RoomsReportBuilder {
         billedHours: hours,
         roomRevenue: roundMoney(roomRev),
         ordersRevenue: roundMoney(ordersRev),
-        totalRevenue: roundMoney(roomRev + ordersRev),
+        totalRevenue: roundMoney(roomRev + extraRev + ordersRev),
         totalPaid: roundMoney(paid),
         unpaidBalance: roundMoney(balance),
       );

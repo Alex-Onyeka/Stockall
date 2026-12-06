@@ -35,6 +35,16 @@ class BookingPaymentChoice {
 
   String? get bankName => bank?.displayName;
 
+  String get summary => switch (option) {
+    BookingPaymentOption.bank =>
+        (bankName != null && bankName!.trim().isNotEmpty)
+            ? bankName!.trim()
+            : PaymentMethods.bank,
+    BookingPaymentOption.split => 'Split Payment',
+    BookingPaymentOption.account => PaymentMethods.account,
+    _ => PaymentMethods.cash,
+  };
+
   List<PaymentEntry> entriesFor(double amount) =>
       option == BookingPaymentOption.split
           ? splitEntries

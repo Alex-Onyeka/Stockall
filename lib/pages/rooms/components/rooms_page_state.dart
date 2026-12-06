@@ -49,6 +49,16 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
   bool isBusy = false;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      returnRoomCategoriesProvider().getCategories();
+      returnRoomAttendantsProvider().getAttendants();
+    });
+  }
+
+  @override
   void dispose() {
     searchController.dispose();
     WidgetsBinding.instance.addPostFrameCallback((_) {

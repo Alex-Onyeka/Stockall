@@ -135,6 +135,7 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
       itemUuid: roomUuid,
       shopId: shopId(),
       isStorage: false,
+      isRoom: true,
       drafts: imageDrafts,
       originalUrls: originalUrls,
     );

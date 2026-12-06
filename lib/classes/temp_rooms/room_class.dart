@@ -4,6 +4,18 @@ import 'package:stockall/classes/temp_rooms/room_unavailable_period.dart';
 
 part 'room_class.g.dart';
 
+class RoomHousekeepingStatus {
+  static const int clean = 0;
+  static const int dirty = 1;
+  static const int cleaning = 2;
+
+  static String label(int status) => switch (status) {
+    dirty => 'Needs Cleaning',
+    cleaning => 'Cleaning',
+    _ => 'Ready',
+  };
+}
+
 @HiveType(typeId: 170)
 class RoomClass extends HiveObject {
   @HiveField(0)
@@ -75,6 +87,9 @@ class RoomClass extends HiveObject {
   @HiveField(19)
   List<String>? imageUrls;
 
+  @HiveField(20)
+  int? housekeepingStatus;
+
   RoomClass({
     required this.uuid,
     required this.shopId,
@@ -96,7 +111,10 @@ class RoomClass extends HiveObject {
     this.attendantUuids,
     this.imageUrl,
     this.imageUrls,
+    this.housekeepingStatus,
   });
+
+  int get housekeeping => housekeepingStatus ?? RoomHousekeepingStatus.clean;
 
   List<String> get effectiveImageUrls {
     final list = <String>[];
@@ -216,6 +234,7 @@ class RoomClass extends HiveObject {
     List<String>? attendantUuids,
     String? imageUrl,
     List<String>? imageUrls,
+    int? housekeepingStatus,
   }) {
     return RoomClass(
       uuid: uuid ?? this.uuid,
@@ -241,6 +260,7 @@ class RoomClass extends HiveObject {
       attendantUuids: attendantUuids ?? this.attendantUuids,
       imageUrl: imageUrl ?? this.imageUrl,
       imageUrls: imageUrls ?? this.imageUrls,
+      housekeepingStatus: housekeepingStatus ?? this.housekeepingStatus,
     );
   }
 }

@@ -8,8 +8,14 @@ import 'package:stockall/pages/bookings/book_room/components/book_room_form_stat
 class BookRoomDesktop extends StatefulWidget {
   final String? roomUuid;
   final BookingRecord? booking;
+  final BookingRecord? rebookFrom;
 
-  const BookRoomDesktop({super.key, this.roomUuid, this.booking});
+  const BookRoomDesktop({
+    super.key,
+    this.roomUuid,
+    this.booking,
+    this.rebookFrom,
+  });
 
   @override
   State<BookRoomDesktop> createState() => _BookRoomDesktopState();
@@ -22,6 +28,9 @@ class _BookRoomDesktopState extends State<BookRoomDesktop>
 
   @override
   BookingRecord? get editingBooking => widget.booking;
+
+  @override
+  BookingRecord? get rebookFromBooking => widget.rebookFrom;
 
   @override
   Widget build(BuildContext context) {

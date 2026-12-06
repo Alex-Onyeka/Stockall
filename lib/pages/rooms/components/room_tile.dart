@@ -169,7 +169,51 @@ class RoomTile extends StatelessWidget {
                                 hasDiscount: hasDiscount,
                               ),
                             ),
-                            RoomStatusChip(status: status, theme: theme),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              spacing: 6,
+                              children: [
+                                if (room.housekeeping !=
+                                    RoomHousekeepingStatus.clean)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          room.housekeeping ==
+                                                  RoomHousekeepingStatus.dirty
+                                              ? Colors.orange.shade50
+                                              : Colors.blue.shade50,
+                                      border: Border.all(
+                                        color:
+                                            room.housekeeping ==
+                                                    RoomHousekeepingStatus.dirty
+                                                ? Colors.orange.shade400
+                                                : Colors.blue.shade300,
+                                      ),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(
+                                      RoomHousekeepingStatus.label(
+                                        room.housekeeping,
+                                      ),
+                                      style: TextStyle(
+                                        fontSize:
+                                            theme.mobileTexts.b4.fontSize,
+                                        fontWeight: FontWeight.bold,
+                                        color:
+                                            room.housekeeping ==
+                                                    RoomHousekeepingStatus.dirty
+                                                ? Colors.orange.shade900
+                                                : Colors.blue.shade800,
+                                      ),
+                                    ),
+                                  ),
+                                RoomStatusChip(status: status, theme: theme),
+                              ],
+                            ),
                           ],
                         ),
                       ],

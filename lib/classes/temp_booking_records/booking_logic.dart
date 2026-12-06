@@ -29,7 +29,7 @@ const double bookingMoneyTolerance = 0.01;
 // What is still owed. Negative when more was paid than the amount (after
 // an edit lowered it): shown as "Overpaid by X".
 double bookingBalance(BookingRecord booking) =>
-    roundMoney(booking.amount - booking.paid);
+    roundMoney(booking.amount + booking.extraServicesTotal - booking.paid);
 
 enum BookingPaymentStatus { unpaid, part, paid, overpaid }
 
@@ -123,11 +123,13 @@ bool bookingInTab(
     case BookingListTab.all:
       return true;
     case BookingListTab.active:
-      return booking.holdsRoom && booking.covers(now);
+      return booking.isCheckedIn && !booking.start.isAfter(now);
     case BookingListTab.upcoming:
-      return booking.holdsRoom && booking.start.isAfter(now);
+      return booking.isReserved ||
+          (booking.isCheckedIn && booking.start.isAfter(now));
     case BookingListTab.past:
-      return !booking.holdsRoom || !booking.end.isAfter(now);
+      return !booking.holdsRoom ||
+          (booking.isCheckedIn && !booking.end.isAfter(now));
     case BookingListTab.unpaid:
       if (balanceOf != null) {
         return balanceOf(booking) > bookingMoneyTolerance;
@@ -666,21 +668,33 @@ BookingRecord applyBookingPrice({
 //
 
 // The chip on a booking: where it is in its life.
-enum BookingState { upcoming, active, ended, checkedOut, cancelled }
+enum BookingState {
+  reserved,
+  upcoming,
+  active,
+  ended,
+  checkedOut,
+  cancelled,
+  noShow,
+}
 
 extension BookingStateLabel on BookingState {
   String get label {
     switch (this) {
+      case BookingState.reserved:
+        return 'Reserved';
       case BookingState.upcoming:
         return 'Upcoming';
       case BookingState.active:
         return 'Active';
       case BookingState.ended:
-        return 'Ended';
+        return 'Due for Check-Out';
       case BookingState.checkedOut:
         return 'Checked Out';
       case BookingState.cancelled:
         return 'Cancelled';
+      case BookingState.noShow:
+        return 'No-Show';
     }
   }
 }
@@ -691,6 +705,12 @@ BookingState bookingStateOf(BookingRecord booking, DateTime now) {
   }
   if (booking.status == BookingStatus.checkedOut) {
     return BookingState.checkedOut;
+  }
+  if (booking.status == BookingStatus.noShow) {
+    return BookingState.noShow;
+  }
+  if (booking.status == BookingStatus.reserved) {
+    return BookingState.reserved;
   }
   if (booking.start.isAfter(now)) return BookingState.upcoming;
   if (booking.end.isAfter(now)) return BookingState.active;
@@ -834,9 +854,10 @@ String? validateOverpaymentRefund({
 // Check out
 //
 
-// Only an active booking that has started can be checked out.
+// Only a checked-in booking that has started can be checked out (including
+// overstaying guests whose stay end time has passed).
 bool canCheckOut(BookingRecord booking, DateTime now) =>
-    booking.holdsRoom && !now.isBefore(booking.start);
+    booking.isCheckedIn && !now.isBefore(booking.start);
 
 // Check out ends the booking now, but never later than the booked end.
 DateTime checkOutEnd(BookingRecord booking, DateTime now) =>
@@ -961,21 +982,31 @@ double accountRefundOnRemove(
 }
 
 // Why the customer can't be removed or added now, or null. Only while
-// the booking holds the room (like Edit).
-String? customerChangeBlockedReason(BookingRecord booking) =>
-    booking.holdsRoom
-        ? null
-        : 'Only an active booking\'s customer can be changed.';
+// the booking is active or upcoming (not cancelled, checked out, or ended).
+String? customerChangeBlockedReason(BookingRecord booking, {DateTime? now}) {
+  final current = now ?? DateTime.now();
+  return booking.holdsRoom && booking.end.isAfter(current)
+      ? null
+      : 'Only an active booking\'s customer can be changed.';
+}
 
 //
 // Room service
 //
 
 // Why room service can't be added, changed or removed, or null.
-String? roomServiceBlockedReason(BookingRecord booking) =>
-    booking.isCancelled
-        ? 'This booking is cancelled, so its room service can\'t be changed.'
-        : null;
+String? roomServiceBlockedReason(BookingRecord booking, {DateTime? now}) {
+  if (booking.isCancelled) {
+    return 'This booking is cancelled, so its room service can\'t be changed.';
+  }
+  if (!booking.holdsRoom) {
+    return 'This booking is checked out, so its room service can\'t be changed.';
+  }
+  if (!booking.end.isAfter(now ?? DateTime.now())) {
+    return 'This booking has ended, so its room service can\'t be changed.';
+  }
+  return null;
+}
 
 // [records] with [record] added, or in place of the one with its uuid.
 List<BookingRoomService> withRoomService(
@@ -989,7 +1020,13 @@ List<BookingRoomService> withRoomService(
 
 // Booking Details' list: latest time first (then the latest added).
 List<BookingRoomService> roomServicesNewestFirst(BookingRecord booking) =>
-    [...booking.getRoomServices()]..sort((a, b) {
+    [...booking.getRegularRoomServices()]..sort((a, b) {
+      final byTime = b.time.compareTo(a.time);
+      return byTime != 0 ? byTime : b.createdAt.compareTo(a.createdAt);
+    });
+
+List<BookingRoomService> extraServicesNewestFirst(BookingRecord booking) =>
+    [...booking.getExtraServices()]..sort((a, b) {
       final byTime = b.time.compareTo(a.time);
       return byTime != 0 ? byTime : b.createdAt.compareTo(a.createdAt);
     });

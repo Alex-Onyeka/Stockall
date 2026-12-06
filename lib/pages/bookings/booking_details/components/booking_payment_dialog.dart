@@ -10,6 +10,7 @@ import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/components/booking_payment_selector.dart';
 import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
+import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
 
 // Add Payment on Booking Details: an amount (starts at the balance, can't
 // be more) and the payment method. The balance is the room's plus what
@@ -46,11 +47,43 @@ class _AddPaymentDialogState extends State<_AddPaymentDialog> {
   BookingPaymentChoice choice = const BookingPaymentChoice();
   String? error;
   bool isSaving = false;
+  String? _lastAltKey;
+
+  @override
+  void initState() {
+    super.initState();
+    amountController.addListener(_projectPayment);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _projectPayment();
+    });
+  }
 
   @override
   void dispose() {
+    amountController.removeListener(_projectPayment);
     amountController.dispose();
     super.dispose();
+  }
+
+  void _projectPayment() {
+    final provider = returnBookingRecordsProvider();
+    final booking =
+        provider.bookingByUuid(widget.booking.uuid) ?? widget.booking;
+    final money = provider.bookingMoneyFor(booking);
+    final paying = parseRoomAmount(amountController.text) ?? 0;
+    final payload = <String, dynamic>{
+      'mode': 'booking_payment',
+      'window_title': 'Payment - ${booking.roomName}',
+      'room_name': booking.roomName,
+      'customer_name': bookingCustomerText(booking),
+      'balance_before': money.balance,
+      'paying_now': paying,
+      'payment_method': choice.summary,
+    };
+    final key = payload.toString();
+    if (key == _lastAltKey) return;
+    _lastAltKey = key;
+    returnMultiDisplayProvider().showHotelView(payload);
   }
 
   Future<void> _save() async {
@@ -192,7 +225,10 @@ class _AddPaymentDialogState extends State<_AddPaymentDialog> {
                 initial: choice,
                 accountBalance: returnBookingRecordsProvider()
                     .accountBalanceFor(widget.booking.customerUuid),
-                onChanged: (c) => setState(() => choice = c),
+                onChanged: (c) {
+                  setState(() => choice = c);
+                  _projectPayment();
+                },
               ),
               if (error != null)
                 Text(

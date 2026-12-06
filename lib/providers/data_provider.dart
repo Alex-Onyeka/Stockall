@@ -346,10 +346,10 @@ class DataProvider extends ChangeNotifier {
           updatedMatch.first.product.imageUrls = merged;
           updatedMatch.first.product.imageUrl =
               merged.isNotEmpty ? merged.first : null;
+          updatedMatch.first.product.updatedAt = DateTime.now().toUtc();
           await UpdatedProductsFunc().createUpdatedProduct(
             updatedMatch.first,
           );
-          return;
         }
 
         final merged =
@@ -1750,7 +1750,8 @@ class DataProvider extends ChangeNotifier {
                 ),
                 rejectedUuids: RejectedReceiptsFunc().getAll(),
               ));
-      if (CreatedProductFunc().getProducts().isEmpty &&
+      if (!ItemImageService().hasPendingImages &&
+          CreatedProductFunc().getProducts().isEmpty &&
           DeletedProductsFunc().getProductIds().isEmpty &&
           UpdatedProductsFunc().getProducts().isEmpty &&
           CreatedInventoryUpdatesFunc()

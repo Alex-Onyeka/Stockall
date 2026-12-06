@@ -416,7 +416,7 @@ class BookingRecordsProvider extends ChangeNotifier {
     }
     if (!previous.holdsRoom) {
       return BookingResult.error(
-        'Only an active booking can be changed.',
+        'Only an active or reserved booking can be changed.',
       );
     }
     edited = edited.copyWith(
@@ -487,6 +487,88 @@ class BookingRecordsProvider extends ChangeNotifier {
     if (await updateBooking(updated) != 1) {
       return BookingResult.error(
         'The booking could not be checked out. Please try again.',
+      );
+    }
+    final room = _roomOf(updated);
+    if (room != null) {
+      await returnRoomsProvider().setHousekeepingStatus(
+        room,
+        RoomHousekeepingStatus.dirty,
+      );
+    }
+    return BookingResult.ok(booking: updated);
+  }
+
+  Future<BookingResult> checkIn(BookingRecord shown) async {
+    final booking = bookingByUuid(shown.uuid);
+    if (booking == null) {
+      return BookingResult.error('This booking no longer exists.');
+    }
+    if (!booking.isReserved) {
+      return BookingResult.error('Only a reserved booking can be checked in.');
+    }
+    final now = DateTime.now();
+    var updated = booking.copyWith(
+      status: BookingStatus.active,
+      checkedInAt: now,
+    );
+    if (now.isBefore(booking.start)) {
+      final early = updated.copyWith(start: now);
+      final room = _roomOf(early);
+      if (room != null) {
+        final switchedOff = roomSwitchedOffMessage(room);
+        if (switchedOff != null) return BookingResult.error(switchedOff);
+      }
+      final conflicts = conflictsFor(early);
+      if (!conflicts.isEmpty) return BookingResult.clash(conflicts);
+      if (room != null && !booking.isCustomAmount) {
+        final priced = priceBooking(
+          prices: room.getPrices(),
+          start: now,
+          end: booking.end,
+          bookingType: booking.bookingType,
+          selectedPriceUuid:
+              booking.isCustomRate ? booking.ratePriceUuid : null,
+          discount: booking.discount,
+          discountType:
+              booking.discountType ?? BookingDiscountType.percentage,
+          allowCustomAmount: false,
+        );
+        if (priced.hasRate) {
+          updated = early.copyWith(
+            billedHours: priced.billedHours,
+            subtotal: priced.subtotal,
+            amount: priced.total,
+          );
+        } else {
+          updated = early;
+        }
+      } else {
+        updated = early;
+      }
+    }
+    if (await updateBooking(updated) != 1) {
+      return BookingResult.error(
+        'The booking could not be checked in. Please try again.',
+      );
+    }
+    return BookingResult.ok(booking: updated);
+  }
+
+  Future<BookingResult> markNoShow(BookingRecord shown) async {
+    final booking = bookingByUuid(shown.uuid);
+    if (booking == null) {
+      return BookingResult.error('This booking no longer exists.');
+    }
+    if (!booking.isReserved) {
+      return BookingResult.error('Only a reserved booking can be marked no-show.');
+    }
+    final orderError = _newOrderPendingError(booking.uuid);
+    if (orderError != null) return BookingResult.error(orderError);
+    final updated = booking.copyWith(status: BookingStatus.noShow);
+    if (await updateBooking(updated) != 1) {
+      return BookingResult.error(
+        'The booking could not be updated. Please try again.',
       );
     }
     return BookingResult.ok(booking: updated);
@@ -1056,6 +1138,11 @@ class BookingRecordsProvider extends ChangeNotifier {
     }
     final blocked = roomServiceBlockedReason(booking);
     if (blocked != null) return BookingResult.error(blocked);
+    final removed =
+        booking
+            .getRoomServices()
+            .where((r) => r.uuid == recordUuid)
+            .firstOrNull;
     final updated = booking.copyWith(
       roomServices:
           booking
@@ -1068,7 +1155,58 @@ class BookingRecordsProvider extends ChangeNotifier {
         'The room service could not be removed. Please try again.',
       );
     }
-    return BookingResult.ok(booking: updated);
+    if (removed?.receiptUuid != null) {
+      final receipt =
+          receiptsForBooking(bookingUuid)
+              .where((r) => r.uuid == removed!.receiptUuid)
+              .firstOrNull ??
+          returnReceiptProviderSingle().receipts
+              .where((r) => r.uuid == removed!.receiptUuid)
+              .firstOrNull;
+      if (receipt != null) {
+        await deleteBookingReceipt(receipt);
+      }
+    }
+    return BookingResult.ok(booking: bookingByUuid(bookingUuid) ?? updated);
+  }
+
+  Future<BookingResult> addExtraService({
+    required String bookingUuid,
+    required BookingRoomService service,
+    bool payNow = false,
+    List<PaymentEntry> entries = const [],
+    PaymentMethod? selectedBank,
+  }) async {
+    final saved = await saveRoomService(bookingUuid, service);
+    if (!saved.isOk || saved.booking == null) return saved;
+    if (!payNow || entries.isEmpty) return saved;
+    final paidResult = await addPayment(
+      booking: saved.booking!,
+      entries: entries,
+      selectedBank: selectedBank,
+      comment: 'Extra Service: ${service.note ?? ''}'.trim(),
+    );
+    if (paidResult.isOk && paidResult.receipt != null) {
+      final linked = BookingRoomService(
+        uuid: service.uuid,
+        time: service.time,
+        note: service.note,
+        subStaffUuid: service.subStaffUuid,
+        subStaffName: service.subStaffName,
+        createdAt: service.createdAt,
+        staffId: service.staffId,
+        staffName: service.staffName,
+        amount: service.amount,
+        isExtra: true,
+        receiptUuid: paidResult.receipt!.uuid,
+      );
+      await saveRoomService(bookingUuid, linked);
+      return BookingResult.ok(
+        booking: bookingByUuid(bookingUuid) ?? paidResult.booking,
+        receipt: paidResult.receipt,
+      );
+    }
+    return saved;
   }
 
   // Cancels the booking. With [refundAmount] above zero, also creates a
@@ -1085,7 +1223,7 @@ class BookingRecordsProvider extends ChangeNotifier {
     String refundMethod = PaymentMethods.cash,
     PaymentMethod? selectedBank,
   }) async {
-    if (!booking.holdsRoom) {
+    if (!booking.holdsRoom || !booking.end.isAfter(DateTime.now())) {
       return BookingResult.error('Only an active booking can be cancelled.');
     }
     final orderError = _newOrderPendingError(booking.uuid);
@@ -1447,6 +1585,7 @@ class BookingRecordsProvider extends ChangeNotifier {
               .toList(),
       onDone: (uuid) => CreatedBookingRecordsFunc().delete(uuid),
       label: 'Created',
+      checkRemoteNewer: false,
     );
   }
 
@@ -1459,6 +1598,7 @@ class BookingRecordsProvider extends ChangeNotifier {
               .toList(),
       onDone: (uuid) => UpdatedBookingRecordsFunc().delete(uuid),
       label: 'Updated',
+      checkRemoteNewer: true,
     );
   }
 
@@ -1466,12 +1606,44 @@ class BookingRecordsProvider extends ChangeNotifier {
     required List<BookingRecord> items,
     required Future<int> Function(String uuid) onDone,
     required String label,
+    required bool checkRemoteNewer,
   }) async {
     try {
       if (items.isEmpty || !await connectivity.isOnline()) return;
       var count = 0;
       for (final booking in items) {
         try {
+          if (checkRemoteNewer) {
+            final remote =
+                await supabase
+                    .from(tableName)
+                    .select('status, updated_at')
+                    .eq('uuid', booking.uuid)
+                    .maybeSingle();
+            if (remote != null) {
+              final remoteStatus = remote['status'] as int?;
+              final remoteUpdatedRaw = remote['updated_at'] as String?;
+              final remoteUpdatedAt =
+                  remoteUpdatedRaw == null
+                      ? null
+                      : DateTime.tryParse(remoteUpdatedRaw)?.toUtc();
+              final localUpdatedAt = (booking.updatedAt ?? booking.createdAt).toUtc();
+              final serverAlreadyClosed =
+                  (remoteStatus == BookingStatus.cancelled ||
+                      remoteStatus == BookingStatus.checkedOut ||
+                      remoteStatus == BookingStatus.noShow) &&
+                  booking.holdsRoom;
+              if (serverAlreadyClosed ||
+                  (remoteUpdatedAt != null &&
+                      localUpdatedAt.isBefore(remoteUpdatedAt))) {
+                await mainLocalLog(
+                  'Skipped $label Booking ${booking.uuid}, remote is newer or already closed',
+                );
+                await onDone(booking.uuid);
+                continue;
+              }
+            }
+          }
           // updated_at is stamped at upload, not at the local edit,
           // so a change made offline and uploaded later is still newer
           // than other devices' last pull.
@@ -1550,6 +1722,49 @@ class BookingRecordsProvider extends ChangeNotifier {
       await mainLocalLog('Bookings Gotten: ${fetched.length}');
     } catch (e) {
       await mainLocalLog('Error Getting Bookings: $e');
+    } finally {
+      isLoading = false;
+      await getBookingsOffline();
+    }
+    return bookingsMain;
+  }
+
+  Future<List<BookingRecord>> getActiveBookings() async {
+    await getBookingsOffline();
+    try {
+      if (!_hotelOn() ||
+          !BookingRecordsFunc().isSynced() ||
+          !await connectivity.isOnline()) {
+        return bookingsMain;
+      }
+      isLoading = true;
+      notifyListeners();
+      final fetched = <BookingRecord>[];
+      const pageSize = 1000;
+      var from = 0;
+      final nowUtc = DateTime.now().toUtc().toIso8601String();
+      while (true) {
+        final data = await supabase
+            .from(tableName)
+            .select()
+            .eq('shop_id', shopId())
+            .inFilter('status', [BookingStatus.active, BookingStatus.reserved])
+            .gt('booking_end', nowUtc)
+            .order('booking_start', ascending: false)
+            .range(from, from + pageSize - 1);
+        fetched.addAll(
+          data.map((json) => BookingRecord.fromJson(json)),
+        );
+        if (data.length < pageSize) break;
+        from += pageSize;
+      }
+      if (BookingRecordsFunc().isSynced()) {
+        await BookingRecordsFunc().replaceActiveBookings(shopId(), fetched);
+        await getBookingsOffline();
+      }
+      await mainLocalLog('Active Bookings Gotten: ${fetched.length}');
+    } catch (e) {
+      await mainLocalLog('Error Getting Active Bookings: $e');
     } finally {
       isLoading = false;
       await getBookingsOffline();

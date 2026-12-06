@@ -37,6 +37,70 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
   String get roomUuid;
 
   bool isBusy = false;
+  String? _lastAltKey;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final room = returnRoomsProvider().roomByUuid(roomUuid);
+      if (room != null) _projectRoomDetails(room);
+    });
+  }
+
+  @override
+  void dispose() {
+    returnMultiDisplayProvider().clearHotelView();
+    super.dispose();
+  }
+
+  void _projectRoomDetails(RoomClass room) {
+    final images = room.effectiveImageUrls;
+    final categoryNames =
+        (room.categories ?? const [])
+            .map((id) => returnRoomCategoriesProvider().categoryByUuid(id)?.name)
+            .whereType<String>()
+            .join(', ');
+    final mainPrice = mainRoomPrice(room);
+    final statusInfo = roomStatusAt(
+      room: room,
+      bookings: returnBookingRecordsProvider().bookingsForRoom(room.uuid),
+      at: DateTime.now(),
+    );
+    final statusLabel = switch (statusInfo.status) {
+      RoomStatus.available => 'Available',
+      RoomStatus.booked => 'Booked',
+      RoomStatus.unavailable => 'Unavailable',
+    };
+    final payload = <String, dynamic>{
+      'mode': 'room_details',
+      'window_title': room.name,
+      'room_name': room.name,
+      'category': categoryNames.isEmpty ? 'Standard Room' : categoryNames,
+      'rate_text':
+          mainPrice != null
+              ? '${formatMoneyMid(amount: mainPrice.priceValue, context: context)}${roomPriceSuffix(mainPrice)}'
+              : 'No Price Set',
+      'status_label': statusLabel,
+      'images': images,
+    };
+    final key = payload.toString();
+    if (key == _lastAltKey) return;
+    _lastAltKey = key;
+    returnMultiDisplayProvider().showHotelView(payload);
+  }
+
+  void _projectRoomGallery(RoomClass room, List<String> images, int index) {
+    _lastAltKey = null;
+    returnMultiDisplayProvider().showHotelView({
+      'mode': 'room_gallery',
+      'window_title': '${room.name} - Photos',
+      'room_name': room.name,
+      'images': images,
+      'current_index': index,
+    });
+  }
 
   void _setBusy(bool value) {
     if (mounted) setState(() => isBusy = value);
@@ -83,10 +147,17 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
   // Actions
   //
 
+  void _restoreAltRoomDetails() {
+    if (!mounted) return;
+    _lastAltKey = null;
+    final room = returnRoomsProvider().roomByUuid(roomUuid);
+    if (room != null) _projectRoomDetails(room);
+  }
+
   void editRoom(RoomClass room) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => AddRoomPage(room: room)));
+    Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => AddRoomPage(room: room)))
+        .then((_) => _restoreAltRoomDetails());
   }
 
   void deleteRoom(ThemeProvider theme, RoomClass room) {
@@ -109,6 +180,7 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     final saved = await Navigator.of(context).push<bool>(
       MaterialPageRoute(builder: (_) => BookRoomPage(roomUuid: room.uuid)),
     );
+    _restoreAltRoomDetails();
     if (saved == true && mounted) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(
         SnackBar(
@@ -384,6 +456,8 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
             const SizedBox(height: 25),
             _attendantsSection(theme, room),
             const SizedBox(height: 25),
+            _housekeepingSection(theme, room),
+            const SizedBox(height: 25),
             _availabilitySection(theme, room),
             if (!room.manageAvailability) ...[
               const SizedBox(height: 20),
@@ -493,6 +567,10 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
                     itemName: room.name,
                     imageUrls: images,
                     initialIndex: i,
+                    onPageChanged: (idx) => _projectRoomGallery(room, images, idx),
+                    onClose: () {
+                      if (mounted) _projectRoomDetails(room);
+                    },
                   ),
                   child: ItemImageWidget(
                     itemUuid: room.uuid,
@@ -539,12 +617,16 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
               mouseCursor: SystemMouseCursors.click,
               borderRadius: BorderRadius.circular(5),
               onTap:
-                  () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder:
-                          (_) => BookingDetailsPage(bookingUuid: booking.uuid),
-                    ),
-                  ),
+                  () => Navigator.of(context)
+                      .push(
+                        MaterialPageRoute(
+                          builder:
+                              (_) => BookingDetailsPage(
+                                bookingUuid: booking.uuid,
+                              ),
+                        ),
+                      )
+                      .then((_) => _restoreAltRoomDetails()),
               child: _box(
                 child: Padding(
                   padding: const EdgeInsets.all(12),
@@ -599,6 +681,42 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _housekeepingSection(ThemeProvider theme, RoomClass room) {
+    final current = room.housekeeping;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        _sectionTitle(theme, 'Housekeeping'),
+        _box(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final status in const [
+                  RoomHousekeepingStatus.clean,
+                  RoomHousekeepingStatus.cleaning,
+                  RoomHousekeepingStatus.dirty,
+                ])
+                  ChoiceChip(
+                    label: Text(RoomHousekeepingStatus.label(status)),
+                    selected: current == status,
+                    onSelected:
+                        isBusy
+                            ? null
+                            : (_) => returnRoomsProvider()
+                                .setHousekeepingStatus(room, status),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 

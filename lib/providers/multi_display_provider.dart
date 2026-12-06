@@ -198,6 +198,90 @@ class MultiDisplayProvider extends ChangeNotifier {
     }
   }
 
+  Future<int?> _ensureAltWindowId({String title = 'Hotel Display'}) async {
+    final yes = await isAllowed();
+    if (!yes || altDisplay == null) return null;
+
+    await getAllSubWindows();
+    if (_activeController == null ||
+        !displayIds.contains(_activeController!.windowId)) {
+      try {
+        final windowConfig = {
+          'name': title,
+          'type': 'alt',
+          'cart_id': 'hotel',
+        };
+        final windowController = await DesktopMultiWindow.createWindow(
+          jsonEncode(windowConfig),
+        );
+        await windowController.setFrame(_fullScreenFrame(altDisplay!));
+        await windowController.setTitle(title);
+        await windowController.show();
+        _activeController = windowController;
+        displayIds = await DesktopMultiWindow.getAllSubWindowIds();
+        notifyListeners();
+      } catch (e) {
+        await mainLocalLog('Failed to Create Hotel Alt Window: $e');
+        return null;
+      }
+    } else {
+      try {
+        await _activeController!.setTitle(title);
+        await _activeController!.setFrame(_fullScreenFrame(altDisplay!));
+        await _activeController!.show();
+      } catch (e) {
+        await mainLocalLog('Error showing Hotel Alt Window: $e');
+      }
+    }
+    return _activeController?.windowId;
+  }
+
+  Future<void> showHotelView(Map<String, dynamic> payload) async {
+    final windowId = await _ensureAltWindowId(
+      title: (payload['window_title'] as String?) ?? 'Hotel Display',
+    );
+    if (windowId == null) return;
+
+    final data = Map<String, dynamic>.from(payload)
+      ..putIfAbsent(
+        'currency',
+        () => returnShopProvider().userShop()?.currency ?? '#',
+      )
+      ..putIfAbsent(
+        'use_item_images',
+        () => returnShopProvider().isUseItemImagesEnabled(),
+      );
+
+    try {
+      await DesktopMultiWindow.invokeMethod(
+        windowId,
+        'update_hotel',
+        jsonEncode(data),
+      );
+    } catch (e) {
+      await mainLocalLog('Error Updating Hotel Alt Screen: $e');
+      displayIds = await DesktopMultiWindow.getAllSubWindowIds();
+      if (!displayIds.contains(windowId)) {
+        _activeController = null;
+        windows.clear();
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> clearHotelView() async {
+    final yes = await isAllowed();
+    if (!yes) return;
+    final windowId = _activeController?.windowId;
+    if (windowId == null) return;
+
+    try {
+      await DesktopMultiWindow.invokeMethod(windowId, 'clear_hotel', '');
+    } catch (e) {
+      await mainLocalLog('Error Clearing Hotel Alt Screen: $e');
+    }
+  }
+
   Future<void> selectWindow({
     required String cartId,
     int? cartIndex,

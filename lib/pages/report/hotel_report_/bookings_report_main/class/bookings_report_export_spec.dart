@@ -54,6 +54,7 @@ ReportExportSpec bookingsReportExportSpec({
     return {
       'hours': t.billedHours,
       'room_amt': t.roomAmount,
+      'extra_services_amt': t.extraServicesAmount,
       'orders_amt': t.ordersAmount,
       'total_amt': t.totalAmount,
       'paid': t.amountPaid,
@@ -122,6 +123,14 @@ ReportExportSpec bookingsReportExportSpec({
       label: 'Room Amt',
       format: ExportFormat.money,
       value: (r) => r.roomAmount,
+      width: 1.5,
+      inPdf: false,
+    ),
+    ExportColumn(
+      id: 'extra_services_amt',
+      label: 'Extra Services',
+      format: ExportFormat.money,
+      value: (r) => r.extraServicesAmount,
       width: 1.5,
       inPdf: false,
     ),

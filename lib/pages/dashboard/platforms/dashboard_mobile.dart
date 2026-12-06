@@ -94,6 +94,7 @@ class _DashboardMobileState extends State<DashboardMobile> {
         context,
         listen: false,
       ).isLoaded) {
+        returnData().toggleRefreshing(true);
         try {
           await RefreshFunctions(
             context,

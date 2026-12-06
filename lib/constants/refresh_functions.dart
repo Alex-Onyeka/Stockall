@@ -654,14 +654,14 @@ class RefreshFunctions {
         true) {
       await returnDepartmentProvider().getDepartments();
     }
+    if (shopProvider.isHotelOn()) {
+      await getHotelData();
+    }
     await getProducts();
     await getMainReceipts(forceRefresh: true);
     await getInvoices(forceRefresh: true, fetchAll: true);
     await getDrafts();
     await getExpenses(forceRefresh: true);
-    if (shopProvider.isHotelOn()) {
-      await getHotelData();
-    }
     await fetchNotifications();
   }
 
@@ -671,12 +671,11 @@ class RefreshFunctions {
     await returnDraftsProvider().loadDrafts(shopId);
   }
 
-  // Room categories, rooms and bookings (Manage Hotel on).
+  // Rooms and active bookings (Manage Hotel on).
+  // Categories and room attendants are loaded on their respective pages.
   Future<void> getHotelData() async {
-    await returnRoomCategoriesProvider().getCategories();
-    await returnRoomAttendantsProvider().getAttendants();
     await returnRoomsProvider().getRooms();
-    await returnBookingRecordsProvider().getBookings();
+    await returnBookingRecordsProvider().getActiveBookings();
   }
 
   Future<void> _safeStep(
@@ -730,6 +729,9 @@ class RefreshFunctions {
         () => returnDepartmentProvider().getDepartments(),
       );
     }
+    if (shopProvider.isHotelOn()) {
+      await _safeStep('getHotelData', getHotelData);
+    }
     await _safeStep('getProducts', () => getProducts());
     await _safeStep(
       'getMainReceipts',
@@ -741,9 +743,6 @@ class RefreshFunctions {
     );
     await _safeStep('getDrafts', () => getDrafts());
     await _safeStep('getExpenses', () => getExpenses());
-    if (shopProvider.isHotelOn()) {
-      await _safeStep('getHotelData', getHotelData);
-    }
     if (safeContext.mounted &&
         returnUserProviderSingle().currentUserMain == null) {
       await _safeStep(
@@ -797,7 +796,7 @@ class RefreshFunctions {
           if (isSynced() == 0 &&
               context.mounted &&
               isOnline) {
-            showDialog(
+            final proceed = await showDialog<bool>(
               context: context,
               builder: (confirmDialog) {
                 return ConfirmationAlert(
@@ -808,31 +807,28 @@ class RefreshFunctions {
                   message:
                       'You have unsynced Records, are you sure you want to proceed?',
                   title: 'Unsynced Records Detected',
-                  action: () async {
-                    Navigator.of(confirmDialog).pop();
-                    dataProvider.toggleRefreshing(true);
-                    try {
-                      if (safeContext.mounted) {
-                        await returnData().syncData(
-                          context: safeContext,
-                        );
-                      }
-                      if (isManualRefresh) {
-                        await _fetchDashboardOnline(
-                          safeContext,
-                        );
-                      } else {
-                        await _fetchDashboardStartup(
-                          safeContext,
-                        );
-                      }
-                    } finally {
-                      dataProvider.toggleRefreshing(false);
-                    }
+                  action: () {
+                    Navigator.of(confirmDialog).pop(true);
                   },
                 );
               },
             );
+            if (proceed == true) {
+              if (safeContext.mounted) {
+                await returnData().syncData(
+                  context: safeContext,
+                );
+              }
+              if (isManualRefresh) {
+                await _fetchDashboardOnline(
+                  safeContext,
+                );
+              } else {
+                await _fetchDashboardStartup(
+                  safeContext,
+                );
+              }
+            }
           } else {
             if (isManualRefresh) {
               await _fetchDashboardOnline(safeContext);
@@ -1051,8 +1047,6 @@ Future<void> loadAllDataOffline({
 }
 
 Future<void> loadHotelDataOffline() async {
-  await returnRoomCategoriesProvider().getCategoriesOffline();
-  await returnRoomAttendantsProvider().getAttendantsOffline();
   await returnRoomsProvider().getRoomsOffline();
   await returnBookingRecordsProvider().getBookingsOffline();
 }

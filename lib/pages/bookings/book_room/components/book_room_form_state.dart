@@ -36,20 +36,23 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
   // The booking being edited, or null when creating.
   BookingRecord? get editingBooking;
 
+  // Previous booking to prefill from when rebooking (creates a new booking).
+  BookingRecord? get rebookFromBooking => null;
+
+  BookingRecord? get _prefill => editingBooking ?? rebookFromBooking;
+
   bool get isEditing => editingBooking != null;
 
-  late String roomUuid = editingBooking?.roomUuid ?? initialRoomUuid ?? '';
+  late String roomUuid = _prefill?.roomUuid ?? initialRoomUuid ?? '';
   late DateTime? start = editingBooking?.start;
   late DateTime? end = editingBooking?.end;
-  late int bookingType = editingBooking?.bookingType ?? BookingType.fullTime;
+  late int bookingType = _prefill?.bookingType ?? BookingType.fullTime;
   // Null = the default rate.
   late String? selectedPriceUuid =
-      editingBooking?.isCustomRate == true
-          ? editingBooking!.ratePriceUuid
-          : null;
+      _prefill?.isCustomRate == true ? _prefill!.ratePriceUuid : null;
   // Percentage or fixed amount; each has its own field.
   late int discountType =
-      BookingDiscountType.isFixed(editingBooking?.discountType)
+      BookingDiscountType.isFixed(_prefill?.discountType)
           ? BookingDiscountType.fixed
           : BookingDiscountType.percentage;
   late final TextEditingController discountController = TextEditingController(
@@ -58,43 +61,44 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
   late final TextEditingController fixedDiscountController =
       TextEditingController(
         text:
-            BookingDiscountType.isFixed(editingBooking?.discountType) &&
-                    (editingBooking!.discount ?? 0) > 0
-                ? formatLargeNumberDouble(editingBooking!.discount!)
+            BookingDiscountType.isFixed(_prefill?.discountType) &&
+                    (_prefill!.discount ?? 0) > 0
+                ? formatLargeNumberDouble(_prefill!.discount!)
                 : '',
       );
   late final TextEditingController customAmountController =
       TextEditingController(
         text:
-            editingBooking?.isCustomAmount == true
-                ? formatLargeNumberDouble(editingBooking!.amount)
+            _prefill?.isCustomAmount == true
+                ? formatLargeNumberDouble(_prefill!.amount)
                 : '',
       );
   late BookingCustomer? customer =
-      editingBooking?.customerName == null
+      _prefill?.customerName == null
           ? null
           : BookingCustomer(
-            uuid: editingBooking!.customerUuid,
-            name: editingBooking!.customerName!,
+            uuid: _prefill!.customerUuid,
+            name: _prefill!.customerName!,
           );
   BookingPayNow payNow = BookingPayNow.paid;
   final TextEditingController partController = TextEditingController();
   BookingPaymentChoice paymentChoice = const BookingPaymentChoice();
   bool isSaving = false;
+  String? _lastAltKey;
 
   // A new booking keeps one uuid while the form is open.
   late final String _newUuid = uuidGen();
   late final DateTime _openedAt = DateTime.now();
 
-  // The percentage field: the booking's when editing a percentage, the
-  // room's saved discount for a new booking.
+  // The percentage field: the booking's when editing/rebooking a percentage,
+  // the room's saved discount for a new booking.
   String _initialDiscount() {
-    final editing = editingBooking;
+    final prefill = _prefill;
     final value =
-        editing != null
-            ? (BookingDiscountType.isFixed(editing.discountType)
+        prefill != null
+            ? (BookingDiscountType.isFixed(prefill.discountType)
                 ? null
-                : editing.discount)
+                : prefill.discount)
             : returnRoomsProvider().roomByUuid(roomUuid)?.discount;
     return value == null || value == 0 ? '' : formatLargeNumberDouble(value);
   }
@@ -105,7 +109,18 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
           : discountController.text;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        returnBookingRecordsProvider().getActiveBookings();
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    returnMultiDisplayProvider().clearHotelView();
     discountController.dispose();
     fixedDiscountController.dispose();
     customAmountController.dispose();
@@ -151,6 +166,9 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
   BookingRecord draftFor(RoomClass room, BookingPrice price) {
     final staff = currentUser();
     final dept = returnDepartmentProvider().currentDepartment();
+    final isFutureReservation =
+        editingBooking == null &&
+        start!.isAfter(DateTime.now().add(const Duration(minutes: 5)));
     final base =
         editingBooking ??
         BookingRecord(
@@ -166,6 +184,11 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
           billedHours: 0,
           subtotal: 0,
           amount: 0,
+          status:
+              isFutureReservation
+                  ? BookingStatus.reserved
+                  : BookingStatus.active,
+          checkedInAt: isFutureReservation ? null : DateTime.now(),
           staffId: AuthService().currentUser ?? staff.userId,
           staffName: '${staff.name} ${staff.lastName ?? ''}'.trim(),
           departmentUuid: dept?.uuid,
@@ -342,6 +365,18 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
       return;
     }
     final draft = draftFor(room, price);
+    if (!isEditing &&
+        draft.status == BookingStatus.active &&
+        room.housekeeping != RoomHousekeepingStatus.clean) {
+      final proceed = await confirmHotelAction(
+        context: context,
+        theme: theme,
+        title: 'Room ${RoomHousekeepingStatus.label(room.housekeeping)}',
+        message:
+            '${room.name} is currently marked "${RoomHousekeepingStatus.label(room.housekeeping)}". Do you still want to check this guest in now?',
+      );
+      if (!proceed || !mounted) return;
+    }
     if (!isEditing || editingBooking!.roomUuid != room.uuid) {
       final off = provider.roomSwitchedOffMessage(room);
       if (off != null) {
@@ -480,6 +515,9 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
         !isEditing || editingBooking!.roomUuid != room.uuid
             ? returnBookingRecordsProvider().roomSwitchedOffMessage(room)
             : null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _projectBookingForm(room, price);
+    });
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -608,6 +646,52 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
         const SizedBox(height: 20),
       ],
     );
+  }
+
+  void _projectBookingForm(RoomClass room, BookingPrice? price) {
+    final images = room.effectiveImageUrls;
+    final total = price?.total ?? 0;
+    final payingNow =
+        isEditing
+            ? editingBooking!.paid
+            : switch (payNow) {
+              BookingPayNow.paid => total,
+              BookingPayNow.part => parseRoomAmount(partController.text) ?? 0,
+              BookingPayNow.unpaid => 0.0,
+            };
+    final balance = (total - payingNow).clamp(0, double.infinity).toDouble();
+    final rateName =
+        selectedPriceUuid != null
+            ? (room
+                    .getPrices()
+                    .where((p) => p.uuid == selectedPriceUuid)
+                    .firstOrNull
+                    ?.name ??
+                'Custom Rate')
+            : 'Default Rate';
+    final payload = <String, dynamic>{
+      'mode': 'booking_form',
+      'window_title': isEditing ? 'Edit Booking - ${room.name}' : 'New Booking - ${room.name}',
+      'is_editing': isEditing,
+      'room_name': room.name,
+      'room_image': images.isNotEmpty ? images.first : '',
+      'customer_name': customer?.name ?? 'Walk-in / Not selected',
+      'booking_type_label': BookingType.label(bookingType),
+      'rate_label': rateName,
+      'start_text': start == null ? 'Not selected' : formatDateWithTime(start!),
+      'end_text': end == null ? 'Not selected' : formatDateWithTime(end!),
+      'subtotal': price?.subtotal ?? 0,
+      'discount_amount': price?.discountAmount ?? 0,
+      'total': total,
+      'paying_now': payingNow,
+      'balance': balance,
+      'payment_method':
+          !isEditing && payingNow > 0 ? paymentChoice.summary : '',
+    };
+    final key = payload.toString();
+    if (key == _lastAltKey) return;
+    _lastAltKey = key;
+    returnMultiDisplayProvider().showHotelView(payload);
   }
 
   Widget _roomRow(ThemeProvider theme, RoomClass room) {

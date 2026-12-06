@@ -264,6 +264,13 @@ class RoomsProvider extends ChangeNotifier {
     return updateRoom(room.copyWith(manualBooked: booked));
   }
 
+  Future<int> setHousekeepingStatus(RoomClass room, int status) async {
+    final updated = room.copyWith(housekeepingStatus: status);
+    await RoomsFunc().put(updated);
+    await getRoomsOffline();
+    return 1;
+  }
+
   Future<int> addUnavailablePeriod(
     RoomClass room,
     RoomUnavailablePeriod period,
@@ -354,6 +361,7 @@ class RoomsProvider extends ChangeNotifier {
         itemUuid: room.uuid,
         shopId: room.shopId,
         isStorage: false,
+        isRoom: true,
         urls: room.effectiveImageUrls,
       );
       await RoomsFunc().delete(room.uuid);
@@ -476,7 +484,14 @@ class RoomsProvider extends ChangeNotifier {
       }
       // Re-check: a write may have been queued while fetching.
       if (RoomsFunc().isSynced()) {
-        await RoomsFunc().insertAll(fetched);
+        final existingByUuid = {
+          for (final r in RoomsFunc().getAll()) r.uuid: r.housekeepingStatus,
+        };
+        final merged = [
+          for (final r in fetched)
+            r.copyWith(housekeepingStatus: existingByUuid[r.uuid]),
+        ];
+        await RoomsFunc().insertAll(merged);
       }
       await mainLocalLog('Rooms Gotten: ${fetched.length}');
     } catch (e) {
@@ -503,6 +518,7 @@ class RoomsProvider extends ChangeNotifier {
   Future<void> syncPendingRoomImages() async {
     await ItemImageService().syncPendingImages(
       isStorage: false,
+      isRoom: true,
       onItemImagesSynced: (
         itemUuid,
         newPrimaryUrl,
@@ -569,9 +585,8 @@ class RoomsProvider extends ChangeNotifier {
           updatedMatch.first.room.imageUrls = merged;
           updatedMatch.first.room.imageUrl =
               merged.isNotEmpty ? merged.first : null;
+          updatedMatch.first.room.updatedAt = DateTime.now().toUtc();
           await UpdatedRoomsFunc().put(updatedMatch.first);
-          await getRoomsOffline();
-          return;
         }
 
         final merged =

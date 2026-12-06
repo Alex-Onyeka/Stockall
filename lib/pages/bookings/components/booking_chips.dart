@@ -23,6 +23,14 @@ class BookingChip extends StatelessWidget {
   // grey, cancelled red.
   factory BookingChip.state(BookingState state, ThemeProvider theme) {
     switch (state) {
+      case BookingState.reserved:
+        return BookingChip(
+          label: state.label,
+          fill: Colors.indigo.shade50,
+          border: Colors.indigo.shade300,
+          text: Colors.indigo.shade800,
+          theme: theme,
+        );
       case BookingState.active:
         return BookingChip(
           label: state.label,
@@ -40,7 +48,15 @@ class BookingChip extends StatelessWidget {
           theme: theme,
         );
       case BookingState.ended:
+        return BookingChip(
+          label: state.label,
+          fill: Colors.orange.shade50,
+          border: Colors.orange.shade400,
+          text: Colors.orange.shade900,
+          theme: theme,
+        );
       case BookingState.checkedOut:
+      case BookingState.noShow:
         return BookingChip(
           label: state.label,
           fill: Colors.grey.shade200,

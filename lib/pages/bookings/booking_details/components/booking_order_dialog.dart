@@ -74,9 +74,20 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
   // The payment step of a Real Sale (Invoice and Order only confirm).
   bool isPaying = false;
   bool isBusy = false;
+  String? _lastAltKey;
+
+  @override
+  void initState() {
+    super.initState();
+    returnSalesProvider().addListener(_projectOrder);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _projectOrder();
+    });
+  }
 
   @override
   void dispose() {
+    returnSalesProvider().removeListener(_projectOrder);
     searchController.dispose();
     priceController.dispose();
     quantityController.dispose();
@@ -90,6 +101,41 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
   }
 
   BookingRecord get booking => widget.booking;
+
+  void _projectOrder() {
+    if (!mounted) return;
+    final sales = returnSalesProvider();
+    final cart = sales.currentCart();
+    final typeLabel = switch (cart.cartItemTypeIndex) {
+      2 => 'Booking Invoice',
+      3 => 'Booking Order',
+      _ => 'Booking Sale',
+    };
+    final payload = <String, dynamic>{
+      'mode': 'booking_order',
+      'window_title': '$typeLabel - ${booking.roomName}',
+      'order_type_label': typeLabel,
+      'room_name': booking.roomName,
+      'customer_name': bookingCustomerText(booking),
+      'items': [
+        for (final item in cart.getCartItems())
+          {
+            'name': item.item.name,
+            'qty': formatLargeNumberDouble(item.displayQuantity()),
+            'unit': item.getSelectedUnit().name,
+            'total': item.totalCost(),
+          },
+      ],
+      'subtotal': sales.calcSubTotal(),
+      'discount': sales.calcDiscountMain(),
+      'vat': sales.calcVatAmount(),
+      'total': sales.calcFinalTotal(),
+    };
+    final key = payload.toString();
+    if (key == _lastAltKey) return;
+    _lastAltKey = key;
+    returnMultiDisplayProvider().showHotelView(payload);
+  }
 
   void _info(ThemeProvider theme, String title, String message) {
     showDialog(

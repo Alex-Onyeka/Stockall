@@ -27,13 +27,16 @@ class BookingRoomServiceAdapter
       createdAt: fields[5] as DateTime,
       staffId: fields[6] as String?,
       staffName: fields[7] as String?,
+      amount: (fields[8] as num?)?.toDouble(),
+      isExtra: fields[9] as bool? ?? false,
+      receiptUuid: fields[10] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, BookingRoomService obj) {
     writer
-      ..writeByte(8)
+      ..writeByte(11)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -49,7 +52,13 @@ class BookingRoomServiceAdapter
       ..writeByte(6)
       ..write(obj.staffId)
       ..writeByte(7)
-      ..write(obj.staffName);
+      ..write(obj.staffName)
+      ..writeByte(8)
+      ..write(obj.amount)
+      ..writeByte(9)
+      ..write(obj.isExtra)
+      ..writeByte(10)
+      ..write(obj.receiptUuid);
   }
 
   @override

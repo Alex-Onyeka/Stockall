@@ -36,9 +36,13 @@ String _bookingStatusText(BookingRecord booking, DateTime now) {
       return 'Cancelled';
     case BookingStatus.checkedOut:
       return 'Checked Out';
+    case BookingStatus.noShow:
+      return 'No-Show';
+    case BookingStatus.reserved:
+      return 'Reserved';
     default:
       if (now.isBefore(booking.start)) return 'Upcoming';
-      if (now.isAfter(booking.end)) return 'Overdue';
+      if (now.isAfter(booking.end)) return 'Due for Check-Out';
       return 'Active';
   }
 }
@@ -46,8 +50,11 @@ String _bookingStatusText(BookingRecord booking, DateTime now) {
 DocBadgeTone _bookingStatusTone(BookingRecord booking, DateTime now) {
   switch (booking.status) {
     case BookingStatus.cancelled:
+    case BookingStatus.noShow:
       return DocBadgeTone.alert;
     case BookingStatus.checkedOut:
+      return DocBadgeTone.good;
+    case BookingStatus.reserved:
       return DocBadgeTone.good;
     default:
       if (now.isAfter(booking.end)) return DocBadgeTone.warning;
@@ -86,6 +93,8 @@ Future<Uint8List> buildBookingDetailsA4Pdf({
     DocField('Status', statusText),
     DocField('Booking Type', BookingType.label(booking.bookingType)),
     DocField('Check-in (Start)', formatDateWithTime(booking.start)),
+    if (booking.checkedInAt != null)
+      DocField('Checked In At', formatDateWithTime(booking.checkedInAt!)),
     DocField('Check-out (End)', formatDateWithTime(booking.end)),
     DocField('Billed Duration', _bookingDurationText(booking)),
     if (booking.rateName != null && booking.rateName!.isNotEmpty)
@@ -108,6 +117,8 @@ Future<Uint8List> buildBookingDetailsA4Pdf({
         '- ${fmt.money(booking.subtotal - booking.amount)}',
       ),
     DocTotalRow('Room Total', fmt.money(money.room)),
+    if (money.extraServices > 0)
+      DocTotalRow('Extra Services Total', fmt.money(money.extraServices)),
     if (orders.isNotEmpty)
       DocTotalRow('Orders Total', fmt.money(money.items)),
     DocTotalRow(
@@ -154,8 +165,22 @@ Future<Uint8List> buildBookingDetailsA4Pdf({
       ]),
   ];
 
+  final extraServices = extraServicesNewestFirst(booking);
+  final extraServiceRows = <DocRow>[
+    for (final es in extraServices)
+      DocRow([
+        formatDateWithTime(es.time),
+        es.note ?? 'Extra Service',
+        es.subStaffName ?? 'No attendant',
+        es.staffName ?? '-',
+        fmt.money(es.amount ?? 0),
+      ]),
+  ];
+
+  final regularServices =
+      services.where((s) => !s.isExtra).toList();
   final serviceRows = <DocRow>[
-    for (final s in services)
+    for (final s in regularServices)
       DocRow([
         formatDateWithTime(s.time),
         s.note ?? '-',
@@ -219,6 +244,18 @@ Future<Uint8List> buildBookingDetailsA4Pdf({
         ],
         orderRows,
         emptyText: 'No orders recorded for this booking.',
+      ),
+      const DocBandSection('EXTRA SERVICES', dark: false),
+      DocTableSection(
+        const [
+          DocColumn('Time', flex: 3),
+          DocColumn('Service', flex: 3),
+          DocColumn('Attendant', flex: 2),
+          DocColumn('Staff', flex: 2),
+          DocColumn('Amount', flex: 2, align: DocAlign.right),
+        ],
+        extraServiceRows,
+        emptyText: 'No extra services recorded.',
       ),
       const DocBandSection('ROOM SERVICES', dark: false),
       DocTableSection(

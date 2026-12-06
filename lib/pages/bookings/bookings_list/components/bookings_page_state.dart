@@ -42,6 +42,14 @@ mixin BookingsPageState<T extends StatefulWidget> on State<T> {
   BookingDays? pickedDays;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) refreshBookings();
+    });
+  }
+
+  @override
   void dispose() {
     searchController.dispose();
     super.dispose();

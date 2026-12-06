@@ -26,6 +26,8 @@ class BookingStatus {
   static const int active = 0;
   static const int cancelled = 1;
   static const int checkedOut = 2;
+  static const int reserved = 3;
+  static const int noShow = 4;
 }
 
 // A room booking. Rooms are like items; bookings are like documents.
@@ -145,6 +147,9 @@ class BookingRecord extends HiveObject {
   @HiveField(31)
   List<BookingRoomService>? roomServices;
 
+  @HiveField(32)
+  DateTime? checkedInAt;
+
   BookingRecord({
     required this.uuid,
     required this.shopId,
@@ -178,16 +183,35 @@ class BookingRecord extends HiveObject {
     this.amountPaid,
     this.discountType,
     this.roomServices,
+    this.checkedInAt,
   });
 
   double get paid => amountPaid ?? 0;
 
   List<BookingRoomService> getRoomServices() => roomServices ?? [];
 
+  List<BookingRoomService> getRegularRoomServices() =>
+      getRoomServices().where((s) => !s.isExtra).toList();
+
+  List<BookingRoomService> getExtraServices() =>
+      getRoomServices().where((s) => s.isExtra).toList();
+
+  double get extraServicesTotal => getExtraServices().fold<double>(
+    0.0,
+    (sum, s) => sum + (s.amount ?? 0),
+  );
+
   bool get isCancelled => status == BookingStatus.cancelled;
 
-  // Cancelled bookings never hold the room.
-  bool get holdsRoom => status == BookingStatus.active;
+  bool get isReserved => status == BookingStatus.reserved;
+
+  bool get isNoShow => status == BookingStatus.noShow;
+
+  bool get isCheckedIn => status == BookingStatus.active;
+
+  // Cancelled, checked-out, and no-show bookings never hold the room.
+  bool get holdsRoom =>
+      status == BookingStatus.active || status == BookingStatus.reserved;
 
   // [start, end): a booking ending at 12:00 doesn't cover 12:00.
   bool covers(DateTime moment) =>
@@ -309,6 +333,7 @@ class BookingRecord extends HiveObject {
     double? amountPaid,
     int? discountType,
     List<BookingRoomService>? roomServices,
+    DateTime? checkedInAt,
     // Removes the customer (both fields), which the ?? fallbacks can't.
     bool clearCustomer = false,
   }) {
@@ -345,6 +370,7 @@ class BookingRecord extends HiveObject {
       amountPaid: amountPaid ?? this.amountPaid,
       discountType: discountType ?? this.discountType,
       roomServices: roomServices ?? this.roomServices,
+      checkedInAt: checkedInAt ?? this.checkedInAt,
     );
   }
 }

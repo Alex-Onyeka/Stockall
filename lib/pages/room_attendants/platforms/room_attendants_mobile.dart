@@ -19,11 +19,7 @@ class _RoomAttendantsMobileState extends State<RoomAttendantsMobile> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted &&
-          returnRoomAttendantsProvider(
-            context: context,
-            listen: false,
-          ).attendantsMain.isEmpty) {
+      if (mounted) {
         _refresh();
       }
     });

@@ -79,6 +79,9 @@ class ItemImageService {
   final Set<String> _inFlightDownloads = {};
   String? _imagesDirPath;
 
+  bool get hasPendingImages =>
+      _pendingBox != null && _pendingBox!.isOpen && _pendingBox!.isNotEmpty;
+
   Future<void> init({bool withHive = false}) async {
     if (!kIsWeb && _imagesDirPath == null) {
       try {
@@ -387,6 +390,7 @@ class ItemImageService {
     required String itemUuid,
     required int shopId,
     required bool isStorage,
+    bool isRoom = false,
     required List<ItemImageDraft> drafts,
     required List<String> originalUrls,
   }) async {
@@ -426,6 +430,26 @@ class ItemImageService {
         .where((u) => u.isNotEmpty)
         .toSet();
 
+    // Cancel any obsolete pending offline uploads for this item whose draft
+    // was removed before syncing so they aren't uploaded as orphan files.
+    if (_pendingBox != null) {
+      final activeUploadKeys = {
+        for (final d in drafts)
+          if (d.pickedImage != null) 'upload::$itemUuid::${d.id}',
+      };
+      for (final key in _pendingBox!.keys.toList()) {
+        final raw = _pendingBox!.get(key);
+        if (raw != null &&
+            raw['item_uuid'] == itemUuid &&
+            raw['action'] == 'upload' &&
+            !activeUploadKeys.contains(key)) {
+          final localKey = raw['local_key'] as String?;
+          if (localKey != null) await _deleteLocalCacheByKey(localKey);
+          await _pendingBox!.delete(key);
+        }
+      }
+    }
+
     for (final oldUrl in originalUrls) {
       if (oldUrl.isNotEmpty && !keptUrls.contains(oldUrl)) {
         await _deleteLocalCacheForUrl(oldUrl);
@@ -437,6 +461,7 @@ class ItemImageService {
             'item_uuid': itemUuid,
             'shop_id': shopId,
             'is_storage': isStorage,
+            'is_room': isRoom,
             'action': 'delete',
             'target_url': oldUrl,
           });
@@ -467,6 +492,7 @@ class ItemImageService {
               itemUuid: itemUuid,
               shopId: shopId,
               isStorage: isStorage,
+              isRoom: isRoom,
               bytes: picked.bytes,
               ext: picked.ext,
               suffix: '$i',
@@ -495,6 +521,7 @@ class ItemImageService {
             'item_uuid': itemUuid,
             'shop_id': shopId,
             'is_storage': isStorage,
+            'is_room': isRoom,
             'action': 'upload',
             'ext': picked.ext,
             'local_key': localKey,
@@ -531,6 +558,7 @@ class ItemImageService {
     required String itemUuid,
     required int shopId,
     required bool isStorage,
+    bool isRoom = false,
     required List<String> urls,
   }) async {
     await _ensureInitialized();
@@ -564,6 +592,7 @@ class ItemImageService {
           'item_uuid': itemUuid,
           'shop_id': shopId,
           'is_storage': isStorage,
+          'is_room': isRoom,
           'action': 'delete',
           'target_url': url,
         });
@@ -575,11 +604,13 @@ class ItemImageService {
     required String itemUuid,
     required int shopId,
     required bool isStorage,
+    bool isRoom = false,
     required Uint8List bytes,
     required String ext,
     String suffix = '0',
   }) async {
-    final folder = isStorage ? 'storage_products' : 'products';
+    final folder =
+        isRoom ? 'rooms' : (isStorage ? 'storage_products' : 'products');
     final storagePath =
         '$folder/$shopId/$itemUuid-${DateTime.now().millisecondsSinceEpoch}-$suffix.$ext';
     final supabase = Supabase.instance.client;
@@ -618,6 +649,7 @@ class ItemImageService {
   /// (`isStorage: false`) or storage products (`isStorage: true`).
   Future<void> syncPendingImages({
     required bool isStorage,
+    bool isRoom = false,
     required Future<void> Function(
       String itemUuid,
       String? newPrimaryUrl,
@@ -642,7 +674,8 @@ class ItemImageService {
       final raw = _pendingBox!.get(key);
       if (raw == null) continue;
       final entry = Map<String, dynamic>.from(raw);
-      if ((entry['is_storage'] as bool? ?? false) != isStorage) {
+      if ((entry['is_storage'] as bool? ?? false) != isStorage ||
+          (entry['is_room'] as bool? ?? false) != isRoom) {
         continue;
       }
 
@@ -689,6 +722,7 @@ class ItemImageService {
             itemUuid: itemUuid,
             shopId: shopId,
             isStorage: isStorage,
+            isRoom: isRoom,
             bytes: bytes,
             ext: ext,
             suffix: '${idx++}',
