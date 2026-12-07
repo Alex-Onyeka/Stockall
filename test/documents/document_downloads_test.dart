@@ -2,9 +2,11 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stockall/classes/document_templates/document_template.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
 import 'package:stockall/services/documents/document_model.dart';
 import 'package:stockall/services/documents/document_sections.dart';
+import 'package:stockall/services/documents/document_template_rules.dart';
 import 'package:stockall/services/documents/sales_document_layout.dart';
 
 import 'document_fixtures.dart';
@@ -20,6 +22,15 @@ final _assets = DocShopAssets(
   reference: '00007',
 );
 final _shop = shopOf(bottomText: 'No refunds after 7 days');
+
+// The A4 template a shop has before it saves one (from its receipt
+// settings), so these keep printing what they did.
+DocumentTemplate _template(TemplateDocType type) => legacyDocumentTemplate(
+  shopId: 1,
+  shop: _shop,
+  type: type,
+  format: TemplateFormat.a4,
+);
 
 // The body of a top-level function in a source file, up to the next
 // line that closes it.
@@ -46,6 +57,7 @@ void main() {
         staffName: 'Ada',
         shop: _shop,
         assets: _assets,
+        template: _template(TemplateDocType.receipt),
       );
       expect(doc.type, DocType.receipt);
       expect(doc.lines.single.unit, 'Crate');
@@ -60,6 +72,7 @@ void main() {
         staffName: 'Ada',
         shop: _shop,
         assets: _assets,
+        template: _template(TemplateDocType.invoice),
       );
       expect(doc.type, DocType.invoice);
       expect(doc.totals.paid, 2000);
@@ -81,6 +94,7 @@ void main() {
         receipts: [receiptOf(cash: 6000, orderUuid: orderUuid)],
         shop: _shop,
         assets: _assets,
+        template: _template(TemplateDocType.order),
       );
       expect(doc.type, DocType.order);
       expect(doc.lines.single.delivered, 2);
@@ -100,6 +114,7 @@ void main() {
         ],
         shop: _shop,
         assets: _assets,
+        template: _template(TemplateDocType.purchase),
       );
       expect(doc.type, DocType.purchase);
       expect(doc.infoValue('Supplier'), 'Delta Wholesale');
@@ -113,12 +128,63 @@ void main() {
       staffName: 'Ada',
       shop: _shop,
       assets: _assets,
+      template: _template(TemplateDocType.receipt),
     );
     expect(doc.shop.name, 'Mama Put Supermarket');
     expect(doc.shop.logo, _logo);
     expect(doc.shop.logoIsWide, isTrue);
     expect(doc.shop.reference, 'Shop ID: 00007');
     expect(doc.footerText, 'No refunds after 7 days');
+  });
+
+  test('the template, not the shop row, sets the header and remark', () {
+    final template = _template(TemplateDocType.receipt).copyWith(
+      showLogo: false,
+      showPhone: false,
+      showAddress: false,
+      showEmail: true,
+      layout: 'centred',
+      logoSize: 'large',
+      closingRemark: 'No refund, please',
+    );
+    final doc = receiptDownloadDocument(
+      receipt: receiptOf(cash: 12000, originalCost: 12000),
+      records: [sodaCrates()],
+      staffName: 'Ada',
+      shop: _shop,
+      assets: _assets,
+      template: template,
+    );
+    expect(doc.shop.logo, isNull);
+    expect(doc.shop.printsName, isTrue);
+    expect(doc.shop.contactLines, ['hello@mamaput.ng']);
+    expect(doc.shop.layout, DocHeaderLayout.centred);
+    expect(doc.shop.logoSize, DocLogoSize.large);
+    expect(doc.footerText, 'No refund, please');
+
+    // A4: the remark once at the end, not in the page footer.
+    final layout = salesDocumentLayout(doc, docFormatFor(_shop));
+    expect(layout.sections.last, isA<DocRemarkSection>());
+    expect(
+      (layout.sections.last as DocRemarkSection).text,
+      'No refund, please',
+    );
+    expect(layout.footer.message, isNull);
+  });
+
+  test('no remark, no remark section', () {
+    final doc = receiptDownloadDocument(
+      receipt: receiptOf(cash: 12000, originalCost: 12000),
+      records: [sodaCrates()],
+      staffName: 'Ada',
+      shop: _shop,
+      assets: _assets,
+      template: _template(
+        TemplateDocType.receipt,
+      ).copyWith(clearClosingRemark: true),
+    );
+    final layout = salesDocumentLayout(doc, docFormatFor(_shop));
+    expect(layout.sectionsOf<DocRemarkSection>(), isEmpty);
   });
 
   test('amounts are in the shop\'s currency', () {
@@ -129,6 +195,7 @@ void main() {
       staffName: 'Ada',
       shop: shop,
       assets: const DocShopAssets(),
+      template: _template(TemplateDocType.receipt),
     );
     final totals = salesDocumentLayout(
       doc,
@@ -195,6 +262,7 @@ void main() {
         receipts: const [],
         shop: shop,
         assets: const DocShopAssets(),
+        template: _template(TemplateDocType.order),
       ),
       shop,
       fonts: appFonts(),

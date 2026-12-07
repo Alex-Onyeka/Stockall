@@ -160,6 +160,8 @@ double _gapBefore(DocSection section, DocSection? previous) {
     case DocTableSection():
     case DocTextSection():
       return 10;
+    case DocRemarkSection():
+      return 18;
   }
 }
 
@@ -179,74 +181,193 @@ pw.Widget docSectionWidget(DocSection section, DocTheme theme) {
       return docTotals(rows, theme, barcode: barcode);
     case DocTextSection(:final text):
       return docTextBox(text, theme);
+    case DocRemarkSection(:final text):
+      return docRemark(text, theme);
   }
 }
 
-// Logo or name top-left, contact lines top-right, a rule underneath.
-pw.Widget docHeader(DocShop shop, DocTheme theme) {
-  final name = pw.Text(
-    shop.name,
-    style: pw.TextStyle(
-      fontWeight: pw.FontWeight.bold,
-      fontSize: shop.logo == null ? 18 : 12,
-      color: theme.ink,
+// The logo's box on an A4 page for the template's logo size. Medium is
+// the size documents had before templates; wide logos (more than 2:1)
+// are drawn shorter.
+({double width, double height}) docLogoBox(DocShop shop) {
+  switch (shop.logoSize) {
+    case DocLogoSize.small:
+      return (width: 140, height: shop.logoIsWide ? 28 : 44);
+    case DocLogoSize.medium:
+      return (width: 200, height: shop.logoIsWide ? 40 : 64);
+    case DocLogoSize.large:
+      return (width: 280, height: shop.logoIsWide ? 56 : 90);
+  }
+}
+
+pw.Widget _docLogo(
+  DocShop shop,
+  pw.Alignment alignment, {
+  double scale = 1,
+}) {
+  final box = docLogoBox(shop);
+  return pw.ConstrainedBox(
+    constraints: pw.BoxConstraints(
+      maxWidth: box.width * scale,
+      maxHeight: box.height * scale,
+    ),
+    child: pw.Image(
+      pw.MemoryImage(shop.logo!),
+      fit: pw.BoxFit.contain,
+      alignment: alignment,
     ),
   );
+}
+
+// The shop's header in the template's layout, with a rule underneath.
+pw.Widget docHeader(DocShop shop, DocTheme theme) {
+  final pw.Widget header;
+  switch (shop.layout) {
+    case DocHeaderLayout.centred:
+      header = _docHeaderCentred(shop, theme);
+    case DocHeaderLayout.compact:
+      header = _docHeaderCompact(shop, theme);
+    case DocHeaderLayout.standard:
+    case DocHeaderLayout.left:
+      header = _docHeaderStandard(shop, theme);
+  }
+  return pw.Column(
+    children: [
+      header,
+      pw.SizedBox(height: 12),
+      pw.Container(height: 0.8, color: theme.border),
+    ],
+  );
+}
+
+pw.TextStyle _contactStyle(DocTheme theme) =>
+    pw.TextStyle(fontSize: 8.5, color: theme.muted);
+
+pw.Text _shopName(DocShop shop, DocTheme theme, double size) => pw.Text(
+  shop.name,
+  style: pw.TextStyle(
+    fontWeight: pw.FontWeight.bold,
+    fontSize: size,
+    color: theme.ink,
+  ),
+);
+
+// Logo or name top-left, contact lines top-right.
+pw.Widget _docHeaderStandard(DocShop shop, DocTheme theme) {
+  final name = _shopName(shop, theme, shop.logo == null ? 18 : 12);
   final identity =
       shop.logo == null
           ? name
           : pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              pw.ConstrainedBox(
-                constraints: pw.BoxConstraints(
-                  maxWidth: 200,
-                  maxHeight: shop.logoIsWide ? 40 : 64,
-                ),
-                child: pw.Image(
-                  pw.MemoryImage(shop.logo!),
-                  fit: pw.BoxFit.contain,
-                  alignment: pw.Alignment.centerLeft,
-                ),
-              ),
+              _docLogo(shop, pw.Alignment.centerLeft),
               if (shop.showName) ...[pw.SizedBox(height: 6), name],
             ],
           );
-  final contactStyle = pw.TextStyle(fontSize: 8.5, color: theme.muted);
+  final contactStyle = _contactStyle(theme);
+  return pw.Row(
+    crossAxisAlignment: pw.CrossAxisAlignment.start,
+    children: [
+      pw.Expanded(flex: 5, child: identity),
+      pw.SizedBox(width: 16),
+      pw.Expanded(
+        flex: 4,
+        child: pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.end,
+          children: [
+            for (final line in shop.contactLines)
+              pw.Padding(
+                padding: const pw.EdgeInsets.only(bottom: 2),
+                child: pw.Text(
+                  line,
+                  style: contactStyle,
+                  textAlign: pw.TextAlign.right,
+                ),
+              ),
+            if (shop.reference != null)
+              pw.Text(
+                shop.reference!,
+                style: contactStyle,
+                textAlign: pw.TextAlign.right,
+              ),
+          ],
+        ),
+      ),
+    ],
+  );
+}
+
+// Logo, name, contact lines and reference stacked in the middle.
+pw.Widget _docHeaderCentred(DocShop shop, DocTheme theme) {
+  final contactStyle = _contactStyle(theme);
   return pw.Column(
+    crossAxisAlignment: pw.CrossAxisAlignment.center,
+    children: [
+      if (shop.logo != null) _docLogo(shop, pw.Alignment.center),
+      if (shop.printsName) ...[
+        if (shop.logo != null) pw.SizedBox(height: 6),
+        pw.Text(
+          shop.name,
+          textAlign: pw.TextAlign.center,
+          style: pw.TextStyle(
+            fontWeight: pw.FontWeight.bold,
+            fontSize: shop.logo == null ? 18 : 13,
+            color: theme.ink,
+          ),
+        ),
+      ],
+      if (shop.contactLines.isNotEmpty || shop.reference != null)
+        pw.SizedBox(height: 4),
+      for (final line in shop.contactLines)
+        pw.Padding(
+          padding: const pw.EdgeInsets.only(bottom: 2),
+          child: pw.Text(
+            line,
+            style: contactStyle,
+            textAlign: pw.TextAlign.center,
+          ),
+        ),
+      if (shop.reference != null)
+        pw.Text(
+          shop.reference!,
+          style: contactStyle,
+          textAlign: pw.TextAlign.center,
+        ),
+    ],
+  );
+}
+
+// Logo and name side by side (reference on the right), the contact
+// lines on one line beneath.
+pw.Widget _docHeaderCompact(DocShop shop, DocTheme theme) {
+  final contactStyle = _contactStyle(theme);
+  return pw.Column(
+    crossAxisAlignment: pw.CrossAxisAlignment.start,
     children: [
       pw.Row(
-        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
         children: [
-          pw.Expanded(flex: 5, child: identity),
-          pw.SizedBox(width: 16),
+          if (shop.logo != null)
+            _docLogo(shop, pw.Alignment.centerLeft, scale: 0.75),
+          if (shop.logo != null && shop.printsName) pw.SizedBox(width: 10),
           pw.Expanded(
-            flex: 4,
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.end,
-              children: [
-                for (final line in shop.contactLines)
-                  pw.Padding(
-                    padding: const pw.EdgeInsets.only(bottom: 2),
-                    child: pw.Text(
-                      line,
-                      style: contactStyle,
-                      textAlign: pw.TextAlign.right,
-                    ),
-                  ),
-                if (shop.reference != null)
-                  pw.Text(
-                    shop.reference!,
-                    style: contactStyle,
-                    textAlign: pw.TextAlign.right,
-                  ),
-              ],
-            ),
+            child:
+                shop.printsName
+                    ? _shopName(shop, theme, shop.logo == null ? 18 : 15)
+                    : pw.SizedBox(),
           ),
+          if (shop.reference != null)
+            pw.Padding(
+              padding: const pw.EdgeInsets.only(left: 12),
+              child: pw.Text(shop.reference!, style: contactStyle),
+            ),
         ],
       ),
-      pw.SizedBox(height: 12),
-      pw.Container(height: 0.8, color: theme.border),
+      if (shop.contactLines.isNotEmpty) ...[
+        pw.SizedBox(height: 6),
+        pw.Text(shop.contactLines.join('  \u00B7  '), style: contactStyle),
+      ],
     ],
   );
 }
@@ -567,6 +688,21 @@ pw.Widget docTextBox(String text, DocTheme theme) {
       border: pw.Border.all(color: theme.border, width: theme.borderWidth),
     ),
     child: pw.Text(text, style: pw.TextStyle(fontSize: 9, color: theme.ink)),
+  );
+}
+
+// The closing remark: centred, once, at the end of the document.
+pw.Widget docRemark(String text, DocTheme theme) {
+  return pw.Center(
+    child: pw.Text(
+      text,
+      textAlign: pw.TextAlign.center,
+      style: pw.TextStyle(
+        fontSize: 10.5,
+        fontWeight: pw.FontWeight.bold,
+        color: theme.ink,
+      ),
+    ),
   );
 }
 

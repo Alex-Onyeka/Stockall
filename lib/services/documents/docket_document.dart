@@ -1,0 +1,96 @@
+import 'package:stockall/services/documents/document_model.dart';
+import 'package:stockall/services/documents/document_sections.dart';
+
+// The Sales page docket on an A4 page, as plain sections: the waiter's
+// order before checkout. A bill (with totals) carries the Dockets
+// template's header and closing remark; a kitchen ticket (no totals)
+// keeps only the department and ticket details and the items.
+
+class DocketInfo {
+  final String department;
+  final String staff;
+  final String waiter;
+  final String table;
+  final String ticketNo;
+  final DateTime date;
+
+  const DocketInfo({
+    required this.department,
+    required this.staff,
+    required this.waiter,
+    required this.table,
+    required this.ticketNo,
+    required this.date,
+  });
+}
+
+class DocketLine {
+  final String name;
+  final double quantity;
+  final double amount;
+
+  const DocketLine({
+    required this.name,
+    required this.quantity,
+    required this.amount,
+  });
+}
+
+const String docketDocumentTitle = 'DOCKET';
+
+// withTotals: a bill (amounts, totals, header and remark); otherwise a
+// kitchen ticket.
+DocLayout docketA4Layout({
+  required bool withTotals,
+  required DocShop shop,
+  required DocketInfo info,
+  required List<DocketLine> lines,
+  required DocFormat fmt,
+  List<DocTotalRow> totals = const [],
+  String? remark,
+}) {
+  final text = remark?.trim();
+  final fields = <DocField>[
+    if (info.department.trim().isNotEmpty)
+      DocField('Department', info.department.trim()),
+    if (withTotals && info.staff.trim().isNotEmpty)
+      DocField('Staff', info.staff.trim()),
+    if (info.waiter.trim().isNotEmpty) DocField('Waiter', info.waiter.trim()),
+    if (withTotals && info.table.trim().isNotEmpty)
+      DocField('Table', info.table.trim()),
+    DocField('Ticket No.', info.ticketNo),
+    DocField('Date', fmt.dateTime(info.date)),
+  ];
+  final columns = <DocColumn>[
+    const DocColumn('#', flex: 1, align: DocAlign.center),
+    const DocColumn('Item', flex: 11),
+    const DocColumn('Qty', flex: 3, align: DocAlign.right),
+    if (withTotals) const DocColumn('Amount', flex: 4, align: DocAlign.right),
+  ];
+  return DocLayout(
+    title: docketDocumentTitle,
+    sections: [
+      if (withTotals) DocHeaderSection(shop),
+      DocTitleSection(docketDocumentTitle, subtitle: 'Ticket No. ${info.ticketNo}'),
+      DocInfoBoxSection('General Information', fields),
+      const DocBandSection('Items'),
+      DocTableSection(
+        columns,
+        [
+          for (var i = 0; i < lines.length; i++)
+            DocRow([
+              '${i + 1}',
+              lines[i].name,
+              fmt.number(lines[i].quantity),
+              if (withTotals) fmt.money(lines[i].amount),
+            ]),
+        ],
+        emptyText: 'No items',
+      ),
+      if (withTotals && totals.isNotEmpty) DocTotalsSection(totals),
+      if (withTotals && text != null && text.isNotEmpty)
+        DocRemarkSection(text),
+    ],
+    footer: DocFooter(left: 'Docket ${info.ticketNo}'),
+  );
+}

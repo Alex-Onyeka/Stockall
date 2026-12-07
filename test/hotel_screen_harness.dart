@@ -34,6 +34,7 @@ import 'package:stockall/providers/comp_provider.dart';
 import 'package:stockall/providers/customers_provider.dart';
 import 'package:stockall/providers/data_provider.dart';
 import 'package:stockall/providers/department_provider.dart';
+import 'package:stockall/providers/document_template_provider.dart';
 import 'package:stockall/providers/invoices_provider.dart';
 import 'package:stockall/providers/nav_provider.dart';
 import 'package:stockall/providers/notifications_provider.dart';
@@ -652,6 +653,10 @@ Future<void> pumpHotel(
         // The desktop hotel frame's drawer badge.
         ChangeNotifierProvider<NotificationProvider>(
           create: (_) => NotificationProvider(),
+        ),
+        // The receipt page's header and remark follow its template.
+        ChangeNotifierProvider<DocumentTemplateProvider>.value(
+          value: DocumentTemplateProvider(),
         ),
       ],
       child: MaterialApp(

@@ -5,6 +5,9 @@
 //
 // Pure Dart: no BuildContext and no providers, so it can be tested.
 
+import 'package:stockall/services/documents/document_sections.dart'
+    show DocShop;
+
 /// How a value is shown. Money uses the shop currency with two decimals
 /// and is never shortened to K/M/B.
 enum ExportFormat {
@@ -298,6 +301,16 @@ class ReportExportSpec {
   }
 }
 
+/// The Reports template for one format: the shop header as it shows it
+/// (logo, name, contact lines, layout and logo size) and the closing
+/// remark.
+class ReportTemplateHeader {
+  final DocShop shop;
+  final String? remark;
+
+  const ReportTemplateHeader({required this.shop, this.remark});
+}
+
 /// Shop and user details, filled from providers by the caller.
 class ExportContext {
   final String shopName;
@@ -308,12 +321,20 @@ class ExportContext {
   /// Address, phone and email lines, already joined by the caller.
   final List<String> shopDetails;
 
+  /// The Reports template's A4 and roll headers. Null keeps the plain
+  /// header (shopName and shopDetails) with no logo or remark. Excel
+  /// uses neither.
+  final ReportTemplateHeader? a4Header;
+  final ReportTemplateHeader? rollHeader;
+
   const ExportContext({
     required this.shopName,
     required this.currencySymbol,
     required this.generatedBy,
     required this.generatedAt,
     this.shopDetails = const [],
+    this.a4Header,
+    this.rollHeader,
   });
 }
 

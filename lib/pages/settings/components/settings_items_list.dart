@@ -43,7 +43,7 @@ import 'package:stockall/pages/settings/components/toggle_track_cart.dart';
 import 'package:stockall/pages/settings/components/toggle_use_item_images.dart';
 import 'package:stockall/pages/settings/components/use_screen_keyboard.dart';
 import 'package:stockall/pages/settings/settings_page.dart';
-import 'package:stockall/pages/shop_setup/edit_receipt_page/edit_receipt.dart';
+import 'package:stockall/pages/shop_setup/document_templates/edit_templates_page.dart';
 import 'package:stockall/pages/shop_setup/shop_dashboard/shop_dashboard.dart';
 import 'package:stockall/pages/shop_setup/shop_page/shop_page.dart';
 import 'package:stockall/pages/sub_staffs/sub_staffs_page.dart';
@@ -538,15 +538,15 @@ class _SettingsItemsListState
                           context,
                           MaterialPageRoute(
                             builder: (context) {
-                              return EditReceipt();
+                              return EditTemplatesPage();
                             },
                           ),
                         );
                       },
                     );
               },
-              title: 'Edit Receipt Template',
-              icon: Icons.receipt,
+              title: 'Edit Templates',
+              icon: Icons.description_outlined,
             ),
           ),
         ),

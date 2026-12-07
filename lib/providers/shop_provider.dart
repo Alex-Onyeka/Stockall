@@ -2621,160 +2621,6 @@ class ShopProvider extends ChangeNotifier {
   //
   //
 
-  void setBottomText(String newText) {
-    userShop()!.bottomText = newText;
-    notifyListeners();
-  }
-
-  void resetBottomText() {
-    userShop()!.bottomText = null;
-    notifyListeners();
-  }
-
-  void showEmailAction() {
-    userShop()!.showEmail = !userShop()!.showEmail!;
-    notifyListeners();
-  }
-
-  void showShopNameAction() {
-    userShop()!.showShopName = !userShop()!.showShopName!;
-    notifyListeners();
-  }
-
-  void showAddressAction() {
-    userShop()!.showAddress = !userShop()!.showAddress!;
-    notifyListeners();
-  }
-
-  void showPhoneAction() {
-    userShop()!.showPhone = !userShop()!.showPhone!;
-    notifyListeners();
-  }
-
-  void showFirstSectionAction() {
-    userShop()!.showFirst = !userShop()!.showFirst!;
-    notifyListeners();
-  }
-
-  void showSecondSectionAction() {
-    userShop()!.showSecond = !userShop()!.showSecond!;
-    notifyListeners();
-  }
-
-  void showThirdSectionAction() {
-    userShop()!.showThird = !userShop()!.showThird!;
-    notifyListeners();
-  }
-
-  void showInstaDownAction() {
-    userShop()!.showInstaDown = !userShop()!.showInstaDown!;
-    notifyListeners();
-  }
-
-  void showInstaTopAction() {
-    userShop()!.showInstaTop = !userShop()!.showInstaTop!;
-    notifyListeners();
-  }
-
-  void showFacebookDownAction() {
-    userShop()!.showFacebookDown =
-        !userShop()!.showFacebookDown!;
-    notifyListeners();
-  }
-
-  void showFacebookTopAction() {
-    userShop()!.showFacebookTop =
-        !userShop()!.showFacebookTop!;
-    notifyListeners();
-  }
-
-  Future<String> updateShopPrintDetails(
-    BuildContext context,
-  ) async {
-    bool isOnline = await connectivity.isOnline();
-    if (logoPicked &&
-        selectedLogo != null &&
-        rawImage != null) {
-      try {
-        var res = await uploadLogo(
-          image: rawImage!,
-          // ignore: use_build_context_synchronously
-          context: context,
-        );
-        if (res != 'success') {
-          await mainLocalLog(res);
-          return res;
-        }
-        logoPicked = false;
-        rawImage = null;
-      } catch (e) {
-        await mainLocalLog('Error: ${e.toString()}');
-        return e.toString();
-      }
-    }
-    if (selectedLogo == null) {
-      final previousLogoUrl = userShop()?.logoUrl;
-      userShop()!.logoUrl = null;
-      userShop()!.imageHeight = null;
-      userShop()!.imageWidth = null;
-      _selectedLogoUrl = null;
-      logoPicked = false;
-      rawImage = null;
-      await ShopLogosFunc().clearLogos();
-      await CreatedShopLogosFunc().clearCreatedLogos();
-      if (isOnline) {
-        await _deleteOldLogoFromStorage(previousLogoUrl);
-      }
-      notifyListeners();
-    }
-    if (isOnline) {
-      userShop()!.updatedAt = DateTime.now();
-      try {
-        var resp =
-            await supabase
-                .from('shops')
-                .update(userShop()!.toJson())
-                .eq('shop_id', userShop()!.shopId!)
-                .maybeSingle();
-        if (resp == null) {}
-
-        final response = await getUserShops();
-
-        if (response.isNotEmpty) {
-          setShops(response);
-          notifyListeners();
-        }
-        return 'success';
-      } catch (e) {
-        await mainLocalLog(
-          "❌ Failed to update Print Details Online: $e",
-        );
-        clearImage();
-        return e.toString();
-      }
-    } else {
-      try {
-        // TempShopClass? shop = ShopFunc().getShops();
-        if (userShop() != null) {
-          userShop()!.updatedAt = DateTime.now();
-          await ShopFunc().updateShop(userShop()!);
-        }
-        userShop() != null
-            ? await UpdatedShopFunc().createUpdatedShop(
-              UpdatedShop(shop: userShop()!),
-            )
-            : {};
-        return 'success';
-      } catch (e) {
-        await mainLocalLog(
-          "❌ Failed to update Print Details Offline: $e",
-        );
-        clearImage();
-        return e.toString();
-      }
-    }
-  }
-
   Future<int> updateShopSocials({
     required String? face,
     required String? insta,
@@ -3135,6 +2981,101 @@ class ShopProvider extends ChangeNotifier {
         clearImage();
         return 'Error uploading logo: The File extension type you selected is not Support. Please Select .jpeg, .jpg, or .png images.';
       }
+    }
+  }
+
+  // The shop's logo from this device's cache, without the network, so
+  // documents printed before the receipt page or the template editor
+  // has loaded it still carry the logo. Nothing changes when a logo is
+  // already loaded or the shop has none.
+  void loadCachedLogo() {
+    final currentShop = userShop();
+    if (currentShop == null || selectedLogo != null) return;
+    final pendingUpload = CreatedShopLogosFunc().getCreatedLogo(
+      shopId: currentShop.shopId,
+    );
+    if (currentShop.logoUrl == null && pendingUpload == null) return;
+    try {
+      final cached = ShopLogosFunc().getLogo(
+        shopId: currentShop.shopId,
+      );
+      if (cached == null) return;
+      selectedLogo = base64Decode(cached.logoPath);
+      _selectedLogoUrl = currentShop.logoUrl;
+      imageHeight = currentShop.imageHeight ?? cached.imageHeight;
+      imageWidth = currentShop.imageWidth ?? cached.imageWidth;
+      notifyListeners();
+    } catch (e) {
+      mainLocalLog('❌ Load Cached Logo Error: $e');
+    }
+  }
+
+  // Picks an image and saves it straight away as the shop's logo, for
+  // every document (uploadLogo: online upload, or queued offline).
+  // 'cancelled' when nothing was picked; on failure the previous logo
+  // stays.
+  Future<String> pickAndSaveLogo(BuildContext context) async {
+    final previousLogo = selectedLogo;
+    final previousUrl = _selectedLogoUrl;
+    final previousWidth = imageWidth;
+    final previousHeight = imageHeight;
+    final picked = await pickLogoImage();
+    if (picked == null || !context.mounted) return 'cancelled';
+    final res = await uploadLogo(image: picked, context: context);
+    logoPicked = false;
+    rawImage = null;
+    if (res != 'success') {
+      selectedLogo = previousLogo;
+      _selectedLogoUrl = previousUrl;
+      imageWidth = previousWidth;
+      imageHeight = previousHeight;
+    }
+    notifyListeners();
+    return res;
+  }
+
+  // Removes the shop's logo from every document: clears it here and in
+  // the cache, then updates the shop online (deleting the old file) or
+  // queues the shop update offline.
+  Future<String> removeLogo() async {
+    final shop = userShop();
+    if (shop == null || shop.shopId == null) return 'No shop selected';
+    final isOnline = await connectivity.isOnline();
+    final previousLogoUrl = shop.logoUrl;
+    shop.logoUrl = null;
+    shop.imageHeight = null;
+    shop.imageWidth = null;
+    shop.updatedAt = DateTime.now();
+    clearImage();
+    await ShopLogosFunc().clearLogos();
+    await CreatedShopLogosFunc().clearCreatedLogos();
+    if (isOnline) {
+      try {
+        await supabase
+            .from('shops')
+            .update({
+              'logo_url': null,
+              'image_height': null,
+              'image_width': null,
+              'updated_at': DateTime.now().toIso8601String(),
+            })
+            .eq('shop_id', shop.shopId!);
+        await ShopFunc().updateShop(shop);
+        await _deleteOldLogoFromStorage(previousLogoUrl);
+        return 'success';
+      } catch (e) {
+        await mainLocalLog(
+          '❌ Failed to remove logo online, queued instead: $e',
+        );
+      }
+    }
+    try {
+      await ShopFunc().updateShop(shop);
+      await UpdatedShopFunc().createUpdatedShop(UpdatedShop(shop: shop));
+      return 'success';
+    } catch (e) {
+      await mainLocalLog('❌ Failed to remove logo offline: $e');
+      return e.toString();
     }
   }
 

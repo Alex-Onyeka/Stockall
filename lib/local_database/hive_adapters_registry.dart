@@ -1,5 +1,7 @@
 import 'package:stockall/classes/app_version/app_version.dart';
 import 'package:stockall/classes/continuous_print_docket/continuous_print_docket.dart';
+import 'package:stockall/classes/document_templates/document_template.dart';
+import 'package:stockall/classes/document_templates/unsynced/updated_document_template.dart';
 import 'package:stockall/classes/locations/country_model.dart';
 import 'package:stockall/classes/on_screen_keyboard_pin/on_screen_keyboard_pin_class.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
@@ -217,6 +219,8 @@ void registerAllHiveAdapters() {
   safeRegisterAdapter(CreatedExpenseCategoryAdapter());
   safeRegisterAdapter(DeletedExpenseCategoryAdapter());
   safeRegisterAdapter(UpdatedExpenseCategoryAdapter());
+  safeRegisterAdapter(DocumentTemplateAdapter());
+  safeRegisterAdapter(UpdatedDocumentTemplateAdapter());
   safeRegisterAdapter(CustomLabelPrinterLocalAdapter());
   safeRegisterAdapter(CustomLabelPrinterSettingsAdapter());
   safeRegisterAdapter(BarcodePrinterLocalAdapter());

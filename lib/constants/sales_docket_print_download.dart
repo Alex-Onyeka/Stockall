@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/document_templates/document_template.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -8,6 +9,13 @@ import 'package:stockall/main.dart';
 import 'package:universal_html/html.dart' as html;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:stockall/services/documents/docket_document.dart';
+import 'package:stockall/services/documents/document_downloads.dart';
+import 'package:stockall/services/documents/document_model.dart';
+import 'package:stockall/services/documents/document_sections.dart';
+import 'package:stockall/services/documents/pdf_document_kit.dart';
+import 'package:stockall/services/documents/roll_pdf_header.dart';
+import 'package:stockall/services/pos_printing/pos_print_rules.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
@@ -21,7 +29,7 @@ Future<bool> downloadDocket({
 }) async {
   try {
     await mainLocalLog('Begin Download');
-    final pdfBytes = await _buildPdfRoll(
+    final pdfBytes = await _buildDocketPdf(
       context: context,
       fileName: fileName,
       waiter: waiter,
@@ -80,7 +88,7 @@ Future<bool> printDocket({
   required List<TempCartItem> items,
   required bool setTotal,
 }) async {
-  final Uint8List pdfBytes = await _buildPdfRoll(
+  final Uint8List pdfBytes = await _buildDocketPdf(
     context: context,
     fileName: fileName,
     waiter: waiter,
@@ -99,7 +107,10 @@ Future<bool> printDocket({
   return res;
 }
 
-Future<Uint8List> _buildPdfRoll({
+// The docket as Printer Settings sets it: an A4 page when the printer
+// is set to A4 documents (desktop), otherwise the roll at the paper
+// width chosen there (mobile always prints the roll).
+Future<Uint8List> _buildDocketPdf({
   required BuildContext context,
   required String fileName,
   required TempCart cart,
@@ -107,22 +118,128 @@ Future<Uint8List> _buildPdfRoll({
   required List<TempCartItem> items,
   required bool setTotal,
 }) async {
-  double headingText =
-      returnShopProvider().userShop()?.printType == 1
-          ? 12
-          : 14;
-  double parText =
-      returnShopProvider().userShop()?.printType == 1
-          ? 7
-          : 9;
+  final settings = await AppPrinterService.loadSettings();
+  if (settings.documentType == AppPrintDocumentType.a4) {
+    return _buildPdfA4Docket(
+      cart: cart,
+      waiter: waiter,
+      items: items,
+      setTotal: setTotal,
+    );
+  }
+  return _buildPdfRoll(
+    // ignore: use_build_context_synchronously
+    context: context,
+    fileName: fileName,
+    waiter: waiter,
+    cart: cart,
+    items: items,
+    setTotal: setTotal,
+    paper: settings.paper,
+  );
+}
+
+String _ticketNo(TempCart cart) {
+  final id = cart.id;
+  if (id == null || id.isEmpty) return 'Not Set';
+  return (id.length > 5 ? id.substring(0, 5) : id).toUpperCase();
+}
+
+// The A4 docket (docketA4Layout): a bill with the Dockets A4
+// template's header, totals and remark, or a kitchen ticket.
+Future<Uint8List> _buildPdfA4Docket({
+  required TempCart cart,
+  required String waiter,
+  required List<TempCartItem> items,
+  required bool setTotal,
+}) async {
+  final shop = returnShopProvider().userShop();
+  final template = currentTemplate(
+    TemplateDocType.docket,
+    TemplateFormat.a4,
+  );
+  final fmt = DocFormat(currency: shop?.currency ?? '');
+  final sales = returnSalesProvider();
+  final applyVat = shop?.applyVAT == true;
+  final layout = docketA4Layout(
+    withTotals: setTotal,
+    shop:
+        shop == null
+            ? const DocShop(name: '')
+            : templateDocShop(shop, DocShopAssets.current(), template),
+    info: DocketInfo(
+      department:
+          returnDepartmentProvider().currentDepartment()?.name ?? '',
+      staff: cart.staffName ?? '',
+      waiter: waiter,
+      table: cart.cartName?.toUpperCase() ?? '',
+      ticketNo: _ticketNo(cart),
+      date: DateTime.now(),
+    ),
+    lines: [
+      for (final record in items)
+        DocketLine(
+          name: record.getItem()?.name ?? 'Item Name',
+          quantity: record.quantity,
+          amount: record.revenue(),
+        ),
+    ],
+    totals: [
+      DocTotalRow('Subtotal', fmt.money(sales.calcSubTotal())),
+      if (cart.fixedDiscount != null || cart.discount != null)
+        DocTotalRow(
+          cart.discount != null
+              ? 'Discount (${fmt.rate(cart.discount!)})'
+              : 'Discount',
+          fmt.minus(sales.calcDiscountMain()),
+        ),
+      if (applyVat)
+        DocTotalRow(
+          'VAT (${fmt.rate(vat)})',
+          fmt.money(sales.calcVatAmount()),
+        ),
+      DocTotalRow(
+        'Total',
+        fmt.money(sales.calcFinalTotal()),
+        emphasize: true,
+      ),
+    ],
+    remark: template.closingRemark,
+    fmt: fmt,
+  );
+  return buildA4LayoutDocument(
+    layout,
+    fonts: await DocFonts.load(),
+  ).save();
+}
+
+Future<Uint8List> _buildPdfRoll({
+  required BuildContext context,
+  required String fileName,
+  required TempCart cart,
+  required String waiter,
+  required List<TempCartItem> items,
+  required bool setTotal,
+  required PosPaper paper,
+}) async {
+  final narrow = paper == PosPaper.mm58;
+  // The Dockets roll template: header and closing remark (bills only;
+  // a kitchen ticket keeps the department and ticket details).
+  final shop = returnShopProvider().userShop();
+  final rollTemplate = currentTemplate(
+    TemplateDocType.docket,
+    TemplateFormat.roll,
+  );
+  final rollShop =
+      shop == null
+          ? const DocShop(name: '')
+          : templateDocShop(shop, DocShopAssets.current(), rollTemplate);
+  double parText = narrow ? 7 : 9;
   // double parTextAlt =
   //     returnShopProvider().userShop()?.printType == 1
   //         ? 5
   //         : 7;
-  double totalText =
-      returnShopProvider().userShop()?.printType == 1
-          ? 8
-          : 10;
+  double totalText = narrow ? 8 : 10;
   final pdf = pw.Document();
 
   // Load Plus Jakarta Sans from assets
@@ -140,9 +257,7 @@ Future<Uint8List> _buildPdfRoll({
   pdf.addPage(
     pw.Page(
       pageFormat:
-          returnShopProvider().userShop()?.printType == 1
-              ? PdfPageFormat.roll57
-              : PdfPageFormat.roll80,
+          narrow ? PdfPageFormat.roll57 : PdfPageFormat.roll80,
       margin: pw.EdgeInsets.only(
         left: kIsWeb ? 2 : 0,
         top: 5,
@@ -167,29 +282,13 @@ Future<Uint8List> _buildPdfRoll({
                   children: [
                     pw.Column(
                       children: [
-                        pw.Builder(
-                          builder: (beansContext) {
-                            if (setTotal) {
-                              return pw.Text(
-                                textAlign:
-                                    pw.TextAlign.center,
-                                returnShopProvider()
-                                        .userShop()
-                                        ?.name ??
-                                    'Shop Name',
-                                style: pw.TextStyle(
-                                  font: fontBold,
-                                  fontSize: headingText,
-                                ),
-                                // maxLines: 2,
-                                overflow:
-                                    pw.TextOverflow.clip,
-                              );
-                            } else {
-                              return pw.Container();
-                            }
-                          },
-                        ),
+                        if (setTotal)
+                          rollPdfHeader(
+                            rollShop,
+                            regular: fontRegular,
+                            bold: fontBold,
+                            narrow: narrow,
+                          ),
                         pw.Column(
                           children: [
                             pw.SizedBox(height: 1),
@@ -764,34 +863,13 @@ Future<Uint8List> _buildPdfRoll({
                   },
                 ),
                 pw.SizedBox(height: 3),
-                pw.Builder(
-                  builder: (beansContext) {
-                    if (setTotal) {
-                      return pw.Row(
-                        mainAxisAlignment:
-                            pw.MainAxisAlignment.center,
-                        children: [
-                          pw.Flexible(
-                            child: pw.Text(
-                              textAlign:
-                                  pw.TextAlign.center,
-                              style: pw.TextStyle(
-                                fontSize: totalText,
-                                fontWeight:
-                                    pw.FontWeight.bold,
-                                // color: PdfColor(50, 50, 050),
-                              ),
-                              'Thank you for shopping with us'
-                                  .toUpperCase(),
-                            ),
-                          ),
-                        ],
-                      );
-                    } else {
-                      return pw.Container();
-                    }
-                  },
-                ),
+                if (setTotal)
+                  rollPdfRemark(
+                    rollTemplate.closingRemark,
+                    rollShop,
+                    bold: fontBold,
+                    narrow: narrow,
+                  ),
                 pw.SizedBox(height: 20),
 
                 // pw.SizedBox(height: 5),

@@ -35,6 +35,7 @@ import 'package:stockall/local_database/customers/unsync_funcs/updated/updated_c
 import 'package:stockall/local_database/department_func/unsync_funcs/created_departments/created_departments_func.dart';
 import 'package:stockall/local_database/department_func/unsync_funcs/deleted_department/deleted_departments_func.dart';
 import 'package:stockall/local_database/department_func/unsync_funcs/updated_department/updated_department_func.dart';
+import 'package:stockall/local_database/document_templates/document_templates_func.dart';
 import 'package:stockall/local_database/error_log/unsync_funcs/created_events_log_func.dart';
 import 'package:stockall/local_database/events_log/unsync_funcs/created_events_log_func.dart';
 import 'package:stockall/local_database/expenses/expense_categories_func.dart';
@@ -672,6 +673,7 @@ class DataProvider extends ChangeNotifier {
 
     await UpdatedShopFunc().clearUpdatedShop();
     await CreatedShopLogosFunc().clearCreatedLogos();
+    await DocumentTemplatesFunc().clearAllQueues();
 
     await CreatedEventsLogFunc().clearEvents();
 
@@ -1118,6 +1120,16 @@ class DataProvider extends ChangeNotifier {
                 'Finished Syncing Created Logo',
               );
               setSyncProgress(34);
+            }
+            if (DocumentTemplatesFunc()
+                    .getUpdatedQueue()
+                    .isNotEmpty &&
+                isOnline) {
+              await returnDocumentTemplateProvider()
+                  .updateDocumentTemplatesSync();
+              await mainLocalLog(
+                'Finished Syncing Document Templates',
+              );
             }
             if (CreatedEventsLogFunc()
                     .getCreatedEventsLogs()
@@ -1784,6 +1796,7 @@ class DataProvider extends ChangeNotifier {
           UpdatedReceiptsFunc().getReceiptIds().isEmpty &&
           UpdatedShopFunc().getUpdatedShop().isEmpty &&
           CreatedShopLogosFunc().getCreatedLogo() == null &&
+          DocumentTemplatesFunc().getUpdatedQueue().isEmpty &&
           CreatedEventsLogFunc()
               .getCreatedEventsLogs()
               .isEmpty &&
@@ -2129,6 +2142,17 @@ class DataProvider extends ChangeNotifier {
         UnsyncedItems(
           name: 'Created Shop Logo',
           quantity: 1,
+        ),
+      );
+    }
+
+    final updatedDocumentTemplates =
+        DocumentTemplatesFunc().getUpdatedQueue();
+    if (updatedDocumentTemplates.isNotEmpty) {
+      tempItems.add(
+        UnsyncedItems(
+          name: 'Updated Document Templates',
+          quantity: updatedDocumentTemplates.length.toDouble(),
         ),
       );
     }

@@ -662,6 +662,7 @@ class RefreshFunctions {
     await getInvoices(forceRefresh: true, fetchAll: true);
     await getDrafts();
     await getExpenses(forceRefresh: true);
+    await getDocumentTemplates();
     await fetchNotifications();
   }
 
@@ -669,6 +670,14 @@ class RefreshFunctions {
     final shopId = shopProvider.userShop()?.shopId;
     if (shopId == null) return;
     await returnDraftsProvider().loadDrafts(shopId);
+  }
+
+  Future<void> getDocumentTemplates() async {
+    final shopId = shopProvider.userShop()?.shopId;
+    if (shopId == null) return;
+    // Documents print the logo from memory; load it from the cache.
+    shopProvider.loadCachedLogo();
+    await returnDocumentTemplateProvider().getTemplates(shopId);
   }
 
   // Rooms and active bookings (Manage Hotel on).
@@ -743,6 +752,10 @@ class RefreshFunctions {
     );
     await _safeStep('getDrafts', () => getDrafts());
     await _safeStep('getExpenses', () => getExpenses());
+    await _safeStep(
+      'getDocumentTemplates',
+      getDocumentTemplates,
+    );
     if (safeContext.mounted &&
         returnUserProviderSingle().currentUserMain == null) {
       await _safeStep(
@@ -929,6 +942,7 @@ class RefreshFunctions {
                   await getEventLogs();
                   await getErrorLogs();
                   await getExpenses();
+                  await getDocumentTemplates();
                   await getEmployees();
                   await fetchNotifications();
                   await getCustomers();
@@ -977,6 +991,7 @@ class RefreshFunctions {
           await getEventLogs();
           await getErrorLogs();
           await getExpenses();
+          await getDocumentTemplates();
           await getEmployees();
           if (safeContext.mounted) {
             await returnUserProvider(

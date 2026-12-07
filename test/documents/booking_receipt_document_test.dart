@@ -1,4 +1,9 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
+import 'package:stockall/classes/document_templates/document_template.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
@@ -6,8 +11,11 @@ import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/constants/generate_barcode.dart' show returnOnlyDigits;
 import 'package:stockall/services/documents/a4_document_pdf.dart';
 import 'package:stockall/services/documents/booking_roll_pdf.dart';
+import 'package:stockall/services/documents/document_downloads.dart';
 import 'package:stockall/services/documents/document_mappers.dart';
 import 'package:stockall/services/documents/document_model.dart';
+import 'package:stockall/services/documents/document_sections.dart';
+import 'package:stockall/services/documents/document_template_rules.dart';
 import 'package:stockall/services/documents/sales_document_layout.dart';
 import 'package:stockall/services/pos_printing/pos_print_rules.dart';
 import 'package:stockall/services/pos_printing/roll_document_escpos.dart';
@@ -224,6 +232,177 @@ void main() {
           );
           expect(String.fromCharCodes(bytes.take(4)), '%PDF');
         }
+      }
+    });
+  });
+
+  // Booking payment and refund receipts print from the Booking template
+  // (A4, the ESC/POS roll and the booking roll PDF), not the Receipt one.
+  group('Booking template', () {
+    final shop = shopOf(showPhone: true, showAddress: true);
+    final logo = Uint8List.fromList(
+      img.encodePng(img.Image(width: 60, height: 40)),
+    );
+    final assets = DocShopAssets(logo: logo, reference: '00007');
+
+    DocumentTemplate template(TemplateFormat format) => legacyDocumentTemplate(
+      shopId: 7,
+      shop: shop,
+      type: TemplateDocType.booking,
+      format: format,
+    );
+
+    SalesDocument bookingDoc(
+      TempMainReceipt receipt,
+      DocumentTemplate template,
+    ) => receiptDownloadDocument(
+      receipt: receipt,
+      records: const [],
+      staffName: 'Ada Obi',
+      shop: shop,
+      assets: assets,
+      template: template,
+    );
+
+    test('a booking payment or refund picks Booking, a sale Receipt', () {
+      expect(receiptTemplateType(_payment()), TemplateDocType.booking);
+      expect(receiptTemplateType(_refund()), TemplateDocType.booking);
+      expect(
+        receiptTemplateType(receiptOf(cash: 1000, originalCost: 1000)),
+        TemplateDocType.receipt,
+      );
+      // Without its booking it prints as a sale, with the Receipt one.
+      expect(
+        receiptTemplateType(_payment()..bookingUuid = null),
+        TemplateDocType.receipt,
+      );
+    });
+
+    test('the header and remark are the template\'s', () {
+      final t = template(TemplateFormat.a4).copyWith(
+        showLogo: false,
+        showAddress: false,
+        showPhone: true,
+        showEmail: false,
+        layout: 'centred',
+        logoSize: 'small',
+        closingRemark: 'Enjoy your stay',
+      );
+      for (final receipt in [_payment(), _refund()]) {
+        final doc = bookingDoc(receipt, t);
+        expect(doc.receiptKind, receiptKindOf(receipt));
+        expect(doc.shop.logo, isNull);
+        expect(doc.shop.contactLines, ['0803 123 4567']);
+        expect(doc.shop.layout, DocHeaderLayout.centred);
+        expect(doc.shop.logoSize, DocLogoSize.small);
+        expect(doc.shop.reference, 'Shop ID: 00007');
+        expect(doc.footerText, 'Enjoy your stay');
+      }
+    });
+
+    test('A4: the remark once, at the end', () async {
+      final t = template(
+        TemplateFormat.a4,
+      ).copyWith(closingRemark: 'Enjoy your stay', layout: 'compact');
+      final doc = bookingDoc(_payment(), t);
+      final layout = salesDocumentLayout(doc, naira);
+      expect(layout.sections.first, isA<DocHeaderSection>());
+      expect(layout.sections.last, isA<DocRemarkSection>());
+      expect(
+        (layout.sections.last as DocRemarkSection).text,
+        'Enjoy your stay',
+      );
+      expect(layout.footer.message, isNull);
+      final bytes = await buildA4DocumentPdf(doc, naira, fonts: appFonts());
+      expect(String.fromCharCodes(bytes.take(4)), '%PDF');
+    });
+
+    test('ESC/POS roll: logo, left header and the remark in capitals', () {
+      final t = template(
+        TemplateFormat.roll,
+      ).copyWith(layout: 'left', closingRemark: 'Enjoy your stay');
+      final doc = bookingDoc(_refund(), t);
+      expect(doc.shop.layout, DocHeaderLayout.left);
+      final bands = rollLogoBands(
+        doc.shop.logo,
+        PosPaper.mm80,
+        size: doc.shop.logoSize,
+        left: true,
+      );
+      final lines = buildRollEscPos(
+        doc,
+        naira,
+        paper: PosPaper.mm80,
+        logo: bands,
+      ).preview.split('\n');
+      expect(lines.first, '[logo]');
+      expect(lines, contains('ENJOY YOUR STAY'));
+      expect(lines, contains('Shop ID: 00007'));
+    });
+
+    test('booking roll PDF: every layout, logo size and no remark', () async {
+      for (final layout in ['centred', 'left']) {
+        for (final size in ['small', 'medium', 'large']) {
+          for (final remark in ['Enjoy your stay', null]) {
+            final t = template(TemplateFormat.roll).copyWith(
+              layout: layout,
+              logoSize: size,
+              closingRemark: remark,
+              clearClosingRemark: remark == null,
+            );
+            for (final printerType in [1, 2]) {
+              final bytes = await buildBookingRollPdf(
+                bookingDoc(_payment(), t),
+                naira,
+                printerType: printerType,
+                fonts: appFonts(),
+              );
+              expect(String.fromCharCodes(bytes.take(4)), '%PDF');
+            }
+          }
+        }
+      }
+    });
+
+    test('the roll PDF draws the shared header and remark', () {
+      final code = File(
+        'lib/services/documents/booking_roll_pdf.dart',
+      ).readAsLinesSync().where((l) => !l.trimLeft().startsWith('//')).join(
+        '\n',
+      );
+      expect(code, contains('rollPdfHeader('));
+      expect(code, contains('rollPdfRemark('));
+      // No header of its own any more.
+      expect(code, isNot(contains('shop.logoIsWide ? 25 : 60')));
+    });
+
+    test('the receipt builders pick the template by receipt', () {
+      final code = File(
+        'lib/constants/functions.dart',
+      ).readAsLinesSync().where((l) => !l.trimLeft().startsWith('//')).join(
+        '\n',
+      );
+      // A4 and the ESC/POS roll.
+      expect('receiptTemplateType(receipt)'.allMatches(code).length, 2);
+      // The booking roll PDF.
+      expect(
+        code,
+        contains(
+          'TemplateDocType.booking,\n          TemplateFormat.roll,',
+        ),
+      );
+      // The on-screen receipt, mobile and desktop.
+      for (final page in ['mobile', 'desktop']) {
+        final source = File(
+          'lib/pages/sales/make_sales/receipt_page/platforms/receipt_page_$page.dart',
+        ).readAsStringSync();
+        expect(
+          'type: receiptTemplateType(widget.mainReceipt)'
+              .allMatches(source)
+              .length,
+          2,
+          reason: page,
+        );
       }
     });
   });

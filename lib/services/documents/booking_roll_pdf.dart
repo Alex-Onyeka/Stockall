@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:stockall/services/documents/document_model.dart';
 import 'package:stockall/services/documents/pdf_document_kit.dart';
+import 'package:stockall/services/documents/roll_pdf_header.dart';
 import 'package:stockall/services/documents/sales_document_layout.dart';
 
 // The 58mm/80mm roll PDF of a booking payment or refund receipt, used
@@ -11,7 +12,9 @@ import 'package:stockall/services/documents/sales_document_layout.dart';
 // a POS printer fails). The hand-built sales roll in functions.dart has
 // no booking or refund rows, so these are drawn from the shared
 // SalesDocument instead: the same title line, information, line and
-// totals rows as the A4 PDF and the ESC/POS roll.
+// totals rows as the A4 PDF and the ESC/POS roll. The header and the
+// closing remark are the Booking roll template's (doc.shop and
+// doc.footerText), drawn by the shared roll header.
 // printerType: 1 = 58mm, otherwise 80mm.
 Future<Uint8List> buildBookingRollPdf(
   SalesDocument doc,
@@ -64,23 +67,14 @@ Future<Uint8List> buildBookingRollPdf(
           (_) => pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
-              if (shop.logo != null)
-                pw.Center(
-                  child: pw.Image(
-                    pw.MemoryImage(shop.logo!),
-                    height: shop.logoIsWide ? 25 : 60,
-                    fit: pw.BoxFit.contain,
-                  ),
-                ),
-              if (shop.showName)
-                text(
-                  shop.name,
-                  bold: true,
-                  fontSize: size + 3,
-                  align: pw.TextAlign.center,
-                ),
-              for (final line in shop.contactLines)
-                text(line, align: pw.TextAlign.center),
+              // The Booking roll template's header: logo, name, contact
+              // lines and shop ID, in its layout and logo size.
+              rollPdfHeader(
+                shop,
+                regular: docFonts.regular,
+                bold: docFonts.bold,
+                narrow: narrow,
+              ),
               divider(),
               text(doc.title, bold: true, fontSize: size + 2, align: pw.TextAlign.center),
               if (doc.titleLine != null)
@@ -107,8 +101,15 @@ Future<Uint8List> buildBookingRollPdf(
               if (doc.notes != null) ...[divider(), text(doc.notes!)],
               divider(),
               text(doc.number, align: pw.TextAlign.center),
-              if (doc.footerText != null)
-                text(doc.footerText!, align: pw.TextAlign.center),
+              // The template's closing remark, in capitals as on every
+              // roll.
+              pw.SizedBox(height: 4),
+              rollPdfRemark(
+                doc.footerText,
+                shop,
+                bold: docFonts.bold,
+                narrow: narrow,
+              ),
             ],
           ),
     ),

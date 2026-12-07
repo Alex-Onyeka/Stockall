@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/document_templates/document_template.dart';
 import 'package:stockall/classes/temp_purchase/purchase_payments.dart';
 import 'package:stockall/classes/temp_purchase/temp_purchase.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
@@ -12,6 +13,9 @@ import 'package:universal_html/html.dart' as html;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:stockall/services/documents/document_downloads.dart';
+import 'package:stockall/services/documents/pdf_document_kit.dart';
+import 'package:stockall/services/documents/roll_pdf_header.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'dart:io';
@@ -66,6 +70,16 @@ Future<Uint8List> _buildPdfPurchasePayment({
   required BuildContext context,
 }) async {
   final pdf = pw.Document();
+  // The Purchase A4 template: header and closing remark.
+  final a4Template = currentTemplate(
+    TemplateDocType.purchase,
+    TemplateFormat.a4,
+  );
+  final a4Shop = templateDocShop(
+    shop,
+    DocShopAssets.current(),
+    a4Template,
+  );
 
   // Load Plus Jakarta Sans from assets
   final fontRegular = pw.Font.ttf(
@@ -82,6 +96,7 @@ Future<Uint8List> _buildPdfPurchasePayment({
   pdf.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a5,
+      theme: pw.ThemeData.withFont(base: fontRegular, bold: fontBold),
       margin: const pw.EdgeInsets.only(
         left: 30,
         top: 30,
@@ -90,211 +105,9 @@ Future<Uint8List> _buildPdfPurchasePayment({
       ),
       // 🔹 HEADER
       header:
-          (pw.Context pdfcontext) => pw.Column(
-            crossAxisAlignment:
-                pw.CrossAxisAlignment.center,
-            children: [
-              pw.Row(
-                mainAxisAlignment:
-                    pw.MainAxisAlignment.center,
-                children: [
-                  pw.Column(
-                    children: [
-                      pw.Column(
-                        children: [
-                          pw.Builder(
-                            builder: (
-                              pw.Context pdfContext,
-                            ) {
-                              if (returnShopProvider()
-                                      .selectedLogo !=
-                                  null) {
-                                return pw.Container(
-                                  height:
-                                      (returnShopProvider()
-                                                      .imageWidth ??
-                                                  0) >
-                                              (2 *
-                                                  (returnShopProvider()
-                                                          .imageHeight ??
-                                                      0))
-                                          ? 35
-                                          : 80,
-                                  width: 200,
-                                  child: pw.Image(
-                                    pw.MemoryImage(
-                                      returnShopProvider()
-                                              .selectedLogo ??
-                                          Uint8List(12),
-                                    ),
-                                    fit: pw.BoxFit.contain,
-                                  ),
-                                );
-                              } else {
-                                return pw.Container();
-                              }
-                            },
-                          ),
-                          pw.Builder(
-                            builder: (
-                              pw.Context pdfContext,
-                            ) {
-                              if (shop.showShopName!) {
-                                return pw.Column(
-                                  children: [
-                                    pw.SizedBox(height: 4),
-                                    pw.Container(
-                                      width:
-                                          PdfPageFormat
-                                              .a5
-                                              .availableWidth -
-                                          60, // match margins
-                                      alignment:
-                                          pw
-                                              .Alignment
-                                              .center,
-                                      child: pw.Text(
-                                        shop.name,
-                                        textAlign:
-                                            pw
-                                                .TextAlign
-                                                .center,
-                                        style: pw.TextStyle(
-                                          font: fontBold,
-                                          fontSize: 16,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              } else {
-                                return pw.Container();
-                              }
-                            },
-                          ),
-
-                          pw.Builder(
-                            builder: (
-                              pw.Context pdfContext,
-                            ) {
-                              if (shop.showEmail! &&
-                                  shop.email != null) {
-                                return pw.Column(
-                                  children: [
-                                    pw.SizedBox(height: 4),
-                                    pw.Container(
-                                      width:
-                                          PdfPageFormat
-                                              .a5
-                                              .availableWidth -
-                                          60,
-                                      alignment:
-                                          pw
-                                              .Alignment
-                                              .center,
-                                      child: pw.Text(
-                                        shop.email ?? '',
-                                        textAlign:
-                                            pw
-                                                .TextAlign
-                                                .center,
-                                        style: pw.TextStyle(
-                                          font: fontRegular,
-                                          fontSize: 9,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              } else {
-                                return pw.Container();
-                              }
-                            },
-                          ),
-
-                          pw.Builder(
-                            builder: (
-                              pw.Context pdfContext,
-                            ) {
-                              if (shop.showPhone!) {
-                                return pw.Column(
-                                  children: [
-                                    pw.SizedBox(height: 1),
-
-                                    pw.Text(
-                                      textAlign:
-                                          pw
-                                              .TextAlign
-                                              .center,
-                                      shop.phoneNumber ??
-                                          '',
-                                      style: pw.TextStyle(
-                                        font: fontRegular,
-                                        fontSize:
-                                            shop.phoneNumber ==
-                                                    null
-                                                ? 1
-                                                : 9,
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              } else {
-                                return pw.Container();
-                              }
-                            },
-                          ),
-
-                          pw.Builder(
-                            builder: (
-                              pw.Context pdfContext,
-                            ) {
-                              if (shop.showAddress!) {
-                                return pw.Column(
-                                  children: [
-                                    pw.SizedBox(height: 1),
-                                    pw.Container(
-                                      width:
-                                          PdfPageFormat
-                                              .a5
-                                              .availableWidth -
-                                          60,
-                                      alignment:
-                                          pw
-                                              .Alignment
-                                              .center,
-                                      child: pw.Text(
-                                        shop.shopAddress ??
-                                            'Address Not Set',
-                                        textAlign:
-                                            pw
-                                                .TextAlign
-                                                .center,
-                                        style: pw.TextStyle(
-                                          font: fontRegular,
-                                          fontSize: 9,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              } else {
-                                return pw.Container();
-                              }
-                            },
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-              pw.SizedBox(height: 5),
-              pw.Divider(
-                color: PdfColor.fromHex('#D3D3D3'),
-                thickness: 0.5,
-              ),
-            ],
+          (pw.Context pdfcontext) => pw.Padding(
+            padding: const pw.EdgeInsets.only(bottom: 8),
+            child: docHeader(a4Shop, DocTheme.standard),
           ),
       // 🔹 FOOTER
       footer:
@@ -360,151 +173,135 @@ Future<Uint8List> _buildPdfPurchasePayment({
                     thickness: 0.5,
                   ),
                   pw.SizedBox(height: 5),
-                  pw.Builder(
-                    builder: (context) {
-                      if (shop.showFirst!) {
-                        return pw.Row(
-                          mainAxisAlignment:
+                  pw.Row(
+                    mainAxisAlignment:
+                        pw
+                            .MainAxisAlignment
+                            .spaceEvenly,
+                    children: [
+                      pw.Expanded(
+                        child: pw.Column(
+                          crossAxisAlignment:
                               pw
-                                  .MainAxisAlignment
-                                  .spaceEvenly,
+                                  .CrossAxisAlignment
+                                  .start,
                           children: [
-                            pw.Expanded(
-                              child: pw.Column(
-                                crossAxisAlignment:
-                                    pw
-                                        .CrossAxisAlignment
-                                        .start,
-                                children: [
-                                  pw.Text(
-                                    style: pw.TextStyle(
-                                      font: fontRegular,
-                                      fontSize: 9,
-                                    ),
-                                    'Staff Name:',
-                                  ),
-                                  pw.SizedBox(height: 5),
-                                  pw.Text(
-                                    style: pw.TextStyle(
-                                      font: fontBold,
-                                      fontSize: 10,
-                                    ),
-                                    payment.staffName,
-                                  ),
-                                ],
+                            pw.Text(
+                              style: pw.TextStyle(
+                                font: fontRegular,
+                                fontSize: 9,
                               ),
+                              'Staff Name:',
                             ),
-                            pw.Expanded(
-                              child: pw.Column(
-                                crossAxisAlignment:
-                                    pw
-                                        .CrossAxisAlignment
-                                        .start,
-                                children: [
-                                  pw.Text(
-                                    style: pw.TextStyle(
-                                      font: fontRegular,
-                                      fontSize: 9,
-                                    ),
-                                    'Supplier Name:',
-                                  ),
-                                  pw.SizedBox(height: 5),
-                                  pw.Text(
-                                    style: pw.TextStyle(
-                                      font: fontBold,
-                                      fontSize: 10,
-                                    ),
-                                    purchase.supplierName ??
-                                        'Not Set',
-                                  ),
-                                ],
+                            pw.SizedBox(height: 5),
+                            pw.Text(
+                              style: pw.TextStyle(
+                                font: fontBold,
+                                fontSize: 10,
                               ),
+                              payment.staffName,
                             ),
                           ],
-                        );
-                      } else {
-                        return pw.Container();
-                      }
-                    },
-                  ),
-                  pw.Builder(
-                    builder: (pw.Context pdfContext) {
-                      if (shop.showThird!) {
-                        return pw.Column(
+                        ),
+                      ),
+                      pw.Expanded(
+                        child: pw.Column(
+                          crossAxisAlignment:
+                              pw
+                                  .CrossAxisAlignment
+                                  .start,
                           children: [
-                            pw.SizedBox(height: 10),
-                            pw.Row(
-                              mainAxisAlignment:
+                            pw.Text(
+                              style: pw.TextStyle(
+                                font: fontRegular,
+                                fontSize: 9,
+                              ),
+                              'Supplier Name:',
+                            ),
+                            pw.SizedBox(height: 5),
+                            pw.Text(
+                              style: pw.TextStyle(
+                                font: fontBold,
+                                fontSize: 10,
+                              ),
+                              purchase.supplierName ??
+                                  'Not Set',
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  pw.Column(
+                    children: [
+                      pw.SizedBox(height: 10),
+                      pw.Row(
+                        mainAxisAlignment:
+                            pw
+                                .MainAxisAlignment
+                                .spaceEvenly,
+                        children: [
+                          pw.Expanded(
+                            child: pw.Column(
+                              crossAxisAlignment:
                                   pw
-                                      .MainAxisAlignment
-                                      .spaceEvenly,
+                                      .CrossAxisAlignment
+                                      .start,
                               children: [
-                                pw.Expanded(
-                                  child: pw.Column(
-                                    crossAxisAlignment:
-                                        pw
-                                            .CrossAxisAlignment
-                                            .start,
-                                    children: [
-                                      pw.Text(
-                                        style: pw.TextStyle(
-                                          font: fontRegular,
-                                          fontSize: 9,
-                                        ),
-                                        'Date:',
-                                      ),
-                                      pw.SizedBox(
-                                        height: 5,
-                                      ),
-                                      pw.Text(
-                                        style: pw.TextStyle(
-                                          font: fontBold,
-                                          fontSize: 10,
-                                        ),
-                                        formatDateTime(
-                                          payment.createdAt,
-                                        ),
-                                      ),
-                                    ],
+                                pw.Text(
+                                  style: pw.TextStyle(
+                                    font: fontRegular,
+                                    fontSize: 9,
                                   ),
+                                  'Date:',
                                 ),
-                                pw.Expanded(
-                                  child: pw.Column(
-                                    crossAxisAlignment:
-                                        pw
-                                            .CrossAxisAlignment
-                                            .start,
-                                    children: [
-                                      pw.Text(
-                                        style: pw.TextStyle(
-                                          font: fontRegular,
-                                          fontSize: 9,
-                                        ),
-                                        'Time:',
-                                      ),
-                                      pw.SizedBox(
-                                        height: 5,
-                                      ),
-                                      pw.Text(
-                                        style: pw.TextStyle(
-                                          font: fontBold,
-                                          fontSize: 10,
-                                        ),
-                                        formatTime(
-                                          payment.createdAt,
-                                        ),
-                                      ),
-                                    ],
+                                pw.SizedBox(
+                                  height: 5,
+                                ),
+                                pw.Text(
+                                  style: pw.TextStyle(
+                                    font: fontBold,
+                                    fontSize: 10,
+                                  ),
+                                  formatDateTime(
+                                    payment.createdAt,
                                   ),
                                 ),
                               ],
                             ),
-                          ],
-                        );
-                      } else {
-                        return pw.Container();
-                      }
-                    },
+                          ),
+                          pw.Expanded(
+                            child: pw.Column(
+                              crossAxisAlignment:
+                                  pw
+                                      .CrossAxisAlignment
+                                      .start,
+                              children: [
+                                pw.Text(
+                                  style: pw.TextStyle(
+                                    font: fontRegular,
+                                    fontSize: 9,
+                                  ),
+                                  'Time:',
+                                ),
+                                pw.SizedBox(
+                                  height: 5,
+                                ),
+                                pw.Text(
+                                  style: pw.TextStyle(
+                                    font: fontBold,
+                                    fontSize: 10,
+                                  ),
+                                  formatTime(
+                                    payment.createdAt,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                   pw.SizedBox(height: 5),
                   pw.Divider(),
@@ -652,6 +449,13 @@ Future<Uint8List> _buildPdfPurchasePayment({
               ),
             ),
             pw.Expanded(child: pw.Spacer()),
+            if (_hasText(a4Template.closingRemark)) ...[
+              pw.SizedBox(height: 14),
+              docRemark(
+                a4Template.closingRemark!.trim(),
+                DocTheme.standard,
+              ),
+            ],
           ],
     ),
   );
@@ -783,11 +587,20 @@ Future<Uint8List> _buildPdfRollPurchasePayment({
   required BuildContext context,
   required int printerType,
 }) async {
-  double headingText = printerType == 1 ? 12 : 14;
   double parText = printerType == 1 ? 7 : 9;
   double parTextAlt = printerType == 1 ? 5 : 7;
   double totalText = printerType == 1 ? 8 : 10;
   final pdf = pw.Document();
+  // The Purchase roll template: header and closing remark.
+  final rollTemplate = currentTemplate(
+    TemplateDocType.purchase,
+    TemplateFormat.roll,
+  );
+  final rollShop = templateDocShop(
+    shop,
+    DocShopAssets.current(),
+    rollTemplate,
+  );
 
   // Load Plus Jakarta Sans from assets
   final fontRegular = pw.Font.ttf(
@@ -829,145 +642,11 @@ Future<Uint8List> _buildPdfRollPurchasePayment({
                   crossAxisAlignment:
                       pw.CrossAxisAlignment.center,
                   children: [
-                    pw.Column(
-                      children: [
-                        if (returnShopProvider()
-                                .selectedLogo !=
-                            null)
-                          pw.Container(
-                            height:
-                                (returnShopProvider()
-                                                .imageWidth ??
-                                            0) >
-                                        (2 *
-                                            (returnShopProvider()
-                                                    .imageHeight ??
-                                                0))
-                                    ? 25
-                                    : 75,
-                            width: 200,
-                            child: pw.Image(
-                              pw.MemoryImage(
-                                returnShopProvider()
-                                        .selectedLogo ??
-                                    Uint8List(12),
-                              ),
-                              fit: pw.BoxFit.contain,
-                            ),
-                          ),
-                        if (returnShopProvider()
-                                .selectedLogo !=
-                            null)
-                          pw.SizedBox(height: 2),
-                        pw.Builder(
-                          builder: (pw.Context pdfContext) {
-                            if (shop.showShopName!) {
-                              return pw.Column(
-                                children: [
-                                  pw.SizedBox(height: 1),
-                                  pw.Text(
-                                    textAlign:
-                                        pw.TextAlign.center,
-                                    shop.name,
-                                    style: pw.TextStyle(
-                                      font: fontBold,
-                                      fontSize: headingText,
-                                    ),
-                                    // maxLines: 2,
-                                    overflow:
-                                        pw
-                                            .TextOverflow
-                                            .clip,
-                                  ),
-                                ],
-                              );
-                            } else {
-                              return pw.Container();
-                            }
-                          },
-                        ),
-                        pw.Builder(
-                          builder: (pw.Context pdfContext) {
-                            if (shop.showEmail! &&
-                                shop.email != null) {
-                              return pw.Column(
-                                children: [
-                                  pw.SizedBox(height: 1),
-                                  pw.Text(
-                                    textAlign:
-                                        pw.TextAlign.center,
-                                    shop.email ?? '',
-                                    style: pw.TextStyle(
-                                      font: fontRegular,
-                                      fontSize: parText,
-                                    ),
-                                    overflow:
-                                        pw
-                                            .TextOverflow
-                                            .clip,
-                                  ),
-                                ],
-                              );
-                            } else {
-                              return pw.Container();
-                            }
-                          },
-                        ),
-
-                        pw.Builder(
-                          builder: (pw.Context pdfContext) {
-                            if (shop.showPhone!) {
-                              return pw.Column(
-                                children: [
-                                  pw.SizedBox(height: 1),
-                                  pw.Text(
-                                    textAlign:
-                                        pw.TextAlign.center,
-                                    shop.phoneNumber ?? '',
-                                    style: pw.TextStyle(
-                                      font: fontRegular,
-                                      fontSize:
-                                          shop.phoneNumber ==
-                                                  null
-                                              ? 1
-                                              : parText,
-                                    ),
-                                  ),
-                                ],
-                              );
-                            } else {
-                              return pw.Container();
-                            }
-                          },
-                        ),
-
-                        pw.Builder(
-                          builder: (pw.Context pdfContext) {
-                            if (shop.showAddress!) {
-                              return pw.Column(
-                                children: [
-                                  pw.SizedBox(height: 1),
-                                  pw.Text(
-                                    textAlign:
-                                        pw.TextAlign.center,
-                                    shop.shopAddress ?? '',
-                                    style: pw.TextStyle(
-                                      font: fontRegular,
-                                      fontSize:
-                                          shop.shopAddress ==
-                                                  null
-                                              ? 1
-                                              : parText,
-                                    ),
-                                  ),
-                                ],
-                              );
-                            } else {
-                              return pw.Container();
-                            }
-                          },
-                        ),
-                      ],
+                    rollPdfHeader(
+                      rollShop,
+                      regular: fontRegular,
+                      bold: fontBold,
+                      narrow: printerType == 1,
                     ),
                     pw.SizedBox(height: 3),
                     pw.Divider(
@@ -998,152 +677,136 @@ Future<Uint8List> _buildPdfRollPurchasePayment({
                   height: 3,
                 ),
                 pw.SizedBox(height: 2),
-                pw.Builder(
-                  builder: (pw.Context pdfContext) {
-                    if (shop.showFirst!) {
-                      return pw.Column(
-                        children: [
-                          pw.Row(
-                            mainAxisAlignment:
+                pw.Column(
+                  children: [
+                    pw.Row(
+                      mainAxisAlignment:
+                          pw
+                              .MainAxisAlignment
+                              .spaceEvenly,
+                      children: [
+                        pw.Expanded(
+                          child: pw.Column(
+                            crossAxisAlignment:
                                 pw
-                                    .MainAxisAlignment
-                                    .spaceEvenly,
+                                    .CrossAxisAlignment
+                                    .start,
                             children: [
-                              pw.Expanded(
-                                child: pw.Column(
-                                  crossAxisAlignment:
-                                      pw
-                                          .CrossAxisAlignment
-                                          .start,
-                                  children: [
-                                    pw.Text(
-                                      style: pw.TextStyle(
-                                        font: fontRegular,
-                                        fontSize: parText,
-                                      ),
-                                      'Staff Name:',
-                                    ),
-                                    pw.SizedBox(height: 1),
-                                    pw.Text(
-                                      style: pw.TextStyle(
-                                        font: fontBold,
-                                        fontSize: parText,
-                                      ),
-                                      purchase.staffName ??
-                                          'Not Set',
-                                    ),
-                                  ],
+                              pw.Text(
+                                style: pw.TextStyle(
+                                  font: fontRegular,
+                                  fontSize: parText,
                                 ),
+                                'Staff Name:',
                               ),
-                              pw.Expanded(
-                                child: pw.Column(
-                                  crossAxisAlignment:
-                                      pw
-                                          .CrossAxisAlignment
-                                          .start,
-                                  children: [
-                                    pw.Text(
-                                      style: pw.TextStyle(
-                                        font: fontRegular,
-                                        fontSize: parText,
-                                      ),
-                                      'Supplier Name:',
-                                    ),
-                                    pw.SizedBox(height: 1),
-                                    pw.Text(
-                                      style: pw.TextStyle(
-                                        font: fontBold,
-                                        fontSize: parText,
-                                      ),
-                                      purchase.supplierName ??
-                                          'Not Set',
-                                    ),
-                                  ],
+                              pw.SizedBox(height: 1),
+                              pw.Text(
+                                style: pw.TextStyle(
+                                  font: fontBold,
+                                  fontSize: parText,
                                 ),
+                                purchase.staffName ??
+                                    'Not Set',
                               ),
                             ],
                           ),
-                        ],
-                      );
-                    } else {
-                      return pw.Container();
-                    }
-                  },
+                        ),
+                        pw.Expanded(
+                          child: pw.Column(
+                            crossAxisAlignment:
+                                pw
+                                    .CrossAxisAlignment
+                                    .start,
+                            children: [
+                              pw.Text(
+                                style: pw.TextStyle(
+                                  font: fontRegular,
+                                  fontSize: parText,
+                                ),
+                                'Supplier Name:',
+                              ),
+                              pw.SizedBox(height: 1),
+                              pw.Text(
+                                style: pw.TextStyle(
+                                  font: fontBold,
+                                  fontSize: parText,
+                                ),
+                                purchase.supplierName ??
+                                    'Not Set',
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-                pw.Builder(
-                  builder: (pw.Context pdfContext) {
-                    if (shop.showThird!) {
-                      return pw.Column(
-                        children: [
-                          pw.SizedBox(height: 3),
-                          pw.Row(
-                            mainAxisAlignment:
+                pw.Column(
+                  children: [
+                    pw.SizedBox(height: 3),
+                    pw.Row(
+                      mainAxisAlignment:
+                          pw
+                              .MainAxisAlignment
+                              .spaceEvenly,
+                      children: [
+                        pw.Expanded(
+                          child: pw.Column(
+                            crossAxisAlignment:
                                 pw
-                                    .MainAxisAlignment
-                                    .spaceEvenly,
+                                    .CrossAxisAlignment
+                                    .start,
                             children: [
-                              pw.Expanded(
-                                child: pw.Column(
-                                  crossAxisAlignment:
-                                      pw
-                                          .CrossAxisAlignment
-                                          .start,
-                                  children: [
-                                    pw.Text(
-                                      style: pw.TextStyle(
-                                        font: fontRegular,
-                                        fontSize: parText,
-                                      ),
-                                      'Date:',
-                                    ),
-                                    pw.SizedBox(height: 1),
-                                    pw.Text(
-                                      style: pw.TextStyle(
-                                        font: fontBold,
-                                        fontSize: parText,
-                                      ),
-                                      formatDateTime(
-                                        purchase.createdAt,
-                                      ),
-                                    ),
-                                  ],
+                              pw.Text(
+                                style: pw.TextStyle(
+                                  font: fontRegular,
+                                  fontSize: parText,
                                 ),
+                                'Date:',
                               ),
-                              pw.Expanded(
-                                child: pw.Column(
-                                  crossAxisAlignment:
-                                      pw
-                                          .CrossAxisAlignment
-                                          .start,
-                                  children: [
-                                    pw.Text(
-                                      style: pw.TextStyle(
-                                        font: fontRegular,
-                                        fontSize: parText,
-                                      ),
-                                      'Time:',
-                                    ),
-                                    pw.SizedBox(height: 1),
-                                    pw.Text(
-                                      style: pw.TextStyle(
-                                        font: fontBold,
-                                        fontSize: parText,
-                                      ),
-                                      formatTime(
-                                        purchase.createdAt,
-                                      ),
-                                    ),
-                                  ],
+                              pw.SizedBox(height: 1),
+                              pw.Text(
+                                style: pw.TextStyle(
+                                  font: fontBold,
+                                  fontSize: parText,
+                                ),
+                                formatDateTime(
+                                  purchase.createdAt,
                                 ),
                               ),
                             ],
                           ),
-                        ],
-                      );
-                    } else {
-                      return pw.Container();
-                    }
-                  },
+                        ),
+                        pw.Expanded(
+                          child: pw.Column(
+                            crossAxisAlignment:
+                                pw
+                                    .CrossAxisAlignment
+                                    .start,
+                            children: [
+                              pw.Text(
+                                style: pw.TextStyle(
+                                  font: fontRegular,
+                                  fontSize: parText,
+                                ),
+                                'Time:',
+                              ),
+                              pw.SizedBox(height: 1),
+                              pw.Text(
+                                style: pw.TextStyle(
+                                  font: fontBold,
+                                  fontSize: parText,
+                                ),
+                                formatTime(
+                                  purchase.createdAt,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
                 pw.SizedBox(height: 3),
                 pw.Divider(thickness: 0.6, height: 6),
@@ -1329,23 +992,11 @@ Future<Uint8List> _buildPdfRollPurchasePayment({
                 pw.SizedBox(height: 5),
                 pw.Divider(),
                 pw.SizedBox(height: 5),
-                pw.Row(
-                  mainAxisAlignment:
-                      pw.MainAxisAlignment.center,
-                  children: [
-                    pw.Flexible(
-                      child: pw.Text(
-                        textAlign: pw.TextAlign.center,
-                        style: pw.TextStyle(
-                          fontSize: totalText,
-                          fontWeight: pw.FontWeight.bold,
-                        ),
-                        shop.bottomText?.toUpperCase() ??
-                            'Thank you for shopping with us'
-                                .toUpperCase(),
-                      ),
-                    ),
-                  ],
+                rollPdfRemark(
+                  rollTemplate.closingRemark,
+                  rollShop,
+                  bold: fontBold,
+                  narrow: printerType == 1,
                 ),
                 pw.Builder(
                   builder: (beansContext) {
@@ -1401,3 +1052,5 @@ Future<void> generateAndPreviewPdfRollPurchasePayment({
     },
   );
 }
+
+bool _hasText(String? value) => value != null && value.trim().isNotEmpty;
