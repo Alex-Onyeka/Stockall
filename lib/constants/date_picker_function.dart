@@ -797,3 +797,44 @@ Future<void> generateProductExcel() async {
 //     }
 //   }
 // }
+
+/// Reusable icon for date-picker / clear-date buttons that shows a compact
+/// spinner while an async date fetch is running, an X/clear icon when a date
+/// filter is active, or a calendar icon otherwise.
+class DatePickerActionIcon extends StatelessWidget {
+  final bool isLoading;
+  final bool hasDate;
+  final Color? color;
+  final double size;
+  final IconData clearIcon;
+  final IconData calendarIcon;
+
+  const DatePickerActionIcon({
+    super.key,
+    required this.isLoading,
+    required this.hasDate,
+    this.color,
+    this.size = 20,
+    this.clearIcon = Icons.clear,
+    this.calendarIcon = Icons.date_range_outlined,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLoading) {
+      return SizedBox(
+        width: size,
+        height: size,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          color: color,
+        ),
+      );
+    }
+    return Icon(
+      hasDate ? clearIcon : calendarIcon,
+      size: size,
+      color: color,
+    );
+  }
+}

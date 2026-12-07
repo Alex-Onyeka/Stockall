@@ -336,24 +336,13 @@ class _TotalExpensesMobileState
                                                   horizontal:
                                                       7,
                                                 ),
-                                            child: Icon(
+                                            child: DatePickerActionIcon(
+                                              isLoading: returnExpensesProvider(context).isLoading,
+                                              hasDate:
+                                                  returnExpensesProvider(context).dateSet != null ||
+                                                  returnExpensesProvider(context).rangeStartDate != null,
                                               size: 18,
-                                              color:
-                                                  theme
-                                                      .lightModeColor
-                                                      .secColor100,
-                                              returnExpensesProvider(
-                                                            context,
-                                                          ).dateSet !=
-                                                          null ||
-                                                      returnExpensesProvider(
-                                                            context,
-                                                          ).rangeStartDate !=
-                                                          null
-                                                  ? Icons
-                                                      .clear
-                                                  : Icons
-                                                      .date_range_outlined,
+                                              color: theme.lightModeColor.secColor100,
                                             ),
                                           ),
                                         ),

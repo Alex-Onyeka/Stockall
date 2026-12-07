@@ -81,6 +81,7 @@ class ReceiptsReportPeriodButton extends StatelessWidget {
   final ThemeProvider theme;
   final ReceiptsReportPeriod period;
   final bool enabled;
+  final bool isLoading;
   final ValueChanged<ReceiptsReportPeriod> onChanged;
 
   const ReceiptsReportPeriodButton({
@@ -88,6 +89,7 @@ class ReceiptsReportPeriodButton extends StatelessWidget {
     required this.theme,
     required this.period,
     required this.enabled,
+    this.isLoading = false,
     required this.onChanged,
   });
 
@@ -172,8 +174,11 @@ class ReceiptsReportPeriodButton extends StatelessWidget {
             child: ReportPill(
               theme: theme,
               icon: Icons.event_rounded,
-              label: 'Date: ${receiptsPeriodLabel(period)}',
+              label: isLoading
+                  ? 'Loading...'
+                  : 'Date: ${receiptsPeriodLabel(period)}',
               highlighted: !isToday,
+              isLoading: isLoading,
             ),
           ),
         ),

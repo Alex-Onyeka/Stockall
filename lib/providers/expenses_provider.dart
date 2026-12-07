@@ -28,6 +28,7 @@ class ExpensesProvider extends ChangeNotifier {
 
   List<TempExpensesClass> expensesMain = [];
   List<ExpenseCategory> expenseCategories = [];
+  bool isLoading = false;
   String? selectedCategoryFilter;
   final Set<String> _fetchedDateKeys = {};
   int? _fetchedShopId;
@@ -177,6 +178,8 @@ class ExpensesProvider extends ChangeNotifier {
         return expensesMain;
       }
       try {
+        isLoading = true;
+        notifyListeners();
         var query = supabase
             .from('expenses')
             .select()
@@ -236,9 +239,11 @@ class ExpensesProvider extends ChangeNotifier {
         await ExpensesFunc().insertAllExpenses(
           expensesMain,
         );
+        isLoading = false;
         notifyListeners();
         return expensesMain;
       } catch (e) {
+        isLoading = false;
         await mainLocalLog(
           'Error Getting Expenses Online: ${e.toString()}',
         );
@@ -1339,6 +1344,8 @@ class ExpensesProvider extends ChangeNotifier {
     final isOnline = await connectivity.isOnline();
     if (isOnline && ExpensesFunc().isSynced()) {
       try {
+        isLoading = true;
+        notifyListeners();
         var query = supabase
             .from('expenses')
             .select()

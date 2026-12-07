@@ -16,6 +16,7 @@ import 'package:stockall/pages/customers/customer_details_page/components/custom
 import 'package:stockall/pages/customers/customer_details_page/components/customer_transactions_section.dart';
 import 'package:stockall/pages/invoices/invoice_list/invoice_list_page.dart';
 import 'package:stockall/pages/orders/order_list/order_list_page.dart';
+import 'package:stockall/pages/report/customer_report/customer_report_table/components/customer_report_table_view.dart';
 import 'package:stockall/pages/report/sales_report_/receipts_report_main/class/receipts_report_main_logic.dart';
 import 'package:stockall/pages/sales/total_sales/total_sales_page.dart';
 
@@ -37,6 +38,25 @@ class _CustomerDetailsMobileState
   DateTime? _singleDate;
   DateTime? _rangeStart;
   DateTime? _rangeEnd;
+  bool _isDateLoading = false;
+
+  Future<void> _fetchCustomerPeriod(ReceiptsReportPeriod period) async {
+    if (!mounted) return;
+    setState(() => _isDateLoading = true);
+    try {
+      await CustomerReportEnv.live().loadWithPeriod(
+        context,
+        refreshFromStore: true,
+        period: period,
+      );
+    } catch (_) {
+      // Keep local records if network fetch fails.
+    } finally {
+      if (mounted) {
+        setState(() => _isDateLoading = false);
+      }
+    }
+  }
 
   bool get _hasDateFilter =>
       _singleDate != null || _rangeStart != null;
@@ -174,10 +194,13 @@ class _CustomerDetailsMobileState
                       const Spacer(),
                       IconButton(
                         tooltip:
-                            _hasDateFilter
-                                ? 'Clear Date (${_dateLabel()})'
-                                : 'Select Date',
+                            _isDateLoading
+                                ? 'Loading...'
+                                : _hasDateFilter
+                                    ? 'Clear Date (${_dateLabel()})'
+                                    : 'Select Date',
                         onPressed: () {
+                          if (_isDateLoading) return;
                           if (_hasDateFilter) {
                             setState(() {
                               _singleDate = null;
@@ -195,6 +218,9 @@ class _CustomerDetailsMobileState
                                     _rangeStart = null;
                                     _rangeEnd = null;
                                   });
+                                  _fetchCustomerPeriod(
+                                    ReceiptsReportPeriod.day(date),
+                                  );
                                 }
                               },
                               rangeDate: (
@@ -202,23 +228,26 @@ class _CustomerDetailsMobileState
                                 lastDate,
                               ) {
                                 if (firstDate != null) {
+                                  final end = lastDate ?? DateTime.now();
                                   setState(() {
                                     _singleDate = null;
                                     _rangeStart = firstDate;
-                                    _rangeEnd =
-                                        lastDate ??
-                                        DateTime.now();
+                                    _rangeEnd = end;
                                   });
+                                  _fetchCustomerPeriod(
+                                    ReceiptsReportPeriod.range(firstDate, end),
+                                  );
                                 }
                               },
                             );
                           }
                         },
-                        icon: Icon(
-                          _hasDateFilter
-                              ? Icons.event_busy_rounded
-                              : Icons.calendar_today_outlined,
+                        icon: DatePickerActionIcon(
+                          isLoading: _isDateLoading,
+                          hasDate: _hasDateFilter,
                           size: 18,
+                          clearIcon: Icons.event_busy_rounded,
+                          calendarIcon: Icons.calendar_today_outlined,
                           color:
                               _hasDateFilter
                                   ? theme

@@ -501,22 +501,13 @@ class _OrderListBodyMobileState
                               );
                             }
                           },
-                          child: Icon(
+                          child: DatePickerActionIcon(
+                            isLoading: returnOrdersProvider(context: context).isLoading,
+                            hasDate:
+                                returnOrdersProvider(context: context).dateSet != null ||
+                                returnOrdersProvider(context: context).rangeStartDate != null,
                             size: 20,
-                            color:
-                                theme
-                                    .lightModeColor
-                                    .secColor100,
-                            returnOrdersProvider(
-                                          context: context,
-                                        ).dateSet !=
-                                        null ||
-                                    returnOrdersProvider(
-                                          context: context,
-                                        ).rangeStartDate !=
-                                        null
-                                ? Icons.clear
-                                : Icons.date_range_outlined,
+                            color: theme.lightModeColor.secColor100,
                           ),
                         ),
                       ),

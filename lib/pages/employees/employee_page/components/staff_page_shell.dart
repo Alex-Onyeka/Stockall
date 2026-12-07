@@ -348,22 +348,25 @@ mixin StaffPageStateMixin<T extends StatefulWidget> on State<T> {
                 }
 
                 void onTapDate() {
+                  if (controller.dateLoading) return;
                   if (hasCustom) {
-                    controller.setPeriod(null);
+                    controller.setPeriodAndLoad(context, null);
                   } else {
                     mainDatePicker(
                       context: context,
                       theme: theme,
                       singleDate: (date) {
                         if (date != null) {
-                          controller.setPeriod(
+                          controller.setPeriodAndLoad(
+                            context,
                             ReceiptsReportPeriod.day(date),
                           );
                         }
                       },
                       rangeDate: (firstDate, lastDate) {
                         if (firstDate != null) {
-                          controller.setPeriod(
+                          controller.setPeriodAndLoad(
+                            context,
                             ReceiptsReportPeriod.range(
                               firstDate,
                               lastDate ?? DateTime.now(),
@@ -377,12 +380,14 @@ mixin StaffPageStateMixin<T extends StatefulWidget> on State<T> {
 
                 if (isDesktop) {
                   return ActionButtonSmall(
-                    isLoading: isLoading,
+                    isLoading: isLoading || controller.dateLoading,
                     action: onTapDate,
                     text:
-                        hasCustom
-                            ? 'Clear (${dateLabel()})'
-                            : 'Select Date',
+                        controller.dateLoading
+                            ? 'Loading...'
+                            : hasCustom
+                                ? 'Clear (${dateLabel()})'
+                                : 'Select Date',
                     textColor:
                         hasCustom
                             ? theme.lightModeColor.secColor200
@@ -401,15 +406,18 @@ mixin StaffPageStateMixin<T extends StatefulWidget> on State<T> {
                 }
                 return IconButton(
                   tooltip:
-                      hasCustom
-                          ? 'Clear Date (${dateLabel()})'
-                          : 'Select Date',
+                      controller.dateLoading
+                          ? 'Loading...'
+                          : hasCustom
+                              ? 'Clear Date (${dateLabel()})'
+                              : 'Select Date',
                   onPressed: onTapDate,
-                  icon: Icon(
-                    hasCustom
-                        ? Icons.event_busy_rounded
-                        : Icons.calendar_today_outlined,
+                  icon: DatePickerActionIcon(
+                    isLoading: controller.dateLoading,
+                    hasDate: hasCustom,
                     size: 18,
+                    clearIcon: Icons.event_busy_rounded,
+                    calendarIcon: Icons.calendar_today_outlined,
                     color:
                         hasCustom
                             ? theme.lightModeColor.secColor200

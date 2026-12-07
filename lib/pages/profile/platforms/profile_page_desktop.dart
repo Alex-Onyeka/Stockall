@@ -11,6 +11,7 @@ import 'package:stockall/main.dart';
 import 'package:stockall/pages/authentication/components/email_text_field.dart';
 import 'package:stockall/pages/profile/change_email/enter_new_email/enter_new_email.dart';
 import 'package:stockall/pages/profile/edit/edit.dart';
+import 'package:stockall/pages/profile/platforms/components/change_pin_confirm_helper.dart';
 import 'package:stockall/pages/profile/platforms/components/delete_account_button_widget.dart';
 import 'package:stockall/pages/profile/platforms/components/user_uuid_widget_profile.dart';
 
@@ -283,6 +284,8 @@ class ProfilePageDesktopState
                               text: 'Edit Profile Info',
                               constraints: BoxConstraints(),
                             ),
+                            if (!user.isStaffAccount &&
+                                (user.password ?? '').isNotEmpty)
                             MainButtonTransparent(
                               themeProvider: theme,
                               action: () {
@@ -419,7 +422,9 @@ class ProfilePageDesktopState
                                   );
                                 }
                               },
-                              text: 'Change Email',
+                              text: (user.email ?? '').isEmpty
+                                  ? 'Add Email'
+                                  : 'Change Email',
                               constraints: BoxConstraints(),
                             ),
                             MainButtonTransparent(
@@ -427,86 +432,19 @@ class ProfilePageDesktopState
                               action: () {
                                 if (returnConnectivityProvider()
                                     .isConnected) {
-                                  showDialog(
+                                  confirmAndOpenChangePin(
                                     context: context,
-                                    builder: (
-                                      confirmDialog,
-                                    ) {
-                                      return DialogTemplate(
-                                        theme: theme,
-                                        message:
-                                            'Enter your Account password to confirm. Before proceeding to change your PIN',
-                                        title:
-                                            'Proceed To Change PIN?',
-                                        action: () {
-                                          if (widget
-                                                  .passwordController
-                                                  .text !=
-                                              user.password) {
-                                            showDialog(
-                                              context:
-                                                  context,
-                                              builder: (
-                                                context,
-                                              ) {
-                                                return InfoAlert(
-                                                  theme:
-                                                      theme,
-                                                  message:
-                                                      'The Password you entered is incorrect. Please confirm, and try again.',
-                                                  title:
-                                                      'Incorrect Password.',
-                                                );
-                                              },
-                                            );
-                                          } else {
-                                            Navigator.of(
-                                              confirmDialog,
-                                            ).pop();
-                                            Navigator.push(
-                                              context,
-                                              MaterialPageRoute(
-                                                builder: (
-                                                  context,
-                                                ) {
-                                                  return Edit(
-                                                    user:
-                                                        user,
-                                                    action:
-                                                        'PIN',
-                                                  );
-                                                },
-                                              ),
-                                            ).then((
-                                              context,
-                                            ) {
-                                              widget
-                                                  .passwordController
-                                                  .clear();
-                                              setState(() {
-                                                userFuture =
-                                                    getUser();
-                                              });
-                                            });
-                                          }
-                                        },
-                                        widget: EmailTextField(
-                                          controller:
-                                              widget
-                                                  .passwordController,
-                                          theme: theme,
-                                          isEmail: false,
-                                          hint:
-                                              'Enter Password',
-                                          title: 'Password',
-                                        ),
-                                      );
+                                    theme: theme,
+                                    user: user,
+                                    passwordController:
+                                        widget.passwordController,
+                                    onReturned: () {
+                                      if (!mounted) return;
+                                      setState(() {
+                                        userFuture = getUser();
+                                      });
                                     },
-                                  ).then((_) {
-                                    widget
-                                        .passwordController
-                                        .clear();
-                                  });
+                                  );
                                 } else {
                                   showDialog(
                                     context: context,

@@ -511,21 +511,13 @@ class TotalExpensesDesktopState
                                                                   : 'Set Date',
                                                             ),
                                                           ],
-                                                          Icon(
-                                                            size:
-                                                                20,
-                                                            color:
-                                                                theme.lightModeColor.secColor100,
-                                                            returnExpensesProvider(
-                                                                          context,
-                                                                        ).dateSet !=
-                                                                        null ||
-                                                                    returnExpensesProvider(
-                                                                          context,
-                                                                        ).rangeStartDate !=
-                                                                        null
-                                                                ? Icons.clear
-                                                                : Icons.date_range_outlined,
+                                                          DatePickerActionIcon(
+                                                            isLoading: returnExpensesProvider(context).isLoading,
+                                                            hasDate:
+                                                                returnExpensesProvider(context).dateSet != null ||
+                                                                returnExpensesProvider(context).rangeStartDate != null,
+                                                            size: 20,
+                                                            color: theme.lightModeColor.secColor100,
                                                           ),
                                                         ],
                                                       ),

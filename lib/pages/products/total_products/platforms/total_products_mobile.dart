@@ -779,9 +779,14 @@ class _TotalProductsMobileState
                                                         mainAxisAlignment:
                                                             MainAxisAlignment.center,
                                                         children: [
-                                                          ProductSelectionActionButton(
-                                                            title:
-                                                                'Delete',
+                                                          Visibility(
+                                                            visible: authorization(
+                                                              authorized:
+                                                                  Authorizations().deleteProduct,
+                                                            ),
+                                                            child: ProductSelectionActionButton(
+                                                              title:
+                                                                  'Delete',
                                                             action: () {
                                                               if (returnData().selectedProducts.isNotEmpty) {
                                                                 showDialog(
@@ -851,14 +856,20 @@ class _TotalProductsMobileState
                                                                 );
                                                               }
                                                             },
-                                                            icon:
-                                                                Icons.delete_outline_rounded,
-                                                            color:
-                                                                Colors.red.shade600,
+                                                              icon:
+                                                                  Icons.delete_outline_rounded,
+                                                              color:
+                                                                  Colors.red.shade600,
+                                                            ),
                                                           ),
-                                                          ProductSelectionActionButton(
-                                                            title:
-                                                                'Duplicate',
+                                                          Visibility(
+                                                            visible: authorization(
+                                                              authorized:
+                                                                  Authorizations().addProduct,
+                                                            ),
+                                                            child: ProductSelectionActionButton(
+                                                              title:
+                                                                  'Duplicate',
                                                             action: () {
                                                               duplicateItemsAction(
                                                                 context:
@@ -875,10 +886,11 @@ class _TotalProductsMobileState
                                                                 },
                                                               );
                                                             },
-                                                            icon:
-                                                                Icons.control_point_duplicate_rounded,
-                                                            color:
-                                                                Colors.grey,
+                                                              icon:
+                                                                  Icons.control_point_duplicate_rounded,
+                                                              color:
+                                                                  Colors.grey,
+                                                            ),
                                                           ),
                                                           Visibility(
                                                             visible: authorization(
@@ -950,7 +962,11 @@ class _TotalProductsMobileState
                                                                 shop(
                                                                   context,
                                                                 )?.manageInventoryStorage ==
-                                                                true,
+                                                                true &&
+                                                                authorization(
+                                                                  authorized:
+                                                                      Authorizations().addProduct,
+                                                                ),
                                                             child: ProductSelectionActionButton(
                                                               title:
                                                                   'Generate Storage',

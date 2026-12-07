@@ -127,6 +127,7 @@ class StaffPageController extends ChangeNotifier {
        _clock = clock ?? DateTime.now;
 
   bool _loading = true;
+  bool _dateLoading = false;
   String? _error;
   StaffReportBase? _base;
   StaffPageData? _data;
@@ -135,6 +136,7 @@ class StaffPageController extends ChangeNotifier {
   bool _disposed = false;
 
   bool get loading => _loading;
+  bool get dateLoading => _dateLoading;
   String? get error => _error;
   StaffPageData? get data => _data;
   ReceiptsReportPeriod? get customPeriod => _customPeriod;
@@ -146,6 +148,43 @@ class StaffPageController extends ChangeNotifier {
       _data = _build(base);
     }
     notifyListeners();
+  }
+
+  /// Sets [period] and actively fetches records for that period from the store
+  /// when [period] is non-null, exposing [dateLoading] for UI feedback.
+  Future<void> setPeriodAndLoad(
+    BuildContext context,
+    ReceiptsReportPeriod? period,
+  ) async {
+    _customPeriod = period;
+    final base = _base;
+    if (base != null) {
+      _data = _build(base);
+    }
+    if (period == null) {
+      _dateLoading = false;
+      notifyListeners();
+      return;
+    }
+
+    _dateLoading = true;
+    notifyListeners();
+    try {
+      await env.loadWithPeriod(
+        context,
+        refreshFromStore: true,
+        period: period,
+      );
+      if (_disposed || !context.mounted) return;
+      _rebuild(context);
+    } catch (_) {
+      // Keep already-loaded local data if network fetch fails.
+    } finally {
+      if (!_disposed) {
+        _dateLoading = false;
+        notifyListeners();
+      }
+    }
   }
 
   /// Reads the data ([refreshFromStore] fetches it again first), then

@@ -341,25 +341,13 @@ class _PurchaseListMobileState
                                     const EdgeInsets.all(
                                       4.0,
                                     ),
-                                child: Icon(
+                                child: DatePickerActionIcon(
+                                  isLoading: returnPurchaseProvider(context: context).isLoading,
+                                  hasDate:
+                                      returnPurchaseProvider(context: context).dateSet != null ||
+                                      returnPurchaseProvider(context: context).rangeStartDate != null,
                                   size: 20,
-                                  color:
-                                      theme
-                                          .lightModeColor
-                                          .secColor100,
-                                  returnPurchaseProvider(
-                                                context:
-                                                    context,
-                                              ).dateSet !=
-                                              null ||
-                                          returnPurchaseProvider(
-                                                context:
-                                                    context,
-                                              ).rangeStartDate !=
-                                              null
-                                      ? Icons.clear
-                                      : Icons
-                                          .date_range_outlined,
+                                  color: theme.lightModeColor.secColor100,
                                 ),
                               ),
                             ),

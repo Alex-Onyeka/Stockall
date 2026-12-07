@@ -266,21 +266,12 @@ class _CustomerTransactionsDesktopState
                                       ? 'Clear'
                                       : 'Date',
                                 ),
-                                Icon(
+                                DatePickerActionIcon(
+                                  isLoading: returnCustomerAccountReceiptsProvider(context: context).isLoading,
+                                  hasDate:
+                                      returnCustomerAccountReceiptsProvider(context: context).dateSet != null ||
+                                      returnCustomerAccountReceiptsProvider(context: context).rangeStartDate != null,
                                   size: 16,
-                                  returnCustomerAccountReceiptsProvider(
-                                                context:
-                                                    context,
-                                              ).dateSet !=
-                                              null ||
-                                          returnCustomerAccountReceiptsProvider(
-                                                context:
-                                                    context,
-                                              ).rangeStartDate !=
-                                              null
-                                      ? Icons.clear
-                                      : Icons
-                                          .date_range_outlined,
                                 ),
                               ],
                             ),
