@@ -112,14 +112,14 @@ class _CodeSentPageState extends State<CodeSentPage> {
       builder: (context, constraints) {
         if (screenWidth(context) < mobileScreen) {
           return CodeSentMobile(
-            email: widget.user.email,
+            email: widget.user.email ?? '',
             circles: circles,
             theme: theme,
           );
         } else {
           return CodeSentDesktop(
             circles: circles,
-            email: widget.user.email,
+            email: widget.user.email ?? '',
             theme: theme,
           );
         }

@@ -126,18 +126,29 @@ class NavProvider extends ChangeNotifier {
     if (isOnline) {
       var userOffline = AuthService().currentUserOffline;
       var userAuth = AuthService().currentUserAuth;
+      Future<void> reAuthOfflineUser(dynamic user) async {
+        if (user.isStaffAccount == true ||
+            (user.email == null || user.email!.isEmpty)) {
+          if (user.username != null && user.pin != null) {
+            await AuthService().signInStaffWithPin(
+              username: user.username!,
+              pin: user.pin!,
+            );
+          }
+        } else if (user.email != null && user.password != null) {
+          await AuthService().signIn(
+            user.email!,
+            user.password!,
+          );
+        }
+      }
+
       if (userAuth == null && userOffline != null) {
-        await AuthService().signIn(
-          userOffline.email,
-          userOffline.password,
-        );
+        await reAuthOfflineUser(userOffline);
       } else if (userAuth != null &&
           userOffline != null &&
           userAuth.id != userOffline.userId) {
-        await AuthService().signIn(
-          userOffline.email,
-          userOffline.password,
-        );
+        await reAuthOfflineUser(userOffline);
       }
     }
 

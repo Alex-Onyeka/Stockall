@@ -11,6 +11,7 @@ import 'package:stockall/main.dart';
 import 'package:stockall/pages/authentication/components/email_text_field.dart';
 import 'package:stockall/pages/authentication/explore_page/platforms/explore_desktop.dart';
 import 'package:stockall/pages/authentication/forgot_password_page/forgot_password_page.dart';
+import 'package:stockall/pages/authentication/login/components/login_mode_switcher.dart';
 import 'package:stockall/pages/authentication/translations/auth_texts_en.dart';
 import 'package:stockall/pages/authentication/translations/general.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -19,6 +20,10 @@ import 'package:stockall/services/auth_service.dart';
 class LoginDesktop extends StatefulWidget {
   final TextEditingController emailController;
   final TextEditingController passwordController;
+  final TextEditingController usernameController;
+  final TextEditingController pinController;
+  final bool isPinLogin;
+  final ValueChanged<bool> onModeChanged;
   final bool useDemoLogin;
 
   final ThemeProvider theme;
@@ -27,6 +32,10 @@ class LoginDesktop extends StatefulWidget {
     required this.theme,
     required this.emailController,
     required this.passwordController,
+    required this.usernameController,
+    required this.pinController,
+    required this.isPinLogin,
+    required this.onModeChanged,
     required this.useDemoLogin,
   });
 
@@ -39,6 +48,53 @@ class _LoginDesktopState extends State<LoginDesktop> {
   bool showwSuccess = false;
 
   Future<void> checkInputs() async {
+    if (widget.isPinLogin) {
+      final username = widget.usernameController.text.trim();
+      final pin = widget.pinController.text.trim();
+      if (username.isEmpty || pin.length != 4) {
+        showDialog(
+          context: context,
+          builder: (context) {
+            var theme = Provider.of<ThemeProvider>(context);
+            return InfoAlert(
+              theme: theme,
+              message: 'Please enter your username and 4-digit PIN.',
+              title: General().emptyFields,
+            );
+          },
+        );
+        return;
+      }
+
+      setState(() => issLoading = true);
+      final res = await AuthService().signInStaffWithPin(
+        username: username,
+        pin: pin,
+      );
+      if (!mounted) return;
+      if (res.ok) {
+        setState(() {
+          issLoading = false;
+          showwSuccess = true;
+        });
+        Future.delayed(const Duration(seconds: 2), () {
+          if (!mounted) return;
+          Navigator.pushNamedAndRemoveUntil(context, '/', (_) => false);
+        });
+      } else {
+        setState(() => issLoading = false);
+        showDialog(
+          context: context,
+          builder: (context) => InfoAlert(
+            theme: widget.theme,
+            message: res.message,
+            title: General().authenticationError,
+          ),
+        );
+      }
+      return;
+    }
+
     if (widget.emailController.text.isEmpty ||
         widget.passwordController.text.isEmpty) {
       showDialog(
@@ -139,6 +195,14 @@ class _LoginDesktopState extends State<LoginDesktop> {
   }
 
   FocusNode passwordNode = FocusNode();
+  FocusNode pinNode = FocusNode();
+
+  @override
+  void dispose() {
+    passwordNode.dispose();
+    pinNode.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -230,30 +294,46 @@ class _LoginDesktopState extends State<LoginDesktop> {
                     ),
                   ],
                 ),
-                SizedBox(height: 30),
-                EmailTextField(
-                  title: General().emailAddress,
-                  hint: General().enterEmail,
-                  isEmail: true,
-                  controller: widget.emailController,
+                SizedBox(height: 25),
+                LoginModeSwitcher(
                   theme: widget.theme,
-                  onSubmit: (value) {
-                    mainLocalLog('Clicked');
-                    passwordNode.requestFocus();
-                  },
+                  isPinLogin: widget.isPinLogin,
+                  onChanged: widget.onModeChanged,
                 ),
-                SizedBox(height: 15),
-                EmailTextField(
-                  focusNode: passwordNode,
-                  title: General().password,
-                  hint: General().enterPassword,
-                  isEmail: false,
-                  controller: widget.passwordController,
-                  theme: widget.theme,
-                  onSubmit: (value) {
-                    checkInputs();
-                  },
-                ),
+                SizedBox(height: 25),
+                if (widget.isPinLogin)
+                  StaffPinLoginFields(
+                    theme: widget.theme,
+                    usernameController: widget.usernameController,
+                    pinController: widget.pinController,
+                    pinFocusNode: pinNode,
+                    onSubmit: checkInputs,
+                  )
+                else ...[
+                  EmailTextField(
+                    title: General().emailAddress,
+                    hint: General().enterEmail,
+                    isEmail: true,
+                    controller: widget.emailController,
+                    theme: widget.theme,
+                    onSubmit: (value) {
+                      mainLocalLog('Clicked');
+                      passwordNode.requestFocus();
+                    },
+                  ),
+                  SizedBox(height: 15),
+                  EmailTextField(
+                    focusNode: passwordNode,
+                    title: General().password,
+                    hint: General().enterPassword,
+                    isEmail: false,
+                    controller: widget.passwordController,
+                    theme: widget.theme,
+                    onSubmit: (value) {
+                      checkInputs();
+                    },
+                  ),
+                ],
 
                 SizedBox(height: 20),
                 Row(

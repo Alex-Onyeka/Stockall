@@ -233,7 +233,7 @@ class _VerifyEmailMobileState
                                       });
                                       final res = await AuthService()
                                           .resendVerificationLinkWithResult(
-                                            widget.user.email,
+                                            widget.user.email ?? '',
                                           );
                                       if (!mounted) return;
                                       setState(() {

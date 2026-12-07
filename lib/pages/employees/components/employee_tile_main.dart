@@ -98,7 +98,7 @@ class EmployeeTileMain extends StatelessWidget {
                                           .b3
                                           .fontSize,
                                 ),
-                                employee.email,
+                                employee.displayContactOrUsername,
                               ),
                             ],
                           ),

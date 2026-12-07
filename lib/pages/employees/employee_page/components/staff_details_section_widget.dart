@@ -96,6 +96,35 @@ class StaffDetailsSectionWidget extends StatelessWidget {
                   'Staff Details'.toUpperCase(),
                 ),
               ),
+              if (staff.isStaffAccount || !staff.isActive)
+                Container(
+                  margin: const EdgeInsets.only(right: 6),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: staff.isActive
+                        ? Colors.green.shade50
+                        : Colors.red.shade50,
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(
+                      color: staff.isActive
+                          ? Colors.green.shade300
+                          : Colors.red.shade300,
+                    ),
+                  ),
+                  child: Text(
+                    staff.isActive ? 'Active' : 'Suspended',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: staff.isActive
+                          ? Colors.green.shade700
+                          : Colors.red.shade700,
+                    ),
+                  ),
+                ),
               if (onEdit != null)
                 ActionButtonSmall(
                   key: const ValueKey('staff-edit'),
@@ -155,6 +184,18 @@ class StaffDetailsSectionWidget extends StatelessWidget {
                   ),
                 ],
               ),
+              if (staff.username != null && staff.username!.trim().isNotEmpty)
+                Row(
+                  spacing: 5,
+                  children: [
+                    field('Username', '@${staff.username!.trim()}'),
+                    field(
+                      'PIN',
+                      staff.pin ?? 'Not Set',
+                      flex: 2,
+                    ),
+                  ],
+                ),
               Row(
                 spacing: 5,
                 children: [

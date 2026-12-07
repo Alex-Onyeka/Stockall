@@ -121,7 +121,7 @@ class RightSideBar extends StatelessWidget {
                                     .b3
                                     .fontSize,
                           ),
-                          userGeneral(context).email,
+                          userGeneral(context).displayContactOrUsername,
                         ),
                       ),
                       SizedBox(height: 5),

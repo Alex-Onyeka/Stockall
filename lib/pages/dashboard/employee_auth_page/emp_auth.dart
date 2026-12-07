@@ -461,6 +461,7 @@ class _EmpAuthState extends State<EmpAuth> {
                                           ),
                                         ),
                                       ),
+                                      if ((currentUser().password ?? '').isNotEmpty)
                                       Expanded(
                                         child: Material(
                                           color:
@@ -611,12 +612,14 @@ class _EmpAuthState extends State<EmpAuth> {
                                               user =
                                                   returnUserProviderSingle()
                                                       .currentUserMain ??
-                                                  await fetchUserFromDatabase(
-                                                    AuthService()
-                                                        .currentUserEmail!,
-                                                    AuthService()
-                                                        .currentUser!,
-                                                  );
+                                                  (AuthService().currentUser != null
+                                                      ? await returnUserProvider(
+                                                          context,
+                                                          listen: false,
+                                                        ).fetchUserById(
+                                                          AuthService().currentUser!,
+                                                        )
+                                                      : null);
 
                                               setState(() {
                                                 isLoading =
@@ -760,12 +763,14 @@ class _EmpAuthState extends State<EmpAuth> {
                                               user =
                                                   returnUserProviderSingle()
                                                       .currentUserMain ??
-                                                  await fetchUserFromDatabase(
-                                                    AuthService()
-                                                        .currentUserEmail!,
-                                                    AuthService()
-                                                        .currentUser!,
-                                                  );
+                                                  (AuthService().currentUser != null
+                                                      ? await returnUserProvider(
+                                                          context,
+                                                          listen: false,
+                                                        ).fetchUserById(
+                                                          AuthService().currentUser!,
+                                                        )
+                                                      : null);
                                               if (user !=
                                                       null &&
                                                   context

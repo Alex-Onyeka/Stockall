@@ -17,6 +17,11 @@ class AddEmployeePage extends StatefulWidget {
 
 class _AddEmployeePageState extends State<AddEmployeePage> {
   TextEditingController idC = TextEditingController();
+  TextEditingController nameC = TextEditingController();
+  TextEditingController usernameC = TextEditingController();
+  TextEditingController pinC = TextEditingController();
+  TextEditingController phoneC = TextEditingController();
+  bool createWithPin = true;
 
   @override
   void initState() {
@@ -30,6 +35,10 @@ class _AddEmployeePageState extends State<AddEmployeePage> {
   void dispose() {
     super.dispose();
     idC.dispose();
+    nameC.dispose();
+    usernameC.dispose();
+    pinC.dispose();
+    phoneC.dispose();
   }
 
   @override
@@ -44,7 +53,11 @@ class _AddEmployeePageState extends State<AddEmployeePage> {
           checkPop(
             context: context,
             didPop: didPop,
-            conditionX: idC.text.isNotEmpty,
+            conditionX:
+                idC.text.isNotEmpty ||
+                nameC.text.isNotEmpty ||
+                usernameC.text.isNotEmpty ||
+                pinC.text.isNotEmpty,
           );
         },
         child: LayoutBuilder(
@@ -52,11 +65,23 @@ class _AddEmployeePageState extends State<AddEmployeePage> {
             if (constraints.maxWidth < mobileScreen) {
               return AddEmployeeMobile(
                 idC: idC,
+                nameC: nameC,
+                usernameC: usernameC,
+                pinC: pinC,
+                phoneC: phoneC,
+                createWithPin: createWithPin,
+                onModeChanged: (v) => setState(() => createWithPin = v),
                 employee: widget.employee,
               );
             } else {
               return AddEmployeeDesktop(
                 idC: idC,
+                nameC: nameC,
+                usernameC: usernameC,
+                pinC: pinC,
+                phoneC: phoneC,
+                createWithPin: createWithPin,
+                onModeChanged: (v) => setState(() => createWithPin = v),
                 employee: widget.employee,
               );
             }

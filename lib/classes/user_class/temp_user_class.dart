@@ -11,7 +11,7 @@ class TempUserClass extends HiveObject {
   DateTime? createdAt;
 
   @HiveField(2)
-  String password;
+  String? password;
 
   @HiveField(3)
   String name;
@@ -20,7 +20,7 @@ class TempUserClass extends HiveObject {
   String? lastName;
 
   @HiveField(5)
-  String email;
+  String? email;
 
   @HiveField(6)
   String? phone;
@@ -46,13 +46,22 @@ class TempUserClass extends HiveObject {
   @HiveField(13)
   List<String> access;
 
+  @HiveField(14)
+  String? username;
+
+  @HiveField(15)
+  bool isStaffAccount;
+
+  @HiveField(16)
+  bool isActive;
+
   TempUserClass({
     this.userId,
     this.createdAt,
-    required this.password,
+    this.password,
     required this.name,
     this.lastName,
-    required this.email,
+    this.email,
     this.phone,
     required this.role,
     this.authUserId,
@@ -61,7 +70,21 @@ class TempUserClass extends HiveObject {
     this.pin,
     required this.departmentUuids,
     required this.access,
+    this.username,
+    this.isStaffAccount = false,
+    this.isActive = true,
   });
+
+  /// Display identifier: prefers email, falls back to @username, then empty.
+  String get displayContactOrUsername {
+    if (email != null && email!.trim().isNotEmpty) {
+      return email!.trim();
+    }
+    if (username != null && username!.trim().isNotEmpty) {
+      return '@${username!.trim()}';
+    }
+    return '';
+  }
 
   factory TempUserClass.fromJson(
     Map<String, dynamic> json,
@@ -73,11 +96,11 @@ class TempUserClass extends HiveObject {
       ),
       name: json['name'],
       lastName: json['last_name'] as String?,
-      email: json['email'] ?? '',
+      email: json['email'] as String?,
       phone: json['phone'],
       role: json['role'] ?? '',
       authUserId: json['auth_user_id'],
-      password: json['password'] ?? '',
+      password: json['password'] as String?,
       departmentUuid: json['department_uuid'],
       departmentName: json['department_name'],
       pin: json['pin'],
@@ -90,6 +113,9 @@ class TempUserClass extends HiveObject {
               ?.map((e) => e as String)
               .toList() ??
           [],
+      username: json['username'] as String?,
+      isStaffAccount: json['is_staff_account'] as bool? ?? false,
+      isActive: json['is_active'] as bool? ?? true,
     );
   }
 
@@ -107,6 +133,9 @@ class TempUserClass extends HiveObject {
       'pin': pin,
       'department_uuids': departmentUuids,
       'access': access,
+      'username': username,
+      'is_staff_account': isStaffAccount,
+      'is_active': isActive,
     };
 
     if (includeUserId && userId != null) {

@@ -5,22 +5,34 @@ import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/major/desktop_center_container.dart';
-import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/subscription/employee_auth.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/employees/add_employee_page/components/create_staff_form_section.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/auth_service.dart';
 import 'package:uuid/uuid.dart';
 
 class AddEmployeeDesktop extends StatefulWidget {
   final TextEditingController idC;
+  final TextEditingController nameC;
+  final TextEditingController usernameC;
+  final TextEditingController pinC;
+  final TextEditingController phoneC;
+  final bool createWithPin;
+  final ValueChanged<bool> onModeChanged;
   final TempUserClass? employee;
 
   const AddEmployeeDesktop({
     super.key,
     required this.idC,
+    required this.nameC,
+    required this.usernameC,
+    required this.pinC,
+    required this.phoneC,
+    required this.createWithPin,
+    required this.onModeChanged,
     this.employee,
   });
 
@@ -164,19 +176,15 @@ class _AddEmployeeDesktopState
                                               widget
                                                   .employee ==
                                               null,
-                                          child: GeneralTextField(
-                                            isEnabled:
-                                                widget
-                                                    .employee ==
-                                                null,
-                                            title:
-                                                'Enter Staff Id',
-                                            hint:
-                                                'Enter Staff\'s Id',
-                                            controller:
-                                                widget.idC,
-                                            lines: 1,
+                                          child: CreateStaffFormSection(
                                             theme: theme,
+                                            createWithPin: widget.createWithPin,
+                                            onModeChanged: widget.onModeChanged,
+                                            idC: widget.idC,
+                                            nameC: widget.nameC,
+                                            usernameC: widget.usernameC,
+                                            pinC: widget.pinC,
+                                            phoneC: widget.phoneC,
                                           ),
                                         ),
                                         SizedBox(
@@ -353,6 +361,39 @@ class _AddEmployeeDesktopState
                                       ),
                                 );
                               } else {
+                                if (widget.createWithPin) {
+                                  final roles = _availableRoles();
+                                  final selectedRole =
+                                      currentSelected != null &&
+                                              currentSelected! < roles.length
+                                          ? roles[currentSelected!]
+                                          : null;
+                                  submitCreateStaffWithPin(
+                                    context: context,
+                                    theme: theme,
+                                    nameC: widget.nameC,
+                                    usernameC: widget.usernameC,
+                                    pinC: widget.pinC,
+                                    phoneC: widget.phoneC,
+                                    selectedRole: selectedRole,
+                                    onState: ({
+                                      required bool loading,
+                                      required bool success,
+                                    }) {
+                                      if (!mounted) return;
+                                      setState(() {
+                                        isLoading = loading;
+                                        showSuccess = success;
+                                      });
+                                    },
+                                    onSuccessDone: () {
+                                      if (context.mounted) {
+                                        Navigator.of(context).pop();
+                                      }
+                                    },
+                                  );
+                                  return;
+                                }
                                 if (widget
                                     .idC
                                     .text

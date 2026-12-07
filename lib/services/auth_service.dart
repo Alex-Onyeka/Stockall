@@ -250,7 +250,7 @@ class AuthService extends ChangeNotifier {
     String? newEmail,
   }) async {
     try {
-      final cleanEmail = (newEmail ?? user.email).trim().toLowerCase();
+      final cleanEmail = (newEmail ?? user.email ?? '').trim().toLowerCase();
       await _client.auth.verifyOTP(
         type:
             newEmail == null
@@ -568,6 +568,149 @@ class AuthService extends ChangeNotifier {
     return res.ok ? 1 : 0;
   }
 
+  /// Signs in a PIN-created staff account using [username] + 4-digit [pin].
+  /// Online: calls the `staff-login` Edge Function and sets the returned
+  /// Supabase session via `setSession`.
+  /// Offline: falls back to matching cached staff in Hive (`UserFunc`).
+  Future<AuthResult> signInStaffWithPin({
+    required String username,
+    required String pin,
+  }) async {
+    final cleanUsername = username.trim().toLowerCase();
+    final cleanPin = pin.trim();
+    final navProvider = NavProvider();
+    final bool isOnline = await ConnectivityProvider().isOnline();
+
+    if (isOnline) {
+      try {
+        final fnRes = await _client.functions.invoke(
+          'staff-login',
+          body: {
+            'username': cleanUsername,
+            'pin': cleanPin,
+          },
+        );
+
+        final data = fnRes.data is Map<String, dynamic>
+            ? fnRes.data as Map<String, dynamic>
+            : <String, dynamic>{};
+
+        if (fnRes.status != 200 || data['ok'] != true) {
+          return AuthResult(
+            ok: false,
+            code: (data['code'] as String?) ?? 'login_failed',
+            message:
+                (data['error'] as String?) ??
+                'Invalid username or PIN.',
+          );
+        }
+
+        final sessionMap = data['session'] as Map<String, dynamic>?;
+        final userMap = data['user'] as Map<String, dynamic>?;
+        final refreshToken = sessionMap?['refresh_token'] as String?;
+
+        if (refreshToken == null || refreshToken.isEmpty || userMap == null) {
+          return const AuthResult(
+            ok: false,
+            code: 'invalid_session',
+            message: 'Login succeeded but session data was incomplete.',
+          );
+        }
+
+        await _client.auth.setSession(refreshToken);
+        final tempUser = TempUserClass.fromJson(userMap);
+
+        await LoggedInUserFunc().insertLoggedInUser(
+          LoggedInUser(loggedInUser: tempUser),
+        );
+        await UserFunc().insertUser(tempUser);
+
+        navProvider.verify();
+        navProvider.offLoading();
+
+        await mainLocalLog(
+          '✅ Staff signed in with PIN: @${tempUser.username}',
+        );
+        return AuthResult(
+          ok: true,
+          code: 'ok',
+          userId: tempUser.userId,
+        );
+      } on FunctionException catch (e) {
+        final details = e.details;
+        String? serverMsg;
+        String? serverCode;
+        if (details is Map) {
+          serverMsg = details['error']?.toString();
+          serverCode = details['code']?.toString();
+        }
+        return AuthResult(
+          ok: false,
+          code: serverCode ?? 'login_failed',
+          message: serverMsg ?? 'Invalid username or PIN.',
+        );
+      } on SocketException catch (_) {
+        return const AuthResult(
+          ok: false,
+          code: 'network',
+          message:
+              'No internet connection. Please check your network and try again.',
+        );
+      } catch (e) {
+        await mainLocalLog('❌ Staff PIN sign-in failed: $e');
+        return const AuthResult(
+          ok: false,
+          code: 'unknown',
+          message: 'Login failed. Please check your username, PIN, and internet connection.',
+        );
+      }
+    } else {
+      try {
+        final cachedUsers = UserFunc().getUsers();
+        TempUserClass? matched;
+        for (final u in cachedUsers) {
+          if ((u.username ?? '').trim().toLowerCase() == cleanUsername &&
+              (u.pin ?? '').trim() == cleanPin) {
+            matched = u;
+            break;
+          }
+        }
+
+        if (matched == null) {
+          return const AuthResult(
+            ok: false,
+            code: 'offline_not_found',
+            message:
+                'No internet connection, and no matching offline staff account was found on this device.',
+          );
+        }
+
+        if (!matched.isActive) {
+          return const AuthResult(
+            ok: false,
+            code: 'account_suspended',
+            message:
+                'Your staff account has been suspended. Please contact your manager.',
+          );
+        }
+
+        await LoggedInUserFunc().insertLoggedInUser(
+          LoggedInUser(loggedInUser: matched),
+        );
+        navProvider.verify();
+        navProvider.offLoading();
+        return AuthResult(ok: true, code: 'ok', userId: matched.userId);
+      } catch (e) {
+        await mainLocalLog('❌ Offline Staff Login Error: $e');
+        return const AuthResult(
+          ok: false,
+          code: 'offline_error',
+          message: 'Offline login failed. Please try again.',
+        );
+      }
+    }
+  }
+
   // The booking whose New Order cart has items not checked out, for the
   // logout check. A cart whose booking no longer exists can't be opened,
   // so it doesn't block.
@@ -838,12 +981,15 @@ class AuthService extends ChangeNotifier {
           ?.loggedInUser
           ?.userId;
 
-  String? get currentUserEmail =>
-      _client.auth.currentUser?.email ??
-      LoggedInUserFunc()
-          .getLoggedInUser()
-          ?.loggedInUser
-          ?.email;
+  String? get currentUserEmail {
+    final offline = currentUserOffline;
+    if (offline != null && offline.isStaffAccount) {
+      return (offline.email != null && offline.email!.trim().isNotEmpty)
+          ? offline.email
+          : null;
+    }
+    return _client.auth.currentUser?.email ?? offline?.email;
+  }
 
   Future<String?> checkAuth() async {
     bool isOnline = await ConnectivityProvider().isOnline();

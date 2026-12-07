@@ -19,10 +19,10 @@ class TempUserClassAdapter extends TypeAdapter<TempUserClass> {
     return TempUserClass(
       userId: fields[0] as String?,
       createdAt: fields[1] as DateTime?,
-      password: fields[2] as String,
+      password: fields[2] as String?,
       name: fields[3] as String,
       lastName: fields[4] as String?,
-      email: fields[5] as String,
+      email: fields[5] as String?,
       phone: fields[6] as String?,
       role: fields[7] as String,
       authUserId: fields[8] as String?,
@@ -31,13 +31,16 @@ class TempUserClassAdapter extends TypeAdapter<TempUserClass> {
       pin: fields[11] as String?,
       departmentUuids: (fields[12] as List?)?.cast<String>(),
       access: (fields[13] as List).cast<String>(),
+      username: fields[14] as String?,
+      isStaffAccount: (fields[15] as bool?) ?? false,
+      isActive: (fields[16] as bool?) ?? true,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempUserClass obj) {
     writer
-      ..writeByte(14)
+      ..writeByte(17)
       ..writeByte(0)
       ..write(obj.userId)
       ..writeByte(1)
@@ -65,7 +68,13 @@ class TempUserClassAdapter extends TypeAdapter<TempUserClass> {
       ..writeByte(12)
       ..write(obj.departmentUuids)
       ..writeByte(13)
-      ..write(obj.access);
+      ..write(obj.access)
+      ..writeByte(14)
+      ..write(obj.username)
+      ..writeByte(15)
+      ..write(obj.isStaffAccount)
+      ..writeByte(16)
+      ..write(obj.isActive);
   }
 
   @override

@@ -224,7 +224,9 @@ class _ProfilePageMobileState
                                     .lightModeColor
                                     .secColor200,
                           ),
-                          user.email,
+                          user.displayContactOrUsername.isNotEmpty
+                              ? user.displayContactOrUsername
+                              : 'No Email Set',
                         ),
                         UserUuidWidgetProfile(
                           user: user,
@@ -321,6 +323,15 @@ class _ProfilePageMobileState
                                   returnConnectivityProvider()
                                       .isConnected;
                               if (isOnline) {
+                                if ((user.password ?? '').isEmpty) {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) => EnterNewEmail(),
+                                    ),
+                                  );
+                                  return;
+                                }
                                 showDialog(
                                   context: context,
                                   builder: (confirmDialog) {
