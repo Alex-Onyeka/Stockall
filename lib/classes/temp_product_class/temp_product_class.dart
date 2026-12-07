@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/temp_product_class/group_product/group_product_item.dart';
+import 'package:stockall/classes/temp_product_class/group_product/group_product_logic.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -159,6 +161,25 @@ class TempProductClass {
   @HiveField(48)
   List<String>? imageUrls;
 
+  // A Group Product: a bundle of other items sold as one line
+  // ("Food Basket"). It holds no stock of its own; selling it
+  // takes its items out of stock. Not the pack/carton unit
+  // (groupUnit, useGroupUnit).
+  @HiveField(49)
+  bool? isGroupProduct;
+
+  @HiveField(50)
+  List<GroupProductItem>? groupProductItems;
+
+  // Price is the sum of the items' current prices, not the
+  // price entered on the group.
+  @HiveField(51)
+  bool? groupProductUseSumPrice;
+
+  // List the items under the group's line on receipts.
+  @HiveField(52)
+  bool? groupProductShowItems;
+
   List<String> get effectiveImageUrls {
     final list = <String>[];
     if (imageUrl != null && imageUrl!.isNotEmpty) {
@@ -234,6 +255,10 @@ class TempProductClass {
     this.departmentUuids,
     this.imageUrl,
     this.imageUrls,
+    this.isGroupProduct,
+    this.groupProductItems,
+    this.groupProductUseSumPrice,
+    this.groupProductShowItems,
   });
 
   factory TempProductClass.fromJson(
@@ -360,6 +385,14 @@ class TempProductClass {
               ?.map((e) => e.toString())
               .where((e) => e.isNotEmpty)
               .toList(),
+      isGroupProduct: json['is_group_product'] as bool?,
+      groupProductItems: GroupProductItem.listFromJson(
+        json['group_product_items'],
+      ),
+      groupProductUseSumPrice:
+          json['group_product_use_sum_price'] as bool?,
+      groupProductShowItems:
+          json['group_product_show_items'] as bool?,
     );
   }
 
@@ -433,6 +466,7 @@ class TempProductClass {
         'department_uuids': departmentUuids ?? [],
         'image_url': imageUrl,
         'image_urls': imageUrls ?? (imageUrl != null ? [imageUrl!] : []),
+        ..._groupProductJson(),
       };
     } else {
       return {
@@ -501,8 +535,27 @@ class TempProductClass {
         'department_uuids': departmentUuids ?? [],
         'image_url': imageUrl,
         'image_urls': imageUrls ?? (imageUrl != null ? [imageUrl!] : []),
+        ..._groupProductJson(),
       };
     }
+  }
+
+  // Sent only for Group Products, so saving any other item
+  // never names these columns.
+  Map<String, dynamic> _groupProductJson() {
+    if (isGroupProduct != true) {
+      return {};
+    }
+    return {
+      'is_group_product': true,
+      'group_product_items': GroupProductItem.listToJson(
+        groupProductItems,
+      ),
+      'group_product_use_sum_price':
+          groupProductUseSumPrice ?? false,
+      'group_product_show_items':
+          groupProductShowItems ?? false,
+    };
   }
 
   TempProductClass copyWith({
@@ -555,6 +608,10 @@ class TempProductClass {
     List<String>? departmentUuids,
     String? imageUrl,
     List<String>? imageUrls,
+    bool? isGroupProduct,
+    List<GroupProductItem>? groupProductItems,
+    bool? groupProductUseSumPrice,
+    bool? groupProductShowItems,
   }) {
     return TempProductClass(
       id: id ?? this.id,
@@ -617,6 +674,15 @@ class TempProductClass {
       departmentUuids: departmentUuids ?? this.departmentUuids,
       imageUrl: imageUrl ?? this.imageUrl,
       imageUrls: imageUrls ?? this.imageUrls,
+      isGroupProduct: isGroupProduct ?? this.isGroupProduct,
+      groupProductItems:
+          groupProductItems ?? this.groupProductItems,
+      groupProductUseSumPrice:
+          groupProductUseSumPrice ??
+          this.groupProductUseSumPrice,
+      groupProductShowItems:
+          groupProductShowItems ??
+          this.groupProductShowItems,
     );
   }
 
@@ -835,6 +901,49 @@ class TempProductClass {
         : getPrimaryPrice().priceValue;
   }
 
+  // Group Products only. How many groups its items allow:
+  // from stock alone, or [afterCarts], less what open receipt
+  // and invoice carts already hold.
+  GroupProductAvailability groupProductAvailabilityNow({
+    required bool afterCarts,
+  }) {
+    final sales = returnSalesProvider();
+    if (afterCarts) {
+      return sales.groupProductAvailabilityOf(
+        items: groupProductItems,
+      );
+    }
+    return groupProductAvailability(
+      items: groupProductItems,
+      lookup: sales.groupProductLookup,
+      remainingOf:
+          (product) => product.getActualQuantity() ?? 0,
+    );
+  }
+
+  // Group Products only. What shows where an item shows its
+  // quantity.
+  String groupProductQuantityText({
+    required bool afterCarts,
+  }) {
+    final availability = groupProductAvailabilityNow(
+      afterCarts: afterCarts,
+    );
+    if (availability.needsAttention) {
+      return 'Needs Edit';
+    }
+    if (availability.expired != null) {
+      return 'Expired';
+    }
+    if (availability.isOutOfStock) {
+      return 'Stock Out';
+    }
+    if (availability.maxGroups == null) {
+      return 'Available';
+    }
+    return '${formatDimension(availability.maxGroups!)} available';
+  }
+
   String getQuantityText({
     BuildContext? context,
     required int index,
@@ -843,6 +952,8 @@ class TempProductClass {
       authorized: Authorizations().viewItemQuantity,
     )) {
       return '****';
+    } else if (isGroupProduct == true) {
+      return groupProductQuantityText(afterCarts: false);
     } else {
       if (isExpired()) {
         return 'Expired';
@@ -864,6 +975,8 @@ class TempProductClass {
       authorized: Authorizations().viewItemQuantity,
     )) {
       return '****';
+    } else if (isGroupProduct == true) {
+      return groupProductQuantityText(afterCarts: true);
     } else {
       if (isExpired()) {
         return 'Expired';
@@ -1231,6 +1344,18 @@ class TempProductClass {
   }
 
   bool canSelectForCart() {
+    if (isGroupProduct == true) {
+      // A group follows its items, not its own (empty) stock.
+      // Orders and drafts hold no stock, so anything goes in.
+      if (returnSalesProvider().isStockFreeCartType(
+        currentCart().cartItemTypeIndex,
+      )) {
+        return true;
+      }
+      return groupProductAvailabilityNow(
+        afterCarts: true,
+      ).canSell;
+    }
     if (!isManaged) {
       return true;
     } else {

@@ -15,6 +15,7 @@ import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/products/total_products/platforms/components/group_product_bulk_guard.dart';
 import 'package:stockall/services/product_linking_helper.dart';
 import 'package:stockall/services/stock_adjustment_helper.dart';
 
@@ -25,6 +26,13 @@ Future<void> launchBulkTransferWorkflow({
 }) async {
   final theme = returnTheme(context, listen: false);
   final selectedProducts = returnData().selectedProducts;
+
+  if (groupProductsBlockBulkAction(
+    context: context,
+    action: 'Transfer',
+  )) {
+    return;
+  }
 
   if (selectedProducts.isEmpty) {
     showDialog(
@@ -507,8 +515,9 @@ class _BulkTransferWizardDialogState
             returnData().productListMain
                 .where(
                   (p) =>
+                      p.isGroupProduct != true &&
                       p.departmentUuid ==
-                      widget.targetDepartment?.uuid,
+                          widget.targetDepartment?.uuid,
                 )
                 .toList();
       }

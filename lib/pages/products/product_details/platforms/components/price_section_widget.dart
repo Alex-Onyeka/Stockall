@@ -45,6 +45,9 @@ Widget priceSectionWidget(
         PricesGridSectionWidget(product: product),
         Visibility(
           visible:
+              // A group's price and cost come from its items;
+              // they are changed on the Edit Group page.
+              product.isGroupProduct != true &&
               authorization(
                 authorized:
                     Authorizations().manageCostPrice,

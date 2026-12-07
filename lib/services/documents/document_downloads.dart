@@ -15,6 +15,7 @@ import 'package:stockall/services/documents/document_mappers.dart';
 import 'package:stockall/services/documents/document_model.dart';
 import 'package:stockall/services/documents/document_sections.dart';
 import 'package:stockall/services/documents/pdf_document_kit.dart';
+import 'package:stockall/providers/sales_provider.dart';
 import 'package:universal_html/html.dart' as html;
 
 // What the download buttons call: the right mapper for each document,
@@ -27,7 +28,15 @@ class DocShopAssets {
   final bool logoIsWide;
   final String? reference;
 
-  const DocShopAssets({this.logo, this.logoIsWide = false, this.reference});
+  // The Group Products that list their items under their line.
+  final Set<String> groupProductsListingItems;
+
+  const DocShopAssets({
+    this.logo,
+    this.logoIsWide = false,
+    this.reference,
+    this.groupProductsListingItems = const {},
+  });
 
   factory DocShopAssets.current() {
     final provider = returnShopProvider();
@@ -36,6 +45,8 @@ class DocShopAssets {
       logoIsWide:
           (provider.imageWidth ?? 0) > 2 * (provider.imageHeight ?? 0),
       reference: shopRef(),
+      groupProductsListingItems:
+          SalesProvider().groupProductsListingItems(),
     );
   }
 }
@@ -59,6 +70,7 @@ SalesDocument receiptDownloadDocument({
 }) => receiptDocument(
   receipt: receipt,
   records: records,
+  groupProductsListingItems: assets.groupProductsListingItems,
   staffName: staffName,
   shop: _shop(shop, assets),
   fmt: docFormatFor(shop),
@@ -75,6 +87,7 @@ SalesDocument invoiceDownloadDocument({
 }) => invoiceDocument(
   invoice: invoice,
   records: records,
+  groupProductsListingItems: assets.groupProductsListingItems,
   receipts: receipts,
   staffName: staffName,
   shop: _shop(shop, assets),
@@ -90,6 +103,7 @@ SalesDocument orderDownloadDocument({
   List<OrderItems>? items,
 }) => orderDocument(
   order: order,
+  groupProductsListingItems: assets.groupProductsListingItems,
   items: items,
   receipts: receipts,
   shop: _shop(shop, assets),

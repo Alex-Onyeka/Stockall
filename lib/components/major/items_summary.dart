@@ -6,6 +6,7 @@ import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/constants/subscription/subscription_func.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/products/add_group_product/add_group_product.dart';
 import 'package:stockall/pages/products/add_product_one/add_product.dart';
 import 'package:stockall/pages/products/compnents/products_summary_tab.dart';
 import 'package:stockall/pages/products/storage_page/storage_page.dart';
@@ -470,6 +471,80 @@ class _ItemsSummaryState extends State<ItemsSummary> {
                                             FontWeight.bold,
                                       ),
                                       'Add Item',
+                                    ),
+                                    Icon(
+                                      size: 15,
+                                      Icons.add,
+                                      color: Colors.amber,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      // A Group Product: several items sold as
+                      // one line. Wide screens only: on a phone
+                      // this row has no room for it, and the
+                      // Items page shows it beside "See All".
+                      Visibility(
+                        visible:
+                            widget.isProduct != null &&
+                            screenWidth(context) >=
+                                mobileScreen &&
+                            authorization(
+                              authorized:
+                                  Authorizations()
+                                      .addProduct,
+                            ),
+                        child: SubWrapper(
+                          isVisible: ItemsAuthAction()
+                              .groupProductNeedsUpgrade(context),
+                          mainWidget: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              mouseCursor:
+                                  SystemMouseCursors.click,
+                              borderRadius:
+                                  BorderRadius.circular(5),
+                              onTap: () {
+                                ItemsAuthAction()
+                                    .createGroupProductAction(
+                                      context: context,
+                                      action: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (
+                                              context,
+                                            ) {
+                                              return AddGroupProduct();
+                                            },
+                                          ),
+                                        );
+                                      },
+                                    );
+                              },
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.all(7),
+                                child: Row(
+                                  mainAxisSize:
+                                      MainAxisSize.min,
+                                  spacing: 3,
+                                  children: [
+                                    Text(
+                                      style: TextStyle(
+                                        fontSize:
+                                            theme
+                                                .mobileTexts
+                                                .b3
+                                                .fontSize,
+                                        fontWeight:
+                                            FontWeight.bold,
+                                      ),
+                                      'Add Group',
                                     ),
                                     Icon(
                                       size: 15,

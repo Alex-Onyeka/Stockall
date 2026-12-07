@@ -79,6 +79,7 @@ import 'package:stockall/classes/temp_orders/unsynced/created/created_orders.dar
 import 'package:stockall/classes/temp_orders/unsynced/deleted/deleted_orders.dart';
 import 'package:stockall/classes/temp_orders/unsynced/updated/updated_orders.dart';
 import 'package:stockall/classes/temp_permission/temp_permission_class.dart';
+import 'package:stockall/classes/temp_product_class/group_product/group_product_item.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
@@ -281,6 +282,7 @@ void registerAllHiveAdapters() {
   safeRegisterAdapter(ProductPricesClassAdapter());
   safeRegisterAdapter(TempProductClassAdapter());
   safeRegisterAdapter(ProductUnitsClassAdapter());
+  safeRegisterAdapter(GroupProductItemAdapter());
   safeRegisterAdapter(CreatedProductsAdapter());
   safeRegisterAdapter(DeletedProductsAdapter());
   safeRegisterAdapter(QuantityUpdateAdapter());

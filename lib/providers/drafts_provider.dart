@@ -289,6 +289,8 @@ class DraftsProvider extends ChangeNotifier {
         costPrice: product.costPrice,
         isProductManaged: product.isManaged,
         revenue: cartItem.revenue(),
+        groupProductItems: returnSalesProvider()
+            .groupProductSnapshot(cartItem),
       );
     }).toList();
   }
@@ -358,15 +360,17 @@ class DraftsProvider extends ChangeNotifier {
           newProduct.dimensionUnitConversion =
               record.dimensionUnitConversion;
         }
-        cartItems.add(
-          draftItemToCartItem(
+        final cartItem = draftItemToCartItem(
+          record: record,
+          product: editLineProduct(
             record: record,
-            product: editLineProduct(
-              record: record,
-              product: newProduct,
-            ),
+            product: newProduct,
           ),
         );
+        // A Group Product reads its items, cost and "sum of
+        // items" price as they are today, not as drafted.
+        returnSalesProvider().prepareGroupProductLine(cartItem);
+        cartItems.add(cartItem);
       } else {
         // Custom item, or the product was deleted since the
         // draft was saved: rebuild it from the snapshot.
@@ -409,6 +413,11 @@ class DraftsProvider extends ChangeNotifier {
           startDate: null,
           updatedAt: DateTime.now(),
           uuid: record.productUuid ?? uuidGen(),
+          // The Group Product itself was deleted: the draft's
+          // own list of its items is all that is left of it.
+          isGroupProduct:
+              record.groupProductItems != null ? true : null,
+          groupProductItems: record.groupProductItems,
         );
         cartItems.add(draftItemToCartItem(record: record, product: productNew));
       }

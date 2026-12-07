@@ -1135,6 +1135,8 @@ class InvoicesProvider extends ChangeNotifier {
       useWholeSalePrice: record.useWholeSalePrice ?? false,
       useGroupQuantity: record.useGroupQuantity ?? false,
       qttyPerGroup: record.qttyPerGroup,
+      // A Group Product line keeps the items it was sold with.
+      groupProductItems: record.groupProductItems,
     );
   }
 
@@ -1259,6 +1261,10 @@ class InvoicesProvider extends ChangeNotifier {
           startDate: null,
           updatedAt: DateTime.now(),
           uuid: uuidGen(),
+          // The Group Product itself was deleted; its line
+          // still stands for the items it was sold with.
+          isGroupProduct:
+              record.groupProductItems != null ? true : null,
         );
 
         if (newRecord.unitUuid == null ||

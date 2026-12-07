@@ -417,6 +417,15 @@ void addItemToCartFromCartItemList({
       context: context,
       builder: (context) {
         var theme = returnTheme(context, listen: false);
+        // A Group Product says which of its items stops it.
+        if (product.isGroupProduct == true) {
+          return InfoAlert(
+            theme: theme,
+            message: returnSalesProvider()
+                .groupProductUnavailableMessage(product),
+            title: 'Group Cannot Be Sold',
+          );
+        }
         return InfoAlert(
           theme: theme,
           message:

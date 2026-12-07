@@ -483,4 +483,6 @@ class MainDatabase extends ChangeNotifier {
 }
 
 // 160-169 are reserved for Services; hotel uses 170-188.
-int highestHiveClassIndex = 188;
+// 189-190 belong to document templates (feat/document-templates).
+// 191 is GroupProductItem.
+int highestHiveClassIndex = 191;

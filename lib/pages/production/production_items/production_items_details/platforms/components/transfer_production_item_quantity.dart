@@ -1033,6 +1033,10 @@ void selectItemInADepartmentsProduction({
                                     .productListMain
                                     .where(
                                       (item) =>
+                                          // A Group Product
+                                          // holds no stock.
+                                          item.isGroupProduct !=
+                                              true &&
                                           (department !=
                                                   null
                                               ? item.departmentUuid ==
@@ -1080,6 +1084,8 @@ void selectItemInADepartmentsProduction({
                                             .productListMain
                                             .where(
                                               (item) =>
+                                                  item.isGroupProduct !=
+                                                      true &&
                                                   (department !=
                                                           null
                                                       ? item.departmentUuid ==

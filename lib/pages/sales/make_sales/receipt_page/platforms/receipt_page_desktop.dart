@@ -1200,6 +1200,20 @@ class _ReceiptDetailsContainerState
                                                         ),
                                                         '${productRecord.productName}${productRecord.dimensionsLabel()}',
                                                       ),
+                                                      // A Group Product that shows its items: what
+                                                      // one contains.
+                                                      if (returnSalesProvider()
+                                                          .saleRecordGroupNote(productRecord)
+                                                          .isNotEmpty)
+                                                        Text(
+                                                          style: TextStyle(
+                                                            fontSize: widget.theme.mobileTexts.b4.fontSize,
+                                                            color: Colors.grey.shade700,
+                                                          ),
+                                                          returnSalesProvider().saleRecordGroupNote(
+                                                            productRecord,
+                                                          ),
+                                                        ),
                                                       Visibility(
                                                         visible:
                                                             productRecord.wastageNote().isNotEmpty,
@@ -1387,6 +1401,20 @@ class _ReceiptDetailsContainerState
                                                               ),
                                                               '${productRecord.productName}${productRecord.dimensionsLabel()}',
                                                             ),
+                                                            // A Group Product that shows its items: what
+                                                            // one contains.
+                                                            if (returnSalesProvider()
+                                                                .saleRecordGroupNote(productRecord)
+                                                                .isNotEmpty)
+                                                              Text(
+                                                                style: TextStyle(
+                                                                  fontSize: widget.theme.mobileTexts.b4.fontSize,
+                                                                  color: Colors.grey.shade700,
+                                                                ),
+                                                                returnSalesProvider().saleRecordGroupNote(
+                                                                  productRecord,
+                                                                ),
+                                                              ),
                                                             Visibility(
                                                               visible:
                                                                   productRecord.wastageNote().isNotEmpty,

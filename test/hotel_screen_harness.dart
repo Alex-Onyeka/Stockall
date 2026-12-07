@@ -29,6 +29,7 @@ import 'package:stockall/local_database/main_database.dart';
 import 'package:stockall/local_database/main_receipt/main_receipt_func.dart';
 import 'package:stockall/local_database/orders_func/orders_func.dart';
 import 'package:stockall/local_database/shop_current/current_shop_func.dart';
+import 'package:stockall/providers/app_version_provider.dart';
 import 'package:stockall/providers/booking_records_provider.dart';
 import 'package:stockall/providers/comp_provider.dart';
 import 'package:stockall/providers/customers_provider.dart';
@@ -648,6 +649,11 @@ Future<void> pumpHotel(
         ChangeNotifierProvider<DataProvider>.value(value: DataProvider()),
         ChangeNotifierProvider<SubscriptionProvider>.value(
           value: SubscriptionProvider(),
+        ),
+        // Creating a Group Product asks whether the app is up to
+        // date.
+        ChangeNotifierProvider<AppVersionProvider>(
+          create: (_) => AppVersionProvider(),
         ),
         // The desktop hotel frame's drawer badge.
         ChangeNotifierProvider<NotificationProvider>(

@@ -516,7 +516,9 @@ Future<Uint8List> _buildPdfRoll({
                             style: pw.TextStyle(
                               fontSize: parText,
                             ),
-                            '${record.getItem()?.name ?? 'Item Name'} ',
+                            // A Group Product always says what one
+                            // contains, for whoever puts it together.
+                            '${record.getItem()?.name ?? 'Item Name'} ${returnSalesProvider().docketGroupNote(record).isEmpty ? '' : '\n${returnSalesProvider().docketGroupNote(record)}'}',
                           ),
                         ),
                         pw.Expanded(

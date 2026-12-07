@@ -62,13 +62,14 @@ class OrderItemsAdapter extends TypeAdapter<OrderItems> {
       wastageUnitUuid: fields[44] as String?,
       dimensionUnit: fields[42] as String?,
       dimensionUnitConversion: fields[43] as double?,
+      groupProductItems: (fields[45] as List?)?.cast<GroupProductItem>(),
     );
   }
 
   @override
   void write(BinaryWriter writer, OrderItems obj) {
     writer
-      ..writeByte(45)
+      ..writeByte(46)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -158,7 +159,9 @@ class OrderItemsAdapter extends TypeAdapter<OrderItems> {
       ..writeByte(43)
       ..write(obj.dimensionUnitConversion)
       ..writeByte(44)
-      ..write(obj.wastageUnitUuid);
+      ..write(obj.wastageUnitUuid)
+      ..writeByte(45)
+      ..write(obj.groupProductItems);
   }
 
   @override

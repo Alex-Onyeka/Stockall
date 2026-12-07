@@ -131,6 +131,13 @@ EscPosBuilder buildReceiptEscPos({
         0,
       );
     }
+    // A Group Product that shows its items: what one contains.
+    final contains = returnSalesProvider().saleRecordGroupNote(
+      record,
+    );
+    if (contains.isNotEmpty) {
+      b.smallUnderColumn(contains, _itemFlex, 0);
+    }
   }
 
   b.divider();
@@ -279,6 +286,13 @@ EscPosBuilder buildInvoiceEscPos({
         0,
       );
     }
+    // A Group Product that shows its items: what one contains.
+    final contains = returnSalesProvider().saleRecordGroupNote(
+      record,
+    );
+    if (contains.isNotEmpty) {
+      b.smallUnderColumn(contains, _itemFlex, 0);
+    }
     // The PDF strikes through the original price; ESC/POS can't.
     if (record.discount != null &&
         !record.customPriceSet &&
@@ -382,6 +396,13 @@ EscPosBuilder buildOrderEscPos({
       '(${formatLargeNumberDouble(record.quantity)} ${record.getUnit()})',
       money(record.getTotalRevenue()),
     );
+    // A Group Product that shows its items: what one contains.
+    final contains = returnSalesProvider().orderItemGroupNote(
+      record,
+    );
+    if (contains.isNotEmpty) {
+      b.smallUnderColumn(contains, _itemFlex, 0);
+    }
     // Partly delivered, as flagged on the order item tile.
     if ((record.remainingQuantity ?? record.quantity) <
         record.quantity) {

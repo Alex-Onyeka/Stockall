@@ -42,13 +42,15 @@ void selectProductsForPurchaseBottomSheet({
               returnData(
                   context: context,
                 ).productListMain.where((item) {
-                  return returnPurchaseActionProvider()
-                      .purchaseListItems
-                      .where(
-                        (purch) =>
-                            purch.itemUuid == item.uuid,
-                      )
-                      .isEmpty;
+                  // A Group Product holds no stock to buy.
+                  return item.isGroupProduct != true &&
+                      returnPurchaseActionProvider()
+                          .purchaseListItems
+                          .where(
+                            (purch) =>
+                                purch.itemUuid == item.uuid,
+                          )
+                          .isEmpty;
                 }).toList()
                 ..sort(
                   (a, b) => a.name.toLowerCase().compareTo(

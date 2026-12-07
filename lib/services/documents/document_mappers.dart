@@ -6,6 +6,8 @@ import 'package:stockall/classes/temp_item_purchase_record/temp_item_purchase_re
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_orders/order_items.dart';
 import 'package:stockall/classes/temp_orders/orders.dart';
+import 'package:stockall/classes/temp_product_class/group_product/group_product_logic.dart'
+    show groupProductDocumentNote;
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/classes/temp_purchase/temp_purchase.dart';
@@ -89,6 +91,9 @@ SalesDocument receiptDocument({
   required DocFormat fmt,
   String? footerText,
   String? parentNumber,
+  // The uuids of the groups that list their items under their
+  // line ("Show items on receipt").
+  Set<String> groupProductsListingItems = const {},
 }) {
   final kind = receiptKindOf(receipt);
   if (kind == DocReceiptKind.bookingPayment ||
@@ -113,13 +118,20 @@ SalesDocument receiptDocument({
       fmt: fmt,
       footerText: footerText,
       parentNumber: parentNumber,
+      groupProductsListingItems: groupProductsListingItems,
     );
   }
   final documentDiscount =
       receipt.fixedDiscount != null || receipt.generalDiscount != null;
   final lines = [
     for (final record in records)
-      saleDocLine(record, documentDiscount: documentDiscount),
+      saleDocLine(
+        record,
+        documentDiscount: documentDiscount,
+        listGroupItems: groupProductsListingItems.contains(
+          record.productUuid,
+        ),
+      ),
   ];
   final subtotal = receipt.originalCost ?? _sumAmounts(lines);
   final discount = _discount(
@@ -195,6 +207,7 @@ SalesDocument _paymentReceiptDocument({
   required DocFormat fmt,
   required String? footerText,
   required String? parentNumber,
+  Set<String> groupProductsListingItems = const {},
 }) {
   final isPayment = kind == DocReceiptKind.invoicePayment;
   final parent =
@@ -233,6 +246,9 @@ SalesDocument _paymentReceiptDocument({
           documentDiscount:
               receipt.fixedDiscount != null ||
               receipt.generalDiscount != null,
+          listGroupItems: groupProductsListingItems.contains(
+            record.productUuid,
+          ),
         ),
     ],
     // Only the payment: it is the saved total, with nothing to add up.
@@ -346,12 +362,21 @@ SalesDocument invoiceDocument({
   required DocFormat fmt,
   String? staffName,
   String? footerText,
+  // The uuids of the groups that list their items under their
+  // line ("Show items on receipt").
+  Set<String> groupProductsListingItems = const {},
 }) {
   final documentDiscount =
       invoice.fixedDiscount != null || invoice.generalDiscount != null;
   final lines = [
     for (final record in records)
-      saleDocLine(record, documentDiscount: documentDiscount),
+      saleDocLine(
+        record,
+        documentDiscount: documentDiscount,
+        listGroupItems: groupProductsListingItems.contains(
+          record.productUuid,
+        ),
+      ),
   ];
   final subtotal = invoice.originalCost ?? _sumAmounts(lines);
   final discount = _discount(
@@ -421,13 +446,23 @@ SalesDocument orderDocument({
   required DocFormat fmt,
   List<OrderItems>? items,
   String? footerText,
+  // The uuids of the groups that list their items under their
+  // line ("Show items on receipt").
+  Set<String> groupProductsListingItems = const {},
 }) {
   final documentDiscount =
       order.fixedDiscount != null || order.generalDiscount != null;
   final orderItems = items ?? order.orderItems;
   final lines = [
     for (final item in orderItems)
-      orderDocLine(item, fmt: fmt, documentDiscount: documentDiscount),
+      orderDocLine(
+        item,
+        fmt: fmt,
+        documentDiscount: documentDiscount,
+        listGroupItems: groupProductsListingItems.contains(
+          item.productUuid,
+        ),
+      ),
   ];
   final subtotal = order.originalCost ?? _sumAmounts(lines);
   final discount = _discount(
@@ -551,9 +586,13 @@ SalesDocument purchaseDocument({
 }
 
 // One receipt or invoice line.
+//
+// listGroupItems: a Group Product line also says what one group
+// contains.
 DocLine saleDocLine(
   TempProductSaleRecord record, {
   required bool documentDiscount,
+  bool listGroupItems = false,
 }) {
   final sized = record.quantityType == 2;
   // Lines saved without a units list: the saved quantity and unit, as
@@ -583,6 +622,13 @@ DocLine saleDocLine(
     );
     if (note != null) notes.add(note);
   }
+  if (listGroupItems) {
+    final contains = groupProductDocumentNote(
+      record.groupProductItems,
+      quantity: record.quantity,
+    );
+    if (contains.isNotEmpty) notes.add(contains);
+  }
 
   return DocLine(
     name: '${record.productName.trim()}${record.dimensionsLabel()}',
@@ -606,6 +652,7 @@ DocLine orderDocLine(
   OrderItems item, {
   required DocFormat fmt,
   required bool documentDiscount,
+  bool listGroupItems = false,
 }) {
   final hasUnits = (item.unitsList ?? const []).isNotEmpty;
   final sized = item.quantityType == 2;
@@ -655,6 +702,13 @@ DocLine orderDocLine(
     } on StateError {
       // A unit without a usable conversion: no equivalent to show.
     }
+  }
+  if (listGroupItems) {
+    final contains = groupProductDocumentNote(
+      item.groupProductItems,
+      quantity: quantity,
+    );
+    if (contains.isNotEmpty) notes.add(contains);
   }
 
   return DocLine(

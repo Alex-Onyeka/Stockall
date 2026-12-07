@@ -289,7 +289,12 @@ class _BranchProductLinkWidgetState
               );
             }
 
-            final products = snapshot.data ?? [];
+            // A Group Product is made of one shop's items,
+            // so it is not linked across branches.
+            final products =
+                (snapshot.data ?? [])
+                    .where((p) => p.isGroupProduct != true)
+                    .toList();
 
             return StatefulBuilder(
               builder: (stateCtx, setListState) {
@@ -963,7 +968,11 @@ class _DepartmentProductLinkWidgetState
     final allProducts = returnData().productListMain;
     final deptProducts =
         allProducts
-            .where((p) => p.departmentUuid == dept.uuid)
+            .where(
+              (p) =>
+                  p.isGroupProduct != true &&
+                  p.departmentUuid == dept.uuid,
+            )
             .toList();
 
     showDialog(

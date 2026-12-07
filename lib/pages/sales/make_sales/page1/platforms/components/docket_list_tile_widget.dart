@@ -70,17 +70,44 @@ class _DocketListTileWidgetState
                 MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
-                child: Text(
-                  style: TextStyle(
-                    fontSize:
-                        widget
-                            .theme
-                            .mobileTexts
-                            .b3
-                            .fontSize,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  newItem?.getItem()?.name ?? 'Name',
+                child: Column(
+                  crossAxisAlignment:
+                      CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      style: TextStyle(
+                        fontSize:
+                            widget
+                                .theme
+                                .mobileTexts
+                                .b3
+                                .fontSize,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      newItem?.getItem()?.name ?? 'Name',
+                    ),
+                    // A Group Product: what one contains, as
+                    // the printed docket lists it.
+                    if (newItem != null &&
+                        returnSalesProvider()
+                            .docketGroupNote(newItem!)
+                            .isNotEmpty)
+                      Text(
+                        style: TextStyle(
+                          fontSize:
+                              widget
+                                  .theme
+                                  .mobileTexts
+                                  .b4
+                                  .fontSize,
+                          color: Colors.grey.shade700,
+                        ),
+                        returnSalesProvider().docketGroupNote(
+                          newItem!,
+                        ),
+                      ),
+                  ],
                 ),
               ),
               Row(

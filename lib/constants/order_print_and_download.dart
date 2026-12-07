@@ -383,7 +383,9 @@ Future<Uint8List> _buildPdfRollOrder({
                                 style: pw.TextStyle(
                                   fontSize: parText,
                                 ),
-                                '${record.productName}${record.dimensionsLabel()} ',
+                                // A Group Product that shows its
+                                // items also says what one contains.
+                                '${record.productName}${record.dimensionsLabel()} ${returnSalesProvider().orderItemGroupNote(record).isEmpty ? '' : '\n${returnSalesProvider().orderItemGroupNote(record)}'}',
                               ),
                               // Partly delivered, as flagged on the order item tile.
                               if ((record.remainingQuantity ??

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/temp_product_class/group_product/group_product_item.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
@@ -145,6 +146,16 @@ class OrderItems extends HiveObject {
   @HiveField(44)
   String? wastageUnitUuid;
 
+  // Group Product lines: the items one group was ordered with.
+  // Delivery takes these out of stock.
+  @HiveField(45)
+  List<GroupProductItem>? groupProductItems;
+
+  // Set only on lines made by expandGroupOrderItems: the name of
+  // the group this item line stands for, for the item's history
+  // ("as part of Food Basket"). Not stored.
+  String? groupProductName;
+
   OrderItems({
     required this.uuid,
     required this.orderId,
@@ -191,6 +202,7 @@ class OrderItems extends HiveObject {
     this.wastageUnitUuid,
     this.dimensionUnit,
     this.dimensionUnitConversion,
+    this.groupProductItems,
   });
 
   factory OrderItems.fromJson(Map<String, dynamic> json) {
@@ -269,6 +281,9 @@ class OrderItems extends HiveObject {
       dimensionUnitConversion:
           (json['dimension_unit_conversion'] as num?)
               ?.toDouble(),
+      groupProductItems: GroupProductItem.listFromJson(
+        json['group_product_items'],
+      ),
     );
   }
 
@@ -325,6 +340,10 @@ class OrderItems extends HiveObject {
       'wastage_unit_uuid': wastageUnitUuid,
       'dimension_unit': dimensionUnit,
       'dimension_unit_conversion': dimensionUnitConversion,
+      if (groupProductItems != null)
+        'group_product_items': GroupProductItem.listToJson(
+          groupProductItems,
+        ),
     };
   }
 
@@ -373,6 +392,7 @@ class OrderItems extends HiveObject {
     String? wastageUnitUuid,
     String? dimensionUnit,
     double? dimensionUnitConversion,
+    List<GroupProductItem>? groupProductItems,
   }) {
     return OrderItems(
       uuid: uuid ?? this.uuid,
@@ -434,6 +454,8 @@ class OrderItems extends HiveObject {
       dimensionUnitConversion:
           dimensionUnitConversion ??
           this.dimensionUnitConversion,
+      groupProductItems:
+          groupProductItems ?? this.groupProductItems,
     );
   }
 

@@ -205,6 +205,9 @@ class CreateProductionFunctions {
                                       .productList()
                                       .where(
                                         (item) =>
+                                            // A Group Product holds
+                                            // no stock.
+                                            item.isGroupProduct != true &&
                                             item.name.toLowerCase().contains(
                                               searchController.text
                                                   .toLowerCase(),

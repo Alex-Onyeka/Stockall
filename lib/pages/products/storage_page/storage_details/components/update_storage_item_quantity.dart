@@ -1888,7 +1888,12 @@ List<TempProductClass> manageableProductsFor(
   }
   return manageableProducts(
     storage: storage,
-    products: returnData().productListMain,
+    // A Group Product holds no stock, so it is never managed
+    // under a storage item.
+    products:
+        returnData().productListMain
+            .where((item) => item.isGroupProduct != true)
+            .toList(),
   );
 }
 

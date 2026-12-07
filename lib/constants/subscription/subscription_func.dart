@@ -36,6 +36,7 @@ List<SubplanClass> subPlans = [
       manageInventoryStorage: true,
       setWholeSale: true,
       trackItemHistory: true,
+      groupProducts: true,
     ),
     salesAuth: SalesAuth(
       useOfBarcode: true,
@@ -126,6 +127,7 @@ List<SubplanClass> subPlans = [
       useGroupUnit: true,
       setWholeSale: true,
       trackItemHistory: true,
+      groupProducts: true,
     ),
     salesAuth: SalesAuth(
       useOfBarcode: true,
@@ -216,6 +218,7 @@ List<SubplanClass> subPlans = [
       useGroupUnit: true,
       setWholeSale: true,
       trackItemHistory: true,
+      groupProducts: true,
     ),
     salesAuth: SalesAuth(
       useOfBarcode: true,
@@ -307,6 +310,7 @@ List<SubplanClass> subPlans = [
       useGroupUnit: true,
       setWholeSale: true,
       trackItemHistory: false,
+      groupProducts: true,
     ),
     salesAuth: SalesAuth(
       useOfBarcode: true,
@@ -398,6 +402,7 @@ List<SubplanClass> subPlans = [
       useGroupUnit: false,
       setWholeSale: false,
       trackItemHistory: false,
+      groupProducts: true,
     ),
     salesAuth: SalesAuth(
       useOfBarcode: false,
@@ -485,6 +490,7 @@ List<SubplanClass> subPlans = [
       useGroupUnit: false,
       setWholeSale: false,
       trackItemHistory: false,
+      groupProducts: false,
     ),
     salesAuth: SalesAuth(
       useOfBarcode: false,

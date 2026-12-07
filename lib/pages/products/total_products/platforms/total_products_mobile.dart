@@ -13,6 +13,8 @@ import 'package:stockall/constants/refresh_functions.dart';
 import 'package:stockall/constants/scan_barcode.dart';
 import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/products/total_products/platforms/components/group_product_bulk_guard.dart';
+import 'package:stockall/pages/products/add_group_product/add_group_product.dart';
 import 'package:stockall/pages/products/add_product_one/add_product.dart';
 import 'package:stockall/pages/products/bulk_upload/bulk_upload_products_page.dart';
 import 'package:stockall/pages/products/compnents/product_filter_button.dart';
@@ -149,14 +151,21 @@ class _TotalProductsMobileState
             : returnData(context: context).productList();
     List<TempProductClass> filterProducts() {
       switch (currentSelect) {
+        // Group Products hold no stock of their own, so they
+        // are left out of the stock filters (1 to 4).
         case 1:
           return products
-              .where((p) => p.getActualQuantity() != 0)
+              .where(
+                (p) =>
+                    p.isGroupProduct != true &&
+                    p.getActualQuantity() != 0,
+              )
               .toList();
         case 2:
           return products
               .where(
                 (p) =>
+                    p.isGroupProduct != true &&
                     p.getActualQuantity() != null &&
                     p.getActualQuantity()! <= p.lowQtty! &&
                     p.getActualQuantity() != 0,
@@ -164,11 +173,23 @@ class _TotalProductsMobileState
               .toList();
         case 3:
           return products
-              .where((p) => p.getActualQuantity() == 0)
+              .where(
+                (p) =>
+                    p.isGroupProduct != true &&
+                    p.getActualQuantity() == 0,
+              )
               .toList();
         case 4:
           return products
-              .where((p) => p.getActualQuantity() == null)
+              .where(
+                (p) =>
+                    p.isGroupProduct != true &&
+                    p.getActualQuantity() == null,
+              )
+              .toList();
+        case 6:
+          return products
+              .where((p) => p.isGroupProduct == true)
               .toList();
         case 5:
           return products
@@ -558,6 +579,28 @@ class _TotalProductsMobileState
                   ),
                   FloatingActionButtonMain(
                     action: () {
+                      ItemsAuthAction().createGroupProductAction(
+                        context: context,
+                        action: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) {
+                                return AddGroupProduct();
+                              },
+                            ),
+                          ).then((_) {
+                            setState(() {});
+                          });
+                        },
+                      );
+                    },
+                    color: theme.lightModeColor.secColor100,
+                    text: 'Add Group',
+                    theme: theme,
+                  ),
+                  FloatingActionButtonMain(
+                    action: () {
                       ItemsAuthAction().numberOfItemsAction(
                         context: context,
                         action: () {
@@ -794,7 +837,7 @@ class _TotalProductsMobileState
                                                                       theme:
                                                                           theme,
                                                                       message:
-                                                                          'You are about to delete all the selected items. Please not that this action can not be reversed. Are you sure you want to proceed?',
+                                                                          'You are about to delete all the selected items. Please not that this action can not be reversed. Are you sure you want to proceed?${groupProductBulkDeleteWarning()}',
                                                                       title:
                                                                           'Delete Selected Items',
                                                                       action: () async {
@@ -955,6 +998,14 @@ class _TotalProductsMobileState
                                                               title:
                                                                   'Generate Storage',
                                                               action: () {
+                                                                if (groupProductsBlockBulkAction(
+                                                                  context:
+                                                                      context,
+                                                                  action:
+                                                                      'Generate Storage',
+                                                                )) {
+                                                                  return;
+                                                                }
                                                                 if (returnData().selectedProducts.isNotEmpty) {
                                                                   showDialog(
                                                                     context:
@@ -1166,6 +1217,27 @@ class _TotalProductsMobileState
                                                               4,
                                                           title:
                                                               'UnManaged',
+                                                          theme:
+                                                              theme,
+                                                        ),
+                                                        ProductsFilterButton(
+                                                          length:
+                                                              filterProducts().length,
+                                                          currentSelected:
+                                                              currentSelect,
+                                                          action: () {
+                                                            setState(
+                                                              () {
+                                                                changeSelected(
+                                                                  6,
+                                                                );
+                                                              },
+                                                            );
+                                                          },
+                                                          number:
+                                                              6,
+                                                          title:
+                                                              'Groups',
                                                           theme:
                                                               theme,
                                                         ),

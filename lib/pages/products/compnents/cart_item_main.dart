@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
+import 'package:stockall/classes/temp_product_class/group_product/group_product_logic.dart';
 import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
@@ -167,6 +168,27 @@ class _CartItemMainState extends State<CartItemMain> {
                                           ),
                                           widget.cartItem
                                               .wastageNote(),
+                                        ),
+                                      ),
+                                      // What one Group Product is
+                                      // made of.
+                                      Visibility(
+                                        visible:
+                                            isGroupProductLine(
+                                              widget.cartItem,
+                                            ),
+                                        child: Text(
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            color:
+                                                Colors
+                                                    .grey
+                                                    .shade700,
+                                          ),
+                                          returnSalesProvider()
+                                              .groupProductLineNote(
+                                                widget.cartItem,
+                                              ),
                                         ),
                                       ),
                                       Visibility(

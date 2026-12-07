@@ -805,6 +805,11 @@ Uint8List generateStyledReceipt({
     if (item.wastageNote().isNotEmpty) {
       builder.addText('  ${item.wastageNote()}');
     }
+    // A Group Product that shows its items: what one contains.
+    final contains = returnSalesProvider().saleRecordGroupNote(item);
+    if (contains.isNotEmpty) {
+      builder.addText('  $contains');
+    }
     if (!DeviceService.isPos) {
       builder.addSmallSpace(5);
     }
@@ -1286,6 +1291,11 @@ Uint8List generateStyledInvoice({
     );
     if (item.wastageNote().isNotEmpty) {
       builder.addText('  ${item.wastageNote()}');
+    }
+    // A Group Product that shows its items: what one contains.
+    final contains = returnSalesProvider().saleRecordGroupNote(item);
+    if (contains.isNotEmpty) {
+      builder.addText('  $contains');
     }
 
     if (!DeviceService.isPos) {

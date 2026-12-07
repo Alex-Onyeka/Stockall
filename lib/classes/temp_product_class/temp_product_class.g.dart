@@ -66,13 +66,17 @@ class TempProductClassAdapter extends TypeAdapter<TempProductClass> {
       departmentUuids: (fields[46] as List?)?.cast<String>(),
       imageUrl: fields[47] as String?,
       imageUrls: (fields[48] as List?)?.cast<String>(),
+      isGroupProduct: fields[49] as bool?,
+      groupProductItems: (fields[50] as List?)?.cast<GroupProductItem>(),
+      groupProductUseSumPrice: fields[51] as bool?,
+      groupProductShowItems: fields[52] as bool?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempProductClass obj) {
     writer
-      ..writeByte(49)
+      ..writeByte(53)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -170,7 +174,15 @@ class TempProductClassAdapter extends TypeAdapter<TempProductClass> {
       ..writeByte(47)
       ..write(obj.imageUrl)
       ..writeByte(48)
-      ..write(obj.imageUrls);
+      ..write(obj.imageUrls)
+      ..writeByte(49)
+      ..write(obj.isGroupProduct)
+      ..writeByte(50)
+      ..write(obj.groupProductItems)
+      ..writeByte(51)
+      ..write(obj.groupProductUseSumPrice)
+      ..writeByte(52)
+      ..write(obj.groupProductShowItems);
   }
 
   @override

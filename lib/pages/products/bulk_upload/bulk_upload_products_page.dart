@@ -20,6 +20,18 @@ import 'package:stockall/pages/products/add_product_one/platforms/components/dim
 import 'package:stockall/providers/excel_provider.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
+// The names a file's rows are checked against ("A product with
+// this name already exists"). Group Products are left out: a row
+// never matches a group by name, so a new item may share one's
+// name. The upload only creates items; it updates none.
+Set<String> bulkUploadExistingNames(
+  Iterable<TempProductClass> products,
+) =>
+    products
+        .where((p) => p.isGroupProduct != true)
+        .map((p) => p.name)
+        .toSet();
+
 class BulkUploadProductsPage extends StatefulWidget {
   const BulkUploadProductsPage({super.key});
 
@@ -177,7 +189,7 @@ class _BulkUploadProductsPageState
         ),
         canSetSizeType: canSetSizeType,
         table: table,
-        existingNames: products.map((p) => p.name).toSet(),
+        existingNames: bulkUploadExistingNames(products),
         existingBarcodes:
             products
                 .map((p) => p.barcode)

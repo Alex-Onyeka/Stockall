@@ -962,6 +962,20 @@ class _InvoicePageMobileState
                                                                   ),
                                                                   '${record.productName}${record.dimensionsLabel()}',
                                                                 ),
+                                                                // A Group Product that shows its items: what
+                                                                // one contains.
+                                                                if (returnSalesProvider()
+                                                                    .saleRecordGroupNote(record)
+                                                                    .isNotEmpty)
+                                                                  Text(
+                                                                    style: TextStyle(
+                                                                      fontSize: theme.mobileTexts.b4.fontSize,
+                                                                      color: Colors.grey.shade700,
+                                                                    ),
+                                                                    returnSalesProvider().saleRecordGroupNote(
+                                                                      record,
+                                                                    ),
+                                                                  ),
                                                                 Visibility(
                                                                   visible:
                                                                       record.wastageNote().isNotEmpty,

@@ -15,6 +15,7 @@ import 'package:stockall/constants/refresh_functions.dart';
 import 'package:stockall/constants/scan_barcode.dart';
 import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/products/add_group_product/add_group_product.dart';
 import 'package:stockall/pages/products/add_product_one/add_product.dart';
 import 'package:stockall/pages/dashboard/components/main_bottom_nav.dart';
 import 'package:stockall/pages/products/compnents/product_tile_main.dart';
@@ -262,7 +263,15 @@ class _ProductPageMobileState extends State<ProductPageMobile> {
                                 ? true
                                 : null,
                         title0: 'Total Stock',
-                        value0: products.length.toDouble(),
+                        // A Group Product holds no stock.
+                        value0:
+                            products
+                                .where(
+                                  (product) =>
+                                      product.isGroupProduct != true,
+                                )
+                                .length
+                                .toDouble(),
                         value1:
                             products
                                 .where(
@@ -277,7 +286,10 @@ class _ProductPageMobileState extends State<ProductPageMobile> {
                         value2:
                             products
                                 .where(
-                                  (product) => product.getActualQuantity() == 0,
+                                  // A Group Product holds no stock.
+                                  (product) =>
+                                      product.isGroupProduct != true &&
+                                      product.getActualQuantity() == 0,
                                 )
                                 .length
                                 .toDouble(),
@@ -385,6 +397,68 @@ class _ProductPageMobileState extends State<ProductPageMobile> {
                                               theme.mobileTexts.b1.fontSize,
                                         ),
                                         'Items',
+                                      ),
+                                      Spacer(),
+                                      // A Group Product: several items
+                                      // sold as one line.
+                                      Visibility(
+                                        visible: authorization(
+                                          authorized:
+                                              Authorizations().addProduct,
+                                        ),
+                                        child: InkWell(
+                                          mouseCursor:
+                                              SystemMouseCursors.click,
+                                          borderRadius: BorderRadius.circular(
+                                            5,
+                                          ),
+                                          onTap: () {
+                                            ItemsAuthAction()
+                                                .createGroupProductAction(
+                                                  context: context,
+                                                  action: () {
+                                                    Navigator.push(
+                                                      context,
+                                                      MaterialPageRoute(
+                                                        builder: (context) {
+                                                          return AddGroupProduct();
+                                                        },
+                                                      ),
+                                                    ).then((_) {
+                                                      if (context.mounted) {
+                                                        setState(() {});
+                                                      }
+                                                    });
+                                                  },
+                                                );
+                                          },
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(7),
+                                            child: Row(
+                                              mainAxisSize: MainAxisSize.min,
+                                              spacing: 3,
+                                              children: [
+                                                Text(
+                                                  style: TextStyle(
+                                                    fontSize:
+                                                        theme
+                                                            .mobileTexts
+                                                            .b3
+                                                            .fontSize,
+                                                    fontWeight:
+                                                        FontWeight.bold,
+                                                  ),
+                                                  'Add Group',
+                                                ),
+                                                Icon(
+                                                  size: 15,
+                                                  Icons.add,
+                                                  color: Colors.amber,
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
                                       ),
                                       MaterialButton(
                                         mouseCursor: SystemMouseCursors.click,

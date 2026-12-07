@@ -15,6 +15,8 @@ import 'package:stockall/classes/temp_main_cart/temp_main_cart.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_orders/order_items.dart';
 import 'package:stockall/classes/temp_orders/orders.dart';
+import 'package:stockall/classes/temp_product_class/group_product/group_product_item.dart';
+import 'package:stockall/classes/temp_product_class/group_product/group_product_logic.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
@@ -1021,6 +1023,320 @@ class SalesProvider extends ChangeNotifier {
     return cartItemTypeIndex == 3 || cartItemTypeIndex == 4;
   }
 
+  //
+  // Group Products: a bundle of items sold as one line. The
+  // rules are in group_product_logic.dart; these give them the
+  // items in stock and the open carts.
+  //
+
+  // The item in stock with this uuid, or null if it was deleted.
+  TempProductClass? groupProductLookup(String productUuid) {
+    return returnData().productListMain
+        .where((item) => item.uuid == productUuid)
+        .firstOrNull;
+  }
+
+  // [lines] with each Group Product line followed by one line
+  // per item in it, so stock is counted and changed per item.
+  List<TempCartItem> withGroupItemLines(
+    Iterable<TempCartItem> lines,
+  ) {
+    return expandGroupLines(
+      lines,
+      lookup: groupProductLookup,
+    );
+  }
+
+  // The items a Group Product line is sold with, stored on its
+  // sale, order or draft line. Null for any other line.
+  List<GroupProductItem>? groupProductSnapshot(
+    TempCartItem line,
+  ) {
+    if (!isGroupProductLine(line)) {
+      return null;
+    }
+    return groupProductLineItems(
+      line: line,
+      lookup: groupProductLookup,
+    );
+  }
+
+  // The uuids of the groups whose items are listed under their
+  // line on receipts, invoices and orders ("Show items on
+  // receipt").
+  Set<String> groupProductsListingItems() {
+    return returnData().productListMain
+        .where(
+          (item) =>
+              item.isGroupProduct == true &&
+              item.groupProductShowItems == true,
+        )
+        .map((item) => item.uuid)
+        .whereType<String>()
+        .toSet();
+  }
+
+  // What is written under a group line on a document: what one
+  // group contains. Empty for any other line, and for a group
+  // that does not show its items, unless [always] (the docket
+  // always lists them, for whoever puts the order together).
+  String groupProductDocumentLineNote({
+    required String? productUuid,
+    required List<GroupProductItem>? items,
+    required double quantity,
+    bool always = false,
+  }) {
+    if (!always &&
+        !groupProductListsItems(
+          productUuid,
+          lookup: groupProductLookup,
+        )) {
+      return '';
+    }
+    return groupProductDocumentNote(items, quantity: quantity);
+  }
+
+  // The note under a sale line on a receipt or invoice.
+  String saleRecordGroupNote(TempProductSaleRecord record) {
+    return groupProductDocumentLineNote(
+      productUuid: record.productUuid,
+      items: record.groupProductItems,
+      quantity: record.quantity,
+    );
+  }
+
+  // The note under a cart line on the docket: a Group Product
+  // always says what one contains.
+  String docketGroupNote(TempCartItem line) {
+    return groupProductDocumentLineNote(
+      productUuid: line.item.uuid,
+      items: groupProductSnapshot(line),
+      quantity: line.quantity,
+      always: true,
+    );
+  }
+
+  // The note under an order line.
+  String orderItemGroupNote(OrderItems item) {
+    return groupProductDocumentLineNote(
+      productUuid: item.productUuid,
+      items: item.groupProductItems,
+      quantity: item.quantity,
+    );
+  }
+
+  // Cost of a line. A Group Product line costs what its items
+  // cost.
+  double? lineCostPrice(TempCartItem line) {
+    if (!isGroupProductLine(line)) {
+      return line.costPrice();
+    }
+    final cost =
+        groupProductCost(
+          items: groupProductSnapshot(line),
+          lookup: groupProductLookup,
+        ) *
+        line.quantity;
+    return cost == 0 ? null : cost;
+  }
+
+  // A new Group Product line is priced and costed from its items
+  // as they are today. A reopened line keeps what it was sold
+  // with.
+  void prepareGroupProductLine(TempCartItem line) {
+    if (line.item.isGroupProduct != true ||
+        line.groupProductItems != null) {
+      return;
+    }
+    final live = groupProductLookup(
+      line.itemUuid ?? line.item.uuid ?? '',
+    );
+    line.item = groupProductForSale(
+      live?.isGroupProduct == true
+          ? line.item.copyWith(
+            groupProductItems: live!.groupProductItems,
+            groupProductUseSumPrice:
+                live.groupProductUseSumPrice,
+          )
+          : line.item,
+      lookup: groupProductLookup,
+    );
+  }
+
+  // Stock of an item held by open receipt and invoice carts, in
+  // base units: its own lines and Group Product lines that
+  // contain it. Lines made from [exceptGroupLineUuid] are left
+  // out.
+  double itemStockHeldInCarts(
+    String productUuid, {
+    String? exceptGroupLineUuid,
+  }) {
+    double total = 0;
+    for (final mainCart in _allMainCarts) {
+      for (final cart in mainCart.cartQueue.where(
+        (item) =>
+            !isStockFreeCartType(item.cartItemTypeIndex),
+      )) {
+        for (final line in withGroupItemLines(
+          cart.getCartItems(),
+        )) {
+          if (isGroupProductLine(line)) {
+            continue;
+          }
+          if (exceptGroupLineUuid != null &&
+              line.groupProductLineUuid ==
+                  exceptGroupLineUuid) {
+            continue;
+          }
+          if ((line.itemUuid ?? line.item.uuid) !=
+              productUuid) {
+            continue;
+          }
+          total += line.getStockQuantity();
+        }
+      }
+    }
+    return total;
+  }
+
+  // How many of a group can still be sold: the most its shortest
+  // managed item allows after what open carts already hold.
+  GroupProductAvailability groupProductAvailabilityOf({
+    required List<GroupProductItem>? items,
+    String? exceptGroupLineUuid,
+  }) {
+    return groupProductAvailability(
+      items: items,
+      lookup: groupProductLookup,
+      remainingOf:
+          (product) =>
+              (product.getActualQuantity() ?? 0) -
+              itemStockHeldInCarts(
+                product.uuid ?? '',
+                exceptGroupLineUuid: exceptGroupLineUuid,
+              ),
+    );
+  }
+
+  // [quantityToAdd] is the number of groups: the line's whole
+  // quantity when [isEdit], the extra ones otherwise.
+  bool canAddGroupProductToCart({
+    required TempCartItem newCartItem,
+    required double quantityToAdd,
+    required bool isEdit,
+  }) {
+    if (!isWholeGroupQuantity(quantityToAdd)) {
+      mainLocalLog('Cannot add part of a Group Product');
+      return false;
+    }
+    final availability = groupProductAvailabilityOf(
+      items: groupProductSnapshot(newCartItem),
+      exceptGroupLineUuid:
+          newCartItem.uuid ?? (isEdit ? '' : null),
+    );
+    // A line reopened from a receipt was sold with these items;
+    // one deleted since does not stop it.
+    if (newCartItem.groupProductItems == null &&
+        availability.needsAttention) {
+      mainLocalLog(
+        'Cannot add Group Product: an item in it was deleted',
+      );
+      return false;
+    }
+    if (availability.isOutOfStock) {
+      mainLocalLog(
+        'Cannot add Group Product: an item in it is out of stock or expired',
+      );
+      return false;
+    }
+    if (availability.maxGroups != null &&
+        quantityToAdd > availability.maxGroups! + 1e-9) {
+      mainLocalLog(
+        'Cannot add — requested groups ($quantityToAdd) exceed '
+        'what the items allow (${availability.maxGroups}).',
+      );
+      return false;
+    }
+    return true;
+  }
+
+  // "2 Bread, 1 Milk" for a Group Product line, '' for any
+  // other line.
+  String groupProductLineNote(TempCartItem line) {
+    return groupProductItemsNote(groupProductSnapshot(line));
+  }
+
+  // Why a Group Product cannot be put in a sale right now.
+  String groupProductUnavailableMessage(
+    TempProductClass group,
+  ) {
+    return quantityLimitMessage(
+      TempCartItem.forProduct(group)..uuid = null,
+    );
+  }
+
+  // Text of the "Quantity Limit Reached" alert for [line].
+  String quantityLimitMessage(TempCartItem line) {
+    if (!isGroupProductLine(line)) {
+      return "Only ${line.getItem()?.getActualQuantity() ?? 0} available in stock.";
+    }
+    final name = line.item.name;
+    final availability = groupProductAvailabilityOf(
+      items: groupProductSnapshot(line),
+      exceptGroupLineUuid: line.uuid,
+    );
+    if (line.groupProductItems == null) {
+      if (availability.isEmpty) {
+        return '$name has no items yet. Edit it and add its items before selling it.';
+      }
+      if (availability.missing.isNotEmpty) {
+        return '${availability.missing.first.productName} was deleted but is still part of $name. Edit $name before selling it.';
+      }
+    }
+    if (availability.expired != null) {
+      return '${availability.expired!.name}, which is part of $name, has expired.';
+    }
+    if (!isWholeGroupQuantity(line.quantity)) {
+      return '$name is sold whole. Enter 1, 2, 3 and so on.';
+    }
+    final shortest = availability.shortest?.name ?? 'an item';
+    if ((availability.maxGroups ?? 0) <= 0) {
+      return '$name is out of stock: there is not enough $shortest.';
+    }
+    return 'Only ${availability.maxGroups} of $name can be sold: there is not enough $shortest for more.';
+  }
+
+  // What stops a new Group Product line from being sold, or
+  // null. Checked at checkout, when the group may have changed
+  // since it was added.
+  String? groupProductLineProblem(TempCartItem line) {
+    if (!isGroupProductLine(line) || line.isVoid == true) {
+      return null;
+    }
+    if (!isWholeGroupQuantity(line.quantity)) {
+      return '${line.item.name} is sold whole. Change its quantity to a whole number before checking out.';
+    }
+    if (line.groupProductItems != null) {
+      return null;
+    }
+    final items = groupProductSnapshot(line) ?? [];
+    if (items.isEmpty) {
+      return '${line.item.name} has no items yet. Edit it and add its items, or remove it before checking out.';
+    }
+    final missing =
+        items
+            .where(
+              (item) =>
+                  groupProductLookup(item.productUuid) ==
+                  null,
+            )
+            .firstOrNull;
+    if (missing != null) {
+      return '${missing.productName} was deleted but is still part of ${line.item.name}. Edit ${line.item.name}, or remove it before checking out.';
+    }
+    return null;
+  }
+
   TempProductClass? getStockConflictForCartSwitch() {
     final Map<String, CartItemConflictClass> cartItems = {};
 
@@ -1039,7 +1355,9 @@ class SalesProvider extends ChangeNotifier {
           continue;
         }
 
-        for (final cartItem in cart.getCartItems()) {
+        for (final cartItem in withGroupItemLines(
+          cart.getCartItems(),
+        )) {
           final itemUuid =
               cartItem.itemUuid ?? cartItem.item.uuid;
 
@@ -1082,9 +1400,9 @@ class SalesProvider extends ChangeNotifier {
           product.getActualQuantity() ?? 0;
 
       if (conflict.quantity > availableQuantity) {
-        final existsInCurrentCart = currentCart()
-            .getCartItems()
-            .any(
+        final existsInCurrentCart = withGroupItemLines(
+          currentCart().getCartItems(),
+        ).any(
               (item) =>
                   (item.itemUuid ?? item.item.uuid) ==
                   product.uuid,
@@ -1097,9 +1415,9 @@ class SalesProvider extends ChangeNotifier {
 
       // Expired item
       if (conflict.isExpired) {
-        final existsInCurrentCart = currentCart()
-            .getCartItems()
-            .any(
+        final existsInCurrentCart = withGroupItemLines(
+          currentCart().getCartItems(),
+        ).any(
               (item) =>
                   (item.itemUuid ?? item.item.uuid) ==
                   product.uuid,
@@ -1562,7 +1880,7 @@ class SalesProvider extends ChangeNotifier {
             cartItem.discount ??
             cartItem.getItem()?.discount,
         fixedDiscount: cartItem.fixedDiscount,
-        costPrice: cartItem.costPrice(),
+        costPrice: lineCostPrice(cartItem),
         addToStock: cartItem.addToStock,
         departmentName: departmentName,
         departmentUuid: departmentUuid,
@@ -1571,6 +1889,7 @@ class SalesProvider extends ChangeNotifier {
         setTotalPrice: cartItem.setTotalPrice,
         invoiceUuid: invoiceUuid,
         unit: cartItem.getUnit(),
+        groupProductItems: groupProductSnapshot(cartItem),
       );
     }).toList();
   }
@@ -1583,6 +1902,10 @@ class SalesProvider extends ChangeNotifier {
     required bool isInvoice,
     DateTime? createdAt,
   }) async {
+    // A Group Product line also counts as a line of each item in
+    // it, so its items are deducted and restored like any other.
+    oldCartItems = withGroupItemLines(oldCartItems);
+    newCartItems = withGroupItemLines(newCartItems);
     final allProductUuids = <String>{};
     for (final item in oldCartItems) {
       final u = item.itemUuid ?? item.item.uuid;
@@ -1731,6 +2054,11 @@ class SalesProvider extends ChangeNotifier {
               ),
             ),
           );
+          // Sold or returned inside a Group Product: say so.
+          itemHistory.desc = groupProductHistoryDesc(
+            itemHistory.desc,
+            newLines.map((line) => line.groupProductName),
+          );
 
           await returnData().updateProduct(
             itemHistory:
@@ -1783,6 +2111,11 @@ class SalesProvider extends ChangeNotifier {
                       ? 'Item Sold On Credit (Updated)'
                       : 'Item Sold In Receipt (Updated)',
               quantityChange: 0,
+            );
+            // Sold or returned inside a Group Product: say so.
+            itemHistory.desc = groupProductHistoryDesc(
+              itemHistory.desc,
+              newLines.map((line) => line.groupProductName),
             );
             itemHistory.itemName =
                 refCartItem.getItem()?.name;
@@ -1842,6 +2175,11 @@ class SalesProvider extends ChangeNotifier {
               ),
             ),
           );
+          // Sold or returned inside a Group Product: say so.
+          itemHistory.desc = groupProductHistoryDesc(
+            itemHistory.desc,
+            oldLines.map((line) => line.groupProductName),
+          );
 
           await returnData().updateProduct(
             itemHistory:
@@ -1893,6 +2231,11 @@ class SalesProvider extends ChangeNotifier {
                       ? 'Item Returned (Invoice Updated)'
                       : 'Item Returned (Receipt Updated)',
               quantityChange: 0,
+            );
+            // Sold or returned inside a Group Product: say so.
+            itemHistory.desc = groupProductHistoryDesc(
+              itemHistory.desc,
+              oldLines.map((line) => line.groupProductName),
             );
             itemHistory.itemName =
                 refCartItem.getItem()?.name;
@@ -2164,8 +2507,9 @@ class SalesProvider extends ChangeNotifier {
             } else {
               final groupedCartItems =
                   <String, List<TempCartItem>>{};
-              for (final cartItem
-                  in salesCartItem.getCartItems()) {
+              for (final cartItem in withGroupItemLines(
+                salesCartItem.getCartItems(),
+              )) {
                 final key =
                     (cartItem.item.uuid != null &&
                             cartItem.item.uuid!.isNotEmpty)
@@ -2279,6 +2623,11 @@ class SalesProvider extends ChangeNotifier {
                       ),
                     ),
                   );
+                  // Sold or returned inside a Group Product: say so.
+                  itemHistory.desc = groupProductHistoryDesc(
+                    itemHistory.desc,
+                    lines.map((line) => line.groupProductName),
+                  );
                   await returnData().updateProduct(
                     itemHistory:
                         products.isEmpty
@@ -2357,6 +2706,11 @@ class SalesProvider extends ChangeNotifier {
                                       0),
                             ),
                       ),
+                    );
+                    // Sold or returned inside a Group Product: say so.
+                    itemHistory.desc = groupProductHistoryDesc(
+                      itemHistory.desc,
+                      lines.map((line) => line.groupProductName),
                     );
                     itemHistory.itemName = mainItem.name;
                     itemHistory.itemUuid = mainItem.uuid;
@@ -2781,7 +3135,7 @@ class SalesProvider extends ChangeNotifier {
                       cartItem.discount ??
                       cartItem.getItem()?.discount,
                   fixedDiscount: cartItem.fixedDiscount,
-                  costPrice: cartItem.costPrice(),
+                  costPrice: lineCostPrice(cartItem),
                   addToStock: cartItem.addToStock,
                   departmentName: departmentName(),
                   departmentUuid: departmentUuid(),
@@ -2876,8 +3230,9 @@ class SalesProvider extends ChangeNotifier {
             } else {
               final groupedCartItems =
                   <String, List<TempCartItem>>{};
-              for (final cartItem
-                  in salesCartItem.getCartItems()) {
+              for (final cartItem in withGroupItemLines(
+                salesCartItem.getCartItems(),
+              )) {
                 final key =
                     (cartItem.item.uuid != null &&
                             cartItem.item.uuid!.isNotEmpty)
@@ -2991,6 +3346,11 @@ class SalesProvider extends ChangeNotifier {
                       ),
                     ),
                   );
+                  // Sold or returned inside a Group Product: say so.
+                  itemHistory.desc = groupProductHistoryDesc(
+                    itemHistory.desc,
+                    lines.map((line) => line.groupProductName),
+                  );
                   await returnData().updateProduct(
                     itemHistory:
                         products.isEmpty
@@ -3069,6 +3429,11 @@ class SalesProvider extends ChangeNotifier {
                                       0),
                             ),
                       ),
+                    );
+                    // Sold or returned inside a Group Product: say so.
+                    itemHistory.desc = groupProductHistoryDesc(
+                      itemHistory.desc,
+                      lines.map((line) => line.groupProductName),
                     );
                     itemHistory.itemName = mainItem.name;
                     itemHistory.itemUuid = mainItem.uuid;
@@ -3378,9 +3743,9 @@ class SalesProvider extends ChangeNotifier {
                   cartItem.getItem()?.discount,
               fixedDiscount: cartItem.fixedDiscount,
               costPrice:
-                  cartItem.costPrice() == null
+                  lineCostPrice(cartItem) == null
                       ? null
-                      : ((cartItem.costPrice() ?? 0) /
+                      : ((lineCostPrice(cartItem) ?? 0) /
                           cartItem.getRealQuantity()),
               addToStock: cartItem.addToStock,
               departmentName: departmentName(),
@@ -3394,6 +3759,9 @@ class SalesProvider extends ChangeNotifier {
                   cartItem.getItem()?.groupUnit ??
                   'Group(s)',
               orderId: order.uuid!,
+              groupProductItems: groupProductSnapshot(
+                cartItem,
+              ),
             );
           }).toList();
       order.orderItems = orderItems;
@@ -3524,6 +3892,11 @@ class SalesProvider extends ChangeNotifier {
                         (mainItem.getActualQuantity() ?? 0),
                   ),
                 ),
+              );
+              // Sold or returned inside a Group Product: say so.
+              itemHistory.desc = groupProductHistoryDesc(
+                itemHistory.desc,
+                lines.map((line) => line.groupProductName),
               );
               itemHistory.itemName = mainItem.name;
               itemHistory.itemUuid = mainItem.uuid;
@@ -4170,7 +4543,9 @@ class SalesProvider extends ChangeNotifier {
         (item) =>
             !isStockFreeCartType(item.cartItemTypeIndex),
       )) {
-        for (final cartItem in cart.getCartItems()) {
+        for (final cartItem in withGroupItemLines(
+          cart.getCartItems(),
+        )) {
           final cartItemUuid =
               cartItem.itemUuid ?? cartItem.item.uuid;
 
@@ -4239,7 +4614,9 @@ class SalesProvider extends ChangeNotifier {
         (item) =>
             !isStockFreeCartType(item.cartItemTypeIndex),
       )) {
-        for (final cartItem in cart.getCartItems().where(
+        for (final cartItem in withGroupItemLines(
+          cart.getCartItems(),
+        ).where(
           (item) => item.getItem()?.uuid == product.uuid,
         )) {
           totalInAllCarts += cartItem.getStockQuantity();
@@ -4351,6 +4728,19 @@ class SalesProvider extends ChangeNotifier {
     final checked = <String>{};
 
     for (final line in cart.getCartItems()) {
+      final problem = groupProductLineProblem(line);
+      if (problem != null) {
+        return problem;
+      }
+    }
+
+    // Group Product lines need stock of each item in them.
+    final cartLines = withGroupItemLines(cart.getCartItems());
+    final oldLines = withGroupItemLines(
+      cart.tempCartItems ?? [],
+    );
+
+    for (final line in cartLines) {
       final itemUuid = line.itemUuid ?? line.item.uuid;
       if (itemUuid == null || !checked.add(itemUuid))
         continue;
@@ -4363,19 +4753,11 @@ class SalesProvider extends ChangeNotifier {
           );
       if (product == null || !product.isManaged) continue;
 
-      final required = quantityByItem(
-        cart.getCartItems(),
-        itemUuid,
-      );
+      final required = quantityByItem(cartLines, itemUuid);
       // Editing restores the old lines before deducting the new.
       final available =
           (product.getActualQuantity() ?? 0) +
-          (isEdit
-              ? quantityByItem(
-                cart.tempCartItems ?? [],
-                itemUuid,
-              )
-              : 0);
+          (isEdit ? quantityByItem(oldLines, itemUuid) : 0);
 
       // Tolerance for float noise when summing several lines.
       if (required > available + 1e-9) {
@@ -4420,6 +4802,15 @@ class SalesProvider extends ChangeNotifier {
       currentCart().cartItemTypeIndex,
     )) {
       return true;
+    }
+
+    // A Group Product holds no stock: its items set the limit.
+    if (isGroupProductLine(newCartItem)) {
+      return canAddGroupProductToCart(
+        newCartItem: newCartItem,
+        quantityToAdd: quantityToAdd,
+        isEdit: isEdit,
+      );
     }
 
     final itemUuid =
@@ -4601,6 +4992,7 @@ class SalesProvider extends ChangeNotifier {
   void addItemToTempCart({required TempCartItem item}) {
     var newItem = item.copyWith();
     applyDefaultDimensions(newItem);
+    prepareGroupProductLine(newItem);
     var items = tempCartItems.where(
       (cartItem) => isSameCartLine(cartItem, newItem),
     );
@@ -4933,6 +5325,7 @@ class SalesProvider extends ChangeNotifier {
     onBeforeCommitDuplicate,
   }) async {
     applyDefaultDimensions(newItem);
+    prepareGroupProductLine(newItem);
     var existingLine = findCartLine(currentCart(), newItem);
 
     if (existingLine != null) {
@@ -5012,8 +5405,7 @@ class SalesProvider extends ChangeNotifier {
             builder:
                 (_) => InfoAlert(
                   title: "Quantity Limit Reached",
-                  message:
-                      "Only ${newItem.getItem()?.getActualQuantity() ?? 0} available in stock.",
+                  message: quantityLimitMessage(newItem),
                   theme: returnTheme(
                     context,
                     listen: false,
@@ -5053,8 +5445,7 @@ class SalesProvider extends ChangeNotifier {
             builder:
                 (_) => InfoAlert(
                   title: "Quantity Limit Reached",
-                  message:
-                      "Only ${newItem.getItem()?.getActualQuantity() ?? 0} available in stock.",
+                  message: quantityLimitMessage(newItem),
                   theme: returnTheme(
                     context,
                     listen: false,
@@ -5123,8 +5514,7 @@ class SalesProvider extends ChangeNotifier {
           builder:
               (_) => InfoAlert(
                 title: "Quantity Limit Reached",
-                message:
-                    "Only ${newItem.getItem()?.getActualQuantity() ?? 0} available in stock.",
+                message: quantityLimitMessage(newItem),
                 theme: returnTheme(context, listen: false),
               ),
         );
@@ -5517,6 +5907,8 @@ class SalesProvider extends ChangeNotifier {
       useWholeSalePrice: record.useWholeSalePrice ?? false,
       useGroupQuantity: record.useGroupQuantity ?? false,
       qttyPerGroup: record.qttyPerGroup,
+      // A Group Product line keeps the items it was sold with.
+      groupProductItems: record.groupProductItems,
     );
   }
 
@@ -5540,6 +5932,11 @@ class SalesProvider extends ChangeNotifier {
         }
         var newProduct = product.first.copyWith();
         newProduct.unitsList = record.getUnitListFinal();
+        // A "sum of items" Group Product keeps the price it was
+        // sold at.
+        if (record.groupProductItems != null) {
+          newProduct.pricesList = record.getPriceListFinal();
+        }
         if (record.dimensionUnit != null) {
           newProduct.dimensionUnit = record.dimensionUnit;
         }
@@ -5621,6 +6018,10 @@ class SalesProvider extends ChangeNotifier {
           startDate: null,
           updatedAt: DateTime.now(),
           uuid: uuidGen(),
+          // The Group Product itself was deleted; its line
+          // still stands for the items it was sold with.
+          isGroupProduct:
+              record.groupProductItems != null ? true : null,
         );
         final cartItem = saleRecordToCartItem(
           record: newRecord,

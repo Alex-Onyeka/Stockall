@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/temp_product_class/group_product/group_product_item.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
@@ -150,6 +151,16 @@ class TempProductSaleRecord {
   @HiveField(45)
   double? dimensionUnitConversion;
 
+  // Group Product lines: the items one group was sold with, and
+  // what each cost and whether it managed stock at the time.
+  @HiveField(46)
+  List<GroupProductItem>? groupProductItems;
+
+  // Set only on records made by expandGroupSaleRecords: the name
+  // of the group this item record stands for, for the item's
+  // history ("as part of Food Basket"). Not stored.
+  String? groupProductName;
+
   TempProductSaleRecord({
     this.productRecordId,
     required this.createdAt,
@@ -197,6 +208,7 @@ class TempProductSaleRecord {
     this.wastageUnitUuid,
     this.dimensionUnit,
     this.dimensionUnitConversion,
+    this.groupProductItems,
   });
 
   factory TempProductSaleRecord.fromJson(
@@ -275,6 +287,9 @@ class TempProductSaleRecord {
       dimensionUnitConversion:
           (json['dimension_unit_conversion'] as num?)
               ?.toDouble(),
+      groupProductItems: GroupProductItem.listFromJson(
+        json['group_product_items'],
+      ),
     );
   }
 
@@ -330,6 +345,10 @@ class TempProductSaleRecord {
       'wastage_unit_uuid': wastageUnitUuid,
       'dimension_unit': dimensionUnit,
       'dimension_unit_conversion': dimensionUnitConversion,
+      if (groupProductItems != null)
+        'group_product_items': GroupProductItem.listToJson(
+          groupProductItems,
+        ),
     };
   }
 
@@ -415,6 +434,7 @@ class TempProductSaleRecord {
     bool? isPercentageWastage,
     double? wastageAmount,
     String? wastageUnitUuid,
+    List<GroupProductItem>? groupProductItems,
   }) {
     return TempProductSaleRecord(
       productRecordId:
@@ -474,6 +494,8 @@ class TempProductSaleRecord {
       dimensionUnitConversion:
           dimensionUnitConversion ??
           this.dimensionUnitConversion,
+      groupProductItems:
+          groupProductItems ?? this.groupProductItems,
     );
   }
 

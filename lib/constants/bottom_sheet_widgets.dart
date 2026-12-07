@@ -6,6 +6,7 @@ import 'package:flutter_svg/svg.dart';
 import 'package:provider/provider.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/classes/temp_categories/category_class.dart';
+import 'package:stockall/classes/temp_product_class/group_product/group_product_logic.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
@@ -2234,6 +2235,10 @@ void selectProductSales({
   double qqty = 0;
   // bool useWholeSalePriceTemp = false;
   TempCartItem cartItem = cartItemTemp.copyWith();
+  // A new Group Product line is priced and costed from its
+  // items as they are today.
+  returnSalesProvider().prepareGroupProductLine(cartItem);
+  final bool isGroupLine = isGroupProductLine(cartItem);
 
   bool isPercentageWastage = true;
   // Unit fixed (#) wastage is entered in; null follows the sale
@@ -2803,6 +2808,74 @@ void selectProductSales({
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
+                            // A Group Product: what one of it
+                            // takes out of stock.
+                            if (isGroupLine)
+                              Container(
+                                width: double.infinity,
+                                margin:
+                                    const EdgeInsets.only(
+                                      bottom: 10.0,
+                                    ),
+                                padding:
+                                    const EdgeInsets.all(
+                                      10,
+                                    ),
+                                decoration: BoxDecoration(
+                                  borderRadius:
+                                      BorderRadius.circular(
+                                        5,
+                                      ),
+                                  color:
+                                      Colors.grey.shade100,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment
+                                          .start,
+                                  children: [
+                                    Text(
+                                      'One ${cartItem.item.name} is:',
+                                      style: TextStyle(
+                                        fontSize:
+                                            theme
+                                                .mobileTexts
+                                                .b3
+                                                .fontSize,
+                                        fontWeight:
+                                            FontWeight.bold,
+                                      ),
+                                    ),
+                                    Text(
+                                      returnSalesProvider()
+                                          .groupProductLineNote(
+                                            cartItem,
+                                          ),
+                                      style: TextStyle(
+                                        fontSize:
+                                            theme
+                                                .mobileTexts
+                                                .b3
+                                                .fontSize,
+                                      ),
+                                    ),
+                                    Text(
+                                      'Sold whole: 1, 2, 3 and so on.',
+                                      style: TextStyle(
+                                        fontSize:
+                                            theme
+                                                .mobileTexts
+                                                .b4
+                                                .fontSize,
+                                        color:
+                                            Colors
+                                                .grey
+                                                .shade700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             Visibility(
                               visible: canEnterPrice(),
                               child: Padding(
@@ -4271,7 +4344,11 @@ void selectProductSales({
                                                         title:
                                                             "Quantity Limit Reached",
                                                         message:
-                                                            "Only ${getPrimaryUnit().getQuantityEquivDivided(index: 1, newQuantity: returnSalesProvider().remainingQttyInAllCarts(newCartItem: cartItem, isEdit: isEdit), product: cartItem.item)} ${getPrimaryUnit().name} available in stock.",
+                                                            isGroupLine
+                                                                ? returnSalesProvider().quantityLimitMessage(
+                                                                  cartItem,
+                                                                )
+                                                                : "Only ${getPrimaryUnit().getQuantityEquivDivided(index: 1, newQuantity: returnSalesProvider().remainingQttyInAllCarts(newCartItem: cartItem, isEdit: isEdit), product: cartItem.item)} ${getPrimaryUnit().name} available in stock.",
                                                       ),
                                                 );
                                               }

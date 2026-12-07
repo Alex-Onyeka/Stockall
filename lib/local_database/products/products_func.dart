@@ -1,4 +1,5 @@
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/temp_product_class/group_product/group_product_item.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
@@ -26,6 +27,7 @@ class ProductsFunc {
       safeRegisterAdapter(TempProductClassAdapter());
       safeRegisterAdapter(ProductUnitsClassAdapter());
       safeRegisterAdapter(ProductPricesClassAdapter());
+      safeRegisterAdapter(GroupProductItemAdapter());
       productBox = await openBoxSafely<TempProductClass>(
         productBoxName,
       );

@@ -9,6 +9,7 @@ import 'package:stockall/classes/temp_orders/order_items.dart';
 import 'package:stockall/classes/temp_orders/orders.dart';
 import 'package:stockall/classes/temp_orders/unsynced/created/created_orders.dart';
 import 'package:stockall/classes/temp_orders/unsynced/deleted/deleted_orders.dart';
+import 'package:stockall/classes/temp_product_class/group_product/group_product_logic.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
@@ -777,6 +778,9 @@ class OrdersProvider extends ChangeNotifier {
       useWholeSalePrice: record.useWholeSalePrice ?? false,
       useGroupQuantity: record.useGroupQuantity ?? false,
       qttyPerGroup: record.qttyPerGroup,
+      // A Group Product line keeps the items it was ordered
+      // with.
+      groupProductItems: record.groupProductItems,
     );
   }
 
@@ -878,6 +882,10 @@ class OrdersProvider extends ChangeNotifier {
           startDate: null,
           updatedAt: DateTime.now(),
           uuid: uuidGen(),
+          // The Group Product itself was deleted; its line
+          // still stands for the items it was ordered with.
+          isGroupProduct:
+              record.groupProductItems != null ? true : null,
         );
         final cartItem = saleRecordToCartItem(
           record: newRecord,
@@ -1047,6 +1055,26 @@ class OrdersProvider extends ChangeNotifier {
           ifAbsent: () => deliveredPrimary,
         );
       }
+
+      // A Group Product is delivered whole, and needs stock of
+      // each managed item it was ordered with.
+      if (deliveryItem.groupProductItems != null) {
+        if (!isWholeGroupQuantity(deliveryItem.quantity)) {
+          return false;
+        }
+        for (final itemLine in expandGroupOrderItems([
+          deliveryItem,
+        ]).skip(1)) {
+          if (itemLine.isProductManaged ?? false) {
+            final itemPrimary = itemLine.getActualQuantity();
+            deliveredByProduct.update(
+              itemLine.productUuid,
+              (quantity) => quantity + itemPrimary,
+              ifAbsent: () => itemPrimary,
+            );
+          }
+        }
+      }
     }
 
     for (final entry in deliveredByProduct.entries) {
@@ -1202,6 +1230,8 @@ class OrdersProvider extends ChangeNotifier {
               useGroupQuantity: record.useGroupQuantity,
               qttyPerGroup: record.qttyPerGroup,
               // orderUuid: order.uuid,
+              // Deleting this receipt restores these items.
+              groupProductItems: record.groupProductItems,
             );
           }).toList();
       receipt.items = productSaleRecords;
@@ -1247,7 +1277,11 @@ class OrdersProvider extends ChangeNotifier {
         await updateOrder(order: newOrder);
         await returnReceiptProviderSingle()
             .loadReceiptsOffline(shopId());
-        for (var item in orderItemsTemp) {
+        // A Group Product line also delivers each item it was
+        // ordered with.
+        for (var item in expandGroupOrderItems(
+          orderItemsTemp,
+        )) {
           List<TempProductClass> products =
               returnData().productListMain
                   .where(
@@ -1296,6 +1330,11 @@ class OrdersProvider extends ChangeNotifier {
                 unit: unitName,
                 primaryUnit: primaryUnit.name,
               );
+              // Sold or returned inside a Group Product: say so.
+              itemHistory.desc = groupProductHistoryDesc(
+                itemHistory.desc,
+                [item.groupProductName],
+              );
               await returnData().updateProduct(
                 itemHistory: itemHistory,
                 includeQuantity: false,
@@ -1336,6 +1375,11 @@ class OrdersProvider extends ChangeNotifier {
                 primaryUnit: primaryUnit.name,
                 title: 'Order Item Delivered (Unmanaged)',
                 quantityChange: 0,
+              );
+              // Sold or returned inside a Group Product: say so.
+              itemHistory.desc = groupProductHistoryDesc(
+                itemHistory.desc,
+                [item.groupProductName],
               );
               itemHistory.itemName = product.name;
               itemHistory.itemUuid = product.uuid;

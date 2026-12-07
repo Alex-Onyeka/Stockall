@@ -19,6 +19,8 @@ import 'package:stockall/constants/refresh_functions.dart';
 import 'package:stockall/constants/subscription/general_settings_auth.dart';
 import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/products/total_products/platforms/components/group_product_bulk_guard.dart';
+import 'package:stockall/pages/products/add_group_product/add_group_product.dart';
 import 'package:stockall/pages/products/add_product_one/add_product.dart';
 import 'package:stockall/pages/products/bulk_upload/bulk_upload_products_page.dart';
 import 'package:stockall/pages/products/compnents/product_filter_button.dart';
@@ -187,10 +189,13 @@ class _TotalProductsDesktopState
             : returnData(context: context).productList();
     List<TempProductClass> filterProducts() {
       switch (currentSelect) {
+        // Group Products hold no stock of their own, so they
+        // are left out of the stock filters (1 to 4).
         case 1:
           return products
               .where(
                 (p) =>
+                    p.isGroupProduct != true &&
                     p.getActualQuantity() != 0 &&
                     p.getActualQuantity() != null,
               )
@@ -199,6 +204,7 @@ class _TotalProductsDesktopState
           return products
               .where(
                 (p) =>
+                    p.isGroupProduct != true &&
                     p.getActualQuantity() != null &&
                     p.getActualQuantity()! <= p.lowQtty! &&
                     p.getActualQuantity() != 0,
@@ -206,11 +212,22 @@ class _TotalProductsDesktopState
               .toList();
         case 3:
           return products
-              .where((p) => p.getActualQuantity() == 0)
+              .where(
+                (p) =>
+                    p.isGroupProduct != true &&
+                    p.getActualQuantity() == 0,
+              )
               .toList();
         case 4:
           return products
-              .where((p) => !p.isManaged)
+              .where(
+                (p) =>
+                    p.isGroupProduct != true && !p.isManaged,
+              )
+              .toList();
+        case 6:
+          return products
+              .where((p) => p.isGroupProduct == true)
               .toList();
         case 5:
           return products
@@ -708,6 +725,34 @@ class _TotalProductsDesktopState
                                 FloatingActionButtonMain(
                                   action: () {
                                     ItemsAuthAction()
+                                        .createGroupProductAction(
+                                          context: context,
+                                          action: () {
+                                            Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (
+                                                  context,
+                                                ) {
+                                                  return AddGroupProduct();
+                                                },
+                                              ),
+                                            ).then((_) {
+                                              setState(() {});
+                                            });
+                                          },
+                                        );
+                                  },
+                                  color:
+                                      theme
+                                          .lightModeColor
+                                          .secColor100,
+                                  text: 'Add Group',
+                                  theme: theme,
+                                ),
+                                FloatingActionButtonMain(
+                                  action: () {
+                                    ItemsAuthAction()
                                         .numberOfItemsAction(
                                           context: context,
                                           action: () {
@@ -892,7 +937,7 @@ class _TotalProductsDesktopState
                                                                               theme:
                                                                                   theme,
                                                                               message:
-                                                                                  'You are about to delete all the selected items. Please note that this action can not be reversed. Are you sure you want to proceed?',
+                                                                                  'You are about to delete all the selected items. Please note that this action can not be reversed. Are you sure you want to proceed?${groupProductBulkDeleteWarning()}',
                                                                               title:
                                                                                   'Delete Selected Items',
                                                                               action: () async {
@@ -1053,6 +1098,14 @@ class _TotalProductsDesktopState
                                                                       title:
                                                                           'Generate Storage',
                                                                       action: () {
+                                                                        if (groupProductsBlockBulkAction(
+                                                                          context:
+                                                                              context,
+                                                                          action:
+                                                                              'Generate Storage',
+                                                                        )) {
+                                                                          return;
+                                                                        }
                                                                         if (returnData().selectedProducts.isNotEmpty) {
                                                                           showDialog(
                                                                             context:
@@ -1270,6 +1323,27 @@ class _TotalProductsDesktopState
                                                                               theme:
                                                                                   theme,
                                                                             ),
+                                                                            ProductsFilterButton(
+                                                                              length:
+                                                                                  filterProducts().length,
+                                                                              currentSelected:
+                                                                                  currentSelect,
+                                                                              action: () {
+                                                                                setState(
+                                                                                  () {
+                                                                                    changeSelected(
+                                                                                      6,
+                                                                                    );
+                                                                                  },
+                                                                                );
+                                                                              },
+                                                                              number:
+                                                                                  6,
+                                                                              title:
+                                                                                  'Groups',
+                                                                              theme:
+                                                                                  theme,
+                                                                            ),
                                                                             Visibility(
                                                                               visible:
                                                                                   returnShopProvider().userShop()?.manageDepartments ==
@@ -1451,6 +1525,27 @@ class _TotalProductsDesktopState
                                                                             4,
                                                                         title:
                                                                             'UnManaged',
+                                                                        theme:
+                                                                            theme,
+                                                                      ),
+                                                                      ProductsFilterButton(
+                                                                        length:
+                                                                            filterProducts().length,
+                                                                        currentSelected:
+                                                                            currentSelect,
+                                                                        action: () {
+                                                                          setState(
+                                                                            () {
+                                                                              changeSelected(
+                                                                                6,
+                                                                              );
+                                                                            },
+                                                                          );
+                                                                        },
+                                                                        number:
+                                                                            6,
+                                                                        title:
+                                                                            'Groups',
                                                                         theme:
                                                                             theme,
                                                                       ),
@@ -1844,6 +1939,14 @@ void duplicateItemsAction({
   required Function(bool value) loadingAction,
 }) {
   var theme = returnTheme(context, listen: false);
+  // Its items belong to this shop and department, so a group
+  // cannot be copied to another.
+  if (groupProductsBlockBulkAction(
+    context: context,
+    action: 'Duplicate',
+  )) {
+    return;
+  }
   if (returnData().selectedProducts.isNotEmpty) {
     showDialog(
       context: context,

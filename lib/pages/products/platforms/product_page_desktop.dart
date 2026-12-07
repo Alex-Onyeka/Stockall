@@ -218,10 +218,14 @@ class _ProductPageDesktopState extends State<ProductPageDesktop> {
                                             : true,
                                     color00: Colors.amber,
                                     title00: 'Unmanaged',
+                                    // A Group Product holds no stock,
+                                    // so it is in neither count.
                                     value00:
                                         products
                                             .where(
                                               (product) =>
+                                                  product.isGroupProduct !=
+                                                      true &&
                                                   product.isManaged == false,
                                             )
                                             .length
@@ -229,7 +233,15 @@ class _ProductPageDesktopState extends State<ProductPageDesktop> {
                                     color0: Colors.green,
                                     title0: 'Total Stock',
                                     // isMoney0: false,
-                                    value0: products.length.toDouble(),
+                                    value0:
+                                        products
+                                            .where(
+                                              (product) =>
+                                                  product.isGroupProduct !=
+                                                  true,
+                                            )
+                                            .length
+                                            .toDouble(),
                                     clearTextField: () {
                                       setState(() {});
                                     },

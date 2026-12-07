@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_item_history/item_history.dart';
 import 'package:stockall/classes/temp_item_history/item_history_event_class.dart';
+import 'package:stockall/classes/temp_product_class/group_product/group_product_logic.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/major/item_image_widget.dart';
@@ -10,9 +11,11 @@ import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/generate_barcode.dart';
 import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/products/add_group_product/add_group_product.dart';
 import 'package:stockall/pages/products/add_product_one/add_product.dart';
 import 'package:stockall/pages/products/product_details/platforms/components/bottom_info_section.dart';
 import 'package:stockall/pages/products/product_details/platforms/components/edit_button.dart';
+import 'package:stockall/pages/products/product_details/platforms/components/group_product_items_section.dart';
 import 'package:stockall/pages/products/product_details/platforms/components/manage_this_item_toggle_switch.dart';
 import 'package:stockall/pages/products/product_details/platforms/components/price_section_widget.dart';
 import 'package:stockall/pages/products/product_details/platforms/components/product_details_more_widget.dart';
@@ -112,11 +115,30 @@ class _ProductDetailsMobileState extends State<ProductDetailsMobile> {
                                 widget.theme.lightModeColor.secColor200,
                           ),
                           SizedBox(height: 20),
-                          priceSectionWidget(context, product, shopI),
+                          priceSectionWidget(
+                            context,
+                            // A group shows today's price and cost.
+                            groupProductForSale(
+                              product,
+                              lookup:
+                                  returnSalesProvider()
+                                      .groupProductLookup,
+                            ),
+                            shopI,
+                          ),
                           SizedBox(height: 20),
                           Column(
                             children: [
-                              quantityInStockWidget(context, product, shopI),
+                              product.isGroupProduct == true
+                                  ? groupProductItemsSection(
+                                    context,
+                                    product,
+                                  )
+                                  : quantityInStockWidget(
+                                    context,
+                                    product,
+                                    shopI,
+                                  ),
                             ],
                           ),
                           // SizedBox(height: 20),
@@ -155,6 +177,8 @@ class _ProductDetailsMobileState extends State<ProductDetailsMobile> {
                             child: Column(
                               spacing: 0,
                               children: [
+                                // A group never manages stock itself.
+                                if (product.isGroupProduct != true)
                                 Padding(
                                   padding: const EdgeInsets.symmetric(
                                     vertical: 5.0,
@@ -356,9 +380,11 @@ class _ProductDetailsMobileState extends State<ProductDetailsMobile> {
                     spacing: 5,
                     children: [
                       Visibility(
-                        visible: authorization(
-                          authorized: Authorizations().transferProduct,
-                        ),
+                        visible:
+                            product.isGroupProduct != true &&
+                            authorization(
+                              authorized: Authorizations().transferProduct,
+                            ),
                         child: Expanded(
                           child: EditButton(
                             text: 'Transfer',
@@ -387,7 +413,7 @@ class _ProductDetailsMobileState extends State<ProductDetailsMobile> {
                                   return ConfirmationAlert(
                                     theme: returnTheme(context),
                                     message:
-                                        'Are you sure you want to proceed with action?',
+                                        'Are you sure you want to proceed with action?${groupProductDeleteWarning(product)}',
                                     title: 'Are you sure?',
                                     action: () async {
                                       Navigator.of(confirmDialog).pop();
@@ -456,7 +482,9 @@ class _ProductDetailsMobileState extends State<ProductDetailsMobile> {
                                 context,
                                 MaterialPageRoute(
                                   builder: (context) {
-                                    return AddProduct(product: product);
+                                    return product.isGroupProduct == true
+                                        ? AddGroupProduct(product: product)
+                                        : AddProduct(product: product);
                                   },
                                 ),
                               ).then((context) {

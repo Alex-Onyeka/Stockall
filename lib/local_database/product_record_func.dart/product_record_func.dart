@@ -3,6 +3,7 @@ import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
 import 'package:stockall/classes/temp_item_history/item_history.dart';
 import 'package:stockall/classes/temp_item_history/item_history_event_class.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
+import 'package:stockall/classes/temp_product_class/group_product/group_product_logic.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -142,7 +143,9 @@ class ProductRecordFunc {
       );
       final groupedRecords =
           <String, List<TempProductSaleRecord>>{};
-      for (final record in records) {
+      // A Group Product line also restores each item it was sold
+      // with.
+      for (final record in expandGroupSaleRecords(records)) {
         final key =
             (record.productUuid != null &&
                     record.productUuid!.isNotEmpty)
@@ -267,6 +270,11 @@ class ProductRecordFunc {
               unit: historyUnitName,
               primaryUnit: primaryUnit.name,
             );
+            // Sold or returned inside a Group Product: say so.
+            itemHistory.desc = groupProductHistoryDesc(
+              itemHistory.desc,
+              activeRecords.map((record) => record.groupProductName),
+            );
 
             await returnData().updateProduct(
               itemHistory: itemHistory,
@@ -314,6 +322,11 @@ class ProductRecordFunc {
               ),
               unit: historyUnitName,
               primaryUnit: product.getPrimaryUnit().name,
+            );
+            // Sold or returned inside a Group Product: say so.
+            itemHistory.desc = groupProductHistoryDesc(
+              itemHistory.desc,
+              activeRecords.map((record) => record.groupProductName),
             );
             itemHistory.itemName = product.name;
             itemHistory.itemUuid = product.uuid;
@@ -417,7 +430,9 @@ class ProductRecordFunc {
       );
       final groupedRecords =
           <String, List<TempProductSaleRecord>>{};
-      for (final record in records) {
+      // A Group Product line also restores each item it was sold
+      // with.
+      for (final record in expandGroupSaleRecords(records)) {
         final key =
             (record.productUuid != null &&
                     record.productUuid!.isNotEmpty)
@@ -528,6 +543,11 @@ class ProductRecordFunc {
               unit: historyUnitName,
               primaryUnit: primaryUnit.name,
             );
+            // Sold or returned inside a Group Product: say so.
+            itemHistory.desc = groupProductHistoryDesc(
+              itemHistory.desc,
+              activeRecords.map((record) => record.groupProductName),
+            );
 
             await returnData().updateProduct(
               itemHistory: itemHistory,
@@ -575,6 +595,11 @@ class ProductRecordFunc {
               ),
               unit: historyUnitName,
               primaryUnit: product.getPrimaryUnit().name,
+            );
+            // Sold or returned inside a Group Product: say so.
+            itemHistory.desc = groupProductHistoryDesc(
+              itemHistory.desc,
+              activeRecords.map((record) => record.groupProductName),
             );
             itemHistory.itemName = product.name;
             itemHistory.itemUuid = product.uuid;

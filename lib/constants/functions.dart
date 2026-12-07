@@ -1430,7 +1430,9 @@ Future<Uint8List> _buildPdfRoll(
                             style: pw.TextStyle(
                               fontSize: parText,
                             ),
-                            '${record.productName}${record.dimensionsLabel()} ${record.wastageNote().isEmpty ? '' : '\n${record.wastageNote()}'}',
+                            // A Group Product that shows its items
+                            // also says what one contains.
+                            '${record.productName}${record.dimensionsLabel()} ${record.wastageNote().isEmpty ? '' : '\n${record.wastageNote()}'}${returnSalesProvider().saleRecordGroupNote(record).isEmpty ? '' : '\n${returnSalesProvider().saleRecordGroupNote(record)}'}',
                           ),
                         ),
                         pw.Expanded(
@@ -2091,7 +2093,9 @@ Future<Uint8List> _buildPdfProducts(
   int outOfStock() {
     int tempStock = 0;
     for (var element in products) {
-      if (element.getActualQuantity() == 0) {
+      // A Group Product holds no stock: it is not out of stock.
+      if (element.isGroupProduct != true &&
+          element.getActualQuantity() == 0) {
         tempStock += 1;
       }
     }
@@ -2111,7 +2115,8 @@ Future<Uint8List> _buildPdfProducts(
   int unManaged() {
     int tempStock = 0;
     for (var element in products) {
-      if (!element.isManaged) {
+      // Nor is it one of the items sold without tracking stock.
+      if (element.isGroupProduct != true && !element.isManaged) {
         tempStock += 1;
       }
     }

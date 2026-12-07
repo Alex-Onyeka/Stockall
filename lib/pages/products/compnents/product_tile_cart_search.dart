@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/temp_product_class/group_product/group_product_logic.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/products/compnents/group_product_badge.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 class ProductTileCartSearch extends StatefulWidget {
@@ -26,6 +28,14 @@ class _ProductTileCartSearchState extends State<ProductTileCartSearch> {
   bool isManaged() {
     return widget.product.isManaged;
   }
+
+  // The item whose price is shown. A Group Product priced as the
+  // sum of its items shows today's sum, as the sale dialog and
+  // the cart do, not the price stored when it was last saved.
+  TempProductClass get priceProduct => groupProductForSale(
+    widget.product,
+    lookup: returnSalesProvider().groupProductLookup,
+  );
 
   final quantityController = TextEditingController();
 
@@ -149,6 +159,11 @@ class _ProductTileCartSearchState extends State<ProductTileCartSearch> {
                                           ),
                                           widget.product.name,
                                         ),
+                                        if (widget.product.isGroupProduct ==
+                                            true)
+                                          GroupProductBadge(
+                                            theme: widget.theme,
+                                          ),
                                         Text(
                                           [
                                             if (widget.product.color != null)
@@ -373,7 +388,7 @@ class _ProductTileCartSearchState extends State<ProductTileCartSearch> {
                                                 .lightModeColor
                                                 .prColor300,
                                       ),
-                                      widget.product
+                                      priceProduct
                                           .getItemTilePriceWithDiscount(
                                             context: context,
                                           ),
@@ -397,7 +412,7 @@ class _ProductTileCartSearchState extends State<ProductTileCartSearch> {
                                         fontWeight: FontWeight.bold,
                                         color: Colors.grey,
                                       ),
-                                      widget.product.getItemTilePriceNoDiscount(
+                                      priceProduct.getItemTilePriceNoDiscount(
                                         context: context,
                                       ),
                                     ),

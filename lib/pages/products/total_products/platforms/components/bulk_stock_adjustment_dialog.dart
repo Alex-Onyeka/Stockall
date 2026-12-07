@@ -9,6 +9,7 @@ import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/local_database/products/products_func.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/products/total_products/platforms/components/group_product_bulk_guard.dart';
 import 'package:stockall/pages/products/product_details/platforms/components/item_comment_widget.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/stock_adjustment_helper.dart';
@@ -20,6 +21,13 @@ Future<void> launchBulkStockAdjustment({
 }) async {
   final theme = returnTheme(context, listen: false);
   final selected = returnData().selectedProducts;
+
+  if (groupProductsBlockBulkAction(
+    context: context,
+    action: 'Stock adjustment',
+  )) {
+    return;
+  }
 
   if (selected.isEmpty) {
     showDialog(

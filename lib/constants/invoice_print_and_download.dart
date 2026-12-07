@@ -1070,7 +1070,9 @@ Future<Uint8List> _buildPdfRollInvoice({
                             style: pw.TextStyle(
                               fontSize: parText,
                             ),
-                            '${record.productName}${record.dimensionsLabel()} ${record.wastageNote().isEmpty ? '' : '\n${record.wastageNote()}'}',
+                            // A Group Product that shows its items
+                            // also says what one contains.
+                            '${record.productName}${record.dimensionsLabel()} ${record.wastageNote().isEmpty ? '' : '\n${record.wastageNote()}'}${returnSalesProvider().saleRecordGroupNote(record).isEmpty ? '' : '\n${returnSalesProvider().saleRecordGroupNote(record)}'}',
                           ),
                         ),
                         pw.Expanded(

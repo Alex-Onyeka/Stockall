@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_orders/order_items.dart';
 import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/main.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 class OrderItemListTileOrderPage extends StatelessWidget {
@@ -44,6 +45,18 @@ class OrderItemListTileOrderPage extends StatelessWidget {
                   ),
                   '${record.productName}${record.dimensionsLabel()}',
                 ),
+                // A Group Product that shows its items: what one
+                // contains.
+                if (returnSalesProvider()
+                    .orderItemGroupNote(record)
+                    .isNotEmpty)
+                  Text(
+                    style: TextStyle(
+                      fontSize: theme.mobileTexts.b4.fontSize,
+                      color: Colors.grey.shade700,
+                    ),
+                    returnSalesProvider().orderItemGroupNote(record),
+                  ),
                 Column(
                   spacing: 3,
                   children: [

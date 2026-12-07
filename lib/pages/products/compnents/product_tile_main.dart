@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/temp_product_class/group_product/group_product_logic.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/products/compnents/group_product_badge.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 class ProductTileMain extends StatefulWidget {
@@ -32,6 +34,14 @@ class _ProductTileMainState extends State<ProductTileMain> {
   bool isManaged() {
     return widget.product.isManaged;
   }
+
+  // The item whose price is shown. A Group Product priced as the
+  // sum of its items shows today's sum, as the sales picker does,
+  // not the price stored when it was last saved.
+  TempProductClass get priceProduct => groupProductForSale(
+    widget.product,
+    lookup: returnSalesProvider().groupProductLookup,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -148,6 +158,11 @@ class _ProductTileMainState extends State<ProductTileMain> {
                                               ),
                                               widget.product.name,
                                             ),
+                                            if (widget.product.isGroupProduct ==
+                                                true)
+                                              GroupProductBadge(
+                                                theme: widget.theme,
+                                              ),
                                             Text(
                                               [
                                                 if (widget.product.color !=
@@ -243,7 +258,7 @@ class _ProductTileMainState extends State<ProductTileMain> {
                                                 .lightModeColor
                                                 .prColor300,
                                       ),
-                                      widget.product
+                                      priceProduct
                                           .getItemTilePriceWithDiscount(
                                             context: context,
                                           ),
@@ -277,7 +292,7 @@ class _ProductTileMainState extends State<ProductTileMain> {
                                           fontWeight: FontWeight.bold,
                                           color: Colors.grey,
                                         ),
-                                        widget.product
+                                        priceProduct
                                             .getItemTilePriceNoDiscount(
                                               context: context,
                                             ),

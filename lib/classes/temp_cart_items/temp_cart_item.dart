@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/temp_product_class/group_product/group_product_item.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
@@ -91,6 +92,20 @@ class TempCartItem extends HiveObject {
   @HiveField(25)
   String? wastageUnitUuid;
 
+  // Group Product lines reopened from a receipt, invoice or
+  // order: the items the line was sold with. Null on new lines,
+  // which read the group's current items.
+  @HiveField(26)
+  List<GroupProductItem>? groupProductItems;
+
+  // Set only on lines made by expandGroupLines: the uuid of the
+  // Group Product line this item line stands for. Not stored.
+  String? groupProductLineUuid;
+
+  // Set with groupProductLineUuid: that group's name, for the
+  // item's history ("as part of Food Basket"). Not stored.
+  String? groupProductName;
+
   TempCartItem({
     required this.item,
     required this.itemUuid,
@@ -118,6 +133,7 @@ class TempCartItem extends HiveObject {
     required this.isPercentageWastage,
     required this.wastageAmount,
     this.wastageUnitUuid,
+    this.groupProductItems,
   });
 
   // A line for [product] added without the sale dialog (barcode
@@ -197,6 +213,9 @@ class TempCartItem extends HiveObject {
       wastageAmount:
           (json['wastage_amount'] as num?)?.toDouble(),
       wastageUnitUuid: json['wastage_unit_uuid'] as String?,
+      groupProductItems: GroupProductItem.listFromJson(
+        json['group_product_items'],
+      ),
     );
   }
 
@@ -227,6 +246,10 @@ class TempCartItem extends HiveObject {
     'is_percentage_wastage': isPercentageWastage,
     'wastage_amount': wastageAmount,
     'wastage_unit_uuid': wastageUnitUuid,
+    if (groupProductItems != null)
+      'group_product_items': GroupProductItem.listToJson(
+        groupProductItems,
+      ),
   };
 
   TempCartItem copyWith({
@@ -256,6 +279,7 @@ class TempCartItem extends HiveObject {
     bool? isPercentageWastage,
     double? wastageAmount,
     String? wastageUnitUuid,
+    List<GroupProductItem>? groupProductItems,
   }) {
     return TempCartItem(
       item: item ?? this.item,
@@ -292,6 +316,8 @@ class TempCartItem extends HiveObject {
       wastageAmount: wastageAmount ?? this.wastageAmount,
       wastageUnitUuid:
           wastageUnitUuid ?? this.wastageUnitUuid,
+      groupProductItems:
+          groupProductItems ?? this.groupProductItems,
     );
   }
 
@@ -804,6 +830,7 @@ class TempCartItem extends HiveObject {
       isPercentageWastage: isPercentageWastage,
       wastageAmount: wastageAmount,
       wastageUnitUuid: wastageUnitUuid,
+      groupProductItems: groupProductItems,
     );
   }
 

@@ -1,4 +1,5 @@
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/temp_product_class/group_product/group_product_item.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
 
@@ -113,6 +114,11 @@ class DraftItems extends HiveObject {
   @HiveField(34)
   double? dimensionUnitConversion;
 
+  // Group Product lines: the group's items when the draft was
+  // saved, for display. Reopening reads the group's current items.
+  @HiveField(35)
+  List<GroupProductItem>? groupProductItems;
+
   DraftItems({
     required this.uuid,
     required this.draftId,
@@ -149,6 +155,7 @@ class DraftItems extends HiveObject {
     this.wastageUnitUuid,
     this.dimensionUnit,
     this.dimensionUnitConversion,
+    this.groupProductItems,
   });
 
   factory DraftItems.fromJson(Map<String, dynamic> json) {
@@ -215,6 +222,9 @@ class DraftItems extends HiveObject {
       dimensionUnit: json['dimension_unit'] as String?,
       dimensionUnitConversion:
           (json['dimension_unit_conversion'] as num?)?.toDouble(),
+      groupProductItems: GroupProductItem.listFromJson(
+        json['group_product_items'],
+      ),
     );
   }
 
@@ -259,6 +269,10 @@ class DraftItems extends HiveObject {
       'wastage_unit_uuid': wastageUnitUuid,
       'dimension_unit': dimensionUnit,
       'dimension_unit_conversion': dimensionUnitConversion,
+      if (groupProductItems != null)
+        'group_product_items': GroupProductItem.listToJson(
+          groupProductItems,
+        ),
     };
   }
 }
