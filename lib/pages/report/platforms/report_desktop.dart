@@ -243,6 +243,11 @@ class _ReportDesktopState extends State<ReportDesktop> {
                                       ),
                                       Visibility(
                                         visible:
+                                            authorization(
+                                              authorized:
+                                                  Authorizations()
+                                                      .viewHotelReport,
+                                            ) &&
                                             returnShopProvider(
                                               context: context,
                                             ).isHotelOn(),

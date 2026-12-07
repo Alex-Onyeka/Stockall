@@ -15,6 +15,7 @@ import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/book_room/book_room_page.dart';
 import 'package:stockall/pages/bookings/booking_details/booking_details_page.dart';
@@ -434,13 +435,14 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
             Row(
               spacing: 10,
               children: [
-                Expanded(
-                  child: MainButtonP(
-                    themeProvider: theme,
-                    text: 'Book Room',
-                    action: () => bookRoom(room),
+                if (authorization(authorized: Authorizations().createBookings))
+                  Expanded(
+                    child: MainButtonP(
+                      themeProvider: theme,
+                      text: 'Book Room',
+                      action: () => bookRoom(room),
+                    ),
                   ),
-                ),
                 Expanded(
                   child: _outlinedButton(
                     theme,
@@ -470,29 +472,33 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
             const SizedBox(height: 25),
             _infoSection(theme, room),
             const SizedBox(height: 30),
-            Row(
-              spacing: 10,
-              children: [
-                Expanded(
-                  child: _outlinedButton(
-                    theme,
-                    text: 'Edit Room',
-                    icon: Icons.edit_outlined,
-                    color: theme.lightModeColor.prColor300,
-                    onTap: () => editRoom(room),
-                  ),
-                ),
-                Expanded(
-                  child: _outlinedButton(
-                    theme,
-                    text: 'Delete Room',
-                    icon: Icons.delete_outline_rounded,
-                    color: Colors.red.shade600,
-                    onTap: () => deleteRoom(theme, room),
-                  ),
-                ),
-              ],
-            ),
+            if (authorization(authorized: Authorizations().updateRooms) ||
+                authorization(authorized: Authorizations().deleteRooms))
+              Row(
+                spacing: 10,
+                children: [
+                  if (authorization(authorized: Authorizations().updateRooms))
+                    Expanded(
+                      child: _outlinedButton(
+                        theme,
+                        text: 'Edit Room',
+                        icon: Icons.edit_outlined,
+                        color: theme.lightModeColor.prColor300,
+                        onTap: () => editRoom(room),
+                      ),
+                    ),
+                  if (authorization(authorized: Authorizations().deleteRooms))
+                    Expanded(
+                      child: _outlinedButton(
+                        theme,
+                        text: 'Delete Room',
+                        icon: Icons.delete_outline_rounded,
+                        color: Colors.red.shade600,
+                        onTap: () => deleteRoom(theme, room),
+                      ),
+                    ),
+                ],
+              ),
             const SizedBox(height: 20),
           ],
         ),
@@ -513,6 +519,9 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
 
   // App bar action: this room's bookings (pushed, filtered to the room).
   Widget viewBookingsAction(ThemeProvider theme) {
+    if (!authorization(authorized: Authorizations().viewBookings)) {
+      return const SizedBox.shrink();
+    }
     final iconOnly = MediaQuery.of(context).size.width < 400;
     void open() {
       Navigator.of(context).push(
@@ -707,7 +716,11 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
                     label: Text(RoomHousekeepingStatus.label(status)),
                     selected: current == status,
                     onSelected:
-                        isBusy
+                        isBusy ||
+                                !authorization(
+                                  authorized:
+                                      Authorizations().updateRoomHousekeeping,
+                                )
                             ? null
                             : (_) => returnRoomsProvider()
                                 .setHousekeepingStatus(room, status),
@@ -895,7 +908,14 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
             : 'Turn on to make the room available for booking again.',
       ],
       value: room.isAvailable,
-      onTap: () => toggleAvailability(theme, room),
+      onTap: () {
+        if (!authorization(
+          authorized: Authorizations().manageRoomAvailability,
+        )) {
+          return;
+        }
+        toggleAvailability(theme, room);
+      },
     );
   }
 
@@ -910,7 +930,14 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
           'The room is Unavailable, which shows instead of this status.',
       ],
       value: room.manualBooked,
-      onTap: () => toggleManualBooked(theme, room),
+      onTap: () {
+        if (!authorization(
+          authorized: Authorizations().manageRoomAvailability,
+        )) {
+          return;
+        }
+        toggleManualBooked(theme, room);
+      },
     );
   }
 
@@ -930,14 +957,20 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
         _sectionTitle(
           theme,
           'Room Attendants',
-          trailing: TextButton.icon(
-            onPressed: isBusy ? null : () => assignAttendants(theme, room),
-            icon: const Icon(Icons.add, size: 18),
-            label: Text(
-              'Assign',
-              style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
-            ),
-          ),
+          trailing:
+              authorization(
+                    authorized: Authorizations().assignRoomAttendants,
+                  )
+                  ? TextButton.icon(
+                    onPressed:
+                        isBusy ? null : () => assignAttendants(theme, room),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text(
+                      'Assign',
+                      style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+                    ),
+                  )
+                  : null,
         ),
         _smallText(
           theme,
@@ -991,24 +1024,30 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
                                     ),
                                   )
                                   : null,
-                          trailing: IconButton(
-                            tooltip: 'Remove Attendant',
-                            mouseCursor: SystemMouseCursors.click,
-                            onPressed:
-                                isBusy
-                                    ? null
-                                    : () => unassignAttendant(
-                                      theme,
-                                      room,
-                                      attendants[i].name,
-                                      attendants[i].uuid,
+                          trailing:
+                              authorization(
+                                    authorized:
+                                        Authorizations().assignRoomAttendants,
+                                  )
+                                  ? IconButton(
+                                    tooltip: 'Remove Attendant',
+                                    mouseCursor: SystemMouseCursors.click,
+                                    onPressed:
+                                        isBusy
+                                            ? null
+                                            : () => unassignAttendant(
+                                              theme,
+                                              room,
+                                              attendants[i].name,
+                                              attendants[i].uuid,
+                                            ),
+                                    icon: Icon(
+                                      Icons.clear,
+                                      size: 20,
+                                      color: Colors.red.shade600,
                                     ),
-                            icon: Icon(
-                              Icons.clear,
-                              size: 20,
-                              color: Colors.red.shade600,
-                            ),
-                          ),
+                                  )
+                                  : null,
                         ),
                       ],
                     ],
@@ -1027,14 +1066,19 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
         _sectionTitle(
           theme,
           'Unavailable Periods',
-          trailing: TextButton.icon(
-            onPressed: isBusy ? null : () => addPeriod(theme, room),
-            icon: const Icon(Icons.add, size: 18),
-            label: Text(
-              'Add Period',
-              style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
-            ),
-          ),
+          trailing:
+              authorization(
+                    authorized: Authorizations().manageRoomAvailability,
+                  )
+                  ? TextButton.icon(
+                    onPressed: isBusy ? null : () => addPeriod(theme, room),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text(
+                      'Add Period',
+                      style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+                    ),
+                  )
+                  : null,
         ),
         _smallText(
           theme,
@@ -1089,16 +1133,20 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
         '${isCurrent ? 'Now  |  ' : ''}${reason == null || reason.isEmpty ? 'No reason given' : reason}',
         style: TextStyle(fontSize: theme.mobileTexts.b4.fontSize),
       ),
-      trailing: IconButton(
-        tooltip: 'Remove Period',
-        mouseCursor: SystemMouseCursors.click,
-        onPressed: isBusy ? null : () => removePeriod(theme, room, period),
-        icon: Icon(
-          Icons.delete_outline_rounded,
-          size: 20,
-          color: Colors.red.shade600,
-        ),
-      ),
+      trailing:
+          authorization(authorized: Authorizations().manageRoomAvailability)
+              ? IconButton(
+                tooltip: 'Remove Period',
+                mouseCursor: SystemMouseCursors.click,
+                onPressed:
+                    isBusy ? null : () => removePeriod(theme, room, period),
+                icon: Icon(
+                  Icons.delete_outline_rounded,
+                  size: 20,
+                  color: Colors.red.shade600,
+                ),
+              )
+              : null,
     );
   }
 

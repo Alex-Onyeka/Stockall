@@ -13,6 +13,7 @@ import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/components/text_fields/money_textfield.dart';
 import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/book_room/components/booking_price_breakdown.dart';
 import 'package:stockall/pages/bookings/components/booking_customer_picker.dart';
@@ -587,16 +588,17 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
         const SizedBox(height: 20),
         _rateSection(theme, room, price),
         const SizedBox(height: 20),
-        BookingDiscountSection(
-          theme: theme,
-          discountType: discountType,
-          percentController: discountController,
-          fixedController: fixedDiscountController,
-          roomDiscount: room.discount,
-          subtotal: price?.subtotal,
-          onType: (type) => setState(() => discountType = type),
-          onChanged: () => setState(() {}),
-        ),
+        if (authorization(authorized: Authorizations().applyBookingDiscount))
+          BookingDiscountSection(
+            theme: theme,
+            discountType: discountType,
+            percentController: discountController,
+            fixedController: fixedDiscountController,
+            roomDiscount: room.discount,
+            subtotal: price?.subtotal,
+            onType: (type) => setState(() => discountType = type),
+            onChanged: () => setState(() {}),
+          ),
         if (room.setCustomPrice) ...[
           const SizedBox(height: 20),
           MoneyTextfield(

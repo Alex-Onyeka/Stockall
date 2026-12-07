@@ -8,6 +8,7 @@ import 'package:stockall/components/major/desktop_page_container.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/booking_details/booking_details_page.dart';
 import 'package:stockall/pages/bookings/bookings_list/bookings_page.dart';
@@ -222,24 +223,31 @@ class _RoomAttendantDetailsPageState extends State<RoomAttendantDetailsPage> {
                   ),
                 ),
               ),
-              ActionButtonSmall(
-                isLoading: isBusy,
-                action: isBusy ? null : () => _editAttendant(attendant),
-                text: 'Edit',
-                textColor: Colors.grey.shade600,
-                icon: Icon(size: 16, color: Colors.grey.shade600, Icons.edit),
-              ),
-              ActionButtonSmall(
-                isLoading: isBusy,
-                action: isBusy ? null : () => _deleteAttendant(theme, attendant),
-                text: 'Delete',
-                textColor: Colors.red.shade400,
-                icon: Icon(
-                  size: 16,
-                  color: Colors.red.shade400,
-                  Icons.delete_outline_rounded,
+              if (authorization(
+                authorized: Authorizations().updateRoomAttendants,
+              ))
+                ActionButtonSmall(
+                  isLoading: isBusy,
+                  action: isBusy ? null : () => _editAttendant(attendant),
+                  text: 'Edit',
+                  textColor: Colors.grey.shade600,
+                  icon: Icon(size: 16, color: Colors.grey.shade600, Icons.edit),
                 ),
-              ),
+              if (authorization(
+                authorized: Authorizations().deleteRoomAttendants,
+              ))
+                ActionButtonSmall(
+                  isLoading: isBusy,
+                  action:
+                      isBusy ? null : () => _deleteAttendant(theme, attendant),
+                  text: 'Delete',
+                  textColor: Colors.red.shade400,
+                  icon: Icon(
+                    size: 16,
+                    color: Colors.red.shade400,
+                    Icons.delete_outline_rounded,
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 20),
@@ -311,7 +319,8 @@ class _RoomAttendantDetailsPageState extends State<RoomAttendantDetailsPage> {
                   ),
                 ),
               ),
-              if (rooms.isNotEmpty)
+              if (rooms.isNotEmpty &&
+                  authorization(authorized: Authorizations().viewRooms))
                 TextButton(
                   onPressed: () {
                     Navigator.push(
@@ -431,7 +440,8 @@ class _RoomAttendantDetailsPageState extends State<RoomAttendantDetailsPage> {
                   ),
                 ),
               ),
-              if (bookings.isNotEmpty)
+              if (bookings.isNotEmpty &&
+                  authorization(authorized: Authorizations().viewBookings))
                 TextButton(
                   onPressed: () {
                     Navigator.push(

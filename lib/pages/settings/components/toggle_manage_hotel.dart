@@ -64,6 +64,7 @@ class ToggleManageHotel extends StatelessWidget {
     return Visibility(
       visible:
           authorization(authorized: Authorizations().manageShop) &&
+          authorization(authorized: Authorizations().toggleManageHotel) &&
           !isStoreKeeper(),
       child: SubWrapper(
         isVisible:

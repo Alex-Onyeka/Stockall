@@ -187,46 +187,50 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
           },
           itemBuilder:
               (_) => [
-                PopupMenuItem<String>(
-                  value: 'print',
-                  child: Row(
-                    spacing: 10,
-                    children: [
-                      Icon(
-                        Icons.print_outlined,
-                        size: 18,
-                        color: theme.lightModeColor.prColor300,
-                      ),
-                      Text(
-                        'Print',
-                        style: TextStyle(
-                          fontSize: theme.mobileTexts.b3.fontSize,
-                          fontWeight: FontWeight.w600,
+                if (authorization(
+                  authorized: Authorizations().printBookingDetails,
+                )) ...[
+                  PopupMenuItem<String>(
+                    value: 'print',
+                    child: Row(
+                      spacing: 10,
+                      children: [
+                        Icon(
+                          Icons.print_outlined,
+                          size: 18,
+                          color: theme.lightModeColor.prColor300,
                         ),
-                      ),
-                    ],
-                  ),
-                ),
-                PopupMenuItem<String>(
-                  value: 'download',
-                  child: Row(
-                    spacing: 10,
-                    children: [
-                      Icon(
-                        Icons.download_outlined,
-                        size: 18,
-                        color: theme.lightModeColor.prColor300,
-                      ),
-                      Text(
-                        'Download PDF',
-                        style: TextStyle(
-                          fontSize: theme.mobileTexts.b3.fontSize,
-                          fontWeight: FontWeight.w600,
+                        Text(
+                          'Print',
+                          style: TextStyle(
+                            fontSize: theme.mobileTexts.b3.fontSize,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
+                  PopupMenuItem<String>(
+                    value: 'download',
+                    child: Row(
+                      spacing: 10,
+                      children: [
+                        Icon(
+                          Icons.download_outlined,
+                          size: 18,
+                          color: theme.lightModeColor.prColor300,
+                        ),
+                        Text(
+                          'Download PDF',
+                          style: TextStyle(
+                            fontSize: theme.mobileTexts.b3.fontSize,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 PopupMenuItem<String>(
                   value: 'settings',
                   child: Row(
@@ -1026,7 +1030,9 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
   // The customer, with X to remove them or Add Customer when there is
   // none (only while the booking holds the room).
   Widget _customerLine(ThemeProvider theme, BookingRecord booking) {
-    final canChange = customerChangeBlockedReason(booking) == null;
+    final canChange =
+        customerChangeBlockedReason(booking) == null &&
+        authorization(authorized: Authorizations().updateBookings);
     final hasCustomer =
         booking.customerUuid != null || booking.customerName != null;
     return Row(
@@ -1080,22 +1086,25 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     final isOverstay = booking.isCheckedIn && !booking.end.isAfter(now);
     final buttons = <Widget>[
       if (booking.isReserved) ...[
-        _outlinedButton(
-          theme,
-          text: 'Check In',
-          icon: Icons.login_rounded,
-          color: Colors.green.shade700,
-          onTap: () => checkInBooking(theme, booking),
-        ),
-        _outlinedButton(
-          theme,
-          text: 'No-Show',
-          icon: Icons.person_off_outlined,
-          color: Colors.orange.shade800,
-          onTap: () => markNoShowBooking(theme, booking),
-        ),
+        if (authorization(authorized: Authorizations().checkInBookings))
+          _outlinedButton(
+            theme,
+            text: 'Check In',
+            icon: Icons.login_rounded,
+            color: Colors.green.shade700,
+            onTap: () => checkInBooking(theme, booking),
+          ),
+        if (authorization(authorized: Authorizations().cancelBookings))
+          _outlinedButton(
+            theme,
+            text: 'No-Show',
+            icon: Icons.person_off_outlined,
+            color: Colors.orange.shade800,
+            onTap: () => markNoShowBooking(theme, booking),
+          ),
       ],
-      if (booking.holdsRoom)
+      if (booking.holdsRoom &&
+          authorization(authorized: Authorizations().updateBookings))
         _outlinedButton(
           theme,
           text: isOverstay ? 'Extend Stay' : 'Edit',
@@ -1103,7 +1112,8 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
           color: theme.lightModeColor.prColor300,
           onTap: () => editBooking(booking),
         ),
-      if (canCheckOut(booking, now))
+      if (canCheckOut(booking, now) &&
+          authorization(authorized: Authorizations().checkOutBookings))
         _outlinedButton(
           theme,
           text: 'Check Out',
@@ -1111,7 +1121,9 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
           color: theme.lightModeColor.prColor300,
           onTap: () => checkOut(theme, booking),
         ),
-      if (booking.holdsRoom && !isOverstay)
+      if (booking.holdsRoom &&
+          !isOverstay &&
+          authorization(authorized: Authorizations().cancelBookings))
         _outlinedButton(
           theme,
           text: 'Cancel',
@@ -1119,7 +1131,8 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
           color: Colors.red.shade600,
           onTap: () => cancel(theme, booking),
         ),
-      if (!booking.holdsRoom || isOverstay)
+      if ((!booking.holdsRoom || isOverstay) &&
+          authorization(authorized: Authorizations().createBookings))
         _outlinedButton(
           theme,
           text: 'Rebook',
@@ -1132,13 +1145,19 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        if (canPay)
+        if (canPay &&
+            authorization(
+              authorized: Authorizations().manageBookingPayments,
+            ))
           MainButtonP(
             themeProvider: theme,
             text: 'Add Payment',
             action: () => addPayment(booking),
           ),
-        if (refundable > bookingMoneyTolerance)
+        if (refundable > bookingMoneyTolerance &&
+            authorization(
+              authorized: Authorizations().manageBookingPayments,
+            ))
           _outlinedButton(
             theme,
             text:
@@ -1497,7 +1516,9 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
 
   Widget _extraServicesSection(ThemeProvider theme, BookingRecord booking) {
     final records = extraServicesNewestFirst(booking);
-    final canChange = roomServiceBlockedReason(booking) == null;
+    final canChange =
+        roomServiceBlockedReason(booking) == null &&
+        authorization(authorized: Authorizations().manageBookingExtraServices);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1614,7 +1635,9 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
   // booking.
   Widget _roomServiceSection(ThemeProvider theme, BookingRecord booking) {
     final records = roomServicesNewestFirst(booking);
-    final canChange = roomServiceBlockedReason(booking) == null;
+    final canChange =
+        roomServiceBlockedReason(booking) == null &&
+        authorization(authorized: Authorizations().manageBookingRoomServices);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1715,6 +1738,9 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
   // Red once the booking is cancelled or checked out; grey before, and
   // tapping it then says why.
   Widget _deleteButton(ThemeProvider theme, BookingRecord booking) {
+    if (!authorization(authorized: Authorizations().deleteBookings)) {
+      return const SizedBox.shrink();
+    }
     final blocked = deleteBookingBlockedReason(booking) != null;
     return Row(
       children: [

@@ -7,6 +7,7 @@ import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/floating_action_butto.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/components/text_fields/general_textfield_only.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/compnents/product_filter_button.dart';
 import 'package:stockall/pages/products/compnents/product_filter_button_category.dart';
@@ -84,7 +85,9 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
 
   Widget addRoomButton(ThemeProvider theme) {
     return Visibility(
-      visible: !returnRoomsProvider(context: context).isSelectRooms,
+      visible:
+          !returnRoomsProvider(context: context).isSelectRooms &&
+          authorization(authorized: Authorizations().createRooms),
       child: FloatingActionButtonMain(
         theme: theme,
         action: openAddRoom,
@@ -206,40 +209,52 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
                 onTap: () => _showCategories(true),
                 child: menuRow('Categories', checked: showCategories),
               ),
-              PopupMenuItem(
-                onTap: () {
-                  cancelSelection();
-                  Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => const RoomCategoriesPage(),
-                    ),
-                  );
-                },
-                child: menuRow('Manage Categories'),
-              ),
-              PopupMenuItem(
-                onTap: () {
-                  cancelSelection();
-                  // The Room Bookings tab.
-                  returnNavProvider(
-                    context,
-                    listen: false,
-                  ).navigate(bookingsNavIndex);
-                },
-                child: menuRow('Bookings'),
-              ),
-              PopupMenuItem(
-                onTap: () {
-                  returnRoomsProvider().toggleIsSelectRooms(
-                    !returnRoomsProvider().isSelectRooms,
-                  );
-                  setState(() => showCategories = false);
-                },
-                child: menuRow(
-                  isSelecting ? 'Cancel' : 'Select Rooms',
-                  icon: isSelecting ? Icons.clear : null,
+              if (authorization(
+                    authorized: Authorizations().createRoomCategories,
+                  ) ||
+                  authorization(
+                    authorized: Authorizations().updateRoomCategories,
+                  ) ||
+                  authorization(
+                    authorized: Authorizations().deleteRoomCategories,
+                  ))
+                PopupMenuItem(
+                  onTap: () {
+                    cancelSelection();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const RoomCategoriesPage(),
+                      ),
+                    );
+                  },
+                  child: menuRow('Manage Categories'),
                 ),
-              ),
+              if (authorization(authorized: Authorizations().viewBookings))
+                PopupMenuItem(
+                  onTap: () {
+                    cancelSelection();
+                    // The Room Bookings tab.
+                    returnNavProvider(
+                      context,
+                      listen: false,
+                    ).navigate(bookingsNavIndex);
+                  },
+                  child: menuRow('Bookings'),
+                ),
+              if (authorization(authorized: Authorizations().deleteRooms) ||
+                  authorization(authorized: Authorizations().createRooms))
+                PopupMenuItem(
+                  onTap: () {
+                    returnRoomsProvider().toggleIsSelectRooms(
+                      !returnRoomsProvider().isSelectRooms,
+                    );
+                    setState(() => showCategories = false);
+                  },
+                  child: menuRow(
+                    isSelecting ? 'Cancel' : 'Select Rooms',
+                    icon: isSelecting ? Icons.clear : null,
+                  ),
+                ),
             ];
           },
           child: Padding(
@@ -340,18 +355,20 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              ProductSelectionActionButton(
-                title: 'Delete',
-                icon: Icons.delete_outline_rounded,
-                color: Colors.red.shade600,
-                action: () => _confirmDelete(theme),
-              ),
-              ProductSelectionActionButton(
-                title: 'Duplicate',
-                icon: Icons.control_point_duplicate_rounded,
-                color: Colors.grey,
-                action: () => _confirmDuplicate(theme),
-              ),
+              if (authorization(authorized: Authorizations().deleteRooms))
+                ProductSelectionActionButton(
+                  title: 'Delete',
+                  icon: Icons.delete_outline_rounded,
+                  color: Colors.red.shade600,
+                  action: () => _confirmDelete(theme),
+                ),
+              if (authorization(authorized: Authorizations().createRooms))
+                ProductSelectionActionButton(
+                  title: 'Duplicate',
+                  icon: Icons.control_point_duplicate_rounded,
+                  color: Colors.grey,
+                  action: () => _confirmDuplicate(theme),
+                ),
               ProductSelectionActionButton(
                 title: 'Cancel',
                 icon: Icons.clear,
@@ -472,6 +489,10 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
               }
             },
             longPress: () {
+              if (!authorization(authorized: Authorizations().deleteRooms) &&
+                  !authorization(authorized: Authorizations().createRooms)) {
+                return;
+              }
               if (!roomsProvider.isSelectRooms) {
                 roomsProvider.toggleIsSelectRooms(true);
                 setState(() => showCategories = false);

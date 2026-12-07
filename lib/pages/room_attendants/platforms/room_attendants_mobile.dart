@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:stockall/components/buttons/floating_action_butto.dart';
 import 'package:stockall/components/major/empty_widget_display.dart';
 import 'package:stockall/constants/constants_main.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/room_attendants/components/room_attendant_form_dialog.dart';
 import 'package:stockall/pages/room_attendants/components/room_attendant_tile.dart';
@@ -43,12 +44,15 @@ class _RoomAttendantsMobileState extends State<RoomAttendantsMobile> {
         returnRoomAttendantsProvider(context: context).attendants();
 
     return Scaffold(
-      floatingActionButton: FloatingActionButtonMain(
-        theme: theme,
-        action: _addAttendant,
-        color: theme.lightModeColor.prColor300,
-        text: 'Add New Attendant',
-      ),
+      floatingActionButton:
+          authorization(authorized: Authorizations().createRoomAttendants)
+              ? FloatingActionButtonMain(
+                theme: theme,
+                action: _addAttendant,
+                color: theme.lightModeColor.prColor300,
+                text: 'Add New Attendant',
+              )
+              : null,
       appBar: AppBar(
         toolbarHeight: 60,
         leading: IconButton(
@@ -100,7 +104,12 @@ class _RoomAttendantsMobileState extends State<RoomAttendantsMobile> {
                   svg: productIconSvg,
                   theme: theme,
                   height: 30,
-                  action: _addAttendant,
+                  action:
+                      authorization(
+                            authorized: Authorizations().createRoomAttendants,
+                          )
+                          ? _addAttendant
+                          : _refresh,
                   altAction: _refresh,
                   altActionText: 'Refresh List',
                   altIcon: Icons.refresh_rounded,

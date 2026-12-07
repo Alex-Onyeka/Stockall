@@ -111,6 +111,9 @@ class ReportMobile extends StatelessWidget {
                         ),
                         Visibility(
                           visible:
+                              authorization(
+                                authorized: Authorizations().viewHotelReport,
+                              ) &&
                               returnShopProvider(
                                 context: context,
                               ).isHotelOn(),

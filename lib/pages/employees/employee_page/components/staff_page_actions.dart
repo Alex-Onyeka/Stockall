@@ -9,12 +9,14 @@ import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/buttons/main_button_transparent.dart';
+import 'package:stockall/components/text_fields/general_textfield_only.dart';
 import 'package:stockall/components/text_fields/pin_code.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/employees/add_employee_page/add_employee_page.dart';
 import 'package:stockall/pages/employees/customize_role/customize_role_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
+import 'package:stockall/services/auth_service.dart';
 
 /// The Select Action dialog: Customize Access, Manage Staff
 /// Departments and Select New Role. [onReturn] runs after Select New
@@ -104,6 +106,26 @@ void showStaffEditDialog({
                       onReturn();
                     });
                   });
+                },
+              ),
+            ),
+            Visibility(
+              visible:
+                  employee.userId != currentUser().userId &&
+                  employee.userId != null &&
+                  employee.role != 'Owner',
+              child: MainButtonTransparent(
+                themeProvider: theme,
+                constraints: BoxConstraints(),
+                text: 'Rename Role',
+                action: () {
+                  Navigator.of(editDialoge).pop();
+                  _renameStaffRole(
+                    context: context,
+                    theme: theme,
+                    employee: employee,
+                    onReturn: onReturn,
+                  );
                 },
               ),
             ),
@@ -522,4 +544,112 @@ void _toggleStaffActive({
       );
     },
   );
+}
+
+void _renameStaffRole({
+  required BuildContext context,
+  required ThemeProvider theme,
+  required TempUserClass employee,
+  required VoidCallback onReturn,
+}) {
+  final roleController = TextEditingController(text: employee.role);
+  bool isSaving = false;
+  showDialog(
+    context: context,
+    builder: (dialogCtx) {
+      return StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          return DialogTemplate(
+            theme: theme,
+            title: 'Rename Role',
+            message:
+                'Enter a new role name for ${employee.name} (e.g. Housekeeper, Security, Waiter).',
+            action: () {},
+            showBottomActionButtons: false,
+            topRightWidget: IconButton(
+              onPressed: isSaving ? null : () => Navigator.of(dialogCtx).pop(),
+              icon: const Icon(Icons.clear),
+            ),
+            widget: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 10),
+                GeneralTextfieldOnly(
+                  hint: 'Role Name',
+                  controller: roleController,
+                  lines: 1,
+                  theme: theme,
+                ),
+                const SizedBox(height: 15),
+                MainButtonP(
+                  themeProvider: theme,
+                  text: isSaving ? 'Saving...' : 'Save Role Name',
+                  action:
+                      isSaving
+                          ? () {}
+                          : () async {
+                            final newRole = roleController.text.trim();
+                            if (newRole.isEmpty) {
+                              showDialog(
+                                context: context,
+                                builder:
+                                    (_) => InfoAlert(
+                                      theme: theme,
+                                      title: 'Role Name Required',
+                                      message: 'Please enter a role name.',
+                                    ),
+                              );
+                              return;
+                            }
+                            if (newRole.toLowerCase() == 'owner') {
+                              showDialog(
+                                context: context,
+                                builder:
+                                    (_) => InfoAlert(
+                                      theme: theme,
+                                      title: 'Invalid Role Name',
+                                      message:
+                                          'You cannot rename a staff role to Owner.',
+                                    ),
+                              );
+                              return;
+                            }
+                            setDialogState(() => isSaving = true);
+                            final err = await returnUserProvider(
+                              context,
+                              listen: false,
+                            ).updateEmployeeRole(
+                              userId: employee.userId!,
+                              newRole: newRole,
+                              authUserId: AuthService().currentUser ?? '',
+                            );
+                            if (!dialogCtx.mounted) return;
+                            Navigator.of(dialogCtx).pop();
+                            if (context.mounted) {
+                              showDialog(
+                                context: context,
+                                builder:
+                                    (_) => InfoAlert(
+                                      theme: theme,
+                                      title:
+                                          err == null
+                                              ? 'Role Renamed'
+                                              : 'Update Failed',
+                                      message:
+                                          err == null
+                                              ? '${employee.name}\'s role has been updated to $newRole.'
+                                              : 'Could not rename role. Please check your internet connection and try again.',
+                                    ),
+                              );
+                            }
+                            if (err == null) onReturn();
+                          },
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    },
+  ).then((_) => roleController.dispose());
 }

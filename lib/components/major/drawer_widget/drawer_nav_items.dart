@@ -197,7 +197,9 @@ class DrawerNavItems extends StatelessWidget {
         ),
         // Home tabs, like Items and Storage.
         Visibility(
-          visible: returnShopProvider().isHotelOn(),
+          visible:
+              returnShopProvider().isHotelOn() &&
+              authorization(authorized: Authorizations().viewRooms),
           child: buildTile(
             itemIndex: roomsNavIndex,
             height: 14,
@@ -207,7 +209,9 @@ class DrawerNavItems extends StatelessWidget {
           ),
         ),
         Visibility(
-          visible: returnShopProvider().isHotelOn(),
+          visible:
+              returnShopProvider().isHotelOn() &&
+              authorization(authorized: Authorizations().viewBookings),
           child: buildTile(
             itemIndex: bookingsNavIndex,
             height: 14,

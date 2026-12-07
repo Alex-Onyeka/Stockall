@@ -96,11 +96,14 @@ mixin BookingsPageState<T extends StatefulWidget> on State<T> {
   }
 
   Widget createBookingButton(ThemeProvider theme) {
-    return FloatingActionButtonMain(
-      theme: theme,
-      action: () => _pickRoomForBooking(theme),
-      color: theme.lightModeColor.secColor100,
-      text: 'Create Booking',
+    return Visibility(
+      visible: authorization(authorized: Authorizations().createBookings),
+      child: FloatingActionButtonMain(
+        theme: theme,
+        action: () => _pickRoomForBooking(theme),
+        color: theme.lightModeColor.secColor100,
+        text: 'Create Booking',
+      ),
     );
   }
 

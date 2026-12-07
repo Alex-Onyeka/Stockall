@@ -6,6 +6,7 @@ import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -41,14 +42,17 @@ mixin RoomCategoriesState<T extends StatefulWidget> on State<T> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TextButton.icon(
-            onPressed: () => _editDialog(theme),
-            icon: const Icon(Icons.add, size: 18),
-            label: Text(
-              'Add',
-              style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+          if (authorization(
+            authorized: Authorizations().createRoomCategories,
+          ))
+            TextButton.icon(
+              onPressed: () => _editDialog(theme),
+              icon: const Icon(Icons.add, size: 18),
+              label: Text(
+                'Add',
+                style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+              ),
             ),
-          ),
           IconButton(
             tooltip: 'Refresh',
             mouseCursor: SystemMouseCursors.click,
@@ -118,22 +122,28 @@ mixin RoomCategoriesState<T extends StatefulWidget> on State<T> {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                IconButton(
-                  tooltip: 'Rename',
-                  mouseCursor: SystemMouseCursors.click,
-                  onPressed: () => _editDialog(theme, category: category),
-                  icon: const Icon(Icons.edit_outlined, size: 20),
-                ),
-                IconButton(
-                  tooltip: 'Delete',
-                  mouseCursor: SystemMouseCursors.click,
-                  onPressed: () => _confirmDelete(theme, category, roomCount),
-                  icon: Icon(
-                    Icons.delete_outline_rounded,
-                    size: 20,
-                    color: Colors.red.shade600,
+                if (authorization(
+                  authorized: Authorizations().updateRoomCategories,
+                ))
+                  IconButton(
+                    tooltip: 'Rename',
+                    mouseCursor: SystemMouseCursors.click,
+                    onPressed: () => _editDialog(theme, category: category),
+                    icon: const Icon(Icons.edit_outlined, size: 20),
                   ),
-                ),
+                if (authorization(
+                  authorized: Authorizations().deleteRoomCategories,
+                ))
+                  IconButton(
+                    tooltip: 'Delete',
+                    mouseCursor: SystemMouseCursors.click,
+                    onPressed: () => _confirmDelete(theme, category, roomCount),
+                    icon: Icon(
+                      Icons.delete_outline_rounded,
+                      size: 20,
+                      color: Colors.red.shade600,
+                    ),
+                  ),
               ],
             ),
           );

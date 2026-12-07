@@ -1301,7 +1301,10 @@ RoomsProvider returnRoomsProvider({
   if (context == null) {
     return RoomsProvider();
   } else {
-    return Provider.of<RoomsProvider>(context, listen: listen);
+    return Provider.of<RoomsProvider>(
+      context,
+      listen: listen,
+    );
   }
 }
 
@@ -1584,7 +1587,9 @@ class _MyAppState extends State<MyApp>
         ChangeNotifierProvider(
           create: (_) => StorageItemHistoryProvider(),
         ),
-        ChangeNotifierProvider(create: (_) => RoomsProvider()),
+        ChangeNotifierProvider(
+          create: (_) => RoomsProvider(),
+        ),
         ChangeNotifierProvider(
           create: (_) => RoomCategoriesProvider(),
         ),

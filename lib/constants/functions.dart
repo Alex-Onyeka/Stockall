@@ -268,6 +268,36 @@ class Authorizations {
   String addOrders = 'Add Orders';
   String updateOrders = 'Update Orders';
   String deleteOrders = 'Delete Orders';
+
+  // Hotel Management Permissions
+  String viewRooms = 'View Rooms';
+  String createRooms = 'Create Rooms';
+  String updateRooms = 'Update Rooms';
+  String deleteRooms = 'Delete Rooms';
+  String manageRoomAvailability = 'Manage Room Availability';
+  String updateRoomHousekeeping = 'Update Room Housekeeping';
+  String assignRoomAttendants = 'Assign Room Attendants';
+  String createRoomCategories = 'Create Room Categories';
+  String updateRoomCategories = 'Update Room Categories';
+  String deleteRoomCategories = 'Delete Room Categories';
+  String viewRoomAttendants = 'View Room Attendants';
+  String createRoomAttendants = 'Create Room Attendants';
+  String updateRoomAttendants = 'Update Room Attendants';
+  String deleteRoomAttendants = 'Delete Room Attendants';
+  String viewBookings = 'View Bookings';
+  String createBookings = 'Create Bookings';
+  String updateBookings = 'Update Bookings';
+  String deleteBookings = 'Delete Bookings';
+  String checkInBookings = 'Check In Bookings';
+  String checkOutBookings = 'Check Out Bookings';
+  String cancelBookings = 'Cancel Bookings';
+  String applyBookingDiscount = 'Apply Booking Discount';
+  String manageBookingPayments = 'Manage Booking Payments';
+  String manageBookingExtraServices = 'Manage Booking Extra Services';
+  String manageBookingRoomServices = 'Manage Booking Room Services';
+  String printBookingDetails = 'Print Booking Details';
+  String viewHotelReport = 'View Hotel Report';
+  String toggleManageHotel = 'Toggle Manage Hotel';
 }
 
 bool authorization({required String authorized}) {

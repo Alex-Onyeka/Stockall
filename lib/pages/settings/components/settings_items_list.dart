@@ -220,7 +220,9 @@ class _SettingsItemsListState
         ToggleManageHotel(),
         Visibility(
           visible:
-              authorization(authorized: Authorizations().manageShop) &&
+              authorization(
+                authorized: Authorizations().viewRoomAttendants,
+              ) &&
               !isStoreKeeper() &&
               (shop(context)?.manageHotel == true),
           child: NavListTileDesktopAlt(
