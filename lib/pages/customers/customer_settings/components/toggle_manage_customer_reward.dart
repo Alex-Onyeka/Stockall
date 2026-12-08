@@ -14,13 +14,10 @@ class ToggleManageCustomerReward extends StatelessWidget {
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
     return Visibility(
-      visible:
-          authorization(
-            authorized:
-                Authorizations()
-                    .toggleManageCustomersReward,
-          ) &&
-          !isStoreKeeper(),
+      visible: authorization(
+        authorized:
+            Authorizations().toggleManageCustomersReward,
+      ),
       child: SubWrapper(
         isVisible:
             !GeneralSettingsAuthAction()

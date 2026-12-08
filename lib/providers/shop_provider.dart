@@ -1846,6 +1846,56 @@ class ShopProvider extends ChangeNotifier {
 
   bool manageHotelLoading = false;
 
+  bool roomSettingsLoading = false;
+
+  Future<int> updateRoomSettings({
+    String? bookingStartTimeString,
+    String? bookingEndTimeString,
+    required int? roomCleaningMinutes,
+  }) async {
+    final shop = userShop();
+    if (shop == null || shop.shopId == null) return 0;
+    final isOnline = await connectivity.isOnline();
+    roomSettingsLoading = true;
+    notifyListeners();
+    try {
+      if (isOnline) {
+        final res =
+            await supabase
+                .from('shops')
+                .update({
+                  'booking_start_time': bookingStartTimeString,
+                  'booking_end_time': bookingEndTimeString,
+                  'room_cleaning_minutes': roomCleaningMinutes,
+                })
+                .eq('shop_id', shop.shopId!)
+                .select()
+                .maybeSingle();
+        if (res == null) {
+          roomSettingsLoading = false;
+          notifyListeners();
+          return 0;
+        }
+        await _applyUpdatedShopResponse(res);
+      } else {
+        shop.updatedAt = DateTime.now();
+        shop.bookingStartTimeString = bookingStartTimeString;
+        shop.bookingEndTimeString = bookingEndTimeString;
+        shop.roomCleaningMinutes = roomCleaningMinutes;
+        await ShopFunc().updateShop(shop);
+        await UpdatedShopFunc().createUpdatedShop(UpdatedShop(shop: shop));
+      }
+      roomSettingsLoading = false;
+      notifyListeners();
+      return 1;
+    } catch (e) {
+      await mainLocalLog('Failed to update room settings: $e');
+      roomSettingsLoading = false;
+      notifyListeners();
+      return 0;
+    }
+  }
+
   Future<int> toggleManageHotel() async {
     final turnOn = !(userShop()?.manageHotel ?? false);
     bool isOnline = await connectivity.isOnline();

@@ -54,11 +54,15 @@ class MainBottomNav extends StatelessWidget {
                 ),
               ),
               Visibility(
-                visible: !isStoreKeeper(),
+                visible:
+                    authorization(authorized: Authorizations().makeSale) ||
+                    authorization(authorized: Authorizations().viewSales),
                 child: SizedBox(width: 90),
               ),
               Visibility(
-                visible: !isStoreKeeper(),
+                visible:
+                    authorization(authorized: Authorizations().makeSale) ||
+                    authorization(authorized: Authorizations().viewSales),
                 child: Expanded(
                   child: NavButton(
                     currentPage:
@@ -152,7 +156,9 @@ class MainBottomNav extends StatelessWidget {
           ),
         ),
         Visibility(
-          visible: !isStoreKeeper(),
+          visible:
+              authorization(authorized: Authorizations().makeSale) ||
+              authorization(authorized: Authorizations().viewSales),
           child: InkWell(
             mouseCursor: SystemMouseCursors.click,
             onTap: () {

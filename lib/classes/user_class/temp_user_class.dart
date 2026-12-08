@@ -55,6 +55,9 @@ class TempUserClass extends HiveObject {
   @HiveField(16)
   bool isActive;
 
+  @HiveField(17)
+  String? roleUuid;
+
   TempUserClass({
     this.userId,
     this.createdAt,
@@ -73,6 +76,7 @@ class TempUserClass extends HiveObject {
     this.username,
     this.isStaffAccount = false,
     this.isActive = true,
+    this.roleUuid,
   });
 
   /// Display identifier: prefers email, falls back to @username, then empty.
@@ -116,6 +120,7 @@ class TempUserClass extends HiveObject {
       username: json['username'] as String?,
       isStaffAccount: json['is_staff_account'] as bool? ?? false,
       isActive: json['is_active'] as bool? ?? true,
+      roleUuid: json['role_uuid'] as String?,
     );
   }
 
@@ -136,6 +141,7 @@ class TempUserClass extends HiveObject {
       'username': username,
       'is_staff_account': isStaffAccount,
       'is_active': isActive,
+      if (roleUuid != null) 'role_uuid': roleUuid,
     };
 
     if (includeUserId && userId != null) {

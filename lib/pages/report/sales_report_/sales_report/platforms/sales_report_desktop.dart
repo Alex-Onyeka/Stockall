@@ -60,9 +60,7 @@ class SalesReportDesktop extends StatelessWidget {
                       Column(
                         children: [
                           Visibility(
-                            visible:
-                                !isStoreKeeper() &&
-                                authorization(
+                            visible: authorization(
                                   authorized:
                                       Authorizations()
                                           .viewReceiptSalesReport,
@@ -86,9 +84,7 @@ class SalesReportDesktop extends StatelessWidget {
                             ),
                           ),
                           Visibility(
-                            visible:
-                                !isStoreKeeper() &&
-                                authorization(
+                            visible: authorization(
                                   authorized:
                                       Authorizations()
                                           .viewReceiptSalesReport,
@@ -113,9 +109,7 @@ class SalesReportDesktop extends StatelessWidget {
                             ),
                           ),
                           Visibility(
-                            visible:
-                                !isStoreKeeper() &&
-                                authorization(
+                            visible: authorization(
                                   authorized:
                                       Authorizations()
                                           .viewItemSalesReport,
@@ -139,9 +133,7 @@ class SalesReportDesktop extends StatelessWidget {
                             ),
                           ),
                           Visibility(
-                            visible:
-                                !isStoreKeeper() &&
-                                authorization(
+                            visible: authorization(
                                   authorized:
                                       Authorizations()
                                           .viewItemSalesReport,

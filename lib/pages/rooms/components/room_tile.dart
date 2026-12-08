@@ -173,6 +173,29 @@ class RoomTile extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               spacing: 6,
                               children: [
+                                if (room.ordersRestricted)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.red.shade50,
+                                      border: Border.all(
+                                        color: Colors.red.shade300,
+                                      ),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(
+                                      'Restricted',
+                                      style: TextStyle(
+                                        fontSize:
+                                            theme.mobileTexts.b4.fontSize,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.red.shade800,
+                                      ),
+                                    ),
+                                  ),
                                 if (room.housekeeping !=
                                     RoomHousekeepingStatus.clean)
                                   Container(

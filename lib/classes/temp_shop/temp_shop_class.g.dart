@@ -99,13 +99,17 @@ class TempShopClassAdapter
               .toList(),
       useItemImages: fields[63] as bool?,
       manageHotel: fields[64] as bool?,
+      bookingStartTimeString: fields[65] as String?,
+      bookingEndTimeString: fields[66] as String?,
+      roomCleaningMinutes:
+          fields.containsKey(67) ? (fields[67] as num?)?.toInt() : 15,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempShopClass obj) {
     writer
-      ..writeByte(62)
+      ..writeByte(67)
       ..writeByte(0)
       ..write(obj.shopId)
       ..writeByte(1)
@@ -229,7 +233,13 @@ class TempShopClassAdapter
       ..writeByte(63)
       ..write(obj.useItemImages)
       ..writeByte(64)
-      ..write(obj.manageHotel);
+      ..write(obj.manageHotel)
+      ..writeByte(65)
+      ..write(obj.bookingStartTimeString)
+      ..writeByte(66)
+      ..write(obj.bookingEndTimeString)
+      ..writeByte(67)
+      ..write(obj.roomCleaningMinutes);
   }
 
   @override

@@ -491,10 +491,24 @@ class BookingRecordsProvider extends ChangeNotifier {
     }
     final room = _roomOf(updated);
     if (room != null) {
-      await returnRoomsProvider().setHousekeepingStatus(
-        room,
-        RoomHousekeepingStatus.dirty,
-      );
+      final cleaningMinutes =
+          returnShopProvider().userShop()?.roomCleaningMinutes;
+      if (cleaningMinutes != null && cleaningMinutes > 0) {
+        await returnRoomsProvider().setHousekeepingStatus(
+          room,
+          RoomHousekeepingStatus.cleaning,
+          cancelAutoReady: false,
+        );
+        returnRoomsProvider().scheduleCleaningToReady(
+          room,
+          Duration(minutes: cleaningMinutes),
+        );
+      } else {
+        await returnRoomsProvider().setHousekeepingStatus(
+          room,
+          RoomHousekeepingStatus.dirty,
+        );
+      }
     }
     return BookingResult.ok(booking: updated);
   }
@@ -1115,7 +1129,12 @@ class BookingRecordsProvider extends ChangeNotifier {
     if (booking == null) {
       return BookingResult.error('This booking no longer exists.');
     }
-    final blocked = roomServiceBlockedReason(booking);
+    final room = RoomsProvider().roomByUuid(booking.roomUuid);
+    final blocked = roomServiceBlockedReason(
+      booking,
+      isRoomRestricted: room?.ordersRestricted == true,
+      restrictedReason: room?.restrictedReason,
+    );
     if (blocked != null) return BookingResult.error(blocked);
     final updated = booking.copyWith(
       roomServices: withRoomService(booking.getRoomServices(), record),
@@ -1136,7 +1155,12 @@ class BookingRecordsProvider extends ChangeNotifier {
     if (booking == null) {
       return BookingResult.error('This booking no longer exists.');
     }
-    final blocked = roomServiceBlockedReason(booking);
+    final room = RoomsProvider().roomByUuid(booking.roomUuid);
+    final blocked = roomServiceBlockedReason(
+      booking,
+      isRoomRestricted: room?.ordersRestricted == true,
+      restrictedReason: room?.restrictedReason,
+    );
     if (blocked != null) return BookingResult.error(blocked);
     final removed =
         booking

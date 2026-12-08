@@ -1119,7 +1119,9 @@ class StorageSummaryWidgetMobile extends StatelessWidget {
     return ListView(
       children: [
         Visibility(
-          visible: !isStoreKeeper(),
+          visible: authorization(
+            authorized: Authorizations().viewStorageFinance,
+          ),
           child: Column(
             children: [
               Container(

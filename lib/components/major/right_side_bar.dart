@@ -204,7 +204,9 @@ class RightSideBar extends StatelessWidget {
               height: 50,
             ),
             Visibility(
-              visible: !isStoreKeeper(),
+              visible: authorization(
+                authorized: Authorizations().notificationsPage,
+              ),
               child: Expanded(
                 child: SizedBox(
                   child: Column(
@@ -570,7 +572,9 @@ class RightSideBar extends StatelessWidget {
               visible:
                   screenWidth(context) >
                       tabletScreenSmall &&
-                  !isStoreKeeper(),
+                  authorization(
+                    authorized: Authorizations().makeSale,
+                  ),
               child: MainButtonP(
                 themeProvider: theme,
                 action: () {
@@ -592,7 +596,6 @@ class RightSideBar extends StatelessWidget {
               visible:
                   screenWidth(context) <=
                       tabletScreenSmall &&
-                  !isStoreKeeper() &&
                   authorization(
                     authorized: Authorizations().makeSale,
                   ),

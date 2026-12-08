@@ -306,7 +306,16 @@ class _DashboardDesktopState
                                             ),
                                             Visibility(
                                               visible:
-                                                  !isStoreKeeper(),
+                                                  authorization(
+                                                    authorized:
+                                                        Authorizations()
+                                                            .viewSales,
+                                                  ) ||
+                                                  authorization(
+                                                    authorized:
+                                                        Authorizations()
+                                                            .makeSale,
+                                                  ),
                                               child: Row(
                                                 children: [
                                                   Expanded(
@@ -434,8 +443,7 @@ class _DashboardDesktopState
                                               children: [
                                                 if (returnShopProvider(
                                                       context: context,
-                                                    ).isHotelOn() &&
-                                                    !isStoreKeeper()) ...[
+                                                    ).isHotelOn()) ...[
                                                   if (authorization(
                                                     authorized:
                                                         Authorizations()
@@ -494,7 +502,21 @@ class _DashboardDesktopState
                                                 ),
                                                 Visibility(
                                                   visible:
-                                                      isStoreKeeper(),
+                                                      authorization(
+                                                        authorized:
+                                                            Authorizations()
+                                                                .viewStorageItems,
+                                                      ) &&
+                                                      !(authorization(
+                                                            authorized:
+                                                                Authorizations()
+                                                                    .viewSales,
+                                                          ) ||
+                                                          authorization(
+                                                            authorized:
+                                                                Authorizations()
+                                                                    .makeSale,
+                                                          )),
                                                   child: Expanded(
                                                     child: Row(
                                                       children: [
@@ -534,7 +556,16 @@ class _DashboardDesktopState
                                                 ),
                                                 Visibility(
                                                   visible:
-                                                      !isStoreKeeper(),
+                                                      authorization(
+                                                        authorized:
+                                                            Authorizations()
+                                                                .viewSales,
+                                                      ) ||
+                                                      authorization(
+                                                        authorized:
+                                                            Authorizations()
+                                                                .makeSale,
+                                                      ),
                                                   child: Expanded(
                                                     child: Row(
                                                       children: [
@@ -569,7 +600,21 @@ class _DashboardDesktopState
                                                 ),
                                                 Visibility(
                                                   visible:
-                                                      isStoreKeeper(),
+                                                      authorization(
+                                                        authorized:
+                                                            Authorizations()
+                                                                .viewReports,
+                                                      ) &&
+                                                      !(authorization(
+                                                            authorized:
+                                                                Authorizations()
+                                                                    .viewSales,
+                                                          ) ||
+                                                          authorization(
+                                                            authorized:
+                                                                Authorizations()
+                                                                    .makeSale,
+                                                          )),
                                                   child: Expanded(
                                                     child: Row(
                                                       children: [
@@ -624,7 +669,16 @@ class _DashboardDesktopState
                                                             context,
                                                           ) >
                                                           tabletScreen &&
-                                                      !isStoreKeeper() &&
+                                                      (authorization(
+                                                            authorized:
+                                                                Authorizations()
+                                                                    .viewExpenses,
+                                                          ) ||
+                                                          authorization(
+                                                            authorized:
+                                                                Authorizations()
+                                                                    .addExpense,
+                                                          )) &&
                                                       !returnShopProvider(
                                                         context: context,
                                                       ).isHotelOn(),
@@ -685,7 +739,16 @@ class _DashboardDesktopState
                                                 ),
                                                 Visibility(
                                                   visible:
-                                                      !isStoreKeeper() &&
+                                                      (authorization(
+                                                            authorized:
+                                                                Authorizations()
+                                                                    .viewInvoices,
+                                                          ) ||
+                                                          authorization(
+                                                            authorized:
+                                                                Authorizations()
+                                                                    .updateInvoice,
+                                                          )) &&
                                                       !returnShopProvider(
                                                         context: context,
                                                       ).isHotelOn(),
@@ -741,7 +804,16 @@ class _DashboardDesktopState
                                             ),
                                             Visibility(
                                               visible:
-                                                  !isStoreKeeper(),
+                                                  authorization(
+                                                    authorized:
+                                                        Authorizations()
+                                                            .viewSales,
+                                                  ) ||
+                                                  authorization(
+                                                    authorized:
+                                                        Authorizations()
+                                                            .makeSale,
+                                                  ),
                                               child: Column(
                                                 children: [
                                                   Row(

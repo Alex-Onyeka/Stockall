@@ -123,7 +123,9 @@ bool bookingInTab(
     case BookingListTab.all:
       return true;
     case BookingListTab.active:
-      return booking.isCheckedIn && !booking.start.isAfter(now);
+      return booking.isCheckedIn &&
+          !booking.start.isAfter(now) &&
+          booking.end.isAfter(now);
     case BookingListTab.upcoming:
       return booking.isReserved ||
           (booking.isCheckedIn && booking.start.isAfter(now));
@@ -501,14 +503,22 @@ List<String> bookingSplitAvailableKeys({
 DateTime defaultBookingMoment({
   required DateTime day,
   DateTime? notBefore,
+  int defaultHour = 12,
+  int defaultMinute = 0,
 }) {
-  final noon = DateTime(day.year, day.month, day.day, 12);
-  if (notBefore == null || noon.isAfter(notBefore)) return noon;
+  final preferred = DateTime(
+    day.year,
+    day.month,
+    day.day,
+    defaultHour,
+    defaultMinute,
+  );
+  if (notBefore == null || preferred.isAfter(notBefore)) return preferred;
   final sameDay =
       notBefore.year == day.year &&
       notBefore.month == day.month &&
       notBefore.day == day.day;
-  if (!sameDay) return noon;
+  if (!sameDay) return preferred;
   final nextHour = DateTime(
     day.year,
     day.month,
@@ -994,8 +1004,14 @@ String? customerChangeBlockedReason(BookingRecord booking, {DateTime? now}) {
 // Room service
 //
 
-// Why room service can't be added, changed or removed, or null.
-String? roomServiceBlockedReason(BookingRecord booking, {DateTime? now}) {
+// Why room service (and extra services) can't be added, changed or removed,
+// or null.
+String? roomServiceBlockedReason(
+  BookingRecord booking, {
+  DateTime? now,
+  bool isRoomRestricted = false,
+  String? restrictedReason,
+}) {
   if (booking.isCancelled) {
     return 'This booking is cancelled, so its room service can\'t be changed.';
   }
@@ -1004,6 +1020,13 @@ String? roomServiceBlockedReason(BookingRecord booking, {DateTime? now}) {
   }
   if (!booking.end.isAfter(now ?? DateTime.now())) {
     return 'This booking has ended, so its room service can\'t be changed.';
+  }
+  if (isRoomRestricted) {
+    final why = restrictedReason?.trim();
+    if (why != null && why.isNotEmpty) {
+      return 'This room is restricted, so no service can be entered ($why).';
+    }
+    return 'This room is restricted, so no service can be entered.';
   }
   return null;
 }

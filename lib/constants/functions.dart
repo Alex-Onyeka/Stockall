@@ -213,6 +213,11 @@ class Authorizations {
   String togglePrintSalesDocket =
       'Toggle Print Sales Docket';
   String viewAllDepartments = 'View All Departments';
+  String toggleManageDepartments = 'Toggle Manage Departments';
+  String manageDepartmentsDashboard = 'Manage Departments Dashboard';
+  String createDepartments = 'Create Departments';
+  String updateDepartments = 'Update Departments';
+  String deleteDepartments = 'Delete Departments';
   String updateItemQuantity = 'Update Item Quantity';
   String viewItemQuantity = 'View Item Quantity';
   String setCustomReceiptCreatedDate =
@@ -300,6 +305,20 @@ class Authorizations {
   String printBookingDetails = 'Print Booking Details';
   String viewHotelReport = 'View Hotel Report';
   String toggleManageHotel = 'Toggle Manage Hotel';
+  String restrictRoomOrders = 'Restrict Room Orders';
+  String manageRoomSettings = 'Manage Room Settings';
+
+  // Storekeeping & Granular Operation Permissions
+  String viewStorageItems = 'View Storage Items';
+  String viewStorageFinance = 'View Storage Finance';
+  String switchStorageDepartment = 'Switch Storage Department';
+  String viewSuppliers = 'View Suppliers';
+  String viewCustomers = 'View Customers';
+  String viewSales = 'View Sales';
+  String viewExpenses = 'View Expenses';
+  String viewInvoices = 'View Invoices';
+  String viewOrders = 'View Orders';
+  String viewReports = 'View Reports';
 }
 
 bool authorization({required String authorized}) {
@@ -309,6 +328,9 @@ bool authorization({required String authorized}) {
     return false;
   }
 }
+
+bool canRestrictRoomOrders() =>
+    authorization(authorized: Authorizations().restrictRoomOrders);
 
 final List<CurrencyClass> currencies = [
   CurrencyClass(

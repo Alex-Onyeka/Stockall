@@ -183,7 +183,9 @@ class StaffReportEnv {
         showPurchases: authorization(
           authorized: Authorizations().managePurchases,
         ),
-        showExpenses: !isStoreKeeper(),
+        showExpenses:
+            authorization(authorized: Authorizations().viewExpenses) ||
+            authorization(authorized: Authorizations().addExpense),
         canPickDate: authorization(authorized: Authorizations().viewDate),
       );
     }

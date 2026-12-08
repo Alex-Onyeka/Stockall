@@ -34,13 +34,14 @@ class TempUserClassAdapter extends TypeAdapter<TempUserClass> {
       username: fields[14] as String?,
       isStaffAccount: (fields[15] as bool?) ?? false,
       isActive: (fields[16] as bool?) ?? true,
+      roleUuid: fields[17] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempUserClass obj) {
     writer
-      ..writeByte(17)
+      ..writeByte(18)
       ..writeByte(0)
       ..write(obj.userId)
       ..writeByte(1)
@@ -74,7 +75,9 @@ class TempUserClassAdapter extends TypeAdapter<TempUserClass> {
       ..writeByte(15)
       ..write(obj.isStaffAccount)
       ..writeByte(16)
-      ..write(obj.isActive);
+      ..write(obj.isActive)
+      ..writeByte(17)
+      ..write(obj.roleUuid);
   }
 
   @override

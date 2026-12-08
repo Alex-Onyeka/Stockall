@@ -15,11 +15,10 @@ class ManageDepartmentsToggleSwitch
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
     return Visibility(
-      visible:
-          authorization(
-            authorized: Authorizations().manageShop,
-          ) &&
-          !isStoreKeeper(),
+      visible: authorization(
+        authorized:
+            Authorizations().toggleManageDepartments,
+      ),
       child: SubWrapper(
         isVisible:
             !GeneralSettingsAuthAction()

@@ -246,6 +246,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
   Future<void> _pickStart(ThemeProvider theme, RoomClass room) async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
+    final shop = returnShopProvider().userShop();
     final picked = await showRoomDateTimePicker(
       context: context,
       room: room,
@@ -253,6 +254,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
       initial: start,
       minDay: isEditing ? null : today,
       ignoreBookingUuid: editingBooking?.uuid,
+      defaultTime: shop?.effectiveBookingStartTime,
     );
     if (picked == null || !mounted) return;
     setState(() {
@@ -268,6 +270,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
       _info(theme, 'Choose the Start First', 'Pick when the booking starts.');
       return;
     }
+    final shop = returnShopProvider().userShop();
     final picked = await showRoomDateTimePicker(
       context: context,
       room: room,
@@ -275,6 +278,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
       initial: end,
       notBefore: s,
       ignoreBookingUuid: editingBooking?.uuid,
+      defaultTime: shop?.effectiveBookingEndTime,
     );
     if (picked == null || !mounted) return;
     setState(() => end = picked);

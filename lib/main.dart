@@ -523,12 +523,6 @@ TempCart currentCart({BuildContext? context}) {
   }
 }
 
-bool isStoreKeeper() {
-  return currentUser().role == 'Store Keeper'
-      ? true
-      : false;
-}
-
 TempUserClass userGeneral(
   BuildContext context, {
   bool listen = true,

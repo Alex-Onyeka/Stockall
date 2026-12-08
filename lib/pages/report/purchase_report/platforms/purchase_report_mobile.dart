@@ -56,9 +56,7 @@ class PurchaseReportMobile extends StatelessWidget {
                     Column(
                       children: [
                         Visibility(
-                          visible:
-                              !isStoreKeeper() &&
-                              authorization(
+                          visible: authorization(
                                 authorized:
                                     Authorizations()
                                         .managePurchases,
@@ -82,9 +80,7 @@ class PurchaseReportMobile extends StatelessWidget {
                           ),
                         ),
                         Visibility(
-                          visible:
-                              !isStoreKeeper() &&
-                              authorization(
+                          visible: authorization(
                                 authorized:
                                     Authorizations()
                                         .managePurchases,
@@ -109,9 +105,7 @@ class PurchaseReportMobile extends StatelessWidget {
                           ),
                         ),
                         Visibility(
-                          visible:
-                              !isStoreKeeper() &&
-                              authorization(
+                          visible: authorization(
                                 authorized:
                                     Authorizations()
                                         .managePurchases,
@@ -135,9 +129,7 @@ class PurchaseReportMobile extends StatelessWidget {
                           ),
                         ),
                         Visibility(
-                          visible:
-                              !isStoreKeeper() &&
-                              authorization(
+                          visible: authorization(
                                 authorized:
                                     Authorizations()
                                         .managePurchases,

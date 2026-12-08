@@ -14,11 +14,9 @@ class ToggleManageProductionItems extends StatelessWidget {
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
     return Visibility(
-      visible:
-          authorization(
-            authorized: Authorizations().toggleManageProductionItems,
-          ) &&
-          !isStoreKeeper(),
+      visible: authorization(
+        authorized: Authorizations().toggleManageProductionItems,
+      ),
       child: SubWrapper(
         isVisible:
             !GeneralSettingsAuthAction().manageProductions(context: context),

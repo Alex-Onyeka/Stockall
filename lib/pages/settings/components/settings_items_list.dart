@@ -223,7 +223,6 @@ class _SettingsItemsListState
               authorization(
                 authorized: Authorizations().viewRoomAttendants,
               ) &&
-              !isStoreKeeper() &&
               (shop(context)?.manageHotel == true),
           child: NavListTileDesktopAlt(
             height: 18,
@@ -244,7 +243,8 @@ class _SettingsItemsListState
         Visibility(
           visible:
               authorization(
-                authorized: Authorizations().manageShop,
+                authorized:
+                    Authorizations().manageDepartmentsDashboard,
               ) &&
               shop(context)?.manageDepartments == true,
           child: SubWrapper(

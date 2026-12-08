@@ -14,12 +14,10 @@ class TogglePrintSalesDocket extends StatelessWidget {
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
     return Visibility(
-      visible:
-          authorization(
-            authorized:
-                Authorizations().togglePrintSalesDocket,
-          ) &&
-          !isStoreKeeper(),
+      visible: authorization(
+        authorized:
+            Authorizations().togglePrintSalesDocket,
+      ),
       child: SubWrapper(
         isVisible:
             !SalesAuthAction().printDocketAction(

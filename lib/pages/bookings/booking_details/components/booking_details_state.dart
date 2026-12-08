@@ -4,6 +4,7 @@ import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_booking_records/booking_room_service.dart';
+import 'package:stockall/classes/temp_rooms/room_class.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
@@ -153,6 +154,15 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
               await showPrinterSettingsDialog(context);
               return;
             }
+            if (value == 'restrict_room') {
+              final booking = returnBookingRecordsProvider().bookingByUuid(
+                bookingUuid,
+              );
+              if (booking == null) return;
+              final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
+              if (room != null) await toggleRoomRestriction(theme, room);
+              return;
+            }
             final provider = returnBookingRecordsProvider();
             final booking = provider.bookingByUuid(bookingUuid);
             if (booking == null) return;
@@ -231,6 +241,46 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
                     ),
                   ),
                 ],
+                if (canRestrictRoomOrders())
+                  () {
+                    final booking = returnBookingRecordsProvider()
+                        .bookingByUuid(bookingUuid);
+                    final room =
+                        booking == null
+                            ? null
+                            : returnRoomsProvider().roomByUuid(
+                              booking.roomUuid,
+                            );
+                    final restricted = room?.ordersRestricted == true;
+                    return PopupMenuItem<String>(
+                      value: 'restrict_room',
+                      enabled: room != null,
+                      child: Row(
+                        spacing: 10,
+                        children: [
+                          Icon(
+                            restricted
+                                ? Icons.lock_open_rounded
+                                : Icons.block_rounded,
+                            size: 18,
+                            color:
+                                restricted
+                                    ? Colors.green.shade700
+                                    : Colors.red.shade700,
+                          ),
+                          Text(
+                            restricted
+                                ? 'Allow Room Orders'
+                                : 'Restrict Room Orders',
+                            style: TextStyle(
+                              fontSize: theme.mobileTexts.b3.fontSize,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }(),
                 PopupMenuItem<String>(
                   value: 'settings',
                   child: Row(
@@ -258,13 +308,49 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
+  Future<void> toggleRoomRestriction(
+    ThemeProvider theme,
+    RoomClass room,
+  ) async {
+    if (!canRestrictRoomOrders()) return;
+    final choice = await promptRoomOrderRestriction(
+      context: context,
+      theme: theme,
+      room: room,
+    );
+    if (choice == null || !mounted) return;
+    _setBusy(true);
+    final res = await returnRoomsProvider().setRoomOrderRestriction(
+      room,
+      ordersRestricted: choice.ordersRestricted,
+      reason: choice.reason,
+    );
+    _setBusy(false);
+    if (res != 1) {
+      _info(
+        theme,
+        'An Error Occurred',
+        'The room could not be updated. Please try again.',
+      );
+      return;
+    }
+    _snack(
+      choice.ordersRestricted
+          ? '${room.name} restricted from orders and services.'
+          : '${room.name} can take orders and services again.',
+    );
+  }
+
   // New Order: the cart dialog; what it saves shows under Orders.
   Future<void> newOrder(BookingRecord booking) async {
     final now = DateTime.now();
+    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
     final blocked = newOrderBlockedReason(
       holdsRoom: booking.holdsRoom,
       isCancelled: booking.isCancelled,
       isEnded: booking.holdsRoom && !booking.end.isAfter(now),
+      isRoomRestricted: room?.ordersRestricted == true,
+      restrictedReason: room?.restrictedReason,
     );
     if (blocked != null) {
       _info(returnTheme(context, listen: false), 'Not Allowed', blocked);
@@ -520,7 +606,12 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     BookingRecord booking, {
     BookingRoomService? editing,
   }) async {
-    final blocked = roomServiceBlockedReason(booking);
+    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
+    final blocked = roomServiceBlockedReason(
+      booking,
+      isRoomRestricted: room?.ordersRestricted == true,
+      restrictedReason: room?.restrictedReason,
+    );
     if (blocked != null) {
       _info(theme, 'Not Allowed', blocked);
       return;
@@ -549,7 +640,12 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     BookingRecord booking,
     BookingRoomService record,
   ) {
-    final blocked = roomServiceBlockedReason(booking);
+    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
+    final blocked = roomServiceBlockedReason(
+      booking,
+      isRoomRestricted: room?.ordersRestricted == true,
+      restrictedReason: room?.restrictedReason,
+    );
     if (blocked != null) {
       _info(theme, 'Not Allowed', blocked);
       return;
@@ -584,7 +680,12 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     BookingRecord booking, {
     BookingRoomService? editing,
   }) async {
-    final blocked = roomServiceBlockedReason(booking);
+    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
+    final blocked = roomServiceBlockedReason(
+      booking,
+      isRoomRestricted: room?.ordersRestricted == true,
+      restrictedReason: room?.restrictedReason,
+    );
     if (blocked != null) {
       _info(theme, 'Not Allowed', blocked);
       return;
@@ -623,7 +724,12 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     BookingRecord booking,
     BookingRoomService record,
   ) {
-    final blocked = roomServiceBlockedReason(booking);
+    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
+    final blocked = roomServiceBlockedReason(
+      booking,
+      isRoomRestricted: room?.ordersRestricted == true,
+      restrictedReason: room?.restrictedReason,
+    );
     if (blocked != null) {
       _info(theme, 'Not Allowed', blocked);
       return;
@@ -901,6 +1007,10 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _header(theme, booking, now),
+            if (room?.ordersRestricted == true) ...[
+              const SizedBox(height: 12),
+              _restrictedBanner(theme, room!),
+            ],
             if (roomImages.isNotEmpty) ...[
               const SizedBox(height: 15),
               _roomPicturesSection(
@@ -1447,18 +1557,80 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
   // Sales, invoices and orders made from this booking, newest first.
   // New Order while the booking holds the room (upcoming included), for
   // staff who can make sales.
+  Widget _restrictedBanner(ThemeProvider theme, RoomClass room) {
+    final reason = room.restrictedReason?.trim();
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.red.shade50,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.red.shade300),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 10,
+        children: [
+          Icon(Icons.block_rounded, size: 20, color: Colors.red.shade700),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 4,
+              children: [
+                Text(
+                  'Room Orders Restricted',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b2.fontSize,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.red.shade900,
+                  ),
+                ),
+                Text(
+                  reason != null && reason.isNotEmpty
+                      ? 'No order, extra service, or room service can be entered ($reason).'
+                      : 'No order, extra service, or room service can be entered for this room.',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b4.fontSize,
+                    color: Colors.red.shade800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (canRestrictRoomOrders())
+            TextButton(
+              onPressed: isBusy ? null : () => toggleRoomRestriction(theme, room),
+              child: Text(
+                'Allow',
+                style: TextStyle(
+                  fontSize: theme.mobileTexts.b3.fontSize,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.red.shade900,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _ordersSection(ThemeProvider theme, BookingRecord booking) {
     final entries = returnBookingRecordsProvider().ordersForBooking(
       booking.uuid,
     );
+    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
     final canOrder =
         newOrderBlockedReason(
               holdsRoom: booking.holdsRoom,
               isCancelled: booking.isCancelled,
               isEnded: booking.holdsRoom && !booking.end.isAfter(DateTime.now()),
+              isRoomRestricted: room?.ordersRestricted == true,
+              restrictedReason: room?.restrictedReason,
             ) ==
             null &&
-        authorization(authorized: Authorizations().makeSale);
+        (authorization(authorized: Authorizations().makeSale) ||
+            authorization(authorized: Authorizations().manageOrders) ||
+            authorization(authorized: Authorizations().addOrders));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1516,8 +1688,14 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
 
   Widget _extraServicesSection(ThemeProvider theme, BookingRecord booking) {
     final records = extraServicesNewestFirst(booking);
+    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
     final canChange =
-        roomServiceBlockedReason(booking) == null &&
+        roomServiceBlockedReason(
+              booking,
+              isRoomRestricted: room?.ordersRestricted == true,
+              restrictedReason: room?.restrictedReason,
+            ) ==
+            null &&
         authorization(authorized: Authorizations().manageBookingExtraServices);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1635,8 +1813,14 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
   // booking.
   Widget _roomServiceSection(ThemeProvider theme, BookingRecord booking) {
     final records = roomServicesNewestFirst(booking);
+    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
     final canChange =
-        roomServiceBlockedReason(booking) == null &&
+        roomServiceBlockedReason(
+              booking,
+              isRoomRestricted: room?.ordersRestricted == true,
+              restrictedReason: room?.restrictedReason,
+            ) ==
+            null &&
         authorization(authorized: Authorizations().manageBookingRoomServices);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

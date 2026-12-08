@@ -186,21 +186,32 @@ serve(async (req) => {
         return jsonResponse({ ok: false, code: "shop_update_failed", error: shopErr.message }, 500);
       }
 
-      // Only delete auth/user rows for PIN-created staff accounts
-      if (targetUser.is_staff_account === true) {
+      // Delete both the users row and auth account for PIN-created staff
+      const isPinStaff =
+        targetUser.is_staff_account === true ||
+        (Boolean(targetUser.username) && !targetUser.email);
+      if (isPinStaff) {
         const { error: delUserErr } = await supabaseAdmin
           .from("users")
           .delete()
           .eq("user_id", targetUserId);
 
         if (delUserErr) {
-          // Historical records may reference user_id via FK: soft-disable & free username
-          await supabaseAdmin
-            .from("users")
-            .update({ is_active: false, username: null })
-            .eq("user_id", targetUserId);
-        } else {
+          return jsonResponse({
+            ok: false,
+            code: "user_delete_failed",
+            error: delUserErr.message,
+          }, 500);
+        }
+
+        const { error: authDelErr } =
           await supabaseAdmin.auth.admin.deleteUser(targetUserId);
+        if (authDelErr && !authDelErr.message.toLowerCase().includes("not found")) {
+          return jsonResponse({
+            ok: false,
+            code: "auth_delete_failed",
+            error: authDelErr.message,
+          }, 500);
         }
       }
 

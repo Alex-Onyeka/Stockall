@@ -291,6 +291,26 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
+  Future<void> toggleOrderRestriction(
+    ThemeProvider theme,
+    RoomClass room,
+  ) async {
+    final choice = await promptRoomOrderRestriction(
+      context: context,
+      theme: theme,
+      room: room,
+    );
+    if (choice == null || !mounted) return;
+    await _run(
+      theme,
+      () => returnRoomsProvider().setRoomOrderRestriction(
+        room,
+        ordersRestricted: choice.ordersRestricted,
+        reason: choice.reason,
+      ),
+    );
+  }
+
   void toggleManualBooked(ThemeProvider theme, RoomClass room) {
     final booked = !room.manualBooked;
     showDialog(
@@ -461,6 +481,8 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
             _housekeepingSection(theme, room),
             const SizedBox(height: 25),
             _availabilitySection(theme, room),
+            const SizedBox(height: 25),
+            _orderRestrictionSection(theme, room),
             if (!room.manageAvailability) ...[
               const SizedBox(height: 20),
               _manualSection(theme, room),
@@ -833,6 +855,26 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
                     RoomStatusChip(status: status.status, theme: theme),
                   ],
                 ),
+                if (room.ordersRestricted)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade50,
+                      border: Border.all(color: Colors.red.shade300),
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      'Orders Restricted',
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b4.fontSize,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.red.shade800,
+                      ),
+                    ),
+                  ),
                 _smallText(theme, _statusText(status)),
               ],
             ),
@@ -912,9 +954,47 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
         if (!authorization(
           authorized: Authorizations().manageRoomAvailability,
         )) {
+          _info(
+            theme,
+            'Not Allowed',
+            'You do not have permission to change room availability.',
+          );
           return;
         }
         toggleAvailability(theme, room);
+      },
+    );
+  }
+
+  Widget _orderRestrictionSection(ThemeProvider theme, RoomClass room) {
+    final reason = room.restrictedReason?.trim();
+    final allowed = canRestrictRoomOrders();
+    return _switchRow(
+      theme,
+      title: 'Order Restriction',
+      valueText: room.ordersRestricted ? 'Restricted' : 'Allowed',
+      lines: [
+        if (room.ordersRestricted) ...[
+          reason == null || reason.isEmpty
+              ? 'No reason given'
+              : 'Reason: $reason',
+          'No order, extra service, or room service can be entered for this room.',
+        ] else
+          'Turn on to restrict this room from making orders or services.',
+        if (!allowed)
+          'Only the Owner, General Manager, or authorized staff can change this.',
+      ],
+      value: room.ordersRestricted,
+      onTap: () {
+        if (!allowed) {
+          _info(
+            theme,
+            'Not Allowed',
+            'Only the Owner, General Manager, or authorized staff can restrict a room from making orders.',
+          );
+          return;
+        }
+        toggleOrderRestriction(theme, room);
       },
     );
   }

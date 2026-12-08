@@ -1,0 +1,478 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:stockall/components/alert_dialogues/info_alert.dart';
+import 'package:stockall/components/buttons/main_button_p.dart';
+import 'package:stockall/components/major/desktop_center_container.dart';
+import 'package:stockall/components/toggle_button/my_toggle_button.dart';
+import 'package:stockall/constants/app_bar.dart';
+import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/constants_main.dart';
+import 'package:stockall/constants/date_picker_function.dart';
+import 'package:stockall/constants/functions.dart';
+import 'package:stockall/main.dart';
+import 'package:stockall/providers/theme_provider.dart';
+
+class RoomSettingsPage extends StatefulWidget {
+  const RoomSettingsPage({super.key});
+
+  @override
+  State<RoomSettingsPage> createState() => _RoomSettingsPageState();
+}
+
+class _RoomSettingsPageState extends State<RoomSettingsPage> {
+  late TimeOfDay startTime;
+  late TimeOfDay endTime;
+  late bool autoReadyEnabled;
+  late final TextEditingController minutesController;
+
+  @override
+  void initState() {
+    super.initState();
+    final shop = returnShopProvider().userShop();
+    startTime =
+        shop?.effectiveBookingStartTime ??
+        const TimeOfDay(hour: 12, minute: 0);
+    endTime =
+        shop?.effectiveBookingEndTime ?? const TimeOfDay(hour: 12, minute: 0);
+    final mins = shop?.roomCleaningMinutes;
+    autoReadyEnabled = mins != null && mins > 0;
+    minutesController = TextEditingController(
+      text: (mins != null && mins > 0 ? mins : 15).toString(),
+    );
+  }
+
+  @override
+  void dispose() {
+    minutesController.dispose();
+    super.dispose();
+  }
+
+  String _toDbTime(TimeOfDay t) =>
+      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+
+  Future<void> _save(ThemeProvider theme) async {
+    int? cleaningMinutes;
+    if (autoReadyEnabled) {
+      final parsed = int.tryParse(minutesController.text.trim());
+      if (parsed == null || parsed <= 0) {
+        showDialog(
+          context: context,
+          builder:
+              (_) => InfoAlert(
+                theme: theme,
+                title: 'Invalid Minutes',
+                message:
+                    'Enter a positive number of minutes, or turn off auto-ready for manual housekeeping.',
+              ),
+        );
+        return;
+      }
+      cleaningMinutes = parsed;
+    }
+
+    final res = await returnShopProvider().updateRoomSettings(
+      bookingStartTimeString: _toDbTime(startTime),
+      bookingEndTimeString: _toDbTime(endTime),
+      roomCleaningMinutes: cleaningMinutes,
+    );
+    if (!mounted) return;
+    if (res != 1) {
+      showDialog(
+        context: context,
+        builder:
+            (_) => InfoAlert(
+              theme: theme,
+              title: 'Save Failed',
+              message:
+                  'Could not update room settings. Please check your connection and try again.',
+            ),
+      );
+      return;
+    }
+    ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+      SnackBar(
+        content: Text(
+          'Room settings saved.',
+          style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = returnTheme(context);
+    final isLoading =
+        returnShopProvider(context: context).roomSettingsLoading;
+    final allowed = authorization(
+      authorized: Authorizations().manageRoomSettings,
+    );
+    final isDesktop = screenWidth(context) > mobileScreen;
+
+    final bodyContent =
+        !allowed
+            ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'You do not have permission to manage room settings.',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b3.fontSize,
+                    color: Colors.grey.shade700,
+                  ),
+                ),
+              ),
+            )
+            : ListView(
+              padding: EdgeInsets.symmetric(
+                horizontal: isDesktop ? 24 : 16,
+                vertical: isDesktop ? 12 : 16,
+              ),
+              children: [
+                _sectionTitle(theme, 'Default Booking Times'),
+                const SizedBox(height: 4),
+                Text(
+                  'Used as the default start and check-out times when picking dates for a new booking.',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b4.fontSize,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _timeCard(
+                  theme: theme,
+                  title: 'Default Booking Start Time',
+                  subtitle: 'e.g. 12:30 PM or 1:00 PM check-in',
+                  time: startTime,
+                  onPick: () async {
+                    final picked = await myTimePickerAction(
+                      theme,
+                      context,
+                      initialTime: startTime,
+                    );
+                    if (picked != null) {
+                      setState(() => startTime = picked);
+                    }
+                  },
+                  onReset:
+                      () => setState(
+                        () =>
+                            startTime = const TimeOfDay(
+                              hour: 12,
+                              minute: 0,
+                            ),
+                      ),
+                ),
+                const SizedBox(height: 10),
+                _timeCard(
+                  theme: theme,
+                  title: 'Default Check-Out (End) Time',
+                  subtitle: 'e.g. 12:00 PM next day check-out',
+                  time: endTime,
+                  onPick: () async {
+                    final picked = await myTimePickerAction(
+                      theme,
+                      context,
+                      initialTime: endTime,
+                    );
+                    if (picked != null) {
+                      setState(() => endTime = picked);
+                    }
+                  },
+                  onReset:
+                      () => setState(
+                        () =>
+                            endTime = const TimeOfDay(
+                              hour: 12,
+                              minute: 0,
+                            ),
+                      ),
+                ),
+                const SizedBox(height: 22),
+                _sectionTitle(theme, 'Housekeeping After Check-Out'),
+                const SizedBox(height: 4),
+                Text(
+                  'Automatically switch a room from Cleaning to Ready after check-out, or keep it manual.',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b4.fontSize,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _card(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 12,
+                    children: [
+                      Row(
+                        spacing: 12,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 3,
+                              children: [
+                                Text(
+                                  'Auto-Ready After Check-Out',
+                                  style: TextStyle(
+                                    fontSize: theme.mobileTexts.b3.fontSize,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  autoReadyEnabled
+                                      ? 'Room switches from Cleaning to Ready automatically after the set minutes.'
+                                      : 'Manual: staff must mark the room Ready on Room Details.',
+                                  style: TextStyle(
+                                    fontSize: theme.mobileTexts.b4.fontSize,
+                                    color: Colors.grey.shade600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          MyToggleButton(
+                            isSmall: true,
+                            boolValue: autoReadyEnabled,
+                            theme: theme,
+                            toggle: () {
+                              setState(() {
+                                autoReadyEnabled = !autoReadyEnabled;
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                      if (autoReadyEnabled) ...[
+                        const Divider(height: 1),
+                        Text(
+                          'Cleaning Duration (Minutes)',
+                          style: TextStyle(
+                            fontSize: theme.mobileTexts.b4.fontSize,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey.shade800,
+                          ),
+                        ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final mins in [5, 10, 15, 30, 45, 60])
+                              ChoiceChip(
+                                label: Text(
+                                  '${mins}m',
+                                  style: TextStyle(
+                                    fontSize: theme.mobileTexts.b4.fontSize,
+                                  ),
+                                ),
+                                selected:
+                                    minutesController.text.trim() == '$mins',
+                                selectedColor: theme.lightModeColor.prColor300
+                                    .withValues(alpha: 0.15),
+                                onSelected: (_) {
+                                  setState(() {
+                                    minutesController.text = '$mins';
+                                  });
+                                },
+                              ),
+                          ],
+                        ),
+                        TextField(
+                          controller: minutesController,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          style: TextStyle(
+                            fontSize: theme.mobileTexts.b3.fontSize,
+                          ),
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            labelText: 'Minutes',
+                            hintText: '15',
+                            labelStyle: TextStyle(
+                              fontSize: theme.mobileTexts.b4.fontSize,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            isDense: true,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 24),
+                MainButtonP(
+                  themeProvider: theme,
+                  text: isLoading ? 'Saving...' : 'Save Settings',
+                  action: isLoading ? () {} : () => _save(theme),
+                ),
+                const SizedBox(height: 12),
+              ],
+            );
+
+    if (!isDesktop) {
+      return Scaffold(
+        backgroundColor: Colors.white,
+        appBar: appBar(
+          context: context,
+          title: 'Room Settings',
+          backAction: () => Navigator.of(context).pop(),
+        ),
+        body: bodyContent,
+      );
+    }
+
+    return DesktopCenterContainer(
+      mainWidget: Column(
+        children: [
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  mouseCursor: SystemMouseCursors.click,
+                  onTap: () => Navigator.of(context).pop(),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 6,
+                      horizontal: 15,
+                    ),
+                    child: const Icon(
+                      color: Colors.grey,
+                      size: 20,
+                      Icons.arrow_back_ios_new_rounded,
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  spacing: 4,
+                  children: [
+                    Text(
+                      'Room Settings',
+                      style: TextStyle(
+                        color: theme.lightModeColor.shadesColorBlack,
+                        fontSize: theme.mobileTexts.h4.fontSize,
+                        fontWeight: theme.mobileTexts.h3.fontWeightBold,
+                      ),
+                    ),
+                    Text(
+                      'Configure default booking times and housekeeping.',
+                      style: theme.mobileTexts.b4.textStyleNormal.copyWith(
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 50),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const Divider(height: 1),
+          Expanded(child: bodyContent),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionTitle(ThemeProvider theme, String text) {
+    return Text(
+      text,
+      style: TextStyle(
+        fontSize: theme.mobileTexts.b2.fontSize,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+  }
+
+  Widget _card({required Widget child}) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _timeCard({
+    required ThemeProvider theme,
+    required String title,
+    required String subtitle,
+    required TimeOfDay time,
+    required VoidCallback onPick,
+    required VoidCallback onReset,
+  }) {
+    return _card(
+      child: Row(
+        spacing: 10,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 3,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b3.fontSize,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b4.fontSize,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (time.hour != 12 || time.minute != 0)
+            TextButton(
+              onPressed: onReset,
+              child: Text(
+                'Reset',
+                style: TextStyle(
+                  fontSize: theme.mobileTexts.b4.fontSize,
+                  color: Colors.grey.shade700,
+                ),
+              ),
+            ),
+          InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            borderRadius: BorderRadius.circular(6),
+            onTap: onPick,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(color: theme.lightModeColor.prColor300),
+                color: theme.lightModeColor.prColor300.withValues(alpha: 0.08),
+              ),
+              child: Text(
+                formatTimeOfDay(time),
+                style: TextStyle(
+                  fontSize: theme.mobileTexts.b3.fontSize,
+                  fontWeight: FontWeight.bold,
+                  color: theme.lightModeColor.prColor300,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

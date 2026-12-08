@@ -375,16 +375,15 @@ Future<void> deleteStaffAction({
           onState(loading: true, success: false);
 
           final shopId = shopProvider.userShop()?.shopId;
-          final isPinStaff = returnUserProviderSingle().usersMain.any(
-            (u) => u.userId == employeeId && u.isStaffAccount,
-          );
           bool removed = false;
-          if (isPinStaff && shopId != null) {
+          String? errorMessage;
+          if (shopId != null) {
             final res = await returnUserProviderSingle().deleteStaffAccount(
               shopId: shopId,
               targetUserId: employeeId,
             );
             removed = res.ok;
+            errorMessage = res.message;
           } else {
             removed = await shopProvider.removeEmployeeFromShop(
               context: safeContext,
@@ -400,6 +399,7 @@ Future<void> deleteStaffAction({
                   theme: theme,
                   title: 'Delete Failed',
                   message:
+                      errorMessage ??
                       'Could not remove this staff. Please check your internet connection and try again.',
                 ),
               );

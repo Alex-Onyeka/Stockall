@@ -14,11 +14,9 @@ class ToggleUseItemImages extends StatelessWidget {
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
     return Visibility(
-      visible:
-          authorization(
-            authorized: Authorizations().manageShop,
-          ) &&
-          !isStoreKeeper(),
+      visible: authorization(
+        authorized: Authorizations().manageShop,
+      ),
       child: SubWrapper(
         isVisible:
             !GeneralSettingsAuthAction().useItemImagesAction(

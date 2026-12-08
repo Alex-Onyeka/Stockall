@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/dashboard/components/total_sales_banner.dart';
 
@@ -40,8 +41,15 @@ class _StoreKeeperDepartmentSwitchWidgetState
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
+    final totalSalesBannerVisible =
+        authorization(authorized: Authorizations().viewSales) ||
+        authorization(authorized: Authorizations().makeSale);
     return Visibility(
-      visible: isStoreKeeper(),
+      visible:
+          authorization(
+            authorized: Authorizations().switchStorageDepartment,
+          ) &&
+          !totalSalesBannerVisible,
       child: Container(
         margin: EdgeInsets.only(bottom: 15),
         padding: EdgeInsets.symmetric(

@@ -213,6 +213,17 @@ class TempShopClass {
   @HiveField(64)
   bool? manageHotel;
 
+  @HiveField(65)
+  String? bookingStartTimeString;
+
+  @HiveField(66)
+  String? bookingEndTimeString;
+
+  // Minutes after check-out before room switches from Cleaning to Ready.
+  // Null means manual; new/unset shops default to 15 in DB migration.
+  @HiveField(67)
+  int? roomCleaningMinutes;
+
   TempShopClass({
     this.shopId,
     required this.createdAt,
@@ -279,7 +290,30 @@ class TempShopClass {
     this.customPaymentMethods,
     this.useItemImages,
     this.manageHotel,
+    this.bookingStartTimeString,
+    this.bookingEndTimeString,
+    this.roomCleaningMinutes = 15,
   });
+
+  static TimeOfDay? _parseTimeString(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    final parts = raw.trim().split(':');
+    if (parts.length < 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) {
+      return null;
+    }
+    return TimeOfDay(hour: h, minute: m);
+  }
+
+  TimeOfDay get effectiveBookingStartTime =>
+      _parseTimeString(bookingStartTimeString) ??
+      const TimeOfDay(hour: 12, minute: 0);
+
+  TimeOfDay get effectiveBookingEndTime =>
+      _parseTimeString(bookingEndTimeString) ??
+      const TimeOfDay(hour: 12, minute: 0);
 
   factory TempShopClass.fromJson(
     Map<String, dynamic> json,
@@ -387,6 +421,12 @@ class TempShopClass {
               : null,
       useItemImages: json['use_item_images'] as bool? ?? false,
       manageHotel: json['manage_hotel'] as bool?,
+      bookingStartTimeString: json['booking_start_time'] as String?,
+      bookingEndTimeString: json['booking_end_time'] as String?,
+      roomCleaningMinutes:
+          json.containsKey('room_cleaning_minutes')
+              ? (json['room_cleaning_minutes'] as num?)?.toInt()
+              : 15,
     );
   }
 
@@ -466,6 +506,12 @@ class TempShopClass {
       // Only when set, so shop updates keep working on a database
       // that doesn't have the manage_hotel column yet.
       if (manageHotel != null) 'manage_hotel': manageHotel,
+      if (bookingStartTimeString != null)
+        'booking_start_time': bookingStartTimeString,
+      if (bookingEndTimeString != null)
+        'booking_end_time': bookingEndTimeString,
+      if (roomCleaningMinutes != 15)
+        'room_cleaning_minutes': roomCleaningMinutes,
     };
   }
 
@@ -533,6 +579,9 @@ class TempShopClass {
     List<PaymentMethod>? customPaymentMethods,
     bool? useItemImages,
     bool? manageHotel,
+    String? bookingStartTimeString,
+    String? bookingEndTimeString,
+    int? roomCleaningMinutes,
   }) {
     return TempShopClass(
       shopId: shopId ?? this.shopId,
@@ -620,6 +669,10 @@ class TempShopClass {
           customPaymentMethods ?? this.customPaymentMethods,
       useItemImages: useItemImages ?? this.useItemImages,
       manageHotel: manageHotel ?? this.manageHotel,
+      bookingStartTimeString:
+          bookingStartTimeString ?? this.bookingStartTimeString,
+      bookingEndTimeString: bookingEndTimeString ?? this.bookingEndTimeString,
+      roomCleaningMinutes: roomCleaningMinutes ?? this.roomCleaningMinutes,
     );
   }
 }

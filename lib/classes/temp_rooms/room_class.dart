@@ -90,6 +90,14 @@ class RoomClass extends HiveObject {
   @HiveField(20)
   int? housekeepingStatus;
 
+  // On: no new order, extra service, or room service can be entered for
+  // bookings in this room until an authorized user lifts the restriction.
+  @HiveField(21)
+  bool ordersRestricted;
+
+  @HiveField(22)
+  String? restrictedReason;
+
   RoomClass({
     required this.uuid,
     required this.shopId,
@@ -112,6 +120,8 @@ class RoomClass extends HiveObject {
     this.imageUrl,
     this.imageUrls,
     this.housekeepingStatus,
+    this.ordersRestricted = false,
+    this.restrictedReason,
   });
 
   int get housekeeping => housekeepingStatus ?? RoomHousekeepingStatus.clean;
@@ -182,6 +192,8 @@ class RoomClass extends HiveObject {
               ?.map((e) => e.toString())
               .where((e) => e.isNotEmpty)
               .toList(),
+      ordersRestricted: json['orders_restricted'] as bool? ?? false,
+      restrictedReason: json['restricted_reason'] as String?,
     );
   }
 
@@ -210,6 +222,8 @@ class RoomClass extends HiveObject {
       if (attendantUuids != null) 'attendant_uuids': attendantUuids,
       if (imageUrl != null) 'image_url': imageUrl,
       if (imageUrls != null) 'image_urls': imageUrls,
+      'orders_restricted': ordersRestricted,
+      'restricted_reason': restrictedReason,
     };
   }
 
@@ -235,6 +249,8 @@ class RoomClass extends HiveObject {
     String? imageUrl,
     List<String>? imageUrls,
     int? housekeepingStatus,
+    bool? ordersRestricted,
+    String? restrictedReason,
   }) {
     return RoomClass(
       uuid: uuid ?? this.uuid,
@@ -261,6 +277,8 @@ class RoomClass extends HiveObject {
       imageUrl: imageUrl ?? this.imageUrl,
       imageUrls: imageUrls ?? this.imageUrls,
       housekeepingStatus: housekeepingStatus ?? this.housekeepingStatus,
+      ordersRestricted: ordersRestricted ?? this.ordersRestricted,
+      restrictedReason: restrictedReason ?? this.restrictedReason,
     );
   }
 }

@@ -57,8 +57,8 @@ class StaffReportAccess {
   /// tile.
   final bool showPurchases;
 
-  /// Expenses column, KPIs, section and "See all": the Expenses
-  /// page's own gate, `!isStoreKeeper()`.
+  /// Expenses column, KPIs, section and "See all":
+  /// `Authorizations().viewExpenses` or `Authorizations().addExpense`.
   final bool showExpenses;
 
   /// `Authorizations().viewDate`.
