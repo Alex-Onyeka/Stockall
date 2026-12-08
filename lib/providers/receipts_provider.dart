@@ -1,5 +1,6 @@
 import 'package:data_table_2/data_table_2.dart';
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/checkout_response.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/temp_customer_account_receipts/customer_account_receipts.dart';
@@ -11,6 +12,7 @@ import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/functions.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/constants/generate_barcode.dart';
 import 'package:stockall/local_database/customer_account_receipts/customer_account_receipts_func.dart';
 import 'package:stockall/local_database/main_receipt/main_receipt_func.dart';
@@ -129,6 +131,11 @@ class ReceiptsProvider extends ChangeNotifier {
   ) async {
     try {
       await mainLocalLog('Inner Receipt Creation Started');
+      receipt.sessionUuid ??= returnBusinessSessionProviderSingle()
+          .activeSessionUuidForNewRecord(
+            BusinessSessionRecordTypes.receipts,
+            receipt.departmentUuidNew,
+          );
       var barcode = returnOnlyDigits(uuidGen());
       receipt.barcode = barcode;
       await MainReceiptFunc().createReceipt(receipt);
@@ -707,11 +714,36 @@ class ReceiptsProvider extends ChangeNotifier {
   }
 
   DateTime? dateSet;
+  BusinessSession? sessionFilter;
+
+  void setSessionFilter(BusinessSession? session) {
+    sessionFilter = session;
+    if (session != null) {
+      dateSet = null;
+      rangeStartDate = null;
+      rangeEndDate = null;
+      final sid = returnShopProvider().userShop()?.shopId;
+      if (sid != null) {
+        loadReceipts(
+          sid,
+          startDate: session.openedAt,
+          endDate: session.closedAt ?? DateTime.now(),
+        );
+      }
+    }
+    notifyListeners();
+  }
+
+  void clearSessionFilter() {
+    sessionFilter = null;
+    notifyListeners();
+  }
 
   void clearDate() {
     dateSet = null;
     rangeStartDate = null;
     rangeEndDate = null;
+    sessionFilter = null;
     notifyListeners();
   }
 
@@ -720,6 +752,7 @@ class ReceiptsProvider extends ChangeNotifier {
       dateSet = date;
       rangeStartDate = null;
       rangeEndDate = null;
+      sessionFilter = null;
       mainLocalLog('Date set: $date');
       final sid = returnShopProvider().userShop()?.shopId;
       if (sid != null &&
@@ -739,6 +772,7 @@ class ReceiptsProvider extends ChangeNotifier {
   void setRange(DateTime rangeStart, DateTime endOfrange) {
     rangeStartDate = rangeStart;
     rangeEndDate = endOfrange;
+    sessionFilter = null;
     mainLocalLog(
       'Date Range set: Start: $rangeStart End: $endOfrange ',
     );
@@ -1383,10 +1417,65 @@ class ReceiptsProvider extends ChangeNotifier {
 
   List<TempMainReceipt>
   returnReceiptsBasedOnPaymentMethod() {
-    if (returnShopProvider()
-            .userShop()
-            ?.manageDepartments ==
-        true) {
+    final sessionProvider = returnBusinessSessionProviderSingle();
+    final manageDepts =
+        returnShopProvider().userShop()?.manageDepartments == true;
+
+    if (sessionFilter != null) {
+      final baseList = manageDepts ? departmentReceipts() : receipts;
+      final canViewAll =
+          manageDepts ||
+          authorization(
+            authorized: Authorizations().viewAllTransactionRecords,
+          );
+      return baseList.where((receipt) {
+        if (!canViewAll && receipt.staffId != currentUser().userId) {
+          return false;
+        }
+        return sessionMatchesRecord(
+          session: sessionFilter!,
+          recordSessionUuid: receipt.sessionUuid,
+          recordCreatedAt: receipt.createdAt.toLocal(),
+        );
+      }).toList();
+    }
+
+    if (dateSet == null &&
+        rangeStartDate == null &&
+        sessionProvider.isRecordTypeControlled(
+          BusinessSessionRecordTypes.receipts,
+        )) {
+      String? activeDeptUuid;
+      if (manageDepts) {
+        try {
+          activeDeptUuid =
+              returnDepartmentProvider().currentDepartment()?.uuid;
+        } catch (_) {}
+      }
+      final effectiveSession =
+          sessionProvider.effectiveSessionForDashboard(activeDeptUuid);
+      if (effectiveSession == null) {
+        return [];
+      }
+      final baseList = manageDepts ? departmentReceipts() : receipts;
+      final canViewAll =
+          manageDepts ||
+          authorization(
+            authorized: Authorizations().viewAllTransactionRecords,
+          );
+      return baseList.where((receipt) {
+        if (!canViewAll && receipt.staffId != currentUser().userId) {
+          return false;
+        }
+        return sessionMatchesRecord(
+          session: effectiveSession,
+          recordSessionUuid: receipt.sessionUuid,
+          recordCreatedAt: receipt.createdAt.toLocal(),
+        );
+      }).toList();
+    }
+
+    if (manageDepts) {
       if (rangeStartDate != null) {
         return departmentReceipts().where((receipt) {
           final created = receipt.createdAt.toLocal();

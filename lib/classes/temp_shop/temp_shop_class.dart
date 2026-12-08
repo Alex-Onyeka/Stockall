@@ -224,6 +224,29 @@ class TempShopClass {
   @HiveField(67)
   int? roomCleaningMinutes;
 
+  @HiveField(68)
+  bool? enableBusinessSessions;
+
+  /// 'manual', 'autoImmediate', or 'autoScheduled'
+  @HiveField(69)
+  String? businessOpenRule;
+
+  /// 'manual' or 'autoScheduled'
+  @HiveField(70)
+  String? businessCloseRule;
+
+  /// HH:mm string when businessOpenRule == 'autoScheduled'
+  @HiveField(71)
+  String? autoOpenTimeString;
+
+  /// HH:mm string when businessCloseRule == 'autoScheduled'
+  @HiveField(72)
+  String? autoCloseTimeString;
+
+  /// Record type keys controlled by business sessions (null = all controlled).
+  @HiveField(73)
+  List<String>? sessionControlledRecords;
+
   TempShopClass({
     this.shopId,
     required this.createdAt,
@@ -293,7 +316,25 @@ class TempShopClass {
     this.bookingStartTimeString,
     this.bookingEndTimeString,
     this.roomCleaningMinutes = 15,
+    this.enableBusinessSessions,
+    this.businessOpenRule,
+    this.businessCloseRule,
+    this.autoOpenTimeString,
+    this.autoCloseTimeString,
+    this.sessionControlledRecords,
   });
+
+  bool get isBusinessSessionsEnabled => enableBusinessSessions ?? false;
+
+  String get effectiveBusinessOpenRule => businessOpenRule ?? 'manual';
+
+  String get effectiveBusinessCloseRule => businessCloseRule ?? 'manual';
+
+  bool isRecordTypeControlled(String recordType) {
+    if (!isBusinessSessionsEnabled) return false;
+    if (sessionControlledRecords == null) return true;
+    return sessionControlledRecords!.contains(recordType);
+  }
 
   static TimeOfDay? _parseTimeString(String? raw) {
     if (raw == null || raw.trim().isEmpty) return null;
@@ -427,6 +468,15 @@ class TempShopClass {
           json.containsKey('room_cleaning_minutes')
               ? (json['room_cleaning_minutes'] as num?)?.toInt()
               : 15,
+      enableBusinessSessions: json['enable_business_sessions'] as bool?,
+      businessOpenRule: json['business_open_rule'] as String?,
+      businessCloseRule: json['business_close_rule'] as String?,
+      autoOpenTimeString: json['auto_open_time'] as String?,
+      autoCloseTimeString: json['auto_close_time'] as String?,
+      sessionControlledRecords:
+          json['session_controlled_records'] != null
+              ? List<String>.from(json['session_controlled_records'] as List)
+              : null,
     );
   }
 
@@ -512,6 +562,18 @@ class TempShopClass {
         'booking_end_time': bookingEndTimeString,
       if (roomCleaningMinutes != 15)
         'room_cleaning_minutes': roomCleaningMinutes,
+      if (enableBusinessSessions != null)
+        'enable_business_sessions': enableBusinessSessions,
+      if (businessOpenRule != null)
+        'business_open_rule': businessOpenRule,
+      if (businessCloseRule != null)
+        'business_close_rule': businessCloseRule,
+      if (autoOpenTimeString != null)
+        'auto_open_time': autoOpenTimeString,
+      if (autoCloseTimeString != null)
+        'auto_close_time': autoCloseTimeString,
+      if (sessionControlledRecords != null)
+        'session_controlled_records': sessionControlledRecords,
     };
   }
 
@@ -582,6 +644,12 @@ class TempShopClass {
     String? bookingStartTimeString,
     String? bookingEndTimeString,
     int? roomCleaningMinutes,
+    bool? enableBusinessSessions,
+    String? businessOpenRule,
+    String? businessCloseRule,
+    String? autoOpenTimeString,
+    String? autoCloseTimeString,
+    List<String>? sessionControlledRecords,
   }) {
     return TempShopClass(
       shopId: shopId ?? this.shopId,
@@ -673,6 +741,14 @@ class TempShopClass {
           bookingStartTimeString ?? this.bookingStartTimeString,
       bookingEndTimeString: bookingEndTimeString ?? this.bookingEndTimeString,
       roomCleaningMinutes: roomCleaningMinutes ?? this.roomCleaningMinutes,
+      enableBusinessSessions:
+          enableBusinessSessions ?? this.enableBusinessSessions,
+      businessOpenRule: businessOpenRule ?? this.businessOpenRule,
+      businessCloseRule: businessCloseRule ?? this.businessCloseRule,
+      autoOpenTimeString: autoOpenTimeString ?? this.autoOpenTimeString,
+      autoCloseTimeString: autoCloseTimeString ?? this.autoCloseTimeString,
+      sessionControlledRecords:
+          sessionControlledRecords ?? this.sessionControlledRecords,
     );
   }
 }

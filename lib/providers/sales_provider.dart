@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/checkout_response.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
@@ -1932,6 +1934,24 @@ class SalesProvider extends ChangeNotifier {
     final breakdown = PaymentBreakdown(payments);
 
     if (currentCart().cartItemTypeIndex == 1) {
+      if (currentCart().receiptUuidEdit == null) {
+        String? deptUuid;
+        String? deptName;
+        if (returnShopProvider().userShop()?.manageDepartments == true) {
+          try {
+            final dept = returnDepartmentProvider().currentDepartment();
+            deptUuid = dept?.uuid;
+            deptName = dept?.name;
+          } catch (_) {}
+        }
+        final isOpen = await ensureBusinessOpenForRecord(
+          context,
+          recordType: BusinessSessionRecordTypes.receipts,
+          departmentUuid: deptUuid,
+          departmentName: deptName,
+        );
+        if (!isOpen) return null;
+      }
       final paymentError = validatePayments(payments);
       if (paymentError != null) {
         await mainLocalLog(

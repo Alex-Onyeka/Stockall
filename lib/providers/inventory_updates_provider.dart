@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/temp_inventory_updates/temp_inventory_update_class.dart';
 import 'package:stockall/classes/temp_inventory_updates/unsynced/created_inventory_updates_class.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -294,6 +295,11 @@ class InventoryUpdatesProvider with ChangeNotifier {
         true) {
       inventoryUpdate.uuid = uuidGen();
       inventoryUpdate.createdAt ??= DateTime.now();
+      inventoryUpdate.sessionUuid ??= returnBusinessSessionProviderSingle()
+          .activeSessionUuidForNewRecord(
+            BusinessSessionRecordTypes.inventoryUpdates,
+            inventoryUpdate.departmentUuid,
+          );
       try {
         await InventoryUpdatesFunc().createInventoryUpdates(
           inventoryUpdate,

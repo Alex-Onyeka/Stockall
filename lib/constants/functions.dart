@@ -191,6 +191,7 @@ class Authorizations {
   String viewDate = 'View Date';
   String switchStores = 'Switch Stores';
   String manageShop = 'Manage Shop';
+  String openCloseBusiness = 'Open and Close Business';
   String createShop = 'Create Shop';
   String viewAllShops = 'View All Shops';
   String deleteShop = 'Delete Shop';

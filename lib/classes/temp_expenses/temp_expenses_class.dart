@@ -126,6 +126,9 @@ class TempExpensesClass extends HiveObject {
   @HiveField(23)
   List<SubExpense>? subExpenses;
 
+  @HiveField(24)
+  String? sessionUuid;
+
   TempExpensesClass({
     required this.name,
     this.description,
@@ -151,6 +154,7 @@ class TempExpensesClass extends HiveObject {
     this.paymentChannel,
     this.paymentEntries,
     this.subExpenses,
+    this.sessionUuid,
   });
 
   String get categoryLabel => ExpenseType.labelFor(
@@ -271,6 +275,7 @@ class TempExpensesClass extends HiveObject {
       paymentChannel: json['payment_channel'] as String?,
       paymentEntries: parsedEntries,
       subExpenses: parsedSubs,
+      sessionUuid: json['session_uuid'] as String?,
     );
   }
 
@@ -304,6 +309,7 @@ class TempExpensesClass extends HiveObject {
       // sub_expenses column is missing; cleared rows are sent as [].
       if (subExpenses != null)
         'sub_expenses': subExpenses!.map((e) => e.toJson()).toList(),
+      if (sessionUuid != null) 'session_uuid': sessionUuid,
     };
   }
 }

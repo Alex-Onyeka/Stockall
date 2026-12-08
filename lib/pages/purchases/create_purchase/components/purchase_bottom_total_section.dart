@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/classes/temp_purchase/temp_purchase.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
@@ -92,6 +94,32 @@ class _PurchaseBottomTotalSectionState
                             Navigator.of(
                               confirmDialog,
                             ).pop();
+
+                            if (widget.purchase == null) {
+                              String? deptUuid;
+                              String? deptName;
+                              if (returnShopProvider()
+                                      .userShop()
+                                      ?.manageDepartments ==
+                                  true) {
+                                try {
+                                  final d =
+                                      returnDepartmentProvider()
+                                          .currentDepartment();
+                                  deptUuid = d?.uuid;
+                                  deptName = d?.name;
+                                } catch (_) {}
+                              }
+                              final canProceed =
+                                  await ensureBusinessOpenForRecord(
+                                    context,
+                                    recordType:
+                                        BusinessSessionRecordTypes.purchases,
+                                    departmentUuid: deptUuid,
+                                    departmentName: deptName,
+                                  );
+                              if (!canProceed) return;
+                            }
 
                             widget.toggleIsLoading(true);
 

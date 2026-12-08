@@ -340,6 +340,13 @@ class ShopProvider extends ChangeNotifier {
         await ShopFunc().insertShops(shops);
 
         setShops(shops);
+        if (userShop()?.shopId != null) {
+          unawaited(
+            returnBusinessSessionProviderSingle().loadSessions(
+              userShop()!.shopId!,
+            ),
+          );
+        }
         _lastShopsFetchedAt = DateTime.now();
         notifyListeners();
 
@@ -371,6 +378,13 @@ class ShopProvider extends ChangeNotifier {
         });
 
         setShops(shops);
+        if (userShop()?.shopId != null) {
+          unawaited(
+            returnBusinessSessionProviderSingle().loadSessions(
+              userShop()!.shopId!,
+            ),
+          );
+        }
         shopOwnerUser =
             ShopOwnerFunc().getShopOwnerUser()?.shopOwner;
       }
@@ -921,6 +935,7 @@ class ShopProvider extends ChangeNotifier {
       context,
       listen: false,
     ).clearReceipts();
+    returnBusinessSessionProviderSingle().clearSessions();
     returnReceiptProvider(
       context,
       listen: false,
@@ -2250,6 +2265,98 @@ class ShopProvider extends ChangeNotifier {
         "❌ Failed to Update Close Sale: ${e.toString()}",
       );
       isSetCloseSaleTimeLoading = false;
+      notifyListeners();
+      return 0;
+    }
+  }
+
+  bool isBusinessSessionSettingsLoading = false;
+
+  Future<int> updateBusinessSessionSettings({
+    bool? enableBusinessSessions,
+    String? businessOpenRule,
+    String? businessCloseRule,
+    String? autoOpenTimeString,
+    String? autoCloseTimeString,
+    bool clearAutoOpenTime = false,
+    bool clearAutoCloseTime = false,
+    List<String>? sessionControlledRecords,
+  }) async {
+    final current = userShop();
+    if (current == null || current.shopId == null) return 0;
+
+    isBusinessSessionSettingsLoading = true;
+    notifyListeners();
+
+    final newEnabled =
+        enableBusinessSessions ?? current.enableBusinessSessions ?? false;
+    final newOpenRule =
+        businessOpenRule ?? current.businessOpenRule ?? 'manual';
+    final newCloseRule =
+        businessCloseRule ?? current.businessCloseRule ?? 'manual';
+    final newAutoOpen =
+        clearAutoOpenTime
+            ? null
+            : (autoOpenTimeString ?? current.autoOpenTimeString);
+    final newAutoClose =
+        clearAutoCloseTime
+            ? null
+            : (autoCloseTimeString ?? current.autoCloseTimeString);
+    final newControlled =
+        sessionControlledRecords ?? current.sessionControlledRecords;
+
+    try {
+      final isOnline = await connectivity.isOnline();
+      if (isOnline) {
+        final Map<String, dynamic>? res =
+            await supabase
+                .from('shops')
+                .update({
+                  'enable_business_sessions': newEnabled,
+                  'business_open_rule': newOpenRule,
+                  'business_close_rule': newCloseRule,
+                  'auto_open_time': newAutoOpen,
+                  'auto_close_time': newAutoClose,
+                  'session_controlled_records': newControlled,
+                })
+                .eq('shop_id', current.shopId!)
+                .select()
+                .maybeSingle();
+        if (res != null) {
+          await _applyUpdatedShopResponse(res);
+          isBusinessSessionSettingsLoading = false;
+          notifyListeners();
+          return 1;
+        }
+      }
+
+      // Offline or fallback: update locally & queue UpdatedShop
+      final updated = current.copyWith(
+        updatedAt: DateTime.now(),
+        enableBusinessSessions: newEnabled,
+        businessOpenRule: newOpenRule,
+        businessCloseRule: newCloseRule,
+        autoOpenTimeString: newAutoOpen,
+        autoCloseTimeString: newAutoClose,
+        sessionControlledRecords: newControlled,
+      );
+      final idx = userShops.indexWhere((s) => s.shopId == updated.shopId);
+      if (idx != -1) {
+        userShops[idx] = updated;
+      }
+      await ShopFunc().updateShop(updated);
+      await UpdatedShopFunc().createUpdatedShop(UpdatedShop(shop: updated));
+      setShops(userShops);
+      isBusinessSessionSettingsLoading = false;
+      notifyListeners();
+      return 1;
+    } catch (e, s) {
+      await mainLocalLog(
+        '❌ Failed to update business session settings: $e',
+        error: e,
+        stackTrace: s,
+      );
+      isBusinessSessionSettingsLoading = false;
       notifyListeners();
       return 0;
     }

@@ -37,13 +37,14 @@ class TempInventoryUpdateClassAdapter
       itemTwoNewValue: fields[17] as String?,
       itemTwoOldValue: fields[16] as String?,
       itemTwoUuid: fields[18] as String?,
+      sessionUuid: fields[19] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempInventoryUpdateClass obj) {
     writer
-      ..writeByte(19)
+      ..writeByte(20)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -81,7 +82,9 @@ class TempInventoryUpdateClassAdapter
       ..writeByte(17)
       ..write(obj.itemTwoNewValue)
       ..writeByte(18)
-      ..write(obj.itemTwoUuid);
+      ..write(obj.itemTwoUuid)
+      ..writeByte(19)
+      ..write(obj.sessionUuid);
   }
 
   @override

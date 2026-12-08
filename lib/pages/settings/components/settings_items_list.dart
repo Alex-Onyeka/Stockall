@@ -20,7 +20,10 @@ import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/constants/subscription/multiple_stores_auth.dart';
 import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/constants/subscription/subscription_func.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/business_sessions/business_sessions_control_page.dart';
+import 'package:stockall/pages/business_sessions/business_sessions_settings_page.dart';
 import 'package:stockall/pages/barcode_printing_page/barcode_printing_page.dart';
 import 'package:stockall/pages/categories/categories_page.dart';
 import 'package:stockall/pages/custom_printing_page/custom_printing_page.dart';
@@ -482,6 +485,43 @@ class _SettingsItemsListState
         ToggleTrackCart(),
         ToggleUseItemImages(),
         SetClosingTime(),
+        Visibility(
+          visible: canUserManageBusinessSessionSettings(),
+          child: NavListTileDesktopAlt(
+            height: 18,
+            action: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const BusinessSessionsSettingsPage(),
+                ),
+              );
+            },
+            title: 'Business Open & Close Settings',
+            icon: Icons.schedule_rounded,
+          ),
+        ),
+        Visibility(
+          visible:
+              (returnShopProvider()
+                      .userShop()
+                      ?.isBusinessSessionsEnabled ==
+                  true) &&
+              canUserOpenCloseBusiness(),
+          child: NavListTileDesktopAlt(
+            height: 18,
+            action: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const BusinessSessionsControlPage(),
+                ),
+              );
+            },
+            title: 'Open / Close Business',
+            icon: Icons.storefront_rounded,
+          ),
+        ),
 
         Visibility(
           visible: authorization(

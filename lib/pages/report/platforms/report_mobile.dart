@@ -21,6 +21,7 @@ import 'package:stockall/pages/report/production_report/class/production_report_
 import 'package:stockall/pages/report/production_report/production_report_page.dart';
 import 'package:stockall/pages/report/purchase_report/purchase_report_page.dart';
 import 'package:stockall/pages/report/sales_report_/sales_report/sales_report_page.dart';
+import 'package:stockall/pages/report/sales_report_/session_reports_page.dart';
 import 'package:stockall/pages/report/staff_report/staff_report_table/staff_report_table_page.dart';
 import 'package:stockall/pages/report/storage_items_report_/storage_report/storage_report_page.dart';
 import 'package:stockall/pages/report/supplier_report/supplier_report_table/supplier_report_table_page.dart';
@@ -84,6 +85,37 @@ class ReportMobile extends StatelessWidget {
                             subText:
                                 'See revenue, costs and profit for any period',
                             title: 'General Report',
+                          ),
+                        ),
+                        Visibility(
+                          visible:
+                              (returnShopProvider()
+                                      .userShop()
+                                      ?.isBusinessSessionsEnabled ==
+                                  true) &&
+                              (authorization(
+                                    authorized:
+                                        Authorizations().viewGeneralReport,
+                                  ) ||
+                                  authorization(
+                                    authorized:
+                                        Authorizations().viewReceiptSalesReport,
+                                  )),
+                          child: ReportListTile(
+                            isActive: true,
+                            theme: theme,
+                            action: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder:
+                                      (context) => const SessionReportsPage(),
+                                ),
+                              );
+                            },
+                            subText:
+                                'View compiled sales & records per open/close period',
+                            title: 'Business Sessions Report',
                           ),
                         ),
                         Visibility(

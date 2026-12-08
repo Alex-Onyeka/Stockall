@@ -1,0 +1,201 @@
+import 'package:hive/hive.dart';
+
+part 'business_session.g.dart';
+
+/// Canonical keys for record types that can be governed by Business Sessions.
+class BusinessSessionRecordTypes {
+  static const String receipts = 'receipts';
+  static const String expenses = 'expenses';
+  static const String purchases = 'purchases';
+  static const String customerAccountReceipts = 'customer_account_receipts';
+  static const String bookings = 'bookings';
+  static const String inventoryUpdates = 'inventory_updates';
+
+  static const List<String> all = [
+    receipts,
+    expenses,
+    purchases,
+    customerAccountReceipts,
+    bookings,
+    inventoryUpdates,
+  ];
+
+  static String labelFor(String key) {
+    switch (key) {
+      case receipts:
+        return 'Sales & Receipts';
+      case expenses:
+        return 'Expenses';
+      case purchases:
+        return 'Purchases';
+      case customerAccountReceipts:
+        return 'Customer Account Receipts';
+      case bookings:
+        return 'Room Bookings';
+      case inventoryUpdates:
+        return 'Inventory / Quantity Updates';
+      default:
+        return key;
+    }
+  }
+}
+
+class BusinessOpenRule {
+  static const String manual = 'manual';
+  static const String autoImmediate = 'autoImmediate';
+  static const String autoScheduled = 'autoScheduled';
+}
+
+class BusinessCloseRule {
+  static const String manual = 'manual';
+  static const String autoScheduled = 'autoScheduled';
+}
+
+class BusinessSessionStatus {
+  static const String open = 'open';
+  static const String closed = 'closed';
+}
+
+@HiveType(typeId: 191)
+class BusinessSession {
+  @HiveField(0)
+  final String uuid;
+
+  @HiveField(1)
+  final int shopId;
+
+  @HiveField(2)
+  final String? departmentUuid;
+
+  @HiveField(3)
+  final String? departmentName;
+
+  @HiveField(4)
+  final DateTime openedAt;
+
+  @HiveField(5)
+  final String? openedByUserId;
+
+  @HiveField(6)
+  final String? openedByName;
+
+  @HiveField(7)
+  final DateTime? closedAt;
+
+  @HiveField(8)
+  final String? closedByUserId;
+
+  @HiveField(9)
+  final String? closedByName;
+
+  @HiveField(10)
+  final String status;
+
+  @HiveField(11)
+  final String? openMode;
+
+  @HiveField(12)
+  final String? closeMode;
+
+  @HiveField(13)
+  final DateTime? updatedAt;
+
+  BusinessSession({
+    required this.uuid,
+    required this.shopId,
+    this.departmentUuid,
+    this.departmentName,
+    required this.openedAt,
+    this.openedByUserId,
+    this.openedByName,
+    this.closedAt,
+    this.closedByUserId,
+    this.closedByName,
+    this.status = BusinessSessionStatus.open,
+    this.openMode = BusinessOpenRule.manual,
+    this.closeMode,
+    this.updatedAt,
+  });
+
+  bool get isOpen => status == BusinessSessionStatus.open && closedAt == null;
+
+  bool get isClosed => !isOpen;
+
+  factory BusinessSession.fromJson(Map<String, dynamic> json) {
+    return BusinessSession(
+      uuid: json['uuid'] as String,
+      shopId: (json['shop_id'] as num).toInt(),
+      departmentUuid: json['department_uuid'] as String?,
+      departmentName: json['department_name'] as String?,
+      openedAt: DateTime.parse(json['opened_at'] as String).toLocal(),
+      openedByUserId: json['opened_by_user_id'] as String?,
+      openedByName: json['opened_by_name'] as String?,
+      closedAt:
+          json['closed_at'] != null
+              ? DateTime.parse(json['closed_at'] as String).toLocal()
+              : null,
+      closedByUserId: json['closed_by_user_id'] as String?,
+      closedByName: json['closed_by_name'] as String?,
+      status: (json['status'] as String?) ?? BusinessSessionStatus.open,
+      openMode: json['open_mode'] as String?,
+      closeMode: json['close_mode'] as String?,
+      updatedAt:
+          json['updated_at'] != null
+              ? DateTime.parse(json['updated_at'] as String).toLocal()
+              : null,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'uuid': uuid,
+      'shop_id': shopId,
+      'department_uuid': departmentUuid,
+      'department_name': departmentName,
+      'opened_at': openedAt.toUtc().toIso8601String(),
+      'opened_by_user_id': openedByUserId,
+      'opened_by_name': openedByName,
+      'closed_at': closedAt?.toUtc().toIso8601String(),
+      'closed_by_user_id': closedByUserId,
+      'closed_by_name': closedByName,
+      'status': status,
+      'open_mode': openMode,
+      'close_mode': closeMode,
+      'updated_at': (updatedAt ?? DateTime.now()).toUtc().toIso8601String(),
+    };
+  }
+
+  BusinessSession copyWith({
+    String? uuid,
+    int? shopId,
+    String? departmentUuid,
+    String? departmentName,
+    DateTime? openedAt,
+    String? openedByUserId,
+    String? openedByName,
+    DateTime? closedAt,
+    String? closedByUserId,
+    String? closedByName,
+    String? status,
+    String? openMode,
+    String? closeMode,
+    DateTime? updatedAt,
+  }) {
+    return BusinessSession(
+      uuid: uuid ?? this.uuid,
+      shopId: shopId ?? this.shopId,
+      departmentUuid: departmentUuid ?? this.departmentUuid,
+      departmentName: departmentName ?? this.departmentName,
+      openedAt: openedAt ?? this.openedAt,
+      openedByUserId: openedByUserId ?? this.openedByUserId,
+      openedByName: openedByName ?? this.openedByName,
+      closedAt: closedAt ?? this.closedAt,
+      closedByUserId: closedByUserId ?? this.closedByUserId,
+      closedByName: closedByName ?? this.closedByName,
+      status: status ?? this.status,
+      openMode: openMode ?? this.openMode,
+      closeMode: closeMode ?? this.closeMode,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+}

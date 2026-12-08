@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
@@ -115,6 +116,11 @@ class BookingRecordsProvider extends ChangeNotifier {
   }) async {
     try {
       booking.updatedAt = DateTime.now();
+      booking.sessionUuid ??= returnBusinessSessionProviderSingle()
+          .activeSessionUuidForNewRecord(
+            BusinessSessionRecordTypes.bookings,
+            booking.departmentUuid,
+          );
       await BookingRecordsFunc().put(booking);
       await CreatedBookingRecordsFunc().put(
         CreatedBookingRecord(booking: booking),
@@ -134,6 +140,11 @@ class BookingRecordsProvider extends ChangeNotifier {
   }) async {
     try {
       booking.updatedAt = DateTime.now();
+      booking.sessionUuid ??= returnBusinessSessionProviderSingle()
+          .activeSessionUuidForNewRecord(
+            BusinessSessionRecordTypes.bookings,
+            booking.departmentUuid,
+          );
       await BookingRecordsFunc().put(booking);
       if (CreatedBookingRecordsFunc().contains(booking.uuid)) {
         await CreatedBookingRecordsFunc().put(

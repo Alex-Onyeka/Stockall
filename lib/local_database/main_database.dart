@@ -8,6 +8,7 @@ import 'package:stockall/local_database/app_version/app_version_func.dart';
 import 'package:stockall/local_database/barcode_printer_func/barcode_printer_local_func.dart';
 import 'package:stockall/local_database/barcode_printer_func/price_and_barcode_local_func.dart';
 import 'package:stockall/local_database/barcode_printer_func/price_tag_printer_func.dart';
+import 'package:stockall/local_database/business_session/business_session_func.dart';
 import 'package:stockall/local_database/cart_func/cart_func.dart';
 import 'package:stockall/local_database/category/category_func.dart';
 import 'package:stockall/local_database/continuous_print_docket/continuous_print_docket_func.dart';
@@ -109,6 +110,10 @@ class MainDatabase extends ChangeNotifier {
       await _safeInit('AppLogsFunc', () => AppLogsFunc().init());
       await _safeInit('UserFunc', () => UserFunc().init());
       await _safeInit('ShopFunc', () => ShopFunc().init());
+      await _safeInit(
+        'BusinessSessionFunc',
+        () => BusinessSessionFunc().init(),
+      );
       await _safeInit(
         'PermissionFunc',
         () => PermissionFunc().init(),
@@ -483,6 +488,10 @@ class MainDatabase extends ChangeNotifier {
       'BookingRecordsFunc',
       () => BookingRecordsFunc().clear(),
     );
+    await _safeClear(
+      'BusinessSessionFunc',
+      () => BusinessSessionFunc().clear(),
+    );
     if (includeAuthAndShop) {
       await _safeClear('ShopFunc', () => ShopFunc().clearShop());
       await _safeClear('ShopOwnerFunc', () => ShopOwnerFunc().clearShopOwner());
@@ -492,5 +501,5 @@ class MainDatabase extends ChangeNotifier {
 }
 
 // 160-169 are reserved for Services; hotel uses 170-188; document
-// templates use 189-190.
-int highestHiveClassIndex = 190;
+// templates use 189-190; business sessions use 191-192.
+int highestHiveClassIndex = 192;

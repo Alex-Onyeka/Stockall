@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/temp_expenses/expense_category.dart';
 import 'package:stockall/classes/temp_expenses/temp_expenses_class.dart';
@@ -8,6 +9,7 @@ import 'package:stockall/classes/temp_expenses/unsynced/updated/updated_expenses
 import 'package:stockall/classes/temp_purchase/temp_purchase.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/functions.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/local_database/expenses/expense_categories_func.dart';
 import 'package:stockall/local_database/expenses/expenses_func.dart';
 import 'package:stockall/local_database/expenses/unsync_funcs/created_expenses/created_expenses_func.dart';
@@ -120,6 +122,11 @@ class ExpensesProvider extends ChangeNotifier {
   Future<void> addExpense(TempExpensesClass expense) async {
     expense.updatedAt = DateTime.now();
     expense.createdDate ??= DateTime.now();
+    expense.sessionUuid ??= returnBusinessSessionProviderSingle()
+        .activeSessionUuidForNewRecord(
+          BusinessSessionRecordTypes.expenses,
+          expense.departmentUuid,
+        );
     await ExpensesFunc().createExpenses(expense);
     await CreatedExpensesFunc().createExpenses(
       CreatedExpenses(expenses: expense),
@@ -294,11 +301,36 @@ class ExpensesProvider extends ChangeNotifier {
   //
 
   DateTime? dateSet;
+  BusinessSession? sessionFilter;
+
+  void setSessionFilter(BusinessSession? session) {
+    sessionFilter = session;
+    if (session != null) {
+      dateSet = null;
+      rangeStartDate = null;
+      rangeEndDate = null;
+      final sid = returnShopProvider().userShop()?.shopId;
+      if (sid != null) {
+        getExpenses(
+          sid,
+          startDate: session.openedAt,
+          endDate: session.closedAt ?? DateTime.now(),
+        );
+      }
+    }
+    notifyListeners();
+  }
+
+  void clearSessionFilter() {
+    sessionFilter = null;
+    notifyListeners();
+  }
 
   void clearDate() {
     dateSet = null;
     rangeStartDate = null;
     rangeEndDate = null;
+    sessionFilter = null;
     notifyListeners();
   }
 
@@ -307,6 +339,7 @@ class ExpensesProvider extends ChangeNotifier {
       dateSet = date;
       rangeStartDate = null;
       rangeEndDate = null;
+      sessionFilter = null;
       mainLocalLog('Date set: $date');
       final sid = returnShopProvider().userShop()?.shopId;
       if (sid != null &&
@@ -326,6 +359,7 @@ class ExpensesProvider extends ChangeNotifier {
   void setRange(DateTime rangeStart, DateTime endOfrange) {
     rangeStartDate = rangeStart;
     rangeEndDate = endOfrange;
+    sessionFilter = null;
     mainLocalLog(
       'Date Range set: Start: $rangeStart End: $endOfrange ',
     );
@@ -354,10 +388,49 @@ class ExpensesProvider extends ChangeNotifier {
   List<TempExpensesClass> returnExpensesByDayOrWeek(
     BuildContext context,
   ) {
-    if (returnShopProvider()
-            .userShop()
-            ?.manageDepartments ==
-        true) {
+    final sessionProvider = returnBusinessSessionProviderSingle();
+    final manageDepts =
+        returnShopProvider().userShop()?.manageDepartments == true;
+
+    if (sessionFilter != null) {
+      final baseList = manageDepts ? departmentExpenses() : expensesMain;
+      return baseList.where((expense) {
+        return sessionMatchesRecord(
+          session: sessionFilter!,
+          recordSessionUuid: expense.sessionUuid,
+          recordCreatedAt: expense.createdDate?.toLocal(),
+        );
+      }).toList();
+    }
+
+    if (dateSet == null &&
+        rangeStartDate == null &&
+        sessionProvider.isRecordTypeControlled(
+          BusinessSessionRecordTypes.expenses,
+        )) {
+      String? activeDeptUuid;
+      if (manageDepts) {
+        try {
+          activeDeptUuid =
+              returnDepartmentProvider().currentDepartment()?.uuid;
+        } catch (_) {}
+      }
+      final effectiveSession =
+          sessionProvider.effectiveSessionForDashboard(activeDeptUuid);
+      if (effectiveSession == null) {
+        return [];
+      }
+      final baseList = manageDepts ? departmentExpenses() : expensesMain;
+      return baseList.where((expense) {
+        return sessionMatchesRecord(
+          session: effectiveSession,
+          recordSessionUuid: expense.sessionUuid,
+          recordCreatedAt: expense.createdDate?.toLocal(),
+        );
+      }).toList();
+    }
+
+    if (manageDepts) {
       if (rangeStartDate != null) {
         return departmentExpenses().where((expense) {
           final dt = expense.createdDate;

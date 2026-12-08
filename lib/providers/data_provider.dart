@@ -1708,6 +1708,8 @@ class DataProvider extends ChangeNotifier {
           returnShopProvider().userShop()?.shopId;
       if (currentShopId != null &&
           await connectivity.isOnline()) {
+        await returnBusinessSessionProviderSingle()
+            .loadSessions(currentShopId, forceRefresh: true);
         await returnReceiptProviderSingle().loadReceipts(
           currentShopId,
         );

@@ -641,6 +641,16 @@ class RefreshFunctions {
       );
     }
     await utilityConstantProvider.getUtilityConstants();
+    await returnPermissionProvider().getPermissions(
+      forceRefresh: true,
+    );
+    final activeShopId = shopProvider.userShop()?.shopId;
+    if (activeShopId != null) {
+      await returnBusinessSessionProviderSingle().loadSessions(
+        activeShopId,
+        forceRefresh: true,
+      );
+    }
 
     var subs = await loadSubscription();
     await mainLocalLog(
@@ -729,6 +739,12 @@ class RefreshFunctions {
       await _safeStep(
         'getUtilityConstants',
         () => utilityConstantProvider.getUtilityConstants(),
+      );
+    }
+    if (returnPermissionProvider().permissionsCache.isEmpty) {
+      await _safeStep(
+        'getPermissions',
+        () => returnPermissionProvider().getPermissions(),
       );
     }
     if (shopProvider.userShop()?.manageDepartments ==

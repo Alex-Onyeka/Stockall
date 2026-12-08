@@ -103,13 +103,19 @@ class TempShopClassAdapter
       bookingEndTimeString: fields[66] as String?,
       roomCleaningMinutes:
           fields.containsKey(67) ? (fields[67] as num?)?.toInt() : 15,
+      enableBusinessSessions: fields[68] as bool?,
+      businessOpenRule: fields[69] as String?,
+      businessCloseRule: fields[70] as String?,
+      autoOpenTimeString: fields[71] as String?,
+      autoCloseTimeString: fields[72] as String?,
+      sessionControlledRecords: (fields[73] as List?)?.cast<String>(),
     );
   }
 
   @override
   void write(BinaryWriter writer, TempShopClass obj) {
     writer
-      ..writeByte(67)
+      ..writeByte(73)
       ..writeByte(0)
       ..write(obj.shopId)
       ..writeByte(1)
@@ -239,7 +245,19 @@ class TempShopClassAdapter
       ..writeByte(66)
       ..write(obj.bookingEndTimeString)
       ..writeByte(67)
-      ..write(obj.roomCleaningMinutes);
+      ..write(obj.roomCleaningMinutes)
+      ..writeByte(68)
+      ..write(obj.enableBusinessSessions)
+      ..writeByte(69)
+      ..write(obj.businessOpenRule)
+      ..writeByte(70)
+      ..write(obj.businessCloseRule)
+      ..writeByte(71)
+      ..write(obj.autoOpenTimeString)
+      ..writeByte(72)
+      ..write(obj.autoCloseTimeString)
+      ..writeByte(73)
+      ..write(obj.sessionControlledRecords);
   }
 
   @override

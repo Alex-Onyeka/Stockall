@@ -25,6 +25,7 @@ import 'package:stockall/pages/authentication/translations/translation_provider.
 import 'package:stockall/pages/profile/delete_account/delete_account.dart';
 import 'package:stockall/pages/subscription_page/subscription_page.dart';
 import 'package:stockall/providers/app_version_provider.dart';
+import 'package:stockall/providers/business_session_provider.dart';
 import 'package:stockall/providers/categories_provider.dart';
 import 'package:stockall/providers/comp_provider.dart';
 import 'package:stockall/providers/connectivity_provider.dart';
@@ -558,6 +559,20 @@ ReportProvider returnReportProvider(
     context,
     listen: listen,
   );
+}
+
+BusinessSessionProvider returnBusinessSessionProvider(
+  BuildContext context, {
+  bool listen = true,
+}) {
+  return Provider.of<BusinessSessionProvider>(
+    context,
+    listen: listen,
+  );
+}
+
+BusinessSessionProvider returnBusinessSessionProviderSingle() {
+  return BusinessSessionProvider();
 }
 
 ExpensesProvider returnExpensesProvider(
@@ -1476,6 +1491,9 @@ class _MyAppState extends State<MyApp>
         ),
         ChangeNotifierProvider(
           create: (_) => ReportProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => BusinessSessionProvider(),
         ),
         ChangeNotifierProvider(
           create: (_) => TranslationProvider(),
