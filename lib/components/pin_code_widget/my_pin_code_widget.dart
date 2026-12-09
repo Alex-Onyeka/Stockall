@@ -55,6 +55,10 @@ class _MyPinCodeWidgetState extends State<MyPinCodeWidget> {
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
+    final canBypass = authorization(
+      authorized: Authorizations().bypassPinRestriction,
+    );
+    final requiresAdminPin = widget.isMain && !canBypass;
     return Container(
       width:
           screenWidth(context) < mobileScreenSmall
@@ -88,7 +92,7 @@ class _MyPinCodeWidgetState extends State<MyPinCodeWidget> {
                   fontSize: theme.mobileTexts.h2.fontSize,
                   fontWeight: FontWeight.bold,
                 ),
-                'Enter ${widget.isMain ? 'Admin' : 'Cashier'} PIN',
+                'Enter ${requiresAdminPin ? 'Admin' : 'Cashier'} PIN',
               ),
               SizedBox(height: 10),
               Text(
@@ -96,7 +100,7 @@ class _MyPinCodeWidgetState extends State<MyPinCodeWidget> {
                   fontSize: theme.mobileTexts.b2.fontSize,
                   fontWeight: FontWeight.normal,
                 ),
-                'Enter ${widget.isMain ? 'Admin' : 'Cashier'} PIN before you can proceed to perform this action',
+                'Enter ${requiresAdminPin ? 'Admin' : 'Cashier'} PIN before you can proceed to perform this action',
               ),
             ],
           ),
@@ -124,39 +128,26 @@ class _MyPinCodeWidgetState extends State<MyPinCodeWidget> {
                   hideText: true,
                   controller: pinController,
                   action: () async {
-                    if (widget.isMain) {
-                      if (pinController.text !=
-                          returnShopProvider()
-                              .userShop()
-                              ?.accessPin) {
-                        showDialog(
-                          context: context,
-                          builder: (context) {
-                            return InfoAlert(
-                              theme: theme,
-                              message:
-                                  'Pin is Incorrect. Please Try again',
-                              title: 'Incorrect PIN',
-                            );
-                          },
-                        );
-                        await mainLocalLog(
-                          "Pin Code Now: ${pinController.text}",
-                        );
-                        setState(() {
-                          pinController.clear();
-                        });
-                      } else {
+                    final enteredPin = pinController.text;
+                    if (!requiresAdminPin &&
+                        enteredPin == currentUser().pin) {
+                      Navigator.of(context).pop(true);
+                      return;
+                    }
+
+                    await returnShopProvider().refreshShopAccessPin();
+                    if (!context.mounted) return;
+
+                    final shop = returnShopProvider().userShop();
+                    final matchesAccessPin =
+                        shop?.accessPin != null &&
+                        shop!.accessPin!.isNotEmpty &&
+                        enteredPin == shop.accessPin;
+
+                    if (matchesAccessPin) {
+                      if (shop.isAccessPinValid) {
                         Navigator.of(context).pop(true);
-                      }
-                    } else {
-                      if (pinController.text ==
-                              currentUser().pin ||
-                          pinController.text ==
-                              returnShopProvider()
-                                  .userShop()
-                                  ?.accessPin) {
-                        Navigator.of(context).pop(true);
+                        return;
                       } else {
                         showDialog(
                           context: context,
@@ -164,20 +155,38 @@ class _MyPinCodeWidgetState extends State<MyPinCodeWidget> {
                             return InfoAlert(
                               theme: theme,
                               message:
-                                  'Pin is Incorrect. Please Try again',
-                              title: 'Incorrect PIN',
+                                  'This Access PIN has expired. Please request a new PIN from the General Manager or Owner.',
+                              title: 'PIN Expired',
                             );
                           },
                         );
                         await mainLocalLog(
-                          "Pin Code Now: ${pinController.text}",
+                          "Expired Access Pin Entered: $enteredPin",
                         );
                         setState(() {
                           pinController.clear();
                         });
-                        Navigator.of(context).pop(true);
+                        return;
                       }
                     }
+
+                    showDialog(
+                      context: context,
+                      builder: (context) {
+                        return InfoAlert(
+                          theme: theme,
+                          message:
+                              'Pin is Incorrect. Please Try again',
+                          title: 'Incorrect PIN',
+                        );
+                      },
+                    );
+                    await mainLocalLog(
+                      "Pin Code Now: $enteredPin",
+                    );
+                    setState(() {
+                      pinController.clear();
+                    });
                   },
                   // text: pin1Controller.text,
                 ),

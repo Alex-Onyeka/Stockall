@@ -489,6 +489,12 @@ class ProductLinkingHelper {
             isBranchTransfer
                 ? null
                 : targetDepartment?.name,
+        departmentUuids:
+            isBranchTransfer
+                ? []
+                : (targetDepartment?.uuid != null
+                    ? [targetDepartment!.uuid]
+                    : []),
         category:
             isBranchTransfer
                 ? null
@@ -501,7 +507,9 @@ class ProductLinkingHelper {
             isBranchTransfer
                 ? []
                 : (sourceProduct.categories ?? []),
-      );
+      )
+        ..imageUrl = null
+        ..imageUrls = const [];
 
       final historyDesc =
           isBranchTransfer

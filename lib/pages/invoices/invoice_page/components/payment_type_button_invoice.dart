@@ -278,6 +278,7 @@ class _PaymentTypeButtonInvoiceState
                         onSelected: (val) {
                           returnInvoicesProvider(
                             context: context,
+                            listen: false,
                           ).setSelectedBankName(
                             val
                                 ? bMethod.displayName

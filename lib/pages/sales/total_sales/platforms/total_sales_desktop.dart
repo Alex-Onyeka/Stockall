@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/checkout_response.dart';
+import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/buttons/floating_action_butto.dart';
 import 'package:stockall/components/list_tiles/main_receipt_tile.dart';
@@ -79,13 +80,14 @@ class _TotalSalesDesktopState
     var safeContext = context;
     showDialog(
       context: context,
-      builder: (context) {
+      builder: (dialogContext) {
         return ConfirmationAlert(
           theme: theme,
           message: 'You are about to Logout',
           title: 'Are you Sure?',
           action: () async {
-            Navigator.of(context).pop();
+            Navigator.of(dialogContext).pop();
+            if (!mounted) return;
             setState(() {
               isLoading = true;
             });
@@ -376,7 +378,7 @@ class _TotalSalesDesktopState
                                                             receipt.staffId ==
                                                             widget.id,
                                                       )
-                                                      .toList()
+                                                      .where(countsAsSale)
                                                       .length
                                                       .toDouble()
                                                   : widget.subStaffId !=
@@ -392,7 +394,7 @@ class _TotalSalesDesktopState
                                                             receipt.subStaffUuid ==
                                                             widget.subStaffId,
                                                       )
-                                                      .toList()
+                                                      .where(countsAsSale)
                                                       .length
                                                       .toDouble()
                                                   : widget.customerUuid !=
@@ -408,14 +410,14 @@ class _TotalSalesDesktopState
                                                             receipt.customerUuid ==
                                                             widget.customerUuid,
                                                       )
-                                                      .toList()
+                                                      .where(countsAsSale)
                                                       .length
                                                       .toDouble()
                                                   : returnReceiptProvider(
                                                         context,
                                                       )
                                                       .returnOwnReceiptsByDayOrWeek()
-                                                      .toList()
+                                                      .where(countsAsSale)
                                                       .length
                                                       .toDouble(),
                                           title:
@@ -708,21 +710,13 @@ class _TotalSalesDesktopState
                                                               : 'Set Date',
                                                         ),
                                                       ],
-                                                      Icon(
-                                                        size:
-                                                            20,
-                                                        color:
-                                                            theme.lightModeColor.secColor100,
-                                                        returnReceiptProvider(
-                                                                      context,
-                                                                    ).dateSet !=
-                                                                    null ||
-                                                                returnReceiptProvider(
-                                                                      context,
-                                                                    ).rangeStartDate !=
-                                                                    null
-                                                            ? Icons.clear
-                                                            : Icons.date_range_outlined,
+                                                      DatePickerActionIcon(
+                                                        isLoading: returnReceiptProvider(context).isLoading,
+                                                        hasDate:
+                                                            returnReceiptProvider(context).dateSet != null ||
+                                                            returnReceiptProvider(context).rangeStartDate != null,
+                                                        size: 20,
+                                                        color: theme.lightModeColor.secColor100,
                                                       ),
                                                     ],
                                                   ),

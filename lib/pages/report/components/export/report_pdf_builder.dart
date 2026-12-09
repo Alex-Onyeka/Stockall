@@ -94,6 +94,12 @@ pw.Document buildReportPdfDocument(
   final landscape = reportPdfLandscape(columns);
   final bodySize = reportPdfBodySize(columns, style: style);
   final format = landscape ? PdfPageFormat.a4.landscape : PdfPageFormat.a4;
+  // The Reports A4 template's header and remark, when the caller set
+  // them (the app does; plain header otherwise).
+  final header = r.meta.context.a4Header;
+  final remarkText = header?.remark?.trim();
+  final remark =
+      (remarkText == null || remarkText.isEmpty) ? null : remarkText;
   final generatedAt = ExportFormatter(
     currency: r.meta.context.currencySymbol,
   ).dateTime(r.meta.context.generatedAt);
@@ -116,12 +122,15 @@ pw.Document buildReportPdfDocument(
       footer: (context) =>
           docFooter(style, fonts, context, generatedAt: generatedAt),
       build: (context) => [
-        docHeader(
-          style,
-          fonts,
-          shopName: r.meta.context.shopName,
-          details: r.meta.context.shopDetails,
-        ),
+        if (header != null)
+          docTemplateHeader(style, fonts, header.shop)
+        else
+          docHeader(
+            style,
+            fonts,
+            shopName: r.meta.context.shopName,
+            details: r.meta.context.shopDetails,
+          ),
         docTitle(style, fonts, r.meta.reportName),
         docInfoBox(
           style,
@@ -133,6 +142,7 @@ pw.Document buildReportPdfDocument(
           pw.SizedBox(height: 12),
           ..._section(section, style, fonts, bodySize),
         ],
+        if (remark != null) docClosingRemark(style, fonts, remark),
       ],
     ),
   );

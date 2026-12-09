@@ -153,6 +153,27 @@ class TempProductClass {
   @HiveField(46)
   List<String>? departmentUuids;
 
+  @HiveField(47)
+  String? imageUrl;
+
+  @HiveField(48)
+  List<String>? imageUrls;
+
+  List<String> get effectiveImageUrls {
+    final list = <String>[];
+    if (imageUrl != null && imageUrl!.isNotEmpty) {
+      list.add(imageUrl!);
+    }
+    if (imageUrls != null) {
+      for (final u in imageUrls!) {
+        if (u.isNotEmpty && !list.contains(u)) {
+          list.add(u);
+        }
+      }
+    }
+    return list;
+  }
+
   List<String> get effectiveDepartmentUuids {
     if (departmentUuids != null && departmentUuids!.isNotEmpty) {
       return departmentUuids!;
@@ -211,6 +232,8 @@ class TempProductClass {
     this.globalProductId,
     this.globalDepartmentProductId,
     this.departmentUuids,
+    this.imageUrl,
+    this.imageUrls,
   });
 
   factory TempProductClass.fromJson(
@@ -331,6 +354,12 @@ class TempProductClass {
                   (json['department_uuid'] as String).isNotEmpty
               ? [json['department_uuid'] as String]
               : []),
+      imageUrl: json['image_url'] as String?,
+      imageUrls:
+          (json['image_urls'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .where((e) => e.isNotEmpty)
+              .toList(),
     );
   }
 
@@ -402,6 +431,8 @@ class TempProductClass {
         'global_product_id': globalProductId,
         'global_department_product_id': globalDepartmentProductId,
         'department_uuids': departmentUuids ?? [],
+        'image_url': imageUrl,
+        'image_urls': imageUrls ?? (imageUrl != null ? [imageUrl!] : []),
       };
     } else {
       return {
@@ -468,6 +499,8 @@ class TempProductClass {
         'global_product_id': globalProductId,
         'global_department_product_id': globalDepartmentProductId,
         'department_uuids': departmentUuids ?? [],
+        'image_url': imageUrl,
+        'image_urls': imageUrls ?? (imageUrl != null ? [imageUrl!] : []),
       };
     }
   }
@@ -520,6 +553,8 @@ class TempProductClass {
     String? globalProductId,
     String? globalDepartmentProductId,
     List<String>? departmentUuids,
+    String? imageUrl,
+    List<String>? imageUrls,
   }) {
     return TempProductClass(
       id: id ?? this.id,
@@ -580,6 +615,8 @@ class TempProductClass {
       globalDepartmentProductId: globalDepartmentProductId ??
           this.globalDepartmentProductId,
       departmentUuids: departmentUuids ?? this.departmentUuids,
+      imageUrl: imageUrl ?? this.imageUrl,
+      imageUrls: imageUrls ?? this.imageUrls,
     );
   }
 
@@ -1279,9 +1316,11 @@ class TempProductClass {
                 .where(
                   (storage) => storage.uuid == storageUuid,
                 )
-                .first
-                .unit ??
-            'Unit(s)';
+                .firstOrNull
+                ?.unit ??
+            (unit.isNotEmpty
+                ? '${unit.substring(0, 1).toUpperCase()}${unit.substring(1)}'
+                : 'Unit(s)');
       } else {
         return '${unit.substring(0, 1).toUpperCase()}${unit.substring(1)}';
       }

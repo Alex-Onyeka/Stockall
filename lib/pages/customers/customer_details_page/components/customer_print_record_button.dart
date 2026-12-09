@@ -13,9 +13,11 @@ import 'package:stockall/pages/report/components/export/report_export_backend.da
 import 'package:stockall/pages/report/components/export/report_export_button.dart';
 import 'package:stockall/pages/report/customer_report/customer_report_table/class/customer_report_table_logic.dart';
 import 'package:stockall/pages/report/customer_report/customer_report_table/components/customer_report_table_view.dart';
+import 'package:stockall/pages/report/sales_report_/receipts_report_main/class/receipts_report_main_logic.dart';
 
 class CustomerPrintRecordButton extends StatefulWidget {
   final TempCustomersClass customer;
+  final ReceiptsReportPeriod? period;
 
   /// Null in the app: [CustomerReportEnv.live] is used.
   final CustomerReportEnv? env;
@@ -27,6 +29,7 @@ class CustomerPrintRecordButton extends StatefulWidget {
   const CustomerPrintRecordButton({
     super.key,
     required this.customer,
+    this.period,
     this.env,
     this.exportBackend = const DefaultReportExportBackend(),
     this.iconOnly = false,
@@ -74,6 +77,7 @@ class _CustomerPrintRecordButtonState
           ),
           customer: customer,
           currency: currencySymbol(context: context),
+          period: widget.period,
         );
       },
     );

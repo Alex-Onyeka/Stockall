@@ -195,6 +195,7 @@ class DeleteAccountDesktopState
                                           Navigator.of(
                                             confirmDialog,
                                           ).pop();
+                                          if (!mounted) return;
                                           setState(() {
                                             issLoading =
                                                 true;
@@ -206,15 +207,16 @@ class DeleteAccountDesktopState
                                               );
                                           if (context
                                               .mounted) {
-                                            Navigator.pushReplacement(
+                                            Navigator.pushAndRemoveUntil(
                                               context,
                                               MaterialPageRoute(
                                                 builder: (
                                                   context,
                                                 ) {
-                                                  return BasePage();
+                                                  return const BasePage();
                                                 },
                                               ),
+                                              (_) => false,
                                             );
                                           } else {
                                             await mainLocalLog(

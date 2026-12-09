@@ -19,6 +19,8 @@ enum ReceiptType {
   sales,
   invoicePayment,
   orderDelivery,
+  bookingPayment,
+  bookingRefund,
   unknown,
 }
 
@@ -31,10 +33,23 @@ extension ReceiptTypeLabel on ReceiptType {
         return 'Invoice Payment';
       case ReceiptType.orderDelivery:
         return 'Order Delivery';
+      case ReceiptType.bookingPayment:
+        return 'Booking Payment';
+      case ReceiptType.bookingRefund:
+        return 'Booking Refund';
       case ReceiptType.unknown:
         return 'Unknown';
     }
   }
+
+  /// Hotel booking payment or refund.
+  bool get isBooking =>
+      this == ReceiptType.bookingPayment ||
+      this == ReceiptType.bookingRefund;
+
+  /// Unknown and the booking types are left out of type lists
+  /// (summary rows, chart legends) when no receipt has them.
+  bool get hiddenWhenEmpty => this == ReceiptType.unknown || isBooking;
 }
 
 enum ReceiptChannel { cash, bank, customerAccount, split }
@@ -92,6 +107,10 @@ class ReceiptsReportClassifier {
         return ReceiptType.invoicePayment;
       case 3:
         return ReceiptType.orderDelivery;
+      case 4:
+        return ReceiptType.bookingPayment;
+      case 5:
+        return ReceiptType.bookingRefund;
       case null:
         return receipt.invoiceUuid != null
             ? ReceiptType.invoicePayment
@@ -104,6 +123,10 @@ class ReceiptsReportClassifier {
   /// From the amounts paid, as `PaymentBreakdown.label` does at
   /// checkout. A zero-total receipt falls back to its saved method,
   /// as `TempMainReceipt.displayPayments` does.
+  ///
+  /// A booking refund's amounts are negative, so it falls back to its
+  /// saved method too. 'Bank' and any custom bank name (e.g.
+  /// 'GTBank') are the Bank channel, on every receipt type.
   static ReceiptChannel channel(TempMainReceipt receipt) {
     final used = receipt.paymentBreakdown().methodsUsed;
     if (used.length > 1) return ReceiptChannel.split;
@@ -112,12 +135,17 @@ class ReceiptsReportClassifier {
             ? used.first
             : receipt.paymentMethod;
     switch (method) {
-      case PaymentMethods.bank:
-        return ReceiptChannel.bank;
       case PaymentMethods.account:
         return ReceiptChannel.customerAccount;
-      default:
+      case PaymentMethods.cash:
+      // A zero-total receipt saved as Split has no amounts to go by.
+      case PaymentMethods.split:
         return ReceiptChannel.cash;
+      default:
+        // A blank saved method stays Cash, as before.
+        return method.trim().isEmpty
+            ? ReceiptChannel.cash
+            : ReceiptChannel.bank;
     }
   }
 }
@@ -232,7 +260,12 @@ class ReceiptsReportRow {
   /// Subtotal, discount and VAT are hidden on these rows.
   bool get hidesDocumentTotals =>
       type == ReceiptType.invoicePayment ||
-      type == ReceiptType.orderDelivery;
+      type == ReceiptType.orderDelivery ||
+      type.isBooking;
+
+  /// Counted in receipt numbers (groups, staff, customers). A booking
+  /// refund is listed and netted in revenue, but is not a sale.
+  bool get countsAsReceipt => type != ReceiptType.bookingRefund;
 
   static String? _key(String? value) =>
       (value == null || value.trim().isEmpty)
@@ -263,17 +296,11 @@ class ReceiptsReportRowBuilder {
 
   /// `#barcode`, or the digits of the uuid, as the printed receipt
   /// and the old receipts table show it.
-  /// `returnOnlyDigits` throws for a uuid with under 12 digits;
-  /// the uuid itself is shown then, so the row is never dropped.
   static String displayId(TempMainReceipt receipt) {
     final barcode = receipt.barcode;
     if (barcode != null) return '#$barcode';
     final uuid = receipt.uuid ?? '';
-    try {
-      return '#${returnOnlyDigits(uuid)}';
-    } on ArgumentError {
-      return '#$uuid';
-    }
+    return '#${returnOnlyDigits(uuid)}';
   }
 
   /// Same order as checkout's `calcDiscountMain`: fixed amount,
@@ -375,7 +402,8 @@ class ReceiptsReportRowBuilder {
     final type = ReceiptsReportClassifier.type(receipt);
     final hidesTotals =
         type == ReceiptType.invoicePayment ||
-        type == ReceiptType.orderDelivery;
+        type == ReceiptType.orderDelivery ||
+        type.isBooking;
 
     double? items;
     double? profit;
@@ -399,6 +427,11 @@ class ReceiptsReportRowBuilder {
       }
       profit = profitSum;
       lineRevenue = revenueSum;
+    } else if (type.isBooking) {
+      // A room has no item cost: the whole payment is profit, and a
+      // refund takes it back.
+      profit = receipt.getTotalRevenue();
+      lineRevenue = receipt.getTotalRevenue();
     }
 
     final margin =
@@ -1127,7 +1160,7 @@ class ReceiptsGroupRow {
       lineRevenue > 0 ? (profit / lineRevenue) * 100 : null;
 
   void add(ReceiptsReportRow r) {
-    count++;
+    if (r.countsAsReceipt) count++;
     if (r.items != null) items = (items ?? 0) + r.items!;
     balance += r.balance ?? 0;
     revenue += r.revenue;

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -46,11 +47,13 @@ import 'package:stockall/local_database/shop_owner/shop_owner_func.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/authentication/base_page/base_page.dart';
 import 'package:stockall/pages/home/home.dart';
+import 'package:stockall/pages/shop_setup/banner_screen/shop_banner_screen.dart';
 import 'package:stockall/providers/connectivity_provider.dart';
 import 'package:stockall/services/auth_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:http/http.dart' as http;
+import 'package:stockall/constants/subscription/general_settings_auth.dart';
 
 class ShopProvider extends ChangeNotifier {
   final supabase = Supabase.instance.client;
@@ -83,6 +86,7 @@ class ShopProvider extends ChangeNotifier {
   ) async {
     shop.manageInventoryStorage = false;
     shop.bulkSale = false;
+    shop.useItemImages = false;
     shop.updatedAt = DateTime.now();
     shop.employees = [];
     shop.refCode = shop.refCode?.toLowerCase();
@@ -125,6 +129,16 @@ class ShopProvider extends ChangeNotifier {
               forceRefresh: true,
             );
           }
+        }
+
+        if (context.mounted) {
+          await returnUserProviderSingle().fetchCurrentUser(
+            context,
+            forceRefresh: true,
+          );
+        } else {
+          returnUserProviderSingle().currentUserMain?.role =
+              tempRole;
         }
 
         // Fetch All Shops
@@ -173,89 +187,97 @@ class ShopProvider extends ChangeNotifier {
   Future<int> deleteShop({
     required BuildContext context,
   }) async {
-    if (userShops.length < 2) {
-      showDialog(
-        // ignore: use_build_context_synchronously
-        context: context,
-        builder: (context) {
-          return InfoAlert(
-            theme: returnTheme(context, listen: false),
-            message:
-                'You have only one store. You cannot delete the only store you have.',
-            title: 'Action Not Allowed',
-          );
-        },
-      );
+    final deletedShop = userShop();
+    final deletedShopId = deletedShop?.shopId;
+    if (deletedShopId == null) {
       return 0;
     }
-    if (userShop()?.isHeadQuarters == true) {
-      showDialog(
-        // ignore: use_build_context_synchronously
-        context: context,
-        builder: (context) {
-          return InfoAlert(
-            theme: returnTheme(context, listen: false),
-            message:
-                'You cannot delete you head quarter. Try selecting another store as your head quarter before deleting this one.',
-            title: 'Action Not Allowed',
-          );
-        },
-      );
-      return 0;
-    }
+    final wasHeadQuarters =
+        deletedShop?.isHeadQuarters == true;
+
     bool isOnline = await connectivity.isOnline();
-    if (isOnline) {
-      try {
-        var res =
-            await supabase
-                .from('shops')
-                .delete()
-                .eq('shop_id', userShop()!.shopId!)
-                .select('shop_id')
-                .maybeSingle();
-        if (res != null) {
-          // ignore: use_build_context_synchronously
-          clearAll(context);
-          returnNavProvider(
-            context,
-            listen: false,
-          ).navigate(0);
-          // var shops = await getUserShops(
-          //   AuthService().currentUser!,
-          // );
-          // setShops(shops);
-          // notifyListeners();
-          Navigator.pushReplacement(
-            // ignore: use_build_context_synchronously
-            context,
-            MaterialPageRoute(
-              builder: (context) {
-                return Home();
-              },
-            ),
-          );
-          return 1;
-        } else {
-          return 0;
-        }
-      } catch (e) {
-        await mainLocalLog(
-          "Error Deleting Shop: ${e.toString()}",
+    if (!isOnline) {
+      if (context.mounted) {
+        showDialog(
+          context: context,
+          builder: (context) {
+            return InfoAlert(
+              theme: returnTheme(context, listen: false),
+              message:
+                  'You must be connected to the internet to be able to delete a shop.',
+              title: 'No internet Connection',
+            );
+          },
         );
+      }
+      return 0;
+    }
+
+    try {
+      var res =
+          await supabase
+              .from('shops')
+              .delete()
+              .eq('shop_id', deletedShopId)
+              .select('shop_id')
+              .maybeSingle();
+      if (res == null) {
         return 0;
       }
-    } else {
-      showDialog(
-        // ignore: use_build_context_synchronously
-        context: context,
-        builder: (context) {
-          return InfoAlert(
-            theme: returnTheme(context, listen: false),
-            message:
-                'You must be connected to the internet to be able to delete a shop.',
-            title: 'No internet Connection',
-          );
-        },
+
+      userShops.removeWhere(
+        (s) => s.shopId == deletedShopId,
+      );
+
+      if (wasHeadQuarters && userShops.isNotEmpty) {
+        final nextHq = userShops.first;
+        if (nextHq.shopId != null) {
+          await supabase
+              .from('shops')
+              .update({'is_head_quarters': true})
+              .eq('shop_id', nextHq.shopId!);
+          nextHq.isHeadQuarters = true;
+        }
+      }
+
+      if (context.mounted) {
+        await clearAll(context);
+      }
+      await ShopFunc().insertShops(userShops);
+      _lastShopsFetchedAt = null;
+
+      if (userShops.isEmpty) {
+        await CurrentShopFunc().clearCurrentShop();
+      } else {
+        await CurrentShopFunc().createCurrentShop(
+          TempCurrentShop(
+            currentShopId: userShops.first.shopId!,
+          ),
+        );
+      }
+      notifyListeners();
+
+      if (context.mounted) {
+        returnNavProvider(
+          context,
+          listen: false,
+        ).navigate(0);
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(
+            builder: (_) {
+              return userShops.isEmpty
+                  ? const ShopBannerScreen()
+                  : const Home();
+            },
+          ),
+          (route) => false,
+        );
+      }
+      return 1;
+    } catch (e) {
+      await mainLocalLog(
+        "Error Deleting Shop: ${e.toString()}",
       );
       return 0;
     }
@@ -280,38 +302,35 @@ class ShopProvider extends ChangeNotifier {
       if (isOnline) {
         List<dynamic> response = [];
 
-        if (currentUser().role == 'Owner' ||
-            authorization(
-              authorized: Authorizations().viewAllShops,
-            )) {
-          if (currentUser().role == 'Owner') {
+        if (currentUser().role == 'Owner') {
+          response = await supabase
+              .from('shops')
+              .select()
+              .eq('user_id', currentUser().userId ?? '')
+              .eq('is_allowed_by_subscription', true);
+        } else if (authorization(
+          authorized: Authorizations().viewAllShops,
+        )) {
+          List<Map<String, dynamic>> tempBeans =
+              await supabase
+                  .from('shops')
+                  .select()
+                  .contains('employees', [
+                    AuthService().currentUser ?? '',
+                  ])
+                  .eq('is_allowed_by_subscription', true)
+                  .limit(1);
+          if (tempBeans.isNotEmpty) {
+            var newTemp = TempShopClass.fromJson(
+              tempBeans.first,
+            );
             response = await supabase
                 .from('shops')
                 .select()
-                .eq('user_id', currentUser().userId ?? '')
+                .eq('user_id', newTemp.userId)
                 .eq('is_allowed_by_subscription', true);
           } else {
-            List<Map<String, dynamic>> tempBeans =
-                await supabase
-                    .from('shops')
-                    .select()
-                    .contains('employees', [
-                      AuthService().currentUser ?? '',
-                    ])
-                    .eq('is_allowed_by_subscription', true)
-                    .limit(1);
-            if (tempBeans.isNotEmpty) {
-              var newTemp = TempShopClass.fromJson(
-                tempBeans.first,
-              );
-              response = await supabase
-                  .from('shops')
-                  .select()
-                  .eq('user_id', newTemp.userId)
-                  .eq('is_allowed_by_subscription', true);
-            } else {
-              return [];
-            }
+            return [];
           }
         } else {
           response = await supabase
@@ -617,7 +636,7 @@ class ShopProvider extends ChangeNotifier {
     }
   }
 
-  Future<void> addEmployeeToShop({
+  Future<bool> addEmployeeToShop({
     required String newEmployeeId,
     required String role,
     required BuildContext context,
@@ -633,7 +652,7 @@ class ShopProvider extends ChangeNotifier {
 
         if (response == null) {
           await mainLocalLog('Shop not found');
-          return;
+          return false;
         }
 
         List<String> currentEmployees = [];
@@ -648,22 +667,23 @@ class ShopProvider extends ChangeNotifier {
         if (!currentEmployees.contains(newEmployeeId)) {
           currentEmployees.add(newEmployeeId);
         } else {
-          return;
+          return true;
         }
 
         // Step 3: Update the shop's employees field
-        final updateResponse = await supabase
+        await supabase
             .from('shops')
             .update({'employees': currentEmployees})
             .eq('shop_id', userShop()!.shopId!);
 
-        if (updateResponse != null) {
-          await mainLocalLog(
-            'Failed to update shop: $updateResponse',
-          );
-        } else {
-          await mainLocalLog('Staff added successfully.');
+        userShop()?.employees = currentEmployees;
+        if (userShop() != null) {
+          await ShopFunc().updateShop(userShop()!);
         }
+        await returnUserProviderSingle().fetchUsersByShop();
+        notifyListeners();
+        await mainLocalLog('Staff added successfully.');
+        return true;
       } else {
         var res =
             await supabase
@@ -675,8 +695,9 @@ class ShopProvider extends ChangeNotifier {
 
         if (res == null) {
           await mainLocalLog('Shop not found');
-          return;
+          return false;
         }
+        await _applyUpdatedShopResponse(res);
         await mainLocalLog('Shop Owner Added Successfully');
 
         var userRes =
@@ -687,7 +708,7 @@ class ShopProvider extends ChangeNotifier {
                 .maybeSingle();
         if (userRes == null) {
           await mainLocalLog('User not found');
-          return;
+          return false;
         }
         var currUser = TempUserClass.fromJson(userRes);
 
@@ -710,16 +731,18 @@ class ShopProvider extends ChangeNotifier {
                 .maybeSingle();
         if (subRes == null) {
           await mainLocalLog('Subscription User Id Failed');
-          return;
+          return false;
         }
         await mainLocalLog('Subscription Update Success');
+        return true;
       }
     } catch (e) {
       await mainLocalLog('An Error occurred: $e');
+      return false;
     }
   }
 
-  Future<void> removeEmployeeFromShop({
+  Future<bool> removeEmployeeFromShop({
     required String employeeIdToRemove,
     required BuildContext context,
   }) async {
@@ -734,7 +757,7 @@ class ShopProvider extends ChangeNotifier {
 
       if (response == null) {
         await mainLocalLog('Shop not found');
-        return;
+        return false;
       }
 
       List<String> currentEmployees = [];
@@ -750,46 +773,43 @@ class ShopProvider extends ChangeNotifier {
         currentEmployees.remove(employeeIdToRemove);
       } else {
         await mainLocalLog('Staff not found in the shop');
-        return;
+        return false;
       }
 
       // Step 3: Update the shop's employees field
-      final updateResponse = await supabase
+      await supabase
           .from('shops')
           .update({'employees': currentEmployees})
           .eq('shop_id', userShop()!.shopId!);
 
-      if (updateResponse != null) {
-        await mainLocalLog(
-          'Failed to update shop: $updateResponse',
-        );
-      } else {
-        await mainLocalLog('Staff removed successfully.');
-        try {
-          var res =
-              await supabase
-                  .from('users')
-                  .update({'department_uuids': []})
-                  .eq('user_id', employeeIdToRemove)
-                  .select('department_uuids')
-                  .maybeSingle();
-          if (res != null) {
-            await mainLocalLog(
-              'Staff Department updated Successfully',
-            );
-            await mainLocalLog(
-              (res['department_uuids'] as List?)?.length
-                  .toString(),
-            );
-          }
-        } catch (e) {
-          await mainLocalLog(
-            'Staff Department Updated Failed: ${e.toString()}',
-          );
-        }
+      userShop()?.employees = currentEmployees;
+      if (userShop() != null) {
+        await ShopFunc().updateShop(userShop()!);
       }
+      await mainLocalLog('Staff removed successfully.');
+
+      try {
+        await supabase
+            .from('users')
+            .update({
+              'department_uuids': <String>[],
+              'role': '',
+              'access': <String>[],
+              'auth_user_id': null,
+            })
+            .eq('user_id', employeeIdToRemove);
+      } catch (e) {
+        await mainLocalLog(
+          'Staff Department Updated Failed: ${e.toString()}',
+        );
+      }
+
+      await returnUserProviderSingle().fetchUsersByShop();
+      notifyListeners();
+      return true;
     } catch (e) {
       await mainLocalLog('Exception occurred: $e');
+      return false;
     }
   }
 
@@ -800,8 +820,15 @@ class ShopProvider extends ChangeNotifier {
     TempShopClass shopC,
   ) async {
     var isOnline = await connectivity.isOnline();
+    // Receipts the server rejected (23514) don't block the switch: they
+    // stay queued on this device and are sent again on the next sync.
+    final blocked =
+        returnData().isSynced(
+          ignoreRejectedReceipts: true,
+        ) ==
+        0;
     // ignore: use_build_context_synchronously
-    if (returnData().isSynced() == 0 && isOnline) {
+    if (blocked && isOnline) {
       showDialog(
         // ignore: use_build_context_synchronously
         context: context,
@@ -817,6 +844,21 @@ class ShopProvider extends ChangeNotifier {
       // ignore: use_build_context_synchronously
       returnData().syncData();
     } else {
+      final rejected =
+          returnReceiptProviderSingle()
+              .rejectedReceipts()
+              .length;
+      if (rejected > 0 && context.mounted) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          SnackBar(
+            backgroundColor: Colors.red.shade700,
+            duration: const Duration(seconds: 8),
+            content: Text(
+              '${rejected == 1 ? 'A receipt' : '$rejected receipts'} rejected by the server ${rejected == 1 ? 'is' : 'are'} still on this device and will be sent again on the next sync.',
+            ),
+          ),
+        );
+      }
       try {
         var safeContext = context;
         await mainLocalLog('Shop Selection Started');
@@ -910,6 +952,9 @@ class ShopProvider extends ChangeNotifier {
     returnSubStaffProvider().clearSubStaffs();
     returnSuppliersProvider().clearSuppliers();
     returnPermissionProvider().clearPermissions();
+    returnRoomCategoriesProvider().clearCategories();
+    returnRoomsProvider().clearRooms();
+    returnBookingRecordsProvider().clearBookings();
     await returnSalesProvider().clearCart();
     clearImage();
     if (includeAuthAndShop) {
@@ -1210,18 +1255,67 @@ class ShopProvider extends ChangeNotifier {
 
   bool isUpdatePin = false;
 
+  Future<int> generateNewShopPin() async {
+    final random = Random.secure();
+    final newPin = random
+        .nextInt(10000)
+        .toString()
+        .padLeft(4, '0');
+    final expiresAt = DateTime.now().add(
+      const Duration(minutes: 4),
+    );
+    return updateShopPin(
+      newPin: newPin,
+      expiresAt: expiresAt,
+    );
+  }
+
+  Future<void> refreshShopAccessPin() async {
+    final shop = userShop();
+    if (shop?.shopId == null) return;
+    try {
+      bool isOnline = await connectivity.isOnline();
+      if (!isOnline) return;
+      final res =
+          await supabase
+              .from('shops')
+              .select()
+              .eq('shop_id', shop!.shopId!)
+              .maybeSingle();
+      if (res != null) {
+        await _applyUpdatedShopResponse(res);
+        notifyListeners();
+      }
+    } catch (e) {
+      await mainLocalLog(
+        "❌ Failed to Refresh Access Pin: ${e.toString()}",
+      );
+    }
+  }
+
   Future<int> updateShopPin({
     required String newPin,
+    DateTime? expiresAt,
   }) async {
     bool isOnline = await connectivity.isOnline();
     isUpdatePin = true;
     notifyListeners();
+    final effectiveExpiresAt =
+        expiresAt ??
+        DateTime.now().add(const Duration(minutes: 4));
+    final accessPinPayload = TempShopClass.accessPinToJson(
+      newPin,
+      effectiveExpiresAt,
+    );
     try {
       if (isOnline) {
         Map<String, dynamic>? res =
             await supabase
                 .from('shops')
-                .update({'access_pin': newPin})
+                .update({
+                  'access_pin': newPin,
+                  'access_pin_data': accessPinPayload,
+                })
                 .eq('shop_id', userShop()!.shopId!)
                 .select()
                 .maybeSingle();
@@ -1240,6 +1334,8 @@ class ShopProvider extends ChangeNotifier {
         try {
           userShop()!.updatedAt = DateTime.now();
           userShop()!.accessPin = newPin;
+          userShop()!.accessPinExpiresAt =
+              effectiveExpiresAt;
           await ShopFunc().updateShop(userShop()!);
           if (userShop() != null) {
             await UpdatedShopFunc().createUpdatedShop(
@@ -1399,6 +1495,73 @@ class ShopProvider extends ChangeNotifier {
     }
   }
 
+  bool isUseItemImagesLoading = false;
+
+  bool isUseItemImagesEnabled() {
+    return userShop()?.useItemImages == true;
+  }
+
+  Future<int> toggleUseItemImages() async {
+    bool isOnline = await connectivity.isOnline();
+    isUseItemImagesLoading = true;
+    notifyListeners();
+    final currentValue = userShop()?.useItemImages ?? false;
+    final newValue = !currentValue;
+    try {
+      if (isOnline) {
+        Map<String, dynamic>? res =
+            await supabase
+                .from('shops')
+                .update({'use_item_images': newValue})
+                .eq('shop_id', userShop()!.shopId!)
+                .select()
+                .maybeSingle();
+        if (res == null) {
+          await mainLocalLog(
+            'Use Item Images Update Failed',
+          );
+          isUseItemImagesLoading = false;
+          notifyListeners();
+          return 0;
+        }
+
+        await _applyUpdatedShopResponse(res);
+        isUseItemImagesLoading = false;
+        notifyListeners();
+        return 1;
+      } else {
+        try {
+          userShop()!.updatedAt = DateTime.now();
+          userShop()!.useItemImages = newValue;
+          await ShopFunc().updateShop(userShop()!);
+          if (userShop() != null) {
+            await UpdatedShopFunc().createUpdatedShop(
+              UpdatedShop(shop: userShop()!),
+            );
+            notifyListeners();
+          }
+          isUseItemImagesLoading = false;
+          notifyListeners();
+          return 1;
+        } catch (e) {
+          await mainLocalLog(
+            "❌ Failed to Update Use Item Images Offline: ${e.toString()}",
+          );
+          isUseItemImagesLoading = false;
+          notifyListeners();
+          return 0;
+        }
+      }
+    } catch (e) {
+      await mainLocalLog(
+        "❌ Failed to Update Use Item Images: ${e.toString()}",
+      );
+      isUseItemImagesLoading = false;
+      notifyListeners();
+      return 0;
+    }
+  }
+
   bool isOnScreenKeyboardLoading = false;
 
   bool isOnScreenKeyboardOn() {
@@ -1434,14 +1597,13 @@ class ShopProvider extends ChangeNotifier {
     bool isOnline = await connectivity.isOnline();
     allowBulkSale = true;
     notifyListeners();
+    final nextBulkSale = !(userShop()?.bulkSale ?? false);
     try {
       if (isOnline) {
         Map<String, dynamic>? res =
             await supabase
                 .from('shops')
-                .update({
-                  'bulk_sale': !userShop()!.bulkSale!,
-                })
+                .update({'bulk_sale': nextBulkSale})
                 .eq('shop_id', userShop()!.shopId!)
                 .select()
                 .maybeSingle();
@@ -1462,7 +1624,7 @@ class ShopProvider extends ChangeNotifier {
       } else {
         try {
           userShop()!.updatedAt = DateTime.now();
-          userShop()!.bulkSale = !userShop()!.bulkSale!;
+          userShop()!.bulkSale = nextBulkSale;
           await ShopFunc().updateShop(userShop()!);
           if (userShop() != null) {
             await UpdatedShopFunc().createUpdatedShop(
@@ -1472,6 +1634,7 @@ class ShopProvider extends ChangeNotifier {
             notifyListeners();
           }
           allowBulkSale = false;
+          returnSalesProvider().selectFistMainCart();
           notifyListeners();
           return 1;
         } catch (e) {
@@ -1759,6 +1922,64 @@ class ShopProvider extends ChangeNotifier {
       manageProductionItems = false;
       notifyListeners();
       return 0;
+    }
+  }
+
+  // Manage Hotel is on for this shop and the plan allows it
+  // (Basic and above).
+  bool isHotelOn() {
+    return userShop()?.manageHotel == true &&
+        GeneralSettingsAuthAction().manageHotel(
+          context: null,
+        );
+  }
+
+  bool manageHotelLoading = false;
+
+  Future<int> toggleManageHotel() async {
+    final turnOn = !(userShop()?.manageHotel ?? false);
+    bool isOnline = await connectivity.isOnline();
+    manageHotelLoading = true;
+    notifyListeners();
+    try {
+      if (isOnline) {
+        Map<String, dynamic>? res =
+            await supabase
+                .from('shops')
+                .update({'manage_hotel': turnOn})
+                .eq('shop_id', userShop()!.shopId!)
+                .select()
+                .maybeSingle();
+        if (res == null) {
+          await mainLocalLog(
+            'Toggle Manage Hotel Update Failed',
+          );
+          return 0;
+        }
+        await _applyUpdatedShopResponse(res);
+      } else {
+        userShop()!.updatedAt = DateTime.now();
+        userShop()!.manageHotel = turnOn;
+        await ShopFunc().updateShop(userShop()!);
+        await UpdatedShopFunc().createUpdatedShop(
+          UpdatedShop(shop: userShop()!),
+        );
+      }
+      if (turnOn) {
+        await returnRoomCategoriesProvider()
+            .getCategories();
+        await returnRoomsProvider().getRooms();
+        await returnBookingRecordsProvider().getBookings();
+      }
+      return 1;
+    } catch (e) {
+      await mainLocalLog(
+        "❌ Failed to Update Toggle Manage Hotel: ${e.toString()}",
+      );
+      return 0;
+    } finally {
+      manageHotelLoading = false;
+      notifyListeners();
     }
   }
 
@@ -2490,160 +2711,6 @@ class ShopProvider extends ChangeNotifier {
   //
   //
 
-  void setBottomText(String newText) {
-    userShop()!.bottomText = newText;
-    notifyListeners();
-  }
-
-  void resetBottomText() {
-    userShop()!.bottomText = null;
-    notifyListeners();
-  }
-
-  void showEmailAction() {
-    userShop()!.showEmail = !userShop()!.showEmail!;
-    notifyListeners();
-  }
-
-  void showShopNameAction() {
-    userShop()!.showShopName = !userShop()!.showShopName!;
-    notifyListeners();
-  }
-
-  void showAddressAction() {
-    userShop()!.showAddress = !userShop()!.showAddress!;
-    notifyListeners();
-  }
-
-  void showPhoneAction() {
-    userShop()!.showPhone = !userShop()!.showPhone!;
-    notifyListeners();
-  }
-
-  void showFirstSectionAction() {
-    userShop()!.showFirst = !userShop()!.showFirst!;
-    notifyListeners();
-  }
-
-  void showSecondSectionAction() {
-    userShop()!.showSecond = !userShop()!.showSecond!;
-    notifyListeners();
-  }
-
-  void showThirdSectionAction() {
-    userShop()!.showThird = !userShop()!.showThird!;
-    notifyListeners();
-  }
-
-  void showInstaDownAction() {
-    userShop()!.showInstaDown = !userShop()!.showInstaDown!;
-    notifyListeners();
-  }
-
-  void showInstaTopAction() {
-    userShop()!.showInstaTop = !userShop()!.showInstaTop!;
-    notifyListeners();
-  }
-
-  void showFacebookDownAction() {
-    userShop()!.showFacebookDown =
-        !userShop()!.showFacebookDown!;
-    notifyListeners();
-  }
-
-  void showFacebookTopAction() {
-    userShop()!.showFacebookTop =
-        !userShop()!.showFacebookTop!;
-    notifyListeners();
-  }
-
-  Future<String> updateShopPrintDetails(
-    BuildContext context,
-  ) async {
-    bool isOnline = await connectivity.isOnline();
-    if (logoPicked &&
-        selectedLogo != null &&
-        rawImage != null) {
-      try {
-        var res = await uploadLogo(
-          image: rawImage!,
-          // ignore: use_build_context_synchronously
-          context: context,
-        );
-        if (res != 'success') {
-          await mainLocalLog(res);
-          return res;
-        }
-        logoPicked = false;
-        rawImage = null;
-      } catch (e) {
-        await mainLocalLog('Error: ${e.toString()}');
-        return e.toString();
-      }
-    }
-    if (selectedLogo == null) {
-      final previousLogoUrl = userShop()?.logoUrl;
-      userShop()!.logoUrl = null;
-      userShop()!.imageHeight = null;
-      userShop()!.imageWidth = null;
-      _selectedLogoUrl = null;
-      logoPicked = false;
-      rawImage = null;
-      await ShopLogosFunc().clearLogos();
-      await CreatedShopLogosFunc().clearCreatedLogos();
-      if (isOnline) {
-        await _deleteOldLogoFromStorage(previousLogoUrl);
-      }
-      notifyListeners();
-    }
-    if (isOnline) {
-      userShop()!.updatedAt = DateTime.now();
-      try {
-        var resp =
-            await supabase
-                .from('shops')
-                .update(userShop()!.toJson())
-                .eq('shop_id', userShop()!.shopId!)
-                .maybeSingle();
-        if (resp == null) {}
-
-        final response = await getUserShops();
-
-        if (response.isNotEmpty) {
-          setShops(response);
-          notifyListeners();
-        }
-        return 'success';
-      } catch (e) {
-        await mainLocalLog(
-          "❌ Failed to update Print Details Online: $e",
-        );
-        clearImage();
-        return e.toString();
-      }
-    } else {
-      try {
-        // TempShopClass? shop = ShopFunc().getShops();
-        if (userShop() != null) {
-          userShop()!.updatedAt = DateTime.now();
-          await ShopFunc().updateShop(userShop()!);
-        }
-        userShop() != null
-            ? await UpdatedShopFunc().createUpdatedShop(
-              UpdatedShop(shop: userShop()!),
-            )
-            : {};
-        return 'success';
-      } catch (e) {
-        await mainLocalLog(
-          "❌ Failed to update Print Details Offline: $e",
-        );
-        clearImage();
-        return e.toString();
-      }
-    }
-  }
-
   Future<int> updateShopSocials({
     required String? face,
     required String? insta,
@@ -3004,6 +3071,101 @@ class ShopProvider extends ChangeNotifier {
         clearImage();
         return 'Error uploading logo: The File extension type you selected is not Support. Please Select .jpeg, .jpg, or .png images.';
       }
+    }
+  }
+
+  // The shop's logo from this device's cache, without the network, so
+  // documents printed before the receipt page or the template editor
+  // has loaded it still carry the logo. Nothing changes when a logo is
+  // already loaded or the shop has none.
+  void loadCachedLogo() {
+    final currentShop = userShop();
+    if (currentShop == null || selectedLogo != null) return;
+    final pendingUpload = CreatedShopLogosFunc().getCreatedLogo(
+      shopId: currentShop.shopId,
+    );
+    if (currentShop.logoUrl == null && pendingUpload == null) return;
+    try {
+      final cached = ShopLogosFunc().getLogo(
+        shopId: currentShop.shopId,
+      );
+      if (cached == null) return;
+      selectedLogo = base64Decode(cached.logoPath);
+      _selectedLogoUrl = currentShop.logoUrl;
+      imageHeight = currentShop.imageHeight ?? cached.imageHeight;
+      imageWidth = currentShop.imageWidth ?? cached.imageWidth;
+      notifyListeners();
+    } catch (e) {
+      mainLocalLog('❌ Load Cached Logo Error: $e');
+    }
+  }
+
+  // Picks an image and saves it straight away as the shop's logo, for
+  // every document (uploadLogo: online upload, or queued offline).
+  // 'cancelled' when nothing was picked; on failure the previous logo
+  // stays.
+  Future<String> pickAndSaveLogo(BuildContext context) async {
+    final previousLogo = selectedLogo;
+    final previousUrl = _selectedLogoUrl;
+    final previousWidth = imageWidth;
+    final previousHeight = imageHeight;
+    final picked = await pickLogoImage();
+    if (picked == null || !context.mounted) return 'cancelled';
+    final res = await uploadLogo(image: picked, context: context);
+    logoPicked = false;
+    rawImage = null;
+    if (res != 'success') {
+      selectedLogo = previousLogo;
+      _selectedLogoUrl = previousUrl;
+      imageWidth = previousWidth;
+      imageHeight = previousHeight;
+    }
+    notifyListeners();
+    return res;
+  }
+
+  // Removes the shop's logo from every document: clears it here and in
+  // the cache, then updates the shop online (deleting the old file) or
+  // queues the shop update offline.
+  Future<String> removeLogo() async {
+    final shop = userShop();
+    if (shop == null || shop.shopId == null) return 'No shop selected';
+    final isOnline = await connectivity.isOnline();
+    final previousLogoUrl = shop.logoUrl;
+    shop.logoUrl = null;
+    shop.imageHeight = null;
+    shop.imageWidth = null;
+    shop.updatedAt = DateTime.now();
+    clearImage();
+    await ShopLogosFunc().clearLogos();
+    await CreatedShopLogosFunc().clearCreatedLogos();
+    if (isOnline) {
+      try {
+        await supabase
+            .from('shops')
+            .update({
+              'logo_url': null,
+              'image_height': null,
+              'image_width': null,
+              'updated_at': DateTime.now().toIso8601String(),
+            })
+            .eq('shop_id', shop.shopId!);
+        await ShopFunc().updateShop(shop);
+        await _deleteOldLogoFromStorage(previousLogoUrl);
+        return 'success';
+      } catch (e) {
+        await mainLocalLog(
+          '❌ Failed to remove logo online, queued instead: $e',
+        );
+      }
+    }
+    try {
+      await ShopFunc().updateShop(shop);
+      await UpdatedShopFunc().createUpdatedShop(UpdatedShop(shop: shop));
+      return 'success';
+    } catch (e) {
+      await mainLocalLog('❌ Failed to remove logo offline: $e');
+      return e.toString();
     }
   }
 

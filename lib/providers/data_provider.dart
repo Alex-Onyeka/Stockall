@@ -1,10 +1,12 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:stockall/services/item_image_service.dart';
 import 'package:stockall/classes/temp_categories/category_class.dart';
 import 'package:stockall/classes/temp_departments_class/department_class.dart';
 import 'package:stockall/classes/temp_item_history/item_history.dart';
 import 'package:stockall/classes/temp_item_history/item_history_event_class.dart';
+import 'package:stockall/classes/temp_main_receipt/receipt_queue_rules.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
@@ -33,6 +35,7 @@ import 'package:stockall/local_database/customers/unsync_funcs/updated/updated_c
 import 'package:stockall/local_database/department_func/unsync_funcs/created_departments/created_departments_func.dart';
 import 'package:stockall/local_database/department_func/unsync_funcs/deleted_department/deleted_departments_func.dart';
 import 'package:stockall/local_database/department_func/unsync_funcs/updated_department/updated_department_func.dart';
+import 'package:stockall/local_database/document_templates/document_templates_func.dart';
 import 'package:stockall/local_database/error_log/unsync_funcs/created_events_log_func.dart';
 import 'package:stockall/local_database/events_log/unsync_funcs/created_events_log_func.dart';
 import 'package:stockall/local_database/expenses/expense_categories_func.dart';
@@ -48,6 +51,7 @@ import 'package:stockall/local_database/item_purchase_func.dart%20copy/unsync_fu
 import 'package:stockall/local_database/item_purchase_func.dart%20copy/unsync_funcs/deleted/deleted_item_purchase_func.dart';
 import 'package:stockall/local_database/main_receipt/unsync_funcs/created/created_receipts_func.dart';
 import 'package:stockall/local_database/main_receipt/unsync_funcs/deleted/deleted_receipts_func.dart';
+import 'package:stockall/local_database/main_receipt/unsync_funcs/rejected/rejected_receipts_func.dart';
 import 'package:stockall/local_database/main_receipt/unsync_funcs/updated/updated_receipts_func.dart';
 import 'package:stockall/local_database/materials/unsync_funcs/created_materials/created_materials_func.dart';
 import 'package:stockall/local_database/materials/unsync_funcs/deleted_materials/deleted_materials_func.dart';
@@ -72,6 +76,22 @@ import 'package:stockall/local_database/production_items/unsync_funcs/updated/up
 import 'package:stockall/local_database/productions/unsync_funcs/created/created_production_record_func.dart';
 import 'package:stockall/local_database/productions/unsync_funcs/deleted/deleted_production_records_func.dart';
 import 'package:stockall/local_database/productions/unsync_funcs/updated/updated_production_records_func.dart';
+import 'package:stockall/local_database/booking_records/booking_records_func.dart';
+import 'package:stockall/local_database/booking_records/unsync_funcs/created/created_booking_records_func.dart';
+import 'package:stockall/local_database/booking_records/unsync_funcs/deleted/deleted_booking_records_func.dart';
+import 'package:stockall/local_database/booking_records/unsync_funcs/updated/updated_booking_records_func.dart';
+import 'package:stockall/local_database/room_attendants/room_attendants_func.dart';
+import 'package:stockall/local_database/room_attendants/unsync_funcs/created/created_room_attendants_func.dart';
+import 'package:stockall/local_database/room_attendants/unsync_funcs/deleted/deleted_room_attendants_func.dart';
+import 'package:stockall/local_database/room_attendants/unsync_funcs/updated/updated_room_attendants_func.dart';
+import 'package:stockall/local_database/room_categories/room_categories_func.dart';
+import 'package:stockall/local_database/room_categories/unsync_funcs/created/created_room_categories_func.dart';
+import 'package:stockall/local_database/room_categories/unsync_funcs/deleted/deleted_room_categories_func.dart';
+import 'package:stockall/local_database/room_categories/unsync_funcs/updated/updated_room_categories_func.dart';
+import 'package:stockall/local_database/rooms/rooms_func.dart';
+import 'package:stockall/local_database/rooms/unsync_funcs/created/created_rooms_func.dart';
+import 'package:stockall/local_database/rooms/unsync_funcs/deleted/deleted_rooms_func.dart';
+import 'package:stockall/local_database/rooms/unsync_funcs/updated/updated_rooms_func.dart';
 import 'package:stockall/local_database/products/products_func.dart';
 import 'package:stockall/local_database/products/unsync_funcs/quantity_update/quantity_update_func.dart';
 // import 'package:stockall/local_database/products/unsync_funcs/sales_products/sales_product_func.dart';
@@ -253,6 +273,99 @@ class DataProvider extends ChangeNotifier {
       returnShopProvider().userShop()!.shopId!,
     );
     syncData();
+  }
+
+  Future<void> syncPendingProductImages() async {
+    await ItemImageService().syncPendingImages(
+      isStorage: false,
+      onItemImagesSynced: (
+        itemUuid,
+        newPrimaryUrl,
+        addedUrls,
+        removedUrls,
+      ) async {
+        List<String> mergeUrls(
+          List<String> current,
+          String? primary,
+        ) {
+          final merged =
+              current
+                  .where((u) => u.isNotEmpty && !removedUrls.contains(u))
+                  .toList();
+          for (final u in addedUrls) {
+            if (u.isNotEmpty && !merged.contains(u)) merged.add(u);
+          }
+          if (primary != null && primary.isNotEmpty) {
+            merged.remove(primary);
+            merged.insert(0, primary);
+          }
+          return merged;
+        }
+
+        final local = ProductsFunc().getSingleProduct(
+          uuid: itemUuid,
+        );
+        if (local != null) {
+          final merged = mergeUrls(
+            local.effectiveImageUrls,
+            newPrimaryUrl,
+          );
+          local.imageUrls = merged;
+          local.imageUrl = merged.isNotEmpty ? merged.first : null;
+          await ProductsFunc().updateProduct(local);
+        }
+
+        final createdMatch =
+            CreatedProductFunc()
+                .getProducts()
+                .where((c) => c.product.uuid == itemUuid)
+                .toList();
+        if (createdMatch.isNotEmpty) {
+          final merged = mergeUrls(
+            createdMatch.first.product.effectiveImageUrls,
+            newPrimaryUrl,
+          );
+          createdMatch.first.product.imageUrls = merged;
+          createdMatch.first.product.imageUrl =
+              merged.isNotEmpty ? merged.first : null;
+          await CreatedProductFunc().updateProduct(
+            createdMatch.first,
+          );
+          return;
+        }
+
+        final updatedMatch =
+            UpdatedProductsFunc()
+                .getProducts()
+                .where((u) => u.product.uuid == itemUuid)
+                .toList();
+        if (updatedMatch.isNotEmpty) {
+          final merged = mergeUrls(
+            updatedMatch.first.product.effectiveImageUrls,
+            newPrimaryUrl,
+          );
+          updatedMatch.first.product.imageUrls = merged;
+          updatedMatch.first.product.imageUrl =
+              merged.isNotEmpty ? merged.first : null;
+          updatedMatch.first.product.updatedAt = DateTime.now().toUtc();
+          await UpdatedProductsFunc().createUpdatedProduct(
+            updatedMatch.first,
+          );
+        }
+
+        final merged =
+            local != null
+                ? local.effectiveImageUrls
+                : mergeUrls(const [], newPrimaryUrl);
+        await supabase
+            .from('products')
+            .update({
+              'image_url': merged.isNotEmpty ? merged.first : null,
+              'image_urls': merged,
+            })
+            .eq('uuid', itemUuid);
+      },
+    );
   }
 
   Future<void> createProductsSync() async {
@@ -560,6 +673,7 @@ class DataProvider extends ChangeNotifier {
 
     await UpdatedShopFunc().clearUpdatedShop();
     await CreatedShopLogosFunc().clearCreatedLogos();
+    await DocumentTemplatesFunc().clearAllQueues();
 
     await CreatedEventsLogFunc().clearEvents();
 
@@ -729,6 +843,8 @@ class DataProvider extends ChangeNotifier {
               );
               setSyncProgress(6);
             }
+            await returnStorageProductProvider()
+                .syncPendingStorageProductImages();
             if (CreatedStorageProductsFunc()
                     .getStorageProducts()
                     .isNotEmpty &&
@@ -762,6 +878,7 @@ class DataProvider extends ChangeNotifier {
               );
               setSyncProgress(9);
             }
+            await syncPendingProductImages();
             if (CreatedProductFunc()
                     .getProducts()
                     .isNotEmpty &&
@@ -935,6 +1052,11 @@ class DataProvider extends ChangeNotifier {
               );
               setSyncProgress(28);
             }
+            // Hotel: bookings whose payment/refund receipts are about to
+            // be uploaded; their amount paid is re-checked from the
+            // server's receipts before the bookings are uploaded below.
+            final bookingsToRepair =
+                returnBookingRecordsProvider().bookingsWithQueuedReceipts();
             if (DeletedReceiptsFunc()
                     .getReceiptIds()
                     .isNotEmpty &&
@@ -998,6 +1120,16 @@ class DataProvider extends ChangeNotifier {
                 'Finished Syncing Created Logo',
               );
               setSyncProgress(34);
+            }
+            if (DocumentTemplatesFunc()
+                    .getUpdatedQueue()
+                    .isNotEmpty &&
+                isOnline) {
+              await returnDocumentTemplateProvider()
+                  .updateDocumentTemplatesSync();
+              await mainLocalLog(
+                'Finished Syncing Document Templates',
+              );
             }
             if (CreatedEventsLogFunc()
                     .getCreatedEventsLogs()
@@ -1476,6 +1608,73 @@ class DataProvider extends ChangeNotifier {
               );
               setSyncProgress(72);
             }
+            // Hotel: room categories, then rooms, then bookings.
+            if (CreatedRoomCategoriesFunc().getAll().isNotEmpty && isOnline) {
+              await returnRoomCategoriesProvider().createRoomCategoriesSync();
+              await mainLocalLog('Finished Syncing Created Room Categories');
+              setSyncProgress(73);
+            }
+            if (UpdatedRoomCategoriesFunc().getAll().isNotEmpty && isOnline) {
+              await returnRoomCategoriesProvider().updateRoomCategoriesSync();
+              await mainLocalLog('Finished Syncing Updated Room Categories');
+              setSyncProgress(74);
+            }
+            if (DeletedRoomCategoriesFunc().getAll().isNotEmpty && isOnline) {
+              await returnRoomCategoriesProvider().deleteRoomCategoriesSync();
+              await mainLocalLog('Finished Syncing Deleted Room Categories');
+              setSyncProgress(75);
+            }
+            if (CreatedRoomAttendantsFunc().getAll().isNotEmpty && isOnline) {
+              await returnRoomAttendantsProvider().createRoomAttendantsSync();
+              await mainLocalLog('Finished Syncing Created Room Attendants');
+            }
+            if (UpdatedRoomAttendantsFunc().getAll().isNotEmpty && isOnline) {
+              await returnRoomAttendantsProvider().updateRoomAttendantsSync();
+              await mainLocalLog('Finished Syncing Updated Room Attendants');
+            }
+            if (DeletedRoomAttendantsFunc().getAll().isNotEmpty && isOnline) {
+              await returnRoomAttendantsProvider().deleteRoomAttendantsSync();
+              await mainLocalLog('Finished Syncing Deleted Room Attendants');
+            }
+            if (isOnline) {
+              await returnRoomsProvider().syncPendingRoomImages();
+            }
+            if (CreatedRoomsFunc().getAll().isNotEmpty && isOnline) {
+              await returnRoomsProvider().createRoomsSync();
+              await mainLocalLog('Finished Syncing Created Rooms');
+              setSyncProgress(76);
+            }
+            if (UpdatedRoomsFunc().getAll().isNotEmpty && isOnline) {
+              await returnRoomsProvider().updateRoomsSync();
+              await mainLocalLog('Finished Syncing Updated Rooms');
+              setSyncProgress(77);
+            }
+            if (DeletedRoomsFunc().getAll().isNotEmpty && isOnline) {
+              await returnRoomsProvider().deleteRoomsSync();
+              await mainLocalLog('Finished Syncing Deleted Rooms');
+              setSyncProgress(78);
+            }
+            if (bookingsToRepair.isNotEmpty && isOnline) {
+              await returnBookingRecordsProvider().repairAmountPaid(
+                bookingsToRepair,
+              );
+              await mainLocalLog('Finished Checking Booking Amounts Paid');
+            }
+            if (CreatedBookingRecordsFunc().getAll().isNotEmpty && isOnline) {
+              await returnBookingRecordsProvider().createBookingsSync();
+              await mainLocalLog('Finished Syncing Created Bookings');
+              setSyncProgress(79);
+            }
+            if (UpdatedBookingRecordsFunc().getAll().isNotEmpty && isOnline) {
+              await returnBookingRecordsProvider().updateBookingsSync();
+              await mainLocalLog('Finished Syncing Updated Bookings');
+              setSyncProgress(80);
+            }
+            if (DeletedBookingRecordsFunc().getAll().isNotEmpty && isOnline) {
+              await returnBookingRecordsProvider().deleteBookingsSync();
+              await mainLocalLog('Finished Syncing Deleted Bookings');
+              setSyncProgress(81);
+            }
           } else {
             // await ShopFunc().clearShop();
           }
@@ -1505,6 +1704,23 @@ class DataProvider extends ChangeNotifier {
       } finally {
         toggleSyncing(false);
       }
+      final currentShopId =
+          returnShopProvider().userShop()?.shopId;
+      if (currentShopId != null &&
+          await connectivity.isOnline()) {
+        await returnReceiptProviderSingle().loadReceipts(
+          currentShopId,
+        );
+        await returnInvoicesProvider().loadInvoices(
+          currentShopId,
+        );
+        await returnOrdersProvider().loadOrders(
+          currentShopId,
+        );
+        await returnDraftsProvider().loadDrafts(
+          currentShopId,
+        );
+      }
     }
   }
 
@@ -1515,7 +1731,7 @@ class DataProvider extends ChangeNotifier {
   bool isSyncing = false;
   double syncProgress = 0;
   void setSyncProgress(int value) {
-    syncProgress = (value / 72) * 100;
+    syncProgress = (value / 81) * 100;
     notifyListeners();
   }
 
@@ -1530,11 +1746,24 @@ class DataProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  int isSynced() {
+  // [ignoreRejectedReceipts]: created receipts the server rejected
+  // (23514) don't count as unsynced.
+  int isSynced({bool ignoreRejectedReceipts = false}) {
     if (isSyncing) {
       return 2;
     } else {
-      if (CreatedProductFunc().getProducts().isEmpty &&
+      final createdReceipts = CreatedReceiptsFunc().getReceipts();
+      final receiptsSynced =
+          createdReceipts.isEmpty ||
+          (ignoreRejectedReceipts &&
+              onlyRejectedReceiptsQueued(
+                queuedCreatedUuids: createdReceipts.map(
+                  (c) => c.receipt.uuid,
+                ),
+                rejectedUuids: RejectedReceiptsFunc().getAll(),
+              ));
+      if (!ItemImageService().hasPendingImages &&
+          CreatedProductFunc().getProducts().isEmpty &&
           DeletedProductsFunc().getProductIds().isEmpty &&
           UpdatedProductsFunc().getProducts().isEmpty &&
           CreatedInventoryUpdatesFunc()
@@ -1547,7 +1776,7 @@ class DataProvider extends ChangeNotifier {
           DeletedExpensesFunc().getExpenseIds().isEmpty &&
           UpdatedExpensesFunc().getExpenses().isEmpty &&
           CreatedCustomersFunc().getCustomers().isEmpty &&
-          // UpdatedCustomersFunc().getCustomers().isEmpty &&
+          UpdatedCustomersFunc().getCustomers().isEmpty &&
           DeletedCustomersFunc().getCustomerIds().isEmpty &&
           CreatedCustomerAccountReceiptsFunc()
               .getCustomerAccountReceipts()
@@ -1561,12 +1790,13 @@ class DataProvider extends ChangeNotifier {
           CustomerAccountUpdateFunc()
               .getQuantitiesUpdate()
               .isEmpty &&
-          CreatedReceiptsFunc().getReceipts().isEmpty &&
+          receiptsSynced &&
           CreatedRecordsFunc().getRecords().isEmpty &&
           DeletedReceiptsFunc().getReceiptIds().isEmpty &&
           UpdatedReceiptsFunc().getReceiptIds().isEmpty &&
           UpdatedShopFunc().getUpdatedShop().isEmpty &&
           CreatedShopLogosFunc().getCreatedLogo() == null &&
+          DocumentTemplatesFunc().getUpdatedQueue().isEmpty &&
           CreatedEventsLogFunc()
               .getCreatedEventsLogs()
               .isEmpty &&
@@ -1663,7 +1893,11 @@ class DataProvider extends ChangeNotifier {
           DeletedOrdersFunc().getOrderIds().isEmpty &&
           CreatedDraftsFunc().getDrafts().isEmpty &&
           UpdatedDraftsFunc().getDraftIds().isEmpty &&
-          DeletedDraftsFunc().getDraftIds().isEmpty) {
+          DeletedDraftsFunc().getDraftIds().isEmpty &&
+          !RoomCategoriesFunc().hasPendingChanges() &&
+          !RoomAttendantsFunc().hasPendingChanges() &&
+          !RoomsFunc().hasPendingChanges() &&
+          !BookingRecordsFunc().hasPendingChanges()) {
         return 1;
       } else {
         return 0;
@@ -1908,6 +2142,17 @@ class DataProvider extends ChangeNotifier {
         UnsyncedItems(
           name: 'Created Shop Logo',
           quantity: 1,
+        ),
+      );
+    }
+
+    final updatedDocumentTemplates =
+        DocumentTemplatesFunc().getUpdatedQueue();
+    if (updatedDocumentTemplates.isNotEmpty) {
+      tempItems.add(
+        UnsyncedItems(
+          name: 'Updated Document Templates',
+          quantity: updatedDocumentTemplates.length.toDouble(),
         ),
       );
     }
@@ -2494,6 +2739,35 @@ class DataProvider extends ChangeNotifier {
       );
     }
 
+    // Hotel
+    final hotelQueues = <String, int>{
+      'Created Room Categories':
+          CreatedRoomCategoriesFunc().getAll().length,
+      'Updated Room Categories':
+          UpdatedRoomCategoriesFunc().getAll().length,
+      'Deleted Room Categories':
+          DeletedRoomCategoriesFunc().getAll().length,
+      'Created Room Attendants':
+          CreatedRoomAttendantsFunc().getAll().length,
+      'Updated Room Attendants':
+          UpdatedRoomAttendantsFunc().getAll().length,
+      'Deleted Room Attendants':
+          DeletedRoomAttendantsFunc().getAll().length,
+      'Created Rooms': CreatedRoomsFunc().getAll().length,
+      'Updated Rooms': UpdatedRoomsFunc().getAll().length,
+      'Deleted Rooms': DeletedRoomsFunc().getAll().length,
+      'Created Bookings': CreatedBookingRecordsFunc().getAll().length,
+      'Updated Bookings': UpdatedBookingRecordsFunc().getAll().length,
+      'Deleted Bookings': DeletedBookingRecordsFunc().getAll().length,
+    };
+    hotelQueues.forEach((name, count) {
+      if (count > 0) {
+        tempItems.add(
+          UnsyncedItems(name: name, quantity: count.toDouble()),
+        );
+      }
+    });
+
     return tempItems;
   }
 
@@ -2570,17 +2844,16 @@ class DataProvider extends ChangeNotifier {
     bool isOnline = await connectivity.isOnline();
     await getProductsOffline(shopId);
     if (isOnline && !isSyncing) {
+      final firstEnd =
+          allowedRangeItems != null
+              ? (allowedRangeItems! - 1).clamp(0, 999)
+              : 999;
       final data = await supabase
           .from('products')
           .select()
           .eq('shop_id', shopId)
           .order('name', ascending: true)
-          .range(
-            0,
-            allowedRangeItems != null
-                ? (allowedRangeItems ?? 0) - 1
-                : 1000,
-          );
+          .range(0, firstEnd);
 
       await mainLocalLog('Items gotten: ${data.length}');
 
@@ -2598,18 +2871,19 @@ class DataProvider extends ChangeNotifier {
       await mainLocalLog(
         'Product List Set: ${productListMain.length}',
       );
-      if (data.length > 999) {
+      if (data.length >= 1000 &&
+          (allowedRangeItems == null ||
+              allowedRangeItems! > 1000)) {
+        final secondEnd =
+            allowedRangeItems != null
+                ? (allowedRangeItems! - 1).clamp(1000, 1999)
+                : 1999;
         final data2 = await supabase
             .from('products')
             .select()
             .eq('shop_id', shopId)
             .order('name', ascending: true)
-            .range(
-              1001,
-              allowedRangeItems != null
-                  ? (allowedRangeItems ?? 0) - 1
-                  : 2000,
-            );
+            .range(1000, secondEnd);
         await mainLocalLog(
           'Items 2 gotten: ${data2.length}',
         );
@@ -2629,13 +2903,22 @@ class DataProvider extends ChangeNotifier {
           'Product List 2 Set: ${productListMain.length}',
         );
 
-        if (productListMain.length > 1999) {
+        if (productListMain.length >= 2000 &&
+            (allowedRangeItems == null ||
+                allowedRangeItems! > 2000)) {
+          final thirdEnd =
+              allowedRangeItems != null
+                  ? (allowedRangeItems! - 1).clamp(
+                    2000,
+                    2999,
+                  )
+                  : 2999;
           final data3 = await supabase
               .from('products')
               .select()
               .eq('shop_id', shopId)
               .order('name', ascending: true)
-              .range(2001, allowedRangeItems ?? 3000);
+              .range(2000, thirdEnd);
           await mainLocalLog(
             'Items 3 gotten: ${data3.length}',
           );
@@ -2697,6 +2980,22 @@ class DataProvider extends ChangeNotifier {
         );
         if (idx != -1) {
           productListMain[idx] = up.product;
+        }
+      }
+
+      for (final qu
+          in QuantityUpdateFunc()
+              .getQuantitiesUpdate()
+              .where((q) => !q.isStorage)) {
+        final idx = productListMain.indexWhere(
+          (p) => p.uuid == qu.productUuid,
+        );
+        if (idx != -1) {
+          final currentQ = productListMain[idx].quantity ?? 0;
+          productListMain[idx].quantity =
+              qu.isIncrement
+                  ? currentQ + qu.quantity
+                  : currentQ - qu.quantity;
         }
       }
 
@@ -2808,13 +3107,20 @@ class DataProvider extends ChangeNotifier {
                 )
                 .toList();
 
-        // Do not overwrite items that have pending local updates
+        // Do not overwrite items that have pending local updates or deletes
         final pendingUuids = {
           ...UpdatedProductsFunc().getProducts().map(
             (u) => u.product.uuid,
           ),
           ...CreatedProductFunc().getProducts().map(
             (c) => c.product.uuid,
+          ),
+          ...QuantityUpdateFunc()
+              .getQuantitiesUpdate()
+              .where((q) => !q.isStorage)
+              .map((q) => q.productUuid),
+          ...DeletedProductsFunc().getProductIds().map(
+            (d) => d.productUuid,
           ),
         };
         final updatedItems =
@@ -2867,17 +3173,16 @@ class DataProvider extends ChangeNotifier {
     int shopId,
   ) async {
     List<TempProductClass> tempProducts = [];
+    final firstEnd =
+        allowedRangeItems != null
+            ? (allowedRangeItems! - 1).clamp(0, 999)
+            : 999;
     final data = await supabase
         .from('products')
         .select()
         .eq('shop_id', shopId)
         .order('name', ascending: true)
-        .range(
-          0,
-          allowedRangeItems != null
-              ? (allowedRangeItems ?? 0) - 1
-              : 1000,
-        );
+        .range(0, firstEnd);
 
     await mainLocalLog('Items gotten: ${data.length}');
 
@@ -2893,18 +3198,19 @@ class DataProvider extends ChangeNotifier {
     await mainLocalLog(
       'Product List Set: ${tempProducts.length}',
     );
-    if (data.length > 999) {
+    if (data.length >= 1000 &&
+        (allowedRangeItems == null ||
+            allowedRangeItems! > 1000)) {
+      final secondEnd =
+          allowedRangeItems != null
+              ? (allowedRangeItems! - 1).clamp(1000, 1999)
+              : 1999;
       final data2 = await supabase
           .from('products')
           .select()
           .eq('shop_id', shopId)
           .order('name', ascending: true)
-          .range(
-            1001,
-            allowedRangeItems != null
-                ? (allowedRangeItems ?? 0) - 1
-                : 2000,
-          );
+          .range(1000, secondEnd);
       await mainLocalLog('Items 2 gotten: ${data2.length}');
       tempProducts.addAll(
         (data2 as List)
@@ -2922,13 +3228,19 @@ class DataProvider extends ChangeNotifier {
         'Product List 2 Set: ${tempProducts.length}',
       );
 
-      if (tempProducts.length > 1999) {
+      if (tempProducts.length >= 2000 &&
+          (allowedRangeItems == null ||
+              allowedRangeItems! > 2000)) {
+        final thirdEnd =
+            allowedRangeItems != null
+                ? (allowedRangeItems! - 1).clamp(2000, 2999)
+                : 2999;
         final data3 = await supabase
             .from('products')
             .select()
             .eq('shop_id', shopId)
             .order('name', ascending: true)
-            .range(2001, allowedRangeItems ?? 3000);
+            .range(2000, thirdEnd);
         await mainLocalLog(
           'Items 3 gotten: ${data3.length}',
         );
@@ -3095,6 +3407,12 @@ class DataProvider extends ChangeNotifier {
     required ItemHistory? itemHistory,
   }) async {
     await ProductsFunc().deleteProduct(product.uuid!);
+    await ItemImageService().removeAllItemImages(
+      itemUuid: product.uuid!,
+      shopId: product.shopId,
+      isStorage: false,
+      urls: product.effectiveImageUrls,
+    );
     var containsCreated =
         CreatedProductFunc()
             .getProducts()
@@ -4164,7 +4482,7 @@ class DataProvider extends ChangeNotifier {
     for (var item in (products ?? productListMain)) {
       tempTotal +=
           ((item.getPrimaryPrice().priceValue) *
-              (item.quantity ?? 0));
+              (item.getActualQuantity() ?? 0));
       // }
     }
     return tempTotal;
@@ -4246,8 +4564,10 @@ class DataProvider extends ChangeNotifier {
 
   Future<int> deleteSelectedProducts() async {
     try {
+      final selectedUuids =
+          selectedProducts.map((s) => s.uuid).whereType<String>().toSet();
       for (var pr in ProductsFunc().getProducts().where(
-        (prr) => selectedProducts.contains(prr),
+        (prr) => selectedUuids.contains(prr.uuid),
       )) {
         ItemHistory itemHistory = ItemHistory(
           event: ItemHistoryEventClass.itemDeleted,
@@ -4316,7 +4636,9 @@ class DataProvider extends ChangeNotifier {
           createdAt: DateTime.now(),
           quantity: newQty,
           globalProductId: uuidGen(),
-        );
+        )
+          ..imageUrl = null
+          ..imageUrls = const [];
 
         List<ProductUnitsClass> tempItems =
             (newProduct.unitsList ?? [])
@@ -4330,6 +4652,17 @@ class DataProvider extends ChangeNotifier {
         }
 
         newProduct.unitsList = tempItems;
+
+        final tempPrices =
+            (newProduct.pricesList ?? [])
+                .map((p) => p.copyWith())
+                .toList();
+        for (final price in tempPrices) {
+          price.uuid = uuidGen();
+          price.itemUuid = newUuid;
+          price.createdAt = DateTime.now();
+        }
+        newProduct.pricesList = tempPrices;
 
         ItemHistory itemHistory = ItemHistory(
           event: ItemHistoryEventClass.itemDuplicated,
@@ -4418,7 +4751,9 @@ class DataProvider extends ChangeNotifier {
             quantity: newQty,
             globalProductId: clusterId,
             globalDepartmentProductId: uuidGen(),
-          );
+          )
+            ..imageUrl = null
+            ..imageUrls = const [];
           List<ProductUnitsClass> tempItems =
               (newProduct.unitsList ?? [])
                   .map((item) => item.copyWith())
@@ -4520,7 +4855,9 @@ class DataProvider extends ChangeNotifier {
             quantity: newQty,
             globalDepartmentProductId: deptClusterId,
             globalProductId: uuidGen(),
-          );
+          )
+            ..imageUrl = null
+            ..imageUrls = const [];
 
           List<ProductUnitsClass> tempItems =
               (newProduct.unitsList ?? [])
@@ -4533,7 +4870,17 @@ class DataProvider extends ChangeNotifier {
             item.createdAt = DateTime.now();
           }
 
+          final tempPrices =
+              (newProduct.pricesList ?? [])
+                  .map((p) => p.copyWith())
+                  .toList();
+          for (final price in tempPrices) {
+            price.uuid = uuidGen();
+            price.itemUuid = newUuid;
+            price.createdAt = DateTime.now();
+          }
           newProduct.unitsList = tempItems;
+          newProduct.pricesList = tempPrices;
 
           ItemHistory itemHistory = ItemHistory(
             event: ItemHistoryEventClass.itemDuplicated,
@@ -4605,6 +4952,9 @@ class DataProvider extends ChangeNotifier {
               quantityType: pr.quantityType ?? 1,
               widthDimension: pr.widthDimension,
               heightDimension: pr.heightDimension,
+              dimensionUnit: pr.dimensionUnit,
+              dimensionUnitConversion:
+                  pr.dimensionUnitConversion,
             );
         List<ProductUnitsClass> tempItems =
             (pr.unitsList ?? [])
@@ -4667,6 +5017,7 @@ class DataProvider extends ChangeNotifier {
       }
       await getProductsOffline(shopId());
       toggleIsSelectProduct(false);
+      syncData();
       return 1;
       // }
     } catch (e) {

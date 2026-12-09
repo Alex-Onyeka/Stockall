@@ -33,6 +33,7 @@ import 'package:stockall/providers/customers_provider.dart';
 import 'package:stockall/providers/data_provider.dart';
 import 'package:stockall/providers/department_provider.dart';
 import 'package:stockall/providers/departments_dashboard_provider.dart';
+import 'package:stockall/providers/document_template_provider.dart';
 import 'package:stockall/providers/error_log_provider.dart';
 import 'package:stockall/providers/events_log_provider.dart';
 import 'package:stockall/providers/expenses_provider.dart';
@@ -63,6 +64,10 @@ import 'package:stockall/providers/purchase_provider.dart';
 import 'package:stockall/providers/quantity_update_provider.dart';
 // import 'package:stockall/providers/product_suggestions_provider.dart';
 import 'package:stockall/providers/receipts_provider.dart';
+import 'package:stockall/providers/booking_records_provider.dart';
+import 'package:stockall/providers/room_attendants_provider.dart';
+import 'package:stockall/providers/room_categories_provider.dart';
+import 'package:stockall/providers/rooms_provider.dart';
 import 'package:stockall/providers/report_provider.dart';
 import 'package:stockall/providers/sales_provider.dart';
 import 'package:stockall/providers/services_provider.dart';
@@ -574,6 +579,20 @@ ExpensesProvider returnExpensesProvider(
 
 ExpensesProvider returnExpensesProviderSingle() {
   return ExpensesProvider();
+}
+
+DocumentTemplateProvider returnDocumentTemplateProvider({
+  BuildContext? context,
+  bool listen = true,
+}) {
+  if (context == null) {
+    return DocumentTemplateProvider();
+  } else {
+    return Provider.of<DocumentTemplateProvider>(
+      context,
+      listen: listen,
+    );
+  }
 }
 
 AuthService returnAuth(
@@ -1291,6 +1310,62 @@ returnStorageItemHistoryProvider({
   }
 }
 
+RoomsProvider returnRoomsProvider({
+  BuildContext? context,
+  bool listen = true,
+}) {
+  if (context == null) {
+    return RoomsProvider();
+  } else {
+    return Provider.of<RoomsProvider>(
+      context,
+      listen: listen,
+    );
+  }
+}
+
+RoomCategoriesProvider returnRoomCategoriesProvider({
+  BuildContext? context,
+  bool listen = true,
+}) {
+  if (context == null) {
+    return RoomCategoriesProvider();
+  } else {
+    return Provider.of<RoomCategoriesProvider>(
+      context,
+      listen: listen,
+    );
+  }
+}
+
+RoomAttendantsProvider returnRoomAttendantsProvider({
+  BuildContext? context,
+  bool listen = true,
+}) {
+  if (context == null) {
+    return RoomAttendantsProvider();
+  } else {
+    return Provider.of<RoomAttendantsProvider>(
+      context,
+      listen: listen,
+    );
+  }
+}
+
+BookingRecordsProvider returnBookingRecordsProvider({
+  BuildContext? context,
+  bool listen = true,
+}) {
+  if (context == null) {
+    return BookingRecordsProvider();
+  } else {
+    return Provider.of<BookingRecordsProvider>(
+      context,
+      listen: listen,
+    );
+  }
+}
+
 ServicesProvider returnServicesProvider({
   BuildContext? context,
   bool listen = true,
@@ -1418,6 +1493,9 @@ class _MyAppState extends State<MyApp>
           create: (_) => ExpensesProvider(),
         ),
         ChangeNotifierProvider(
+          create: (_) => DocumentTemplateProvider(),
+        ),
+        ChangeNotifierProvider(
           create: (_) => ReportProvider(),
         ),
         ChangeNotifierProvider(
@@ -1541,6 +1619,18 @@ class _MyAppState extends State<MyApp>
         ),
         ChangeNotifierProvider(
           create: (_) => StorageItemHistoryProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => RoomsProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => RoomCategoriesProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => RoomAttendantsProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => BookingRecordsProvider(),
         ),
         ChangeNotifierProvider(
           create: (_) => ServicesProvider(),

@@ -22,6 +22,7 @@ class AppPrinterSettings {
   final AppPrintDocumentType documentType;
   final PosPaper paper;
   final bool cutPaper;
+  final bool isBluetooth;
 
   const AppPrinterSettings({
     this.printerName,
@@ -29,6 +30,7 @@ class AppPrinterSettings {
     this.documentType = AppPrintDocumentType.roll,
     required this.paper,
     required this.cutPaper,
+    this.isBluetooth = false,
   });
 
   bool get hasPrinter =>
@@ -45,6 +47,7 @@ class AppPrinterSettings {
     AppPrintDocumentType? documentType,
     PosPaper? paper,
     bool? cutPaper,
+    bool? isBluetooth,
   }) {
     return AppPrinterSettings(
       printerName: clearPrinter ? null : (printerName ?? this.printerName),
@@ -52,6 +55,7 @@ class AppPrinterSettings {
       documentType: documentType ?? this.documentType,
       paper: paper ?? this.paper,
       cutPaper: cutPaper ?? this.cutPaper,
+      isBluetooth: clearPrinter ? false : (isBluetooth ?? this.isBluetooth),
     );
   }
 }
@@ -140,12 +144,18 @@ class AppPrinterService {
       printerUrl = rollMap['printerUrl'] as String;
     }
 
+    final isBluetooth =
+        isMobileNative ||
+        posConfig?.transport == PosTransport.bluetooth ||
+        rollMap?['isBluetooth'] == true;
+
     return AppPrinterSettings(
       printerName: printerName,
       printerUrl: printerUrl,
       documentType: documentType,
       paper: paper,
       cutPaper: cutPaper,
+      isBluetooth: isBluetooth,
     );
   }
 
@@ -227,6 +237,7 @@ class AppPrinterService {
         'paper': settings.paper.name,
         'cutPaper': settings.cutPaper,
         'printerUrl': settings.printerUrl,
+        'isBluetooth': settings.isBluetooth,
       });
     } catch (e) {
       debugPrint('Failed to save roll settings: $e');
@@ -235,29 +246,48 @@ class AppPrinterService {
     if (settings.hasPrinter) {
       final name = settings.printerName!.trim();
       final url = (settings.printerUrl ?? name).trim();
-      await PosPrinterStore.save(
-        PosPrinterConfig(
-          transport: _nativeTransport(),
-          address: url,
-          name: name,
-          paper: settings.paper,
-          cut: settings.cutPaper,
-        ),
-      );
-      await ReceiptPrinterFunc().insertPrinter(
-        ReceiptPrinterClass(
-          printerName: name,
-          printerSize: settings.paper.printerType,
-        ),
-      );
+      try {
+        await PosPrinterStore.save(
+          PosPrinterConfig(
+            transport:
+                settings.isBluetooth
+                    ? PosTransport.bluetooth
+                    : _nativeTransport(),
+            address: url,
+            name: name,
+            paper: settings.paper,
+            cut: settings.cutPaper,
+          ),
+        );
+      } catch (e) {
+        debugPrint('Failed to save PosPrinterStore: $e');
+      }
+      try {
+        await ReceiptPrinterFunc().insertPrinter(
+          ReceiptPrinterClass(
+            printerName: name,
+            printerSize: settings.paper.printerType,
+          ),
+        );
+      } catch (e) {
+        debugPrint('Failed to save legacy receipt printer: $e');
+      }
     } else {
-      await PosPrinterStore.clear();
-      await ReceiptPrinterFunc().insertPrinter(
-        ReceiptPrinterClass(
-          printerName: 'Not Set',
-          printerSize: settings.paper.printerType,
-        ),
-      );
+      try {
+        await PosPrinterStore.clear();
+      } catch (e) {
+        debugPrint('Failed to clear PosPrinterStore: $e');
+      }
+      try {
+        await ReceiptPrinterFunc().insertPrinter(
+          ReceiptPrinterClass(
+            printerName: 'Not Set',
+            printerSize: settings.paper.printerType,
+          ),
+        );
+      } catch (e) {
+        debugPrint('Failed to clear legacy receipt printer: $e');
+      }
     }
 
     try {
@@ -311,7 +341,7 @@ class AppPrinterService {
     if (!kIsWeb && _isDesktopNative) {
       try {
         final settings = await loadSettings();
-        if (settings.hasPrinter) {
+        if (settings.hasPrinter && !settings.isBluetooth) {
           Printer targetPrinter = Printer(
             url: settings.printerUrl ?? settings.printerName!,
             name: settings.printerName!,

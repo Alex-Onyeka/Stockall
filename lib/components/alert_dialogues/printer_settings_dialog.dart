@@ -11,6 +11,8 @@ import 'package:stockall/main.dart' show returnTheme;
 import 'package:stockall/services/pos_printing/bluetooth_permission_helper.dart'
     show ensureBluetoothPermissions;
 import 'package:stockall/services/pos_printing/pos_print_rules.dart';
+import 'package:stockall/services/pos_printing/windows_bluetooth_printer.dart'
+    show DesktopBluetoothDevice, listWindowsBluetoothPrinters;
 import 'package:stockall/services/printing/app_printer_service.dart';
 
 /// Opens the global Printer Settings dialog using [DialogTemplate].
@@ -43,11 +45,17 @@ class _PrinterSettingsDialogState
   AppPrintDocumentType _documentType = AppPrintDocumentType.roll;
   PosPaper _paper = PosPaper.mm58;
   bool _cutPaper = true;
+  bool _isBluetooth = false;
+  bool _showDesktopBluetooth = false;
   List<Printer> _systemPrinters = [];
   StreamSubscription<List<BluetoothDevice>>? _btSubscription;
   List<BluetoothDevice> _bluetoothDevices = [];
+  List<DesktopBluetoothDevice> _windowsBtDevices = [];
 
   bool get _isMobile => AppPrinterService.isMobileNative;
+  bool get _isWindows =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+  bool get _useBluetoothMode => _isMobile || _showDesktopBluetooth;
 
   @override
   void initState() {
@@ -66,6 +74,8 @@ class _PrinterSettingsDialogState
       _documentType = settings.documentType;
       _paper = settings.paper;
       _cutPaper = settings.cutPaper;
+      _isBluetooth = settings.isBluetooth;
+      _showDesktopBluetooth = !_isMobile && settings.isBluetooth;
       _loadingSettings = false;
     });
     await _loadPrinters();
@@ -75,7 +85,7 @@ class _PrinterSettingsDialogState
   void dispose() {
     _btSubscription?.cancel();
     try {
-      if (_isMobile && BluetoothPrintPlus.isScanningNow) {
+      if (!_isWindows && !kIsWeb && BluetoothPrintPlus.isScanningNow) {
         BluetoothPrintPlus.stopScan();
       }
     } catch (_) {}
@@ -86,7 +96,26 @@ class _PrinterSettingsDialogState
     if (mounted) {
       setState(() => _loadingPrinters = true);
     }
-    if (_isMobile) {
+    if (_useBluetoothMode) {
+      if (_isWindows) {
+        try {
+          final paired = await listWindowsBluetoothPrinters(
+            issueInquiry: false,
+          );
+          if (mounted) {
+            setState(() => _windowsBtDevices = paired);
+          }
+          final discovered = await listWindowsBluetoothPrinters(
+            issueInquiry: true,
+          );
+          if (mounted) {
+            setState(() => _windowsBtDevices = discovered);
+          }
+        } catch (_) {}
+        if (mounted) setState(() => _loadingPrinters = false);
+        return;
+      }
+
       try {
         final hasPermission =
             await ensureBluetoothPermissions();
@@ -134,10 +163,28 @@ class _PrinterSettingsDialogState
       documentType: _documentType,
       paper: _paper,
       cutPaper: _cutPaper,
+      isBluetooth: _isMobile ? true : _isBluetooth,
     );
-    await AppPrinterService.saveSettings(updated);
-    if (!mounted) return;
-    Navigator.of(context).pop(updated);
+    try {
+      if (!_isWindows && !kIsWeb && BluetoothPrintPlus.isScanningNow) {
+        await BluetoothPrintPlus.stopScan().timeout(
+          const Duration(seconds: 2),
+          onTimeout: () {},
+        );
+      }
+    } catch (_) {}
+    try {
+      await AppPrinterService.saveSettings(updated).timeout(
+        const Duration(seconds: 5),
+      );
+    } catch (e) {
+      debugPrint('Failed to save printer settings: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _saving = false);
+        Navigator.of(context).pop(updated);
+      }
+    }
   }
 
   @override
@@ -284,6 +331,7 @@ class _PrinterSettingsDialogState
                                         null;
                                     _selectedPrinterUrl =
                                         null;
+                                    _isBluetooth = false;
                                   });
                                 },
                                 child: Text(
@@ -309,13 +357,53 @@ class _PrinterSettingsDialogState
 
                       const SizedBox(height: 16),
 
-                      // 2. List of printers in the system (or Bluetooth on Mobile)
+                      // 2. List of printers in the system (or Bluetooth)
+                      if (!kIsWeb && !_isMobile) ...[
+                        Row(
+                          children: [
+                            Expanded(
+                              child: DiscountSelectionTab(
+                                theme: theme,
+                                genNum: _showDesktopBluetooth ? 0 : 1,
+                                title: 'System Printers',
+                                myNum: 1,
+                                action: () {
+                                  if (_showDesktopBluetooth) {
+                                    setState(() {
+                                      _showDesktopBluetooth = false;
+                                    });
+                                    _loadPrinters();
+                                  }
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: DiscountSelectionTab(
+                                theme: theme,
+                                genNum: _showDesktopBluetooth ? 1 : 0,
+                                title: 'Bluetooth Printers',
+                                myNum: 1,
+                                action: () {
+                                  if (!_showDesktopBluetooth) {
+                                    setState(() {
+                                      _showDesktopBluetooth = true;
+                                    });
+                                    _loadPrinters();
+                                  }
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                      ],
                       Row(
                         mainAxisAlignment:
                             MainAxisAlignment.spaceBetween,
                         children: [
                           _sectionHeader(
-                            _isMobile
+                            _useBluetoothMode
                                 ? 'Bluetooth Printers'
                                 : 'System Printers',
                             theme.mobileTexts.b3.fontSize,
@@ -337,35 +425,174 @@ class _PrinterSettingsDialogState
                           'In web browsers, select your printer in the browser print dialog when printing.',
                           theme.mobileTexts.b4.fontSize,
                         )
-                      else if (_isMobile &&
+                      else if (_useBluetoothMode &&
+                          !_isWindows &&
                           !BluetoothPrintPlus.isBlueOn)
                         _emptyHint(
                           'Bluetooth is turned off. Turn on Bluetooth and tap refresh to scan for printers.',
                           theme.mobileTexts.b4.fontSize,
                         )
                       else if (_loadingPrinters &&
-                          (_isMobile
-                              ? _bluetoothDevices.isEmpty
+                          (_useBluetoothMode
+                              ? (_isWindows
+                                  ? _windowsBtDevices.isEmpty
+                                  : _bluetoothDevices.isEmpty)
                               : _systemPrinters.isEmpty))
                         _emptyHint(
-                          _isMobile
+                          _useBluetoothMode
                               ? 'Scanning for Bluetooth printers...'
                               : 'Searching for system printers...',
                           theme.mobileTexts.b4.fontSize,
                         )
-                      else if (_isMobile &&
+                      else if (_useBluetoothMode &&
+                          _isWindows &&
+                          _windowsBtDevices.isEmpty)
+                        _emptyHint(
+                          'No Bluetooth printers found. Pair your printer in Windows Bluetooth settings or ensure it is on, then tap refresh.',
+                          theme.mobileTexts.b4.fontSize,
+                        )
+                      else if (_useBluetoothMode &&
+                          !_isWindows &&
                           _bluetoothDevices.isEmpty)
                         _emptyHint(
                           'No Bluetooth printers found nearby. Ensure your printer is turned on and tap refresh.',
                           theme.mobileTexts.b4.fontSize,
                         )
-                      else if (!_isMobile &&
+                      else if (!_useBluetoothMode &&
                           _systemPrinters.isEmpty)
                         _emptyHint(
                           'No printers found on this system. Connect or install a printer and tap refresh.',
                           theme.mobileTexts.b4.fontSize,
                         )
-                      else if (_isMobile)
+                      else if (_useBluetoothMode && _isWindows)
+                        Container(
+                          constraints: const BoxConstraints(
+                            maxHeight: 200,
+                          ),
+                          decoration: BoxDecoration(
+                            borderRadius:
+                                BorderRadius.circular(8),
+                            border: Border.all(
+                              color: Colors.grey.shade300,
+                            ),
+                          ),
+                          child: ListView.separated(
+                            shrinkWrap: true,
+                            itemCount:
+                                _windowsBtDevices.length,
+                            separatorBuilder:
+                                (_, __) => Divider(
+                                  height: 1,
+                                  color:
+                                      Colors.grey.shade200,
+                                ),
+                            itemBuilder: (context, index) {
+                              final device =
+                                  _windowsBtDevices[index];
+                              final isSelected =
+                                  _isBluetooth &&
+                                  (_selectedPrinterUrl ==
+                                          device.address ||
+                                      _selectedPrinterName ==
+                                          device.name);
+                              return InkWell(
+                                mouseCursor:
+                                    SystemMouseCursors
+                                        .click,
+                                onTap: () {
+                                  setState(() {
+                                    _selectedPrinterName =
+                                        device.name;
+                                    _selectedPrinterUrl =
+                                        device.address;
+                                    _isBluetooth = true;
+                                    _documentType =
+                                        AppPrintDocumentType
+                                            .roll;
+                                  });
+                                },
+                                child: Container(
+                                  color:
+                                      isSelected
+                                          ? primaryColor
+                                              .withValues(
+                                                alpha: 0.08,
+                                              )
+                                          : Colors
+                                              .transparent,
+                                  padding:
+                                      const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 10,
+                                      ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        Icons.bluetooth,
+                                        size: 18,
+                                        color:
+                                            isSelected
+                                                ? primaryColor
+                                                : Colors
+                                                    .grey
+                                                    .shade700,
+                                      ),
+                                      const SizedBox(
+                                        width: 10,
+                                      ),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment
+                                                  .start,
+                                          children: [
+                                            Text(
+                                              device.name,
+                                              style: TextStyle(
+                                                fontSize:
+                                                    theme
+                                                        .mobileTexts
+                                                        .b3
+                                                        .fontSize,
+                                                fontWeight:
+                                                    isSelected
+                                                        ? FontWeight.bold
+                                                        : FontWeight.w500,
+                                              ),
+                                            ),
+                                            Text(
+                                              device.address,
+                                              style: TextStyle(
+                                                fontSize:
+                                                    theme
+                                                        .mobileTexts
+                                                        .b4
+                                                        .fontSize,
+                                                color:
+                                                    Colors
+                                                        .grey
+                                                        .shade600,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (isSelected)
+                                        Icon(
+                                          Icons
+                                              .check_circle,
+                                          size: 18,
+                                          color:
+                                              primaryColor,
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        )
+                      else if (_useBluetoothMode)
                         Container(
                           constraints: const BoxConstraints(
                             maxHeight: 200,
@@ -409,6 +636,7 @@ class _PrinterSettingsDialogState
                                         deviceName;
                                     _selectedPrinterUrl =
                                         device.address;
+                                    _isBluetooth = true;
                                     _documentType =
                                         AppPrintDocumentType
                                             .roll;
@@ -538,6 +766,7 @@ class _PrinterSettingsDialogState
                                         printer.name;
                                     _selectedPrinterUrl =
                                         printer.url;
+                                    _isBluetooth = false;
                                     if (detected != null) {
                                       _documentType =
                                           detected;

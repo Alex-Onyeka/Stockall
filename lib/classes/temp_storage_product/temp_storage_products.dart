@@ -68,6 +68,27 @@ class TempStorageProducts {
   @HiveField(18)
   double? dimensionUnitConversion;
 
+  @HiveField(19)
+  String? imageUrl;
+
+  @HiveField(20)
+  List<String>? imageUrls;
+
+  List<String> get effectiveImageUrls {
+    final list = <String>[];
+    if (imageUrl != null && imageUrl!.isNotEmpty) {
+      list.add(imageUrl!);
+    }
+    if (imageUrls != null) {
+      for (final u in imageUrls!) {
+        if (u.isNotEmpty && !list.contains(u)) {
+          list.add(u);
+        }
+      }
+    }
+    return list;
+  }
+
   TempStorageProducts({
     this.uuid,
     this.createdAt,
@@ -88,6 +109,8 @@ class TempStorageProducts {
     this.heightDimension,
     this.dimensionUnit,
     this.dimensionUnitConversion,
+    this.imageUrl,
+    this.imageUrls,
   });
 
   factory TempStorageProducts.fromJson(
@@ -145,6 +168,12 @@ class TempStorageProducts {
       dimensionUnitConversion:
           (json['dimension_unit_conversion'] as num?)
               ?.toDouble(),
+      imageUrl: json['image_url'] as String?,
+      imageUrls:
+          (json['image_urls'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .where((e) => e.isNotEmpty)
+              .toList(),
     );
   }
 
@@ -178,6 +207,8 @@ class TempStorageProducts {
       'height_dimension': heightDimension,
       'dimension_unit': dimensionUnit,
       'dimension_unit_conversion': dimensionUnitConversion,
+      'image_url': imageUrl,
+      'image_urls': imageUrls ?? (imageUrl != null ? [imageUrl!] : []),
     };
   }
 
@@ -201,6 +232,8 @@ class TempStorageProducts {
     double? heightDimension,
     String? dimensionUnit,
     double? dimensionUnitConversion,
+    String? imageUrl,
+    List<String>? imageUrls,
   }) {
     return TempStorageProducts(
       uuid: uuid ?? this.uuid,
@@ -225,6 +258,8 @@ class TempStorageProducts {
       dimensionUnitConversion:
           dimensionUnitConversion ??
           this.dimensionUnitConversion,
+      imageUrl: imageUrl ?? this.imageUrl,
+      imageUrls: imageUrls ?? this.imageUrls,
     );
   }
 
@@ -249,6 +284,8 @@ class TempStorageProducts {
     dimensionUnit = newItem.dimensionUnit;
     dimensionUnitConversion =
         newItem.dimensionUnitConversion;
+    imageUrl = newItem.imageUrl;
+    imageUrls = newItem.imageUrls;
   }
 
   //

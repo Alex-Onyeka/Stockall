@@ -11,25 +11,24 @@ import 'package:stockall/constants/functions.dart'
     show savePdfDesktop, savePdfMobile;
 import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/classes/document_templates/document_template.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
-import 'package:stockall/services/documents/document_mappers.dart';
 import 'package:stockall/services/documents/document_model.dart';
 import 'package:stockall/services/documents/document_sections.dart';
+import 'package:stockall/services/documents/roll_pdf_header.dart';
 import 'package:stockall/services/pos_printing/pos_print_dispatcher.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 
+// The expense as a document, with the header and closing remark of
+// [template] (the Expenses template, A4 or roll).
 SalesDocument expenseDownloadDocument({
   required TempExpensesClass expense,
   required TempShopClass shop,
   required DocShopAssets assets,
+  required DocumentTemplate template,
 }) {
   final fmt = docFormatFor(shop);
-  final docShop = docShopFrom(
-    shop,
-    logo: assets.logo,
-    logoIsWide: assets.logoIsWide,
-    reference: assets.reference,
-  );
+  final docShop = templateDocShop(shop, assets, template);
   final subs = expense.subExpenses ?? const [];
   final lines = <DocLine>[
     if (subs.isNotEmpty)
@@ -116,10 +115,7 @@ SalesDocument expenseDownloadDocument({
         (expense.description != null && expense.description!.trim().isNotEmpty)
             ? expense.description!.trim()
             : null,
-    footerText:
-        (shop.bottomText != null && shop.bottomText!.trim().isNotEmpty)
-            ? shop.bottomText!.trim()
-            : null,
+    footerText: template.closingRemark,
   );
 }
 
@@ -130,6 +126,7 @@ Future<Uint8List> _buildPdfExpense(TempExpensesClass expense) {
       expense: expense,
       shop: shop,
       assets: DocShopAssets.current(),
+      template: currentTemplate(TemplateDocType.expense, TemplateFormat.a4),
     ),
     shop,
   );
@@ -192,7 +189,6 @@ Future<Uint8List> _buildPdfRollExpense({
   required TempShopClass shop,
   required int printerType,
 }) async {
-  final double headingText = printerType == 1 ? 12 : 14;
   final double parText = printerType == 1 ? 7 : 9;
   final double parTextAlt = printerType == 1 ? 5 : 7;
   final double totalText = printerType == 1 ? 8 : 10;
@@ -232,6 +228,7 @@ Future<Uint8List> _buildPdfRollExpense({
     expense: expense,
     shop: shop,
     assets: DocShopAssets.current(),
+    template: currentTemplate(TemplateDocType.expense, TemplateFormat.roll),
   );
 
   final subs = expense.subExpenses ?? const [];
@@ -247,26 +244,12 @@ Future<Uint8List> _buildPdfRollExpense({
         return pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.stretch,
           children: [
-            if (returnShopProvider().selectedLogo != null)
-              pw.Center(
-                child: pw.Image(
-                  pw.MemoryImage(returnShopProvider().selectedLogo!),
-                  height: 36,
-                  fit: pw.BoxFit.contain,
-                ),
-              ),
-            pw.SizedBox(height: 4),
-            pw.Text(
-              shop.name,
-              textAlign: pw.TextAlign.center,
-              style: pw.TextStyle(font: fontBold, fontSize: headingText),
+            rollPdfHeader(
+              doc.shop,
+              regular: fontRegular,
+              bold: fontBold,
+              narrow: printerType == 1,
             ),
-            for (final line in doc.shop.contactLines)
-              pw.Text(
-                line,
-                textAlign: pw.TextAlign.center,
-                style: pw.TextStyle(font: fontRegular, fontSize: parTextAlt),
-              ),
             pw.SizedBox(height: 6),
             pw.Container(
               padding: const pw.EdgeInsets.symmetric(vertical: 3),
@@ -477,14 +460,13 @@ Future<Uint8List> _buildPdfRollExpense({
                 style: pw.TextStyle(font: fontRegular, fontSize: parTextAlt),
               ),
             ],
-            if ((shop.bottomText ?? '').trim().isNotEmpty) ...[
-              pw.SizedBox(height: 8),
-              pw.Text(
-                shop.bottomText!.trim(),
-                textAlign: pw.TextAlign.center,
-                style: pw.TextStyle(font: fontRegular, fontSize: parTextAlt),
-              ),
-            ],
+            pw.SizedBox(height: 8),
+            rollPdfRemark(
+              doc.footerText,
+              doc.shop,
+              bold: fontBold,
+              narrow: printerType == 1,
+            ),
           ],
         );
       },
@@ -510,6 +492,10 @@ Future<void> generateAndPreviewPdfRollExpense({
             expense: expense,
             shop: shop,
             assets: DocShopAssets.current(),
+            template: currentTemplate(
+              TemplateDocType.expense,
+              TemplateFormat.roll,
+            ),
           ),
           format: docFormatFor(shop),
           shopPrintType: printerType,

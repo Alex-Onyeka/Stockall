@@ -184,8 +184,11 @@ class _MyDrawerWidgetDesktopMainState
                                 theme: widget.theme,
                                 notifications:
                                     widget.notifications,
-                                onRefresh:
-                                    () => setState(() {}),
+                                onRefresh: () {
+                                  if (mounted) {
+                                    setState(() {});
+                                  }
+                                },
                                 buildTile: ({
                                   int? itemIndex,
                                   required double height,

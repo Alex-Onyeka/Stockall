@@ -111,7 +111,8 @@ class _BulkUploadProductsPageState
       isCsv: csv,
       addSuffix: false,
     );
-    if (!mounted || saved) {
+    if (!mounted) return;
+    if (saved) {
       _showInfo(
         title: 'Success',
         message: 'Template File Downloaded Successfully',

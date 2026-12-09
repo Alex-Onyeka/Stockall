@@ -121,7 +121,7 @@ class RightSideBar extends StatelessWidget {
                                     .b3
                                     .fontSize,
                           ),
-                          userGeneral(context).email,
+                          userGeneral(context).displayContactOrUsername,
                         ),
                       ),
                       SizedBox(height: 5),
@@ -216,6 +216,12 @@ class RightSideBar extends StatelessWidget {
                           mouseCursor:
                               SystemMouseCursors.click,
                           onTap: () {
+                            final nav = returnNavProvider(
+                              context,
+                              listen: false,
+                            );
+                            final prevIndex = nav.currentPage;
+                            nav.navigate(13);
                             Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -223,7 +229,15 @@ class RightSideBar extends StatelessWidget {
                                   return NotificationsPage();
                                 },
                               ),
-                            );
+                            ).then((_) {
+                              if (context.mounted &&
+                                  (prevIndex == 0 ||
+                                      prevIndex == 1 ||
+                                      prevIndex == 2 ||
+                                      prevIndex == 11)) {
+                                nav.navigate(prevIndex);
+                              }
+                            });
                           },
                           child: Padding(
                             padding:

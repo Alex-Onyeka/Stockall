@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/document_templates/document_template.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -13,6 +14,9 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
 import 'package:stockall/services/documents/document_mappers.dart';
+import 'package:stockall/services/documents/pdf_document_kit.dart';
+import 'package:stockall/services/documents/roll_pdf_header.dart';
+import 'package:stockall/services/pos_printing/pos_print_dispatcher.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'dart:io';
@@ -73,12 +77,19 @@ Future<Uint8List> _buildPdfCustomerAccountBalance({
     await rootBundle.load('assets/fonts/PlusJakartaSans-Bold.ttf'),
   );
 
+  // The Reports A4 template: header and closing remark (no shop ID,
+  // as on the reports).
   final assets = DocShopAssets.current();
-  final docShop = docShopFrom(
+  final a4Template = currentTemplate(
+    TemplateDocType.report,
+    TemplateFormat.a4,
+  );
+  final docShop = docShopFromTemplate(
     shop,
+    a4Template,
     logo: assets.logo,
     logoIsWide: assets.logoIsWide,
-    reference: assets.reference,
+    addressWithCityAndState: true,
   );
   final fmt = docFormatFor(shop);
   final now = DateTime.now();
@@ -172,92 +183,48 @@ Future<Uint8List> _buildPdfCustomerAccountBalance({
   pdf.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
+      theme: pw.ThemeData.withFont(base: fontRegular, bold: fontBold),
       margin: const pw.EdgeInsets.symmetric(horizontal: 36, vertical: 32),
       header: (pw.Context pdfContext) => pw.Column(
         children: [
-          pw.Row(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-            children: [
-              pw.Expanded(
-                flex: 3,
-                child: pw.Row(
-                  crossAxisAlignment: pw.CrossAxisAlignment.start,
-                  children: [
-                    if (docShop.logo != null) ...[
-                      pw.Image(
-                        pw.MemoryImage(docShop.logo!),
-                        height: docShop.logoIsWide ? 36 : 48,
-                        fit: pw.BoxFit.contain,
-                      ),
-                      pw.SizedBox(width: 12),
-                    ],
-                    pw.Expanded(
-                      child: pw.Column(
-                        crossAxisAlignment: pw.CrossAxisAlignment.start,
-                        children: [
-                          pw.Text(
-                            docShop.name,
-                            style: pw.TextStyle(
-                              font: fontBold,
-                              fontSize: 16,
-                              color: accentColor,
-                            ),
-                          ),
-                          pw.SizedBox(height: 3),
-                          for (final line in docShop.contactLines)
-                            pw.Text(
-                              line,
-                              style: pw.TextStyle(
-                                font: fontRegular,
-                                fontSize: 9,
-                                color: mutedColor,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              pw.SizedBox(width: 16),
-              pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.end,
-                children: [
-                  pw.Container(
-                    padding: const pw.EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: pw.BoxDecoration(
-                      color: accentColor,
-                      borderRadius: pw.BorderRadius.circular(4),
-                    ),
-                    child: pw.Text(
-                      'ACCOUNT BALANCE',
-                      style: pw.TextStyle(
-                        font: fontBold,
-                        fontSize: 10,
-                        color: PdfColors.white,
-                        letterSpacing: 0.8,
-                      ),
-                    ),
+          docHeader(docShop, DocTheme.standard),
+          pw.SizedBox(height: 8),
+          pw.Align(
+            alignment: pw.Alignment.centerRight,
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.end,
+              children: [
+                pw.Container(
+                  padding: const pw.EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 5,
                   ),
-                  pw.SizedBox(height: 6),
-                  pw.Text(
-                    'Date: ${fmt.dateTime(now)}',
+                  decoration: pw.BoxDecoration(
+                    color: accentColor,
+                    borderRadius: pw.BorderRadius.circular(4),
+                  ),
+                  child: pw.Text(
+                    'ACCOUNT BALANCE',
                     style: pw.TextStyle(
-                      font: fontRegular,
-                      fontSize: 9,
-                      color: mutedColor,
+                      font: fontBold,
+                      fontSize: 10,
+                      color: PdfColors.white,
+                      letterSpacing: 0.8,
                     ),
                   ),
-                ],
-              ),
-            ],
+                ),
+                pw.SizedBox(height: 6),
+                pw.Text(
+                  'Date: ${fmt.dateTime(now)}',
+                  style: pw.TextStyle(
+                    font: fontRegular,
+                    fontSize: 9,
+                    color: mutedColor,
+                  ),
+                ),
+              ],
+            ),
           ),
-          pw.SizedBox(height: 14),
-          pw.Divider(color: borderColor, thickness: 1),
           pw.SizedBox(height: 10),
         ],
       ),
@@ -347,20 +314,8 @@ Future<Uint8List> _buildPdfCustomerAccountBalance({
         ),
         pw.SizedBox(height: 20),
 
-        if ((shop.bottomText ?? '').trim().isNotEmpty)
-          pw.Container(
-            width: double.infinity,
-            padding: const pw.EdgeInsets.only(top: 8),
-            child: pw.Text(
-              shop.bottomText!.trim(),
-              textAlign: pw.TextAlign.center,
-              style: pw.TextStyle(
-                font: fontRegular,
-                fontSize: 9,
-                color: mutedColor,
-              ),
-            ),
-          ),
+        if ((a4Template.closingRemark ?? '').trim().isNotEmpty)
+          docRemark(a4Template.closingRemark!.trim(), DocTheme.standard),
       ],
     ),
   );
@@ -508,9 +463,21 @@ Future<Uint8List> _buildPdfRollCustomerAccountBalance({
   required BuildContext context,
   required int printerType,
 }) async {
-  double headingText = printerType == 1 ? 12 : 14;
   double parText = printerType == 1 ? 7 : 9;
   final pdf = pw.Document();
+  // The Reports roll template: header and closing remark.
+  final rollTemplate = currentTemplate(
+    TemplateDocType.report,
+    TemplateFormat.roll,
+  );
+  final assets = DocShopAssets.current();
+  final rollShop = docShopFromTemplate(
+    shop,
+    rollTemplate,
+    logo: assets.logo,
+    logoIsWide: assets.logoIsWide,
+    addressWithCityAndState: true,
+  );
 
   // Load Plus Jakarta Sans from assets
   final fontRegular = pw.Font.ttf(
@@ -552,63 +519,11 @@ Future<Uint8List> _buildPdfRollCustomerAccountBalance({
                   crossAxisAlignment:
                       pw.CrossAxisAlignment.center,
                   children: [
-                    pw.Column(
-                      children: [
-                        pw.Builder(
-                          builder: (pw.Context pdfContext) {
-                            if (shop.showShopName!) {
-                              return pw.Column(
-                                children: [
-                                  pw.SizedBox(height: 1),
-                                  pw.Text(
-                                    textAlign:
-                                        pw.TextAlign.center,
-                                    shop.name,
-                                    style: pw.TextStyle(
-                                      font: fontBold,
-                                      fontSize: headingText,
-                                    ),
-                                    // maxLines: 2,
-                                    overflow:
-                                        pw
-                                            .TextOverflow
-                                            .clip,
-                                  ),
-                                ],
-                              );
-                            } else {
-                              return pw.Container();
-                            }
-                          },
-                        ),
-                        pw.Builder(
-                          builder: (pw.Context pdfContext) {
-                            if (shop.showEmail! &&
-                                shop.email != null) {
-                              return pw.Column(
-                                children: [
-                                  pw.SizedBox(height: 1),
-                                  pw.Text(
-                                    textAlign:
-                                        pw.TextAlign.center,
-                                    shop.email ?? '',
-                                    style: pw.TextStyle(
-                                      font: fontRegular,
-                                      fontSize: parText,
-                                    ),
-                                    overflow:
-                                        pw
-                                            .TextOverflow
-                                            .clip,
-                                  ),
-                                ],
-                              );
-                            } else {
-                              return pw.Container();
-                            }
-                          },
-                        ),
-                      ],
+                    rollPdfHeader(
+                      rollShop,
+                      regular: fontRegular,
+                      bold: fontBold,
+                      narrow: printerType == 1,
                     ),
                     pw.SizedBox(height: 3),
                     pw.Divider(
@@ -862,6 +777,12 @@ Future<Uint8List> _buildPdfRollCustomerAccountBalance({
                 ),
                 pw.SizedBox(height: 3),
                 pw.Divider(thickness: 0.6, height: 10),
+                rollPdfRemark(
+                  rollTemplate.closingRemark,
+                  rollShop,
+                  bold: fontBold,
+                  narrow: printerType == 1,
+                ),
               ],
             ),
           ),
@@ -883,16 +804,15 @@ generateAndPreviewPdfRollCustomerAccountBalance({
   SalesAuthAction().printReceiptAction(
     context: context,
     action: () async {
-      final Uint8List pdfBytes =
-          await _buildPdfRollCustomerAccountBalance(
-            customer: customer,
-            shop: shop,
-            context: context,
-            printerType: printerType,
-          );
-
-      await AppPrinterService.printPdf(
-        onLayout: (_) async => pdfBytes,
+      await printRollPdfBytes(
+        context: context,
+        shopPrintType: printerType,
+        rollPdf: (effectivePrinterType) => _buildPdfRollCustomerAccountBalance(
+          customer: customer,
+          shop: shop,
+          context: context,
+          printerType: effectivePrinterType,
+        ),
       );
     },
   );

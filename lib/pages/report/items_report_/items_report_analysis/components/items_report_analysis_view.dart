@@ -647,6 +647,7 @@ class _ItemsReportAnalysisViewState
         iconBg: const Color(0xFFEFF6FF),
         iconColor: const Color(0xFF2563EB),
       ),
+      _buildTotalQuantityCard(theme, summary),
     ];
 
     if (isDesktop) {
@@ -666,6 +667,40 @@ class _ItemsReportAnalysisViewState
         children: cards,
       );
     }
+  }
+
+  Widget _buildTotalQuantityCard(
+    ThemeProvider theme,
+    ItemsReportAnalysisSummary summary,
+  ) {
+    final unitMap = summary.stockByPrimaryUnit;
+    final totalQty = unitMap.values.fold<double>(0, (sum, q) => sum + q);
+    final entries = unitMap.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
+    final subtitle =
+        entries.isEmpty
+            ? 'No managed stock in primary units'
+            : entries.length == 1
+            ? '${entries.first.key} (Primary Unit)'
+            : entries
+                    .take(2)
+                    .map((e) => '${formatLargeNumberDouble(e.value)} ${e.key}')
+                    .join(' • ') +
+                (entries.length > 2 ? ' • +${entries.length - 2} more' : '');
+
+    return _buildKpiCard(
+      theme: theme,
+      title: 'Total Quantity Count',
+      value: summary.singleUnitFormattedQuantity ??
+          formatLargeNumberDouble(totalQty),
+      subtitle: subtitle,
+      badgeText:
+          '${unitMap.length} ${unitMap.length == 1 ? 'Unit' : 'Units'}',
+      badgeColor: const Color(0xFF7C3AED),
+      icon: Icons.format_list_numbered_rounded,
+      iconBg: const Color(0xFFF5F3FF),
+      iconColor: const Color(0xFF7C3AED),
+    );
   }
 
   Widget _buildKpiCard({

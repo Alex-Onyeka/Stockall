@@ -120,8 +120,11 @@ class _MyDrawerWidgetTabletState
                                 notifications:
                                     widget.notifications,
                                 isHovered: false,
-                                onRefresh:
-                                    () => setState(() {}),
+                                onRefresh: () {
+                                  if (mounted) {
+                                    setState(() {});
+                                  }
+                                },
                                 buildTile: ({
                                   int? itemIndex,
                                   required double height,

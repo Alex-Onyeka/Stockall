@@ -11,18 +11,35 @@ import 'package:stockall/providers/theme_provider.dart';
 
 class CustomerOrdersSection extends StatelessWidget {
   final TempCustomersClass customer;
+  final DateTime? startDate;
+  final DateTime? endDate;
   const CustomerOrdersSection({
     super.key,
     required this.customer,
+    this.startDate,
+    this.endDate,
   });
 
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
-    List<Orders> orders =
-        customer.getOrders().length > 5
-            ? customer.getOrders().sublist(0, 4)
+    final hasRange = startDate != null && endDate != null;
+    final allOrders =
+        hasRange
+            ? customer.getOrders().where(
+              (ord) =>
+                  !ord.createdAt.isBefore(
+                    fourAm(startDate!),
+                  ) &&
+                  !ord.createdAt.isAfter(
+                    fourAmNextDay(endDate!),
+                  ),
+            ).toList()
             : customer.getOrders();
+    List<Orders> orders =
+        allOrders.length > 5
+            ? allOrders.sublist(0, 4)
+            : allOrders;
 
     return Container(
       margin: EdgeInsets.only(top: 10),
@@ -66,7 +83,8 @@ class CustomerOrdersSection extends StatelessWidget {
                           theme.mobileTexts.b4.fontSize,
                       fontWeight: FontWeight.bold,
                     ),
-                    'All Orders'.toUpperCase(),
+                    (hasRange ? 'Orders' : 'All Orders')
+                        .toUpperCase(),
                   ),
                 ],
               ),

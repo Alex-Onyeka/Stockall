@@ -37,15 +37,20 @@ void main() {
         expect(transportsFor(p), [PosTransport.bluetooth, PosTransport.network]);
       }
     });
-    test('Windows: installed printers (spooler), then network', () {
+    test('Windows: installed printers (spooler), Bluetooth, then network', () {
       expect(transportsFor(PosPlatform.windows), [
         PosTransport.windowsSpooler,
+        PosTransport.bluetooth,
         PosTransport.network,
       ]);
     });
-    test('macOS and Linux: print queues (CUPS), then network', () {
+    test('macOS and Linux: print queues (CUPS), Bluetooth, then network', () {
       for (final p in [PosPlatform.macos, PosPlatform.linux]) {
-        expect(transportsFor(p), [PosTransport.cups, PosTransport.network]);
+        expect(transportsFor(p), [
+          PosTransport.cups,
+          PosTransport.bluetooth,
+          PosTransport.network,
+        ]);
       }
     });
     test('web: none', () {
@@ -87,7 +92,7 @@ void main() {
     });
 
     test('a saved printer the platform cannot reach: ask again', () {
-      expect(choosePosRoute(PosPlatform.windows, _bluetooth), isA<PosSetupRoute>());
+      expect(choosePosRoute(PosPlatform.windows, _cups), isA<PosSetupRoute>());
       expect(choosePosRoute(PosPlatform.android, _windows), isA<PosSetupRoute>());
       expect(choosePosRoute(PosPlatform.macos, _windows), isA<PosSetupRoute>());
     });

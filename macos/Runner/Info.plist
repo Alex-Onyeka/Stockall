@@ -28,5 +28,7 @@
 	<string>MainMenu</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Stockall uses Bluetooth to discover and print receipts to nearby thermal printers.</string>
 </dict>
 </plist>

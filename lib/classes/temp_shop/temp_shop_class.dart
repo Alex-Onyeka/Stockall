@@ -165,6 +165,26 @@ class TempShopClass {
   @HiveField(54)
   String? accessPin;
 
+  @HiveField(62)
+  DateTime? accessPinExpiresAt;
+
+  bool get isAccessPinValid =>
+      accessPin != null &&
+      accessPin!.isNotEmpty &&
+      accessPinExpiresAt != null &&
+      DateTime.now().isBefore(accessPinExpiresAt!);
+
+  static Map<String, dynamic>? accessPinToJson(
+    String? pin,
+    DateTime? expiresAt,
+  ) {
+    if (pin == null || pin.isEmpty) return null;
+    return {
+      'pin': pin,
+      'expires_at': expiresAt?.toUtc().toIso8601String(),
+    };
+  }
+
   @HiveField(55)
   bool? manageProductions;
 
@@ -186,7 +206,14 @@ class TempShopClass {
   @HiveField(61)
   List<PaymentMethod>? customPaymentMethods;
 
-  @HiveField(62)
+  @HiveField(63)
+  bool? useItemImages;
+
+  // Field 62 is accessPinExpiresAt; field 65 is manageServices.
+  @HiveField(64)
+  bool? manageHotel;
+
+  @HiveField(65)
   bool? manageServices;
 
   TempShopClass({
@@ -245,6 +272,7 @@ class TempShopClass {
     this.closeSaleTime,
     required this.trackCart,
     required this.accessPin,
+    this.accessPinExpiresAt,
     required this.manageProductions,
     required this.manageProductionsStorage,
     required this.manageProductionItems,
@@ -252,12 +280,28 @@ class TempShopClass {
     required this.manageCustomerReward,
     required this.manageCustomerAccount,
     this.customPaymentMethods,
+    this.useItemImages,
+    this.manageHotel,
     this.manageServices,
   });
 
   factory TempShopClass.fromJson(
     Map<String, dynamic> json,
   ) {
+    final rawAccessPinData = json['access_pin_data'];
+    String? parsedAccessPin;
+    DateTime? parsedAccessPinExpiresAt;
+    if (rawAccessPinData is Map) {
+      parsedAccessPin = rawAccessPinData['pin']?.toString();
+      final rawExpiresAt = rawAccessPinData['expires_at'];
+      if (rawExpiresAt != null) {
+        parsedAccessPinExpiresAt =
+            DateTime.tryParse(rawExpiresAt.toString())?.toLocal();
+      }
+    } else if (json['access_pin'] is String) {
+      parsedAccessPin = json['access_pin'] as String;
+    }
+
     return TempShopClass(
       shopId: json['shop_id'] as int?,
       // uuid: json['uuid'] as String?,
@@ -324,7 +368,8 @@ class TempShopClass {
       closeSaleTimeString:
           json['close_sale_time'] as String?,
       trackCart: json['track_cart'] as bool?,
-      accessPin: json['access_pin'] as String?,
+      accessPin: parsedAccessPin,
+      accessPinExpiresAt: parsedAccessPinExpiresAt,
       manageProductions:
           json['manage_productions'] as bool?,
       manageProductionsStorage:
@@ -344,6 +389,8 @@ class TempShopClass {
                   .map((e) => PaymentMethod.fromJson(e))
                   .toList()
               : null,
+      useItemImages: json['use_item_images'] as bool? ?? false,
+      manageHotel: json['manage_hotel'] as bool?,
       manageServices: json['manage_services'] as bool?,
     );
   }
@@ -404,6 +451,10 @@ class TempShopClass {
       'close_sale_time': closeSaleTimeString,
       'track_cart': trackCart,
       'access_pin': accessPin,
+      'access_pin_data': accessPinToJson(
+        accessPin,
+        accessPinExpiresAt,
+      ),
       'manage_productions': manageProductions,
       'manage_productions_storage':
           manageProductionsStorage,
@@ -416,7 +467,12 @@ class TempShopClass {
           customPaymentMethods
               ?.map((e) => e.toJson())
               .toList(),
-      'manage_services': manageServices,
+      'use_item_images': useItemImages,
+      // Only when set, so shop updates keep working on a database
+      // that doesn't have the manage_hotel column yet.
+      if (manageHotel != null) 'manage_hotel': manageHotel,
+      if (manageServices != null)
+        'manage_services': manageServices,
     };
   }
 
@@ -474,6 +530,7 @@ class TempShopClass {
     String? closeSaleTimeString,
     bool? trackCart,
     String? accessPin,
+    DateTime? accessPinExpiresAt,
     bool? manageProductions,
     bool? manageProductionsStorage,
     bool? manageProductionItems,
@@ -481,6 +538,8 @@ class TempShopClass {
     double? customerPercentageReward,
     bool? manageCustomerAccount,
     List<PaymentMethod>? customPaymentMethods,
+    bool? useItemImages,
+    bool? manageHotel,
     bool? manageServices,
   }) {
     return TempShopClass(
@@ -547,6 +606,8 @@ class TempShopClass {
           closeSaleTimeString ?? this.closeSaleTimeString,
       trackCart: trackCart ?? this.trackCart,
       accessPin: accessPin ?? this.accessPin,
+      accessPinExpiresAt:
+          accessPinExpiresAt ?? this.accessPinExpiresAt,
       manageProductions:
           manageProductions ?? this.manageProductions,
       manageProductionsStorage:
@@ -565,6 +626,8 @@ class TempShopClass {
           this.manageCustomerAccount,
       customPaymentMethods:
           customPaymentMethods ?? this.customPaymentMethods,
+      useItemImages: useItemImages ?? this.useItemImages,
+      manageHotel: manageHotel ?? this.manageHotel,
       manageServices:
           manageServices ?? this.manageServices,
     );

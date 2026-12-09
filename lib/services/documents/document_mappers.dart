@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:stockall/classes/document_templates/document_template.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
 import 'package:stockall/classes/temp_item_purchase_record/temp_item_purchase_record.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
@@ -74,6 +75,62 @@ DocShop docShopFrom(
   );
 }
 
+// Shop identity for the page header, as the document's template sets
+// it: logo (when shown and there is one), name, contact lines in the
+// order address, phone, email, Facebook, Instagram, the layout and the
+// logo size. Lines whose detail the shop hasn't set are left out.
+//
+// addressWithCityAndState: the address line also names the city and
+// state, as the report exports always printed it.
+DocShop docShopFromTemplate(
+  TempShopClass shop,
+  DocumentTemplate template, {
+  Uint8List? logo,
+  bool logoIsWide = false,
+  String? reference,
+  bool addressWithCityAndState = false,
+}) {
+  final address = [
+    shop.shopAddress,
+    if (addressWithCityAndState) ...[shop.city, shop.state],
+  ].where(_hasText).map((part) => part!.trim()).join(', ');
+  final lines = <String>[
+    if (template.showAddress && address.isNotEmpty) address,
+    if (template.showPhone && _hasText(shop.phoneNumber))
+      shop.phoneNumber!.trim(),
+    if (template.showEmail && _hasText(shop.email)) shop.email!.trim(),
+    if (template.showFacebook && _hasText(shop.faceBookHandle))
+      'Facebook: ${shop.faceBookHandle!.trim()}',
+    if (template.showInstagram && _hasText(shop.instaHandle))
+      'Instagram: ${shop.instaHandle!.trim()}',
+  ];
+  final hasLogo = template.showLogo && logo != null && logo.isNotEmpty;
+  return DocShop(
+    name: shop.name.trim(),
+    showName: template.showName,
+    logo: hasLogo ? logo : null,
+    logoIsWide: logoIsWide,
+    contactLines: lines,
+    reference: _hasText(reference) ? 'Shop ID: ${reference!.trim()}' : null,
+    layout: docHeaderLayoutOf(template.templateLayout),
+    logoSize: docLogoSizeOf(template.templateLogoSize),
+  );
+}
+
+DocHeaderLayout docHeaderLayoutOf(TemplateLayout layout) =>
+    switch (layout) {
+      TemplateLayout.standard => DocHeaderLayout.standard,
+      TemplateLayout.centred => DocHeaderLayout.centred,
+      TemplateLayout.compact => DocHeaderLayout.compact,
+      TemplateLayout.left => DocHeaderLayout.left,
+    };
+
+DocLogoSize docLogoSizeOf(TemplateLogoSize size) => switch (size) {
+  TemplateLogoSize.small => DocLogoSize.small,
+  TemplateLogoSize.medium => DocLogoSize.medium,
+  TemplateLogoSize.large => DocLogoSize.large,
+};
+
 // A sale, a payment on an invoice (salesTypeIndex 2) or a delivery on
 // an order (3). Payment and delivery receipts keep the invoice's or
 // order's subtotal, discount and VAT but their total is only what was
@@ -91,6 +148,18 @@ SalesDocument receiptDocument({
   String? parentNumber,
 }) {
   final kind = receiptKindOf(receipt);
+  if (kind == DocReceiptKind.bookingPayment ||
+      kind == DocReceiptKind.bookingRefund) {
+    return _bookingReceiptDocument(
+      receipt: receipt,
+      kind: kind,
+      staffName: staffName,
+      shop: shop,
+      fmt: fmt,
+      footerText: footerText,
+      parentNumber: parentNumber,
+    );
+  }
   if (kind != DocReceiptKind.sale) {
     return _paymentReceiptDocument(
       receipt: receipt,
@@ -165,6 +234,10 @@ DocReceiptKind receiptKindOf(TempMainReceipt receipt) {
       return DocReceiptKind.invoicePayment;
     case 3 when receipt.orderUuid != null:
       return DocReceiptKind.orderDelivery;
+    case 4 when receipt.bookingUuid != null:
+      return DocReceiptKind.bookingPayment;
+    case 5 when receipt.bookingUuid != null:
+      return DocReceiptKind.bookingRefund;
     default:
       return DocReceiptKind.sale;
   }
@@ -229,6 +302,86 @@ SalesDocument _paymentReceiptDocument({
       vat: 0,
       total: paid,
       receiptBalance: receipt.balance,
+    ),
+    payments: [
+      for (final payment in receipt.displayPayments())
+        DocPayment(method: payment.method, amount: payment.amount),
+    ],
+    notes: _text(receipt.comment),
+    barcode: _barcode(number),
+    footerText: _text(footerText),
+  );
+}
+
+// A payment (salesTypeIndex 4) or refund (5) on a room booking. It has no
+// item lines: one line for the room and the booking's dates, then
+// "Amount paid" with "Booking balance", or "Amount refunded". A refund's
+// amounts and payment rows are negative. parentNumber: the booking's
+// number; otherwise it comes from the booking's uuid.
+SalesDocument _bookingReceiptDocument({
+  required TempMainReceipt receipt,
+  required DocReceiptKind kind,
+  required String staffName,
+  required DocShop shop,
+  required DocFormat fmt,
+  required String? footerText,
+  required String? parentNumber,
+}) {
+  final isRefund = kind == DocReceiptKind.bookingRefund;
+  final bookingNo =
+      parentNumber ?? _documentNumber(null, receipt.bookingUuid);
+  final number = _documentNumber(receipt.barcode, receipt.uuid);
+  final amount = receipt.getTotalRevenue();
+  final room = _text(receipt.roomName) ?? 'Room';
+  final start = receipt.bookingStart;
+  final end = receipt.bookingEnd;
+
+  final info = <DocField>[];
+  _add(info, 'Receipt No', number);
+  _add(info, 'Date', fmt.dateTime(receipt.createdAt));
+  _add(info, 'Staff', staffName);
+  _add(info, 'Booking No', bookingNo);
+  _add(info, 'Room', receipt.roomName);
+  _add(info, 'Check-in', start == null ? null : fmt.dateTime(start));
+  _add(info, 'Check-out', end == null ? null : fmt.dateTime(end));
+  _add(info, 'Customer', receipt.customerName);
+  _add(info, 'Department', receipt.departmentName);
+
+  return SalesDocument(
+    type: DocType.receipt,
+    receiptKind: kind,
+    title: receiptDocumentTitle,
+    titleLine:
+        isRefund
+            ? 'Refund for Booking #$bookingNo'
+            : 'Payment for Booking #$bookingNo',
+    number: number,
+    date: receipt.createdAt,
+    shop: shop,
+    info: info,
+    lines: [
+      DocLine(
+        name: room,
+        quantity: 1,
+        unit: isRefund ? 'Refund' : 'Booking',
+        unitPrice: amount,
+        amount: amount,
+        notes: [
+          if (start != null && end != null)
+            '${fmt.dateTime(start)} - ${fmt.dateTime(end)}',
+        ],
+      ),
+    ],
+    // Only this payment or refund: there is nothing to add up.
+    totals: DocTotals(
+      subtotal: amount,
+      itemDiscounts: 0,
+      discount: 0,
+      discountLabel: 'Discount',
+      vatRate: null,
+      vat: 0,
+      total: amount,
+      receiptBalance: isRefund ? null : receipt.balance,
     ),
     payments: [
       for (final payment in receipt.displayPayments())

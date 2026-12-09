@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
+import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
 
@@ -18,6 +19,20 @@ class SearchProductTile extends StatelessWidget {
     return ListTile(
       minVerticalPadding: 0,
       contentPadding: EdgeInsets.symmetric(vertical: 0, horizontal: 10),
+      leading:
+          returnShopProvider(
+                context: context,
+              ).isUseItemImagesEnabled()
+              ? ItemImageWidget(
+                itemUuid: product.uuid,
+                imageUrl: product.imageUrl,
+                allImageUrls: product.effectiveImageUrls,
+                itemName: product.name,
+                width: 42,
+                height: 42,
+                borderRadius: 5,
+              )
+              : null,
       title: Row(
         spacing: 10,
         children: [

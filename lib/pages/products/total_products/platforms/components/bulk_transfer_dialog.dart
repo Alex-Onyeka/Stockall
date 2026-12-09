@@ -569,6 +569,11 @@ class _BulkTransferWizardDialogState
                   if (p.uuid == item.sourceProduct.uuid) {
                     return false;
                   }
+                  if ((p.quantityType == 2) !=
+                      (item.sourceProduct.quantityType ==
+                          2)) {
+                    return false;
+                  }
                   if (query.isEmpty) return true;
                   return p.name.toLowerCase().contains(
                         query,
@@ -757,6 +762,8 @@ class _BulkTransferWizardDialogState
                                             setState(() {
                                               item.destinationProduct =
                                                   p;
+                                              item.isCreateInDestination =
+                                                  false;
                                               item.isAutoLinked =
                                                   false;
                                               item.isNewlyLinked =
@@ -923,6 +930,7 @@ class _BulkTransferWizardDialogState
   }
 
   Future<void> _executeBulkTransfer() async {
+    final parentContext = Navigator.of(context).context;
     Navigator.of(context).pop();
     Navigator.of(context).pop(); // Close wizard dialog
     widget.loadingAction(true);
@@ -1185,13 +1193,13 @@ class _BulkTransferWizardDialogState
 
     widget.loadingAction(false);
 
-    if (!mounted) return;
+    if (!parentContext.mounted) return;
 
     // Show summary result alert
-    final theme = returnTheme(context, listen: false);
+    final theme = returnTheme(parentContext, listen: false);
     if (failedItems.isEmpty) {
       showDialog(
-        context: context,
+        context: parentContext,
         builder:
             (_) => InfoAlert(
               theme: theme,
@@ -1202,7 +1210,7 @@ class _BulkTransferWizardDialogState
       );
     } else {
       showDialog(
-        context: context,
+        context: parentContext,
         builder:
             (_) => InfoAlert(
               theme: theme,

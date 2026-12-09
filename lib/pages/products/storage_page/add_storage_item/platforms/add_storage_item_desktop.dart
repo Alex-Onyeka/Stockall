@@ -6,6 +6,8 @@ import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/major/desktop_center_container.dart';
+import 'package:stockall/components/major/item_image_widget.dart';
+import 'package:stockall/services/item_image_service.dart';
 import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/components/text_fields/main_dropdown.dart';
 import 'package:stockall/components/text_fields/money_textfield.dart';
@@ -46,6 +48,7 @@ class _AddStorageItemDesktopState extends State<AddStorageItemDesktop> {
   bool showSuccess = false;
   bool isOpen = false;
   int quantityType = 1;
+  List<ItemImageDraft> _imageDrafts = [];
 
   void switchQuantityType(int index) {
     setState(() {
@@ -101,7 +104,19 @@ class _AddStorageItemDesktopState extends State<AddStorageItemDesktop> {
               });
 
               final dataProvider = returnStorageProductProvider();
+              final itemUuidForImage =
+                  createdProductUuid ?? uuidGen();
+              final imageResult = await ItemImageService()
+                  .syncItemImagesForSave(
+                itemUuid: itemUuidForImage,
+                shopId: shopId(),
+                isStorage: true,
+                drafts: _imageDrafts,
+                originalUrls: const [],
+              );
               var product = TempStorageProducts(
+                imageUrl: imageResult.primaryImageUrl,
+                imageUrls: imageResult.imageUrls,
                 unitsList: returnData().getFinalUnitList(),
                 useGroupUnit: returnData().useGroupUnit,
                 shopId: shopId(),
@@ -220,11 +235,33 @@ class _AddStorageItemDesktopState extends State<AddStorageItemDesktop> {
               setState(() {
                 isLoading = true;
               });
+              String? finalImageUrl = widget.storageProduct?.imageUrl;
+              List<String> finalImageUrls =
+                  widget.storageProduct?.effectiveImageUrls ?? const [];
+              final editUuid =
+                  widget.storageProduct?.uuid ?? createdProductUuid;
+              if (editUuid != null) {
+                final imageResult = await ItemImageService()
+                    .syncItemImagesForSave(
+                  itemUuid: editUuid,
+                  shopId:
+                      widget.storageProduct?.shopId ?? shopId(),
+                  isStorage: true,
+                  drafts: _imageDrafts,
+                  originalUrls:
+                      widget.storageProduct?.effectiveImageUrls ??
+                      const [],
+                );
+                finalImageUrl = imageResult.primaryImageUrl;
+                finalImageUrls = imageResult.imageUrls;
+              }
               var res = await provider.updateProduct(
                 isIncrement: null,
                 isQuantityUpdate: false,
                 quantityChange: null,
                 product: TempStorageProducts(
+                  imageUrl: finalImageUrl,
+                  imageUrls: finalImageUrls,
                   unitsList: returnData().getFinalUnitList(),
                   useGroupUnit: returnData().useGroupUnit,
                   createdAt: widget.storageProduct?.createdAt,
@@ -305,6 +342,16 @@ class _AddStorageItemDesktopState extends State<AddStorageItemDesktop> {
       createdProductUuid = uuidGen();
     } else {
       createdProductUuid = widget.storageProduct?.uuid;
+      final existingUrls =
+          widget.storageProduct?.effectiveImageUrls ?? const [];
+      _imageDrafts = [
+        for (var i = 0; i < existingUrls.length; i++)
+          ItemImageDraft(
+            id: 'existing_$i',
+            existingUrl: existingUrls[i],
+            isPrimary: i == 0,
+          ),
+      ];
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       clearFields();
@@ -407,6 +454,27 @@ class _AddStorageItemDesktopState extends State<AddStorageItemDesktop> {
                               padding: const EdgeInsets.only(top: 10.0),
                               child: Column(
                                 children: [
+                                  ItemImagePickerSection(
+                                    itemUuid:
+                                        widget.storageProduct?.uuid,
+                                    itemName:
+                                        widget
+                                                .nameController
+                                                .text
+                                                .isNotEmpty
+                                            ? widget
+                                                .nameController
+                                                .text
+                                            : widget
+                                                .storageProduct
+                                                ?.name,
+                                    drafts: _imageDrafts,
+                                    onDraftsChanged: (updated) {
+                                      setState(() {
+                                        _imageDrafts = updated;
+                                      });
+                                    },
+                                  ),
                                   GeneralTextField(
                                     theme: theme,
                                     hint: 'Enter Item Name',

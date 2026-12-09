@@ -7,6 +7,7 @@ import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/bookings/bookings_list/bookings_page.dart';
 import 'package:stockall/pages/calculator_page/calculator_page.dart';
 import 'package:stockall/pages/customers/customers_list/customer_list.dart';
 import 'package:stockall/pages/dashboard/components/contact_us_float_widget.dart';
@@ -20,6 +21,7 @@ import 'package:stockall/pages/production/production_page.dart';
 import 'package:stockall/pages/profile/profile_page.dart';
 import 'package:stockall/pages/purchases/purchase_list/purchase_list.dart';
 import 'package:stockall/pages/report/report_page.dart';
+import 'package:stockall/pages/rooms/rooms_page.dart';
 import 'package:stockall/pages/settings/settings_page.dart';
 import 'package:stockall/pages/shop_setup/shop_page/shop_page.dart';
 import 'package:stockall/pages/suppliers/supplier_list/supplier_list.dart';
@@ -61,13 +63,19 @@ class DrawerNavItems extends StatelessWidget {
     int tabIndex,
   ) {
     final safeContext = context;
+    final navigator = Navigator.of(context);
     returnNavProvider(
       safeContext,
       listen: false,
     ).navigate(tabIndex);
-    if (Navigator.of(context).canPop()) {
-      Navigator.pushAndRemoveUntil(
-        context,
+    if (mode == DrawerMode.mobile &&
+        (Scaffold.maybeOf(context)?.isDrawerOpen ??
+            false) &&
+        navigator.canPop()) {
+      navigator.pop();
+    }
+    if (navigator.canPop()) {
+      navigator.pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const Home()),
         (_) => false,
       );
@@ -94,7 +102,9 @@ class DrawerNavItems extends StatelessWidget {
     if (nav.currentIndex != 0 &&
         nav.currentIndex != 1 &&
         nav.currentIndex != 2 &&
-        nav.currentIndex != 11) {
+        nav.currentIndex != 11 &&
+        nav.currentIndex != roomsNavIndex &&
+        nav.currentIndex != bookingsNavIndex) {
       if (Navigator.of(context).canPop()) {
         Navigator.of(context).pop();
       }
@@ -102,11 +112,15 @@ class DrawerNavItems extends StatelessWidget {
   }
 
   void _pushPage(BuildContext context, Widget page) {
+    final navigator = Navigator.of(context);
     _preparePush(context);
-    Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => page),
-    ).then((_) => onRefresh?.call());
+    navigator
+        .push(MaterialPageRoute(builder: (_) => page))
+        .then((_) {
+          if (context.mounted) {
+            onRefresh?.call();
+          }
+        });
   }
 
   @override
@@ -179,6 +193,31 @@ class DrawerNavItems extends StatelessWidget {
             },
             title: 'Storage',
             icon: Icons.warehouse_outlined,
+          ),
+        ),
+        // Home tabs, like Items and Storage.
+        Visibility(
+          visible:
+              returnShopProvider().isHotelOn() &&
+              authorization(authorized: Authorizations().viewRooms),
+          child: buildTile(
+            itemIndex: roomsNavIndex,
+            height: 14,
+            action: () => _navigateHomeTab(context, roomsNavIndex),
+            title: 'Rooms',
+            icon: Icons.hotel_rounded,
+          ),
+        ),
+        Visibility(
+          visible:
+              returnShopProvider().isHotelOn() &&
+              authorization(authorized: Authorizations().viewBookings),
+          child: buildTile(
+            itemIndex: bookingsNavIndex,
+            height: 14,
+            action: () => _navigateHomeTab(context, bookingsNavIndex),
+            title: 'Room Bookings',
+            icon: Icons.event_note_rounded,
           ),
         ),
         Visibility(
@@ -427,18 +466,48 @@ class DrawerNavItems extends StatelessWidget {
     required bool isMobile,
   }) {
     final isSelected =
-        returnNavProvider(context).currentIndex == 11;
+        returnNavProvider(context).currentIndex == 13;
     return InkWell(
       mouseCursor: SystemMouseCursors.click,
-      onTap:
-          () => _pushPage(
-            context,
-            NotificationsPage(turnOn: isMobile),
-          ),
+      onTap: () {
+        final nav = returnNavProvider(
+          context,
+          listen: false,
+        );
+        final navigator = Navigator.of(context);
+        final prevIndex = nav.currentPage;
+        _preparePush(context);
+        nav.navigate(13);
+        navigator
+            .push(
+              MaterialPageRoute(
+                builder:
+                    (_) => NotificationsPage(turnOn: isMobile),
+              ),
+            )
+            .then((_) {
+              if (prevIndex == 0 ||
+                  prevIndex == 1 ||
+                  prevIndex == 2 ||
+                  prevIndex == 11) {
+                nav.navigate(prevIndex);
+              }
+              if (context.mounted) {
+                onRefresh?.call();
+              }
+            });
+      },
       child: Container(
         color:
             isSelected
-                ? const Color.fromARGB(255, 241, 241, 241)
+                ? (isMobile
+                    ? const Color.fromARGB(
+                      255,
+                      241,
+                      241,
+                      241,
+                    )
+                    : const Color.fromARGB(36, 255, 153, 0))
                 : Colors.transparent,
         padding: EdgeInsets.symmetric(
           horizontal: 10,

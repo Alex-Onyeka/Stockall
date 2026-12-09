@@ -1,8 +1,11 @@
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:stockall/constants/generate_barcode.dart' show returnOnlyDigits;
 import 'package:stockall/services/documents/document_mappers.dart';
 import 'package:stockall/services/documents/document_model.dart';
+import 'package:stockall/services/documents/document_sections.dart';
 import 'package:stockall/services/pos_printing/pos_print_rules.dart';
 import 'package:stockall/services/pos_printing/roll_document_escpos.dart';
 import 'package:stockall/services/printing/escpos_builder.dart';
@@ -306,9 +309,96 @@ void main() {
       }
     });
 
+    test('the template\'s logo size: small < medium < large', () {
+      final logo = img.encodePng(img.Image(width: 300, height: 300));
+      int height(List<Uint8List> bands) => bands
+          .map((band) => band[6] | (band[7] << 8))
+          .reduce((a, b) => a + b);
+      final heights = [
+        for (final size in DocLogoSize.values)
+          height(rollLogoBands(logo, PosPaper.mm80, size: size)!),
+      ];
+      expect(heights[0], lessThan(heights[1]));
+      expect(heights[1], lessThan(heights[2]));
+    });
+
+    test('left layout: the logo is not padded to the middle', () {
+      final logo = img.encodePng(img.Image(width: 40, height: 40));
+      int width(List<Uint8List> bands) =>
+          bands.first[4] | (bands.first[5] << 8);
+      final centred = rollLogoBands(logo, PosPaper.mm80)!;
+      final left = rollLogoBands(logo, PosPaper.mm80, left: true)!;
+      expect(width(left), lessThan(width(centred)));
+    });
+
     test('no logo for bytes that aren\'t an image', () {
       expect(rollLogoBands(null, PosPaper.mm58), isNull);
       expect(rollLogoBands(img.encodePng(img.Image(width: 1, height: 1)).sublist(0, 4), PosPaper.mm58), isNull);
+    });
+  });
+
+  group('template header', () {
+    // ESC a 1: centre the next lines.
+    int centred(SalesDocument doc) {
+      final bytes = buildRollEscPos(
+        doc,
+        naira,
+        paper: PosPaper.mm80,
+      ).build().expand((chunk) => chunk).toList();
+      var count = 0;
+      for (var i = 0; i + 2 < bytes.length; i++) {
+        if (bytes[i] == 0x1B && bytes[i + 1] == 0x61 && bytes[i + 2] == 1) {
+          count++;
+        }
+      }
+      return count;
+    }
+
+    SalesDocument withShop(DocShop shop, {String? remark}) => receiptDocument(
+      receipt: receiptOf(cash: 1000, originalCost: 1000),
+      records: [sodaCrates()],
+      staffName: 'Ada',
+      shop: shop,
+      fmt: naira,
+      footerText: remark,
+    );
+
+    test('left layout prints the header and remark on the left', () {
+      const lines = ['0803 123 4567', 'hello@mamaput.ng'];
+      const centredShop = DocShop(
+        name: 'Mama Put',
+        contactLines: lines,
+        reference: 'Shop ID: 00007',
+      );
+      const leftShop = DocShop(
+        name: 'Mama Put',
+        contactLines: lines,
+        reference: 'Shop ID: 00007',
+        layout: DocHeaderLayout.left,
+      );
+      // name + 2 contact lines + reference + remark
+      expect(
+        centred(withShop(centredShop, remark: 'Bye')) -
+            centred(withShop(leftShop, remark: 'Bye')),
+        5,
+      );
+    });
+
+    test('remark in capitals; none when blank', () {
+      const shop = DocShop(name: 'Mama Put');
+      final withRemark = buildRollEscPos(
+        withShop(shop, remark: '  No refund, please '),
+        naira,
+        paper: PosPaper.mm58,
+      ).preview;
+      expect(withRemark, contains('NO REFUND, PLEASE'));
+      String preview(String? remark) => buildRollEscPos(
+        withShop(shop, remark: remark),
+        naira,
+        paper: PosPaper.mm58,
+      ).preview;
+      expect(preview('   '), preview(null));
+      expect(preview(''), preview(null));
     });
   });
 }

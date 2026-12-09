@@ -15,7 +15,6 @@ import 'package:stockall/constants/refresh_functions.dart';
 import 'package:stockall/constants/scan_barcode.dart';
 import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/main.dart';
-import 'package:stockall/pages/authentication/auth_screens/auth_screens_page.dart';
 import 'package:stockall/pages/products/add_product_one/add_product.dart';
 import 'package:stockall/pages/dashboard/components/main_bottom_nav.dart';
 import 'package:stockall/pages/products/compnents/product_tile_main.dart';
@@ -138,33 +137,21 @@ class _ProductPageMobileState extends State<ProductPageMobile> {
             List<TempNotification> notifications = snapshot.data!;
             return MyDrawerWidget(
               action: () {
+                final safeContext = context;
                 showDialog(
                   context: context,
-                  builder: (context) {
+                  builder: (dialogContext) {
                     return ConfirmationAlert(
                       theme: theme,
                       message: 'You are about to Logout',
                       title: 'Are you Sure?',
                       action: () async {
-                        var res = await AuthService().signOut(
-                          context: context,
-                          allowLogout: false,
-                        );
-                        if (res == 1) {
-                          if (context.mounted) {
-                            Navigator.pushReplacement(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) {
-                                  return AuthScreensPage();
-                                },
-                              ),
-                            );
-                            returnNavProvider(
-                              context,
-                              listen: false,
-                            ).navigate(0);
-                          }
+                        Navigator.of(dialogContext).pop();
+                        if (safeContext.mounted) {
+                          await AuthService().signOut(
+                            context: safeContext,
+                            allowLogout: false,
+                          );
                         }
                       },
                     );

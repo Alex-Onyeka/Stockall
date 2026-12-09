@@ -589,24 +589,50 @@ class InvoicesProvider extends ChangeNotifier {
     required double customerAmount,
   }) async {
     try {
+      double remainingCash = cashAmount;
+      double remainingBank = bankAmount;
+      double remainingCustomer = customerAmount;
+
       for (var item in invoices) {
-        // List<TempProductSaleRecord> salesRecords =
-        //     returnReceiptProviderSingle()
-        //         .produtRecordSalesMain
-        //         .where(
-        //           (item) => item.invoiceUuid == item.uuid,
-        //         )
-        //         .toList();
+        final balance = item.getBalance();
+        if (balance <= 0.01) continue;
+
+        double invCash = 0;
+        double invBank = 0;
+        double invCustomer = 0;
+        double needed = balance;
+
+        if (remainingCash > 0 && needed > 0) {
+          invCash =
+              remainingCash >= needed ? needed : remainingCash;
+          remainingCash -= invCash;
+          needed -= invCash;
+        }
+        if (remainingBank > 0 && needed > 0) {
+          invBank =
+              remainingBank >= needed ? needed : remainingBank;
+          remainingBank -= invBank;
+          needed -= invBank;
+        }
+        if (remainingCustomer > 0 && needed > 0) {
+          invCustomer =
+              remainingCustomer >= needed
+                  ? needed
+                  : remainingCustomer;
+          remainingCustomer -= invCustomer;
+          needed -= invCustomer;
+        }
+
+        final paid = invCash + invBank + invCustomer;
+        if (paid <= 0.0001) continue;
+
         await makeInvoicePayment(
           invoice: item,
           salesRecords: item.getItems(),
-          currentPayment: item.getBalance(),
-          cashAmount:
-              cashAmount != 0 ? item.getBalance() : 0,
-          bankAmount:
-              bankAmount != 0 ? item.getBalance() : 0,
-          customerAmount:
-              customerAmount != 0 ? item.getBalance() : 0,
+          currentPayment: paid,
+          cashAmount: invCash,
+          bankAmount: invBank,
+          customerAmount: invCustomer,
           isMultiple: true,
         );
       }
@@ -634,6 +660,12 @@ class InvoicesProvider extends ChangeNotifier {
     bool? isMultiple,
     DateTime? paymentDate,
     String? paymentMethod,
+    // The amounts per method, saved as they are (custom bank names
+    // kept), with [entriesBank] as the receipt's selected bank; used by a
+    // room booking's Add Payment. Without them the entries are built
+    // from the amounts and the bank picked on this provider.
+    List<PaymentEntry>? entries,
+    PaymentMethod? entriesBank,
   }) async {
     try {
       final createdAt =
@@ -642,6 +674,9 @@ class InvoicesProvider extends ChangeNotifier {
           selectedBank?.displayName ?? selectedBankName;
       final effectivePaymentMethod =
           paymentMethod ??
+          (entries != null
+              ? PaymentBreakdown(entries).label
+              : null) ??
           (bankAmount > 0 &&
                   cashAmount == 0 &&
                   customerAmount == 0
@@ -681,25 +716,32 @@ class InvoicesProvider extends ChangeNotifier {
         balance: invoice.getBalance() - currentPayment,
         subStaffUuid: invoice.subStaffUuid,
         cartName: invoice.cartName,
-        paymentEntries: [
-          if (cashAmount > 0)
-            PaymentEntry(
-              method: PaymentMethods.cash,
-              amount: cashAmount,
-            ),
-          if (bankAmount > 0)
-            PaymentEntry(
-              method:
-                  resolvedBankName ?? PaymentMethods.bank,
-              amount: bankAmount,
-            ),
-          if (customerAmount > 0)
-            PaymentEntry(
-              method: PaymentMethods.account,
-              amount: customerAmount,
-            ),
-        ],
-        selectedBank: selectedBank,
+        paymentEntries:
+            entries != null
+                ? entries
+                    .where((e) => e.amount > 0)
+                    .toList()
+                : [
+                  if (cashAmount > 0)
+                    PaymentEntry(
+                      method: PaymentMethods.cash,
+                      amount: cashAmount,
+                    ),
+                  if (bankAmount > 0)
+                    PaymentEntry(
+                      method:
+                          resolvedBankName ??
+                          PaymentMethods.bank,
+                      amount: bankAmount,
+                    ),
+                  if (customerAmount > 0)
+                    PaymentEntry(
+                      method: PaymentMethods.account,
+                      amount: customerAmount,
+                    ),
+                ],
+        selectedBank:
+            entries != null ? entriesBank : selectedBank,
       );
 
       // Built before the receipt is saved so the same lines are
@@ -970,6 +1012,8 @@ class InvoicesProvider extends ChangeNotifier {
             selectedCustomerName: invoice.customerName,
             isReceiptEdit: true,
             subStaffUuid: invoice.subStaffUuid,
+            // An invoice made from a booking stays linked to it.
+            bookingUuid: invoice.bookingUuid,
           );
           await returnSalesProvider().addNewCart(
             context,

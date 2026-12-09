@@ -9,6 +9,148 @@ import 'package:stockall/providers/theme_provider.dart';
 import 'package:syncfusion_flutter_xlsio/xlsio.dart'
     show Workbook, Range;
 
+/// Quick-select presets shown in [mainDatePicker] below Single Day and Range.
+enum QuickDatePreset {
+  yesterday('View Yesterday'),
+  thisWeek('This Week'),
+  lastWeek('Last Week'),
+  thisMonth('This Month'),
+  lastMonth('Last Month'),
+  thisYear('This Year'),
+  lastYear('Last Year');
+
+  final String label;
+  const QuickDatePreset(this.label);
+}
+
+/// Resolves a [QuickDatePreset] into either a single day or an inclusive
+/// `[firstDate, lastDate]` range (00:00:00 to 23:59:59).
+({
+  DateTime? singleDate,
+  DateTime? firstDate,
+  DateTime? lastDate,
+})
+resolveQuickDatePreset(
+  QuickDatePreset preset, [
+  DateTime? referenceNow,
+]) {
+  final now = referenceNow ?? DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final endOfToday = DateTime(
+    now.year,
+    now.month,
+    now.day,
+    23,
+    59,
+    59,
+  );
+
+  switch (preset) {
+    case QuickDatePreset.yesterday:
+      final yesterday = DateTime(
+        today.year,
+        today.month,
+        today.day - 1,
+      );
+      return (
+        singleDate: yesterday,
+        firstDate: null,
+        lastDate: null,
+      );
+    case QuickDatePreset.thisWeek:
+      final startOfWeek = DateTime(
+        today.year,
+        today.month,
+        today.day - (today.weekday - 1),
+      );
+      return (
+        singleDate: null,
+        firstDate: startOfWeek,
+        lastDate: endOfToday,
+      );
+    case QuickDatePreset.lastWeek:
+      final startOfThisWeek = DateTime(
+        today.year,
+        today.month,
+        today.day - (today.weekday - 1),
+      );
+      final startOfLastWeek = DateTime(
+        startOfThisWeek.year,
+        startOfThisWeek.month,
+        startOfThisWeek.day - 7,
+      );
+      final endOfLastWeek = DateTime(
+        startOfThisWeek.year,
+        startOfThisWeek.month,
+        startOfThisWeek.day - 1,
+        23,
+        59,
+        59,
+      );
+      return (
+        singleDate: null,
+        firstDate: startOfLastWeek,
+        lastDate: endOfLastWeek,
+      );
+    case QuickDatePreset.thisMonth:
+      final startOfMonth = DateTime(
+        today.year,
+        today.month,
+        1,
+      );
+      return (
+        singleDate: null,
+        firstDate: startOfMonth,
+        lastDate: endOfToday,
+      );
+    case QuickDatePreset.lastMonth:
+      final startOfLastMonth = DateTime(
+        today.year,
+        today.month - 1,
+        1,
+      );
+      final endOfLastMonth = DateTime(
+        today.year,
+        today.month,
+        0,
+        23,
+        59,
+        59,
+      );
+      return (
+        singleDate: null,
+        firstDate: startOfLastMonth,
+        lastDate: endOfLastMonth,
+      );
+    case QuickDatePreset.thisYear:
+      final startOfYear = DateTime(today.year, 1, 1);
+      return (
+        singleDate: null,
+        firstDate: startOfYear,
+        lastDate: endOfToday,
+      );
+    case QuickDatePreset.lastYear:
+      final startOfLastYear = DateTime(
+        today.year - 1,
+        1,
+        1,
+      );
+      final endOfLastYear = DateTime(
+        today.year - 1,
+        12,
+        31,
+        23,
+        59,
+        59,
+      );
+      return (
+        singleDate: null,
+        firstDate: startOfLastYear,
+        lastDate: endOfLastYear,
+      );
+  }
+}
+
 Future<dynamic> mainDatePicker({
   required BuildContext context,
   required ThemeProvider theme,
@@ -23,7 +165,7 @@ Future<dynamic> mainDatePicker({
         theme: theme,
         showBottomActionButtons: false,
         message:
-            'Select to view A Single Date or A Date Range',
+            'Select to view A Single Date, A Date Range, or Quick Preset',
         title: 'Select Date',
         topRightWidget: IconButton(
           mouseCursor: SystemMouseCursors.click,
@@ -38,6 +180,89 @@ Future<dynamic> mainDatePicker({
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(height: 20),
+            Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+              ),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(5),
+                border: Border.all(
+                  color: Colors.grey.shade300,
+                  width: 1,
+                ),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<QuickDatePreset>(
+                  isExpanded: true,
+                  dropdownColor: Colors.white,
+                  borderRadius: BorderRadius.circular(6),
+                  icon: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: theme.lightModeColor.prColor300,
+                  ),
+                  hint: Text(
+                    'Quick Date Select',
+                    style: TextStyle(
+                      color: Colors.grey.shade700,
+                      fontSize:
+                          theme.mobileTexts.b4.fontSize,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  items:
+                      QuickDatePreset.values.map((preset) {
+                        return DropdownMenuItem<
+                          QuickDatePreset
+                        >(
+                          value: preset,
+                          child: Text(
+                            preset.label,
+                            style: TextStyle(
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b4
+                                      .fontSize,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                  mouseCursor: SystemMouseCursors.click,
+                  onChanged: (preset) {
+                    if (preset == null) return;
+                    Navigator.of(dateContext).pop();
+                    final resolved = resolveQuickDatePreset(
+                      preset,
+                    );
+                    if (resolved.singleDate != null) {
+                      if (singleDate != null) {
+                        singleDate(resolved.singleDate);
+                      } else if (rangeDate != null) {
+                        rangeDate(
+                          resolved.singleDate,
+                          resolved.singleDate!.add(
+                            const Duration(
+                              hours: 23,
+                              minutes: 59,
+                              seconds: 59,
+                            ),
+                          ),
+                        );
+                      }
+                    } else if (resolved.firstDate != null &&
+                        resolved.lastDate != null) {
+                      rangeDate?.call(
+                        resolved.firstDate,
+                        resolved.lastDate,
+                      );
+                    }
+                  },
+                ),
+              ),
+            ),
             MainButtonP(
               themeProvider: theme,
               action: () {
@@ -141,10 +366,13 @@ Future<dynamic> mainDatePicker({
                                       },
                                       child: Container(
                                         height: 45,
-                                        alignment: Alignment.center,
+                                        alignment:
+                                            Alignment
+                                                .center,
                                         padding:
                                             const EdgeInsets.symmetric(
-                                              horizontal: 10,
+                                              horizontal:
+                                                  10,
                                             ),
                                         decoration: BoxDecoration(
                                           borderRadius:
@@ -159,7 +387,9 @@ Future<dynamic> mainDatePicker({
                                           ),
                                         ),
                                         child: Text(
-                                          textAlign: TextAlign.center,
+                                          textAlign:
+                                              TextAlign
+                                                  .center,
                                           style: TextStyle(
                                             fontSize:
                                                 theme
@@ -170,8 +400,7 @@ Future<dynamic> mainDatePicker({
                                                 FontWeight
                                                     .bold,
                                           ),
-                                          firstDate !=
-                                                  null
+                                          firstDate != null
                                               ? formatDateTime(
                                                 firstDate!,
                                               )
@@ -206,10 +435,13 @@ Future<dynamic> mainDatePicker({
                                       },
                                       child: Container(
                                         height: 45,
-                                        alignment: Alignment.center,
+                                        alignment:
+                                            Alignment
+                                                .center,
                                         padding:
                                             const EdgeInsets.symmetric(
-                                              horizontal: 10,
+                                              horizontal:
+                                                  10,
                                             ),
                                         decoration: BoxDecoration(
                                           borderRadius:
@@ -224,7 +456,9 @@ Future<dynamic> mainDatePicker({
                                           ),
                                         ),
                                         child: Text(
-                                          textAlign: TextAlign.center,
+                                          textAlign:
+                                              TextAlign
+                                                  .center,
                                           style: TextStyle(
                                             fontSize:
                                                 theme
@@ -255,6 +489,7 @@ Future<dynamic> mainDatePicker({
                 );
               },
             ),
+            SizedBox(height: 30),
           ],
         ),
       );
@@ -352,10 +587,12 @@ Future<DateTime?> myDatePickerAction(
   );
 }
 
+// [initialTime]: where the picker opens (defaults to now, as before).
 Future<TimeOfDay?> myTimePickerAction(
   ThemeProvider theme,
-  BuildContext context,
-) {
+  BuildContext context, {
+  TimeOfDay? initialTime,
+}) {
   return showTimePicker(
     confirmText: 'Select',
     builder: (context, child) {
@@ -437,7 +674,7 @@ Future<TimeOfDay?> myTimePickerAction(
       );
     },
     context: context,
-    initialTime: TimeOfDay.now(),
+    initialTime: initialTime ?? TimeOfDay.now(),
   );
 }
 
@@ -560,3 +797,44 @@ Future<void> generateProductExcel() async {
 //     }
 //   }
 // }
+
+/// Reusable icon for date-picker / clear-date buttons that shows a compact
+/// spinner while an async date fetch is running, an X/clear icon when a date
+/// filter is active, or a calendar icon otherwise.
+class DatePickerActionIcon extends StatelessWidget {
+  final bool isLoading;
+  final bool hasDate;
+  final Color? color;
+  final double size;
+  final IconData clearIcon;
+  final IconData calendarIcon;
+
+  const DatePickerActionIcon({
+    super.key,
+    required this.isLoading,
+    required this.hasDate,
+    this.color,
+    this.size = 20,
+    this.clearIcon = Icons.clear,
+    this.calendarIcon = Icons.date_range_outlined,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    if (isLoading) {
+      return SizedBox(
+        width: size,
+        height: size,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          color: color,
+        ),
+      );
+    }
+    return Icon(
+      hasDate ? clearIcon : calendarIcon,
+      size: size,
+      color: color,
+    );
+  }
+}

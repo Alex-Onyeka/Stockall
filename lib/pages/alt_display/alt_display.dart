@@ -6,10 +6,12 @@ import 'package:flutter_svg/svg.dart';
 import 'package:lottie/lottie.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/components/major/desktop_page_container.dart';
+import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/alt_display/alt_hotel_view.dart';
 import 'package:stockall/theme/main_theme.dart';
 
 class AltDisplayWaiting extends StatefulWidget {
@@ -135,6 +137,7 @@ class AltDisplayState extends State<AltDisplay> {
           final data = jsonDecode(call.arguments as String);
           final cart = AltCartClass.fromJson(data);
           setState(() {
+            hotelPayload = null;
             cartClass = cart;
             showCart = null;
           });
@@ -151,14 +154,28 @@ class AltDisplayState extends State<AltDisplay> {
             final bool? show =
                 decoded['show_cart'] as bool?;
             setState(() {
+              hotelPayload = null;
               cartClass = cart;
               showCart = show == true ? null : false;
             });
           } else {
             setState(() {
+              hotelPayload = null;
               showCart = false;
             });
           }
+          break;
+        case 'update_hotel':
+          final decoded =
+              jsonDecode(call.arguments as String) as Map<String, dynamic>;
+          setState(() {
+            hotelPayload = decoded;
+          });
+          break;
+        case 'clear_hotel':
+          setState(() {
+            hotelPayload = null;
+          });
           break;
 
         default:
@@ -174,6 +191,7 @@ class AltDisplayState extends State<AltDisplay> {
   }
 
   bool? showCart = true;
+  Map<String, dynamic>? hotelPayload;
 
   @override
   void initState() {
@@ -265,6 +283,9 @@ class AltDisplayState extends State<AltDisplay> {
   Widget build(BuildContext context) {
     return Builder(
       builder: (context) {
+        if (hotelPayload != null) {
+          return AltHotelView(payload: hotelPayload!);
+        }
         if (showCart == null) {
           return Container(
             decoration: BoxDecoration(
@@ -475,6 +496,8 @@ class AltDisplayState extends State<AltDisplay> {
                                                                                 items[index],
                                                                             currency:
                                                                                 cartClass!.currency,
+                                                                            useItemImages:
+                                                                                cartClass!.useItemImages,
                                                                           );
                                                                         },
                                                                       );
@@ -830,6 +853,7 @@ class AltCartClass {
   final double? percentDiscount;
   final String currency;
   final bool manageCustomerReward;
+  final bool useItemImages;
   // final String? customerUuid;
 
   AltCartClass({
@@ -841,6 +865,7 @@ class AltCartClass {
     this.fixedDiscount,
     this.percentDiscount,
     required this.manageCustomerReward,
+    this.useItemImages = false,
     // required this.customerUuid,
   });
 
@@ -853,6 +878,7 @@ class AltCartClass {
     'percent_discount': percentDiscount,
     'cash_back': cashBack,
     'manage_customer_reward': manageCustomerReward,
+    'use_item_images': useItemImages,
     // 'customer_uuid': customerUuid,
   };
 
@@ -877,6 +903,8 @@ class AltCartClass {
       currency: json['currency'] as String,
       manageCustomerReward:
           json['manage_customer_reward'] as bool,
+      useItemImages:
+          json['use_item_images'] as bool? ?? false,
       // customerUuid: json['customer_uuid'] as String?,
     );
   }
@@ -939,10 +967,12 @@ class _EmptyWidgetAltScreenState
 class CartItemAlt extends StatefulWidget {
   final String currency;
   final TempCartItem cartItem;
+  final bool useItemImages;
   const CartItemAlt({
     super.key,
     required this.cartItem,
     required this.currency,
+    this.useItemImages = false,
   });
 
   @override
@@ -984,15 +1014,26 @@ class _CartItemAltState extends State<CartItemAlt> {
 
             child: Row(
               children: [
-                Container(
-                  height: 50,
-                  width: 50,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(5),
-                    color: Colors.grey.shade200,
-                  ),
-                  child: Icon(Icons.shopping_bag_outlined),
-                ),
+                widget.useItemImages
+                    ? ItemImageWidget(
+                      itemUuid: widget.cartItem.item.uuid,
+                      imageUrl: widget.cartItem.item.imageUrl,
+                      allImageUrls:
+                          widget.cartItem.item.effectiveImageUrls,
+                      itemName: widget.cartItem.item.name,
+                      width: 50,
+                      height: 50,
+                      borderRadius: 5,
+                    )
+                    : Container(
+                      height: 50,
+                      width: 50,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(5),
+                        color: Colors.grey.shade200,
+                      ),
+                      child: Icon(Icons.shopping_bag_outlined),
+                    ),
                 SizedBox(width: 10),
                 Expanded(
                   child: Column(

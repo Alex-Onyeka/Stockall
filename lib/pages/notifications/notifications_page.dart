@@ -18,7 +18,21 @@ class _NotificationsPageState
   @override
   void initState() {
     super.initState();
-    returnNavProvider(context, listen: false).navigate(11);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      returnNavProvider(context, listen: false).navigate(13);
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final nav = returnNavProviderSingle();
+      if (nav.currentPage == 13) {
+        nav.navigate(0);
+      }
+    });
+    super.dispose();
   }
 
   @override

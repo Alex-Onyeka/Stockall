@@ -71,6 +71,7 @@ class TempShopClassAdapter
       closeSaleTime: fields[51] as TimeOfDay?,
       trackCart: fields[53] as bool?,
       accessPin: fields[54] as String?,
+      accessPinExpiresAt: fields[62] as DateTime?,
       manageProductions: fields[55] as bool?,
       manageProductionsStorage: fields[56] as bool?,
       manageProductionItems: fields[57] as bool?,
@@ -96,14 +97,16 @@ class TempShopClassAdapter
               })
               .whereType<PaymentMethod>()
               .toList(),
-      manageServices: fields[62] as bool?,
+      useItemImages: fields[63] as bool?,
+      manageHotel: fields[64] as bool?,
+      manageServices: fields[65] as bool?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempShopClass obj) {
     writer
-      ..writeByte(60)
+      ..writeByte(63)
       ..writeByte(0)
       ..write(obj.shopId)
       ..writeByte(1)
@@ -223,6 +226,12 @@ class TempShopClassAdapter
       ..writeByte(61)
       ..write(obj.customPaymentMethods)
       ..writeByte(62)
+      ..write(obj.accessPinExpiresAt)
+      ..writeByte(63)
+      ..write(obj.useItemImages)
+      ..writeByte(64)
+      ..write(obj.manageHotel)
+      ..writeByte(65)
       ..write(obj.manageServices);
   }
 

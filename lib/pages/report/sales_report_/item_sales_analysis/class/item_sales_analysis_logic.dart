@@ -463,7 +463,7 @@ class ItemSalesAnalysisBuilder {
     final out = <ItemSalesTypeSummary>[];
     for (final t in ReceiptType.values) {
       final of = rows.where((r) => r.type == t).toList();
-      if (t == ReceiptType.unknown && of.isEmpty) continue;
+      if (t.hiddenWhenEmpty && of.isEmpty) continue;
       double value = 0;
       double profit = 0;
       int missing = 0;
@@ -655,6 +655,10 @@ class ItemSalesTrendBuilder {
         break;
       case ReceiptType.orderDelivery:
         p.orderDeliveries++;
+        break;
+      // Booking receipts have no item lines, so never reach here.
+      case ReceiptType.bookingPayment:
+      case ReceiptType.bookingRefund:
         break;
       case ReceiptType.unknown:
         p.unknown++;

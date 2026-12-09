@@ -631,7 +631,8 @@ class CustomerReportRowBuilder {
       invoicePurchases: invoicePurchases,
       revenue: revenue,
       credit: credit,
-      receiptCount: receipts.length,
+      // Booking refunds net out of revenue but are not counted.
+      receiptCount: receipts.where((r) => r.countsAsReceipt).length,
       salesReceiptCount: salesCount,
       invoiceCount: invoices.length,
       orderCount: orders.length,

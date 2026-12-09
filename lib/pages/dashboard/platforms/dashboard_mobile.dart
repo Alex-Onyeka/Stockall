@@ -1,11 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_notification/temp_notification.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/major/drawer_widget/my_drawer_widget.dart';
+import 'package:stockall/components/major/rejected_receipts_banner.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/refresh_functions.dart';
@@ -18,6 +20,7 @@ import 'package:stockall/pages/customers/customers_list/customer_list.dart';
 import 'package:stockall/pages/dashboard/components/button_tab.dart';
 import 'package:stockall/pages/dashboard/components/contact_us_float_widget.dart';
 import 'package:stockall/pages/dashboard/components/expiry_sub_popup_desktop.dart';
+import 'package:stockall/pages/dashboard/components/hotel_dashboard_tabs.dart';
 import 'package:stockall/pages/dashboard/components/main_bottom_nav.dart';
 import 'package:stockall/pages/dashboard/components/main_info_tab.dart';
 import 'package:stockall/pages/dashboard/components/store_keeper_department_switch_widget.dart';
@@ -91,6 +94,7 @@ class _DashboardMobileState extends State<DashboardMobile> {
         context,
         listen: false,
       ).isLoaded) {
+        returnData().toggleRefreshing(true);
         try {
           await RefreshFunctions(
             context,
@@ -209,6 +213,7 @@ class _DashboardMobileState extends State<DashboardMobile> {
                       },
                       theme: theme,
                     ),
+                    const RejectedReceiptsBanner(),
                     Expanded(
                       child: RefreshIndicator(
                         onRefresh: () async {
@@ -252,6 +257,44 @@ class _DashboardMobileState extends State<DashboardMobile> {
                               ),
                               SizedBox(height: 20),
                               StoreKeeperDepartmentSwitchWidget(),
+                              if (returnShopProvider(
+                                context: context,
+                              ).isHotelOn() &&
+                                  (authorization(
+                                        authorized: Authorizations().viewRooms,
+                                      ) ||
+                                      authorization(
+                                        authorized:
+                                            Authorizations().viewBookings,
+                                      ))) ...[
+                                Row(
+                                  children: [
+                                    if (authorization(
+                                      authorized: Authorizations().viewRooms,
+                                    ))
+                                      Expanded(
+                                        child: RoomsInfoTab(theme: theme),
+                                      ),
+                                    if (authorization(
+                                          authorized: Authorizations().viewRooms,
+                                        ) &&
+                                        authorization(
+                                          authorized:
+                                              Authorizations().viewBookings,
+                                        ))
+                                      const SizedBox(width: 10),
+                                    if (authorization(
+                                      authorized: Authorizations().viewBookings,
+                                    ))
+                                      Expanded(
+                                        child: RoomBookingsInfoTab(
+                                          theme: theme,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                              ],
                               Row(
                                 // spacing: 10,
                                 mainAxisAlignment:
@@ -326,7 +369,7 @@ class _DashboardMobileState extends State<DashboardMobile> {
                                               icon:
                                                   salesIconSvg,
                                               number:
-                                                  '${returnReceiptProvider(context).returnOwnReceiptsByDayOrWeek().length}',
+                                                  '${returnReceiptProvider(context).returnOwnReceiptsByDayOrWeek().where(countsAsSale).length}',
                                               title:
                                                   'Todays Sales',
                                               action: () {
@@ -644,6 +687,11 @@ class _DashboardMobileState extends State<DashboardMobile> {
                                                       ),
                                                     ),
 
+                                                    // Manage Hotel on: Room Bookings instead.
+                                                    if (returnShopProvider(context: context).isHotelOn()) ...[
+                                                      if (authorization(authorized: Authorizations().viewBookings))
+                                                        RoomBookingsQuickAction(theme: theme)
+                                                    ] else
                                                     ButtonTab(
                                                       theme:
                                                           theme,
@@ -681,6 +729,11 @@ class _DashboardMobileState extends State<DashboardMobile> {
                                                       width:
                                                           10,
                                                     ),
+                                                    // Manage Hotel on: Rooms instead.
+                                                    if (returnShopProvider(context: context).isHotelOn()) ...[
+                                                      if (authorization(authorized: Authorizations().viewRooms))
+                                                        RoomsQuickAction(theme: theme)
+                                                    ] else
                                                     ButtonTab(
                                                       theme:
                                                           theme,
@@ -809,6 +862,11 @@ class _DashboardMobileState extends State<DashboardMobile> {
                                                 ),
                                                 Row(
                                                   children: [
+                                                    // Manage Hotel on: Room Bookings instead.
+                                                    if (returnShopProvider(context: context).isHotelOn()) ...[
+                                                      if (authorization(authorized: Authorizations().viewBookings))
+                                                        RoomBookingsQuickAction(theme: theme)
+                                                    ] else
                                                     ButtonTab(
                                                       theme:
                                                           theme,
@@ -846,6 +904,11 @@ class _DashboardMobileState extends State<DashboardMobile> {
                                                       width:
                                                           10,
                                                     ),
+                                                    // Manage Hotel on: Rooms instead.
+                                                    if (returnShopProvider(context: context).isHotelOn()) ...[
+                                                      if (authorization(authorized: Authorizations().viewRooms))
+                                                        RoomsQuickAction(theme: theme)
+                                                    ] else
                                                     ButtonTab(
                                                       theme:
                                                           theme,

@@ -85,14 +85,14 @@ class _ShopSetupDesktopState
         var shopProvider = returnShopProvider();
         showDialog(
           context: safeContext,
-          builder: (context) {
+          builder: (dialogContext) {
             return ConfirmationAlert(
               theme: theme,
               message:
                   'Are you sure you want to update your shop contact info?',
               title: 'Proceed?',
               action: () async {
-                Navigator.of(safeContext).pop();
+                Navigator.of(dialogContext).pop();
                 setState(() {
                   isLoading = true;
                 });
@@ -110,6 +110,7 @@ class _ShopSetupDesktopState
                           : numberController.text,
                 );
 
+                if (!mounted) return;
                 setState(() {
                   isLoading = false;
                   showSuccess = true;

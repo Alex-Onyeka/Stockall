@@ -156,7 +156,7 @@ class RefreshFunctions {
     bool fetchAll = false,
     bool forceRefresh = false,
   }) async {
-    await mainLocalLog('Starting to get receipts');
+    await mainLocalLog('Starting to get invoices');
     await invoicesProvider.loadInvoices(
       shopProvider.userShop()!.shopId!,
       startDate: startDate,
@@ -587,6 +587,9 @@ class RefreshFunctions {
   //
 
   Future<SubscriptionClass?> loadSubscription() async {
+    if (!context.mounted) {
+      return SubscriptionProvider().subscription;
+    }
     return await returnSubcsription(
       context,
       listen: false,
@@ -634,6 +637,7 @@ class RefreshFunctions {
     if (safeContext.mounted) {
       await returnUserProviderSingle().fetchCurrentUser(
         safeContext,
+        forceRefresh: true,
       );
     }
     await utilityConstantProvider.getUtilityConstants();
@@ -650,11 +654,37 @@ class RefreshFunctions {
         true) {
       await returnDepartmentProvider().getDepartments();
     }
+    if (shopProvider.isHotelOn()) {
+      await getHotelData();
+    }
     await getProducts();
     await getMainReceipts(forceRefresh: true);
     await getInvoices(forceRefresh: true, fetchAll: true);
+    await getDrafts();
     await getExpenses(forceRefresh: true);
+    await getDocumentTemplates();
     await fetchNotifications();
+  }
+
+  Future<void> getDrafts() async {
+    final shopId = shopProvider.userShop()?.shopId;
+    if (shopId == null) return;
+    await returnDraftsProvider().loadDrafts(shopId);
+  }
+
+  Future<void> getDocumentTemplates() async {
+    final shopId = shopProvider.userShop()?.shopId;
+    if (shopId == null) return;
+    // Documents print the logo from memory; load it from the cache.
+    shopProvider.loadCachedLogo();
+    await returnDocumentTemplateProvider().getTemplates(shopId);
+  }
+
+  // Rooms and active bookings (Manage Hotel on).
+  // Categories and room attendants are loaded on their respective pages.
+  Future<void> getHotelData() async {
+    await returnRoomsProvider().getRooms();
+    await returnBookingRecordsProvider().getActiveBookings();
   }
 
   Future<void> _safeStep(
@@ -675,18 +705,17 @@ class RefreshFunctions {
   Future<void> _fetchDashboardStartup(
     BuildContext safeContext,
   ) async {
-    await _safeStep(
-      'loadDashboardDataOffline',
-      loadDashboardDataOffline,
-    );
+    final isOnline = returnConnectivityProvider().isConnected;
+    if (!isOnline) {
+      await _safeStep(
+        'loadDashboardDataOffline',
+        loadDashboardDataOffline,
+      );
+    }
     if (returnShopProvider().userShops.isEmpty) {
       await _safeStep('getUserShop', getUserShop);
     }
-    SubscriptionClass? subs =
-        returnSubcsription(
-          safeContext,
-          listen: false,
-        ).subscription;
+    SubscriptionClass? subs = SubscriptionProvider().subscription;
     if (subs == null) {
       await _safeStep('loadSubscription', () async {
         subs = await loadSubscription();
@@ -695,19 +724,22 @@ class RefreshFunctions {
     await mainLocalLog(
       "Subscription Plan RefreshDashboard: ${subs?.plan}",
     );
-    if (safeContext.mounted) {
-      dataProvider.setAllowedRange(plan: subs?.plan);
+    dataProvider.setAllowedRange(plan: subs?.plan);
+    if (utilityConstantProvider.utilityConstants == null) {
+      await _safeStep(
+        'getUtilityConstants',
+        () => utilityConstantProvider.getUtilityConstants(),
+      );
     }
-    await _safeStep(
-      'getUtilityConstants',
-      () => utilityConstantProvider.getUtilityConstants(),
-    );
     if (shopProvider.userShop()?.manageDepartments ==
         true) {
       await _safeStep(
         'getDepartments',
         () => returnDepartmentProvider().getDepartments(),
       );
+    }
+    if (shopProvider.isHotelOn()) {
+      await _safeStep('getHotelData', getHotelData);
     }
     await _safeStep('getProducts', () => getProducts());
     await _safeStep(
@@ -718,19 +750,19 @@ class RefreshFunctions {
       'getInvoices',
       () => getInvoices(fetchAll: true),
     );
+    await _safeStep('getDrafts', () => getDrafts());
     await _safeStep('getExpenses', () => getExpenses());
+    await _safeStep(
+      'getDocumentTemplates',
+      getDocumentTemplates,
+    );
     if (safeContext.mounted &&
-        returnUserProvider(
-              safeContext,
-              listen: false,
-            ).currentUserMain ==
-            null) {
+        returnUserProviderSingle().currentUserMain == null) {
       await _safeStep(
         'fetchCurrentUser',
-        () => returnUserProvider(
+        () => returnUserProviderSingle().fetchCurrentUser(
           safeContext,
-          listen: false,
-        ).fetchCurrentUser(safeContext),
+        ),
       );
     }
     await _safeStep(
@@ -739,36 +771,45 @@ class RefreshFunctions {
     );
   }
 
+  static bool _isRefreshingDashboard = false;
+
   Future<void> refreshDashboard(
     BuildContext context, {
     bool isManualRefresh = false,
   }) async {
-    if (!isSyncing()) {
+    if (!isSyncing() && !_isRefreshingDashboard) {
       var safeContext = context;
+      if (!safeContext.mounted) return;
+      _isRefreshingDashboard = true;
       var navPro = returnNavProvider(
-        context,
+        safeContext,
         listen: false,
       );
 
       dataProvider.toggleRefreshing(true);
 
       try {
-        List<TempShopClass> shop = await getUserShop(
-          forceRefresh: isManualRefresh,
-        );
+        List<TempShopClass> shop =
+            (!isManualRefresh && shopProvider.userShops.isNotEmpty)
+                ? shopProvider.userShops
+                : await getUserShop(
+                  forceRefresh: isManualRefresh,
+                );
         if (shop.isEmpty) {
-          navPro.nullShop(
-            logoutAction: () {
-              navPro.navPush(context);
-            },
-          );
+          if (safeContext.mounted) {
+            navPro.nullShop(
+              logoutAction: () {
+                navPro.navPush(safeContext);
+              },
+            );
+          }
         } else {
           bool isOnline =
               returnConnectivityProvider().isConnected;
           if (isSynced() == 0 &&
               context.mounted &&
               isOnline) {
-            showDialog(
+            final proceed = await showDialog<bool>(
               context: context,
               builder: (confirmDialog) {
                 return ConfirmationAlert(
@@ -779,31 +820,28 @@ class RefreshFunctions {
                   message:
                       'You have unsynced Records, are you sure you want to proceed?',
                   title: 'Unsynced Records Detected',
-                  action: () async {
-                    Navigator.of(confirmDialog).pop();
-                    dataProvider.toggleRefreshing(true);
-                    try {
-                      if (safeContext.mounted) {
-                        await returnData().syncData(
-                          context: safeContext,
-                        );
-                      }
-                      if (isManualRefresh) {
-                        await _fetchDashboardOnline(
-                          safeContext,
-                        );
-                      } else {
-                        await _fetchDashboardStartup(
-                          safeContext,
-                        );
-                      }
-                    } finally {
-                      dataProvider.toggleRefreshing(false);
-                    }
+                  action: () {
+                    Navigator.of(confirmDialog).pop(true);
                   },
                 );
               },
             );
+            if (proceed == true) {
+              if (safeContext.mounted) {
+                await returnData().syncData(
+                  context: safeContext,
+                );
+              }
+              if (isManualRefresh) {
+                await _fetchDashboardOnline(
+                  safeContext,
+                );
+              } else {
+                await _fetchDashboardStartup(
+                  safeContext,
+                );
+              }
+            }
           } else {
             if (isManualRefresh) {
               await _fetchDashboardOnline(safeContext);
@@ -819,6 +857,7 @@ class RefreshFunctions {
           stackTrace: s,
         );
       } finally {
+        _isRefreshingDashboard = false;
         dataProvider.toggleRefreshing(false);
       }
     }
@@ -903,6 +942,7 @@ class RefreshFunctions {
                   await getEventLogs();
                   await getErrorLogs();
                   await getExpenses();
+                  await getDocumentTemplates();
                   await getEmployees();
                   await fetchNotifications();
                   await getCustomers();
@@ -951,6 +991,7 @@ class RefreshFunctions {
           await getEventLogs();
           await getErrorLogs();
           await getExpenses();
+          await getDocumentTemplates();
           await getEmployees();
           if (safeContext.mounted) {
             await returnUserProvider(
@@ -1017,6 +1058,12 @@ Future<void> loadAllDataOffline({
       .getProductionRecordsOffline();
   await returnOrdersProvider().loadOrdersOffline(shopId());
   await returnDraftsProvider().loadDraftsOffline(shopId());
+  await loadHotelDataOffline();
+}
+
+Future<void> loadHotelDataOffline() async {
+  await returnRoomsProvider().getRoomsOffline();
+  await returnBookingRecordsProvider().getBookingsOffline();
 }
 
 Future<void> loadDashboardDataOffline() async {
@@ -1039,4 +1086,5 @@ Future<void> loadDashboardDataOffline() async {
     shopId(),
   );
   await returnData().getProductsOffline(shopId());
+  await loadHotelDataOffline();
 }

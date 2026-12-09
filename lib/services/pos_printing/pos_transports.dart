@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import 'package:stockall/services/pos_printing/bluetooth_permission_helper.dart'
     show ensureBluetoothPermissions;
 import 'package:stockall/services/pos_printing/pos_print_rules.dart';
+import 'package:stockall/services/pos_printing/windows_bluetooth_printer.dart'
+    show sendWindowsBluetoothBytes;
 import 'package:stockall/services/receipt_print_service/receipt_import_helper.dart'
     show sendReceiptToPrinter;
 
@@ -57,6 +59,14 @@ Future<void> _sendBluetooth(
   PosPrinterConfig printer,
   List<Uint8List> chunks,
 ) async {
+  if (!kIsWeb && Platform.isWindows) {
+    try {
+      await sendWindowsBluetoothBytes(printer.address, chunks);
+      return;
+    } catch (e) {
+      throw PosSendException(e.toString());
+    }
+  }
   final hasPermission = await ensureBluetoothPermissions();
   if (!hasPermission) {
     throw const PosSendException(

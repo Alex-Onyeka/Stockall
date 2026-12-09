@@ -1,12 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
+import 'package:intl/intl.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
-import 'package:stockall/main.dart';
-import 'package:stockall/components/text_fields/pin_code.dart';
-import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
-import 'package:stockall/pages/dashboard/employee_auth_page/emp_auth.dart';
+import 'package:stockall/main.dart';
 
 class ManagePinWidget extends StatefulWidget {
   const ManagePinWidget({super.key});
@@ -17,606 +15,297 @@ class ManagePinWidget extends StatefulWidget {
 }
 
 class _ManagePinWidgetState extends State<ManagePinWidget> {
-  TextEditingController pinController =
-      TextEditingController();
-  TextEditingController confirmPinController =
-      TextEditingController();
+  Timer? _countdownTimer;
 
-  TextEditingController getController() {
-    return currentForm == 1
-        ? pinController
-        : confirmPinController;
+  @override
+  void initState() {
+    super.initState();
+    _refreshLatestPin();
+    _countdownTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) {
+        if (mounted) {
+          setState(() {});
+        }
+      },
+    );
   }
 
-  FocusNode confirmControllerFocus = FocusNode();
-
-  void addDigit(String digit) {
-    if (getController().text.length < 4) {
-      getController().text += digit;
-
-      getController()
-          .selection = TextSelection.fromPosition(
-        TextPosition(offset: getController().text.length),
-      );
+  Future<void> _refreshLatestPin() async {
+    await returnShopProvider().refreshShopAccessPin();
+    if (mounted) {
+      setState(() {});
     }
   }
 
-  void removeDigit() {
-    if (getController().text.isNotEmpty) {
-      getController().text = getController().text.substring(
-        0,
-        getController().text.length - 1,
-      );
-
-      getController()
-          .selection = TextSelection.fromPosition(
-        TextPosition(offset: getController().text.length),
-      );
-    }
+  @override
+  void dispose() {
+    _countdownTimer?.cancel();
+    super.dispose();
   }
 
-  void actionPressed(String value) {
-    if (value != '00') {
-      addDigit(value);
-    } else {
-      removeDigit();
-    }
-    setState(() {});
-  }
-
-  int currentForm = 1;
-
-  void switchFormField(int value) {
-    setState(() {
-      currentForm = value;
-    });
+  String _formatRemaining(Duration remaining) {
+    final totalSeconds = remaining.inSeconds;
+    if (totalSeconds <= 0) return '00:00';
+    final minutes = (totalSeconds ~/ 60).toString().padLeft(
+      2,
+      '0',
+    );
+    final seconds = (totalSeconds % 60).toString().padLeft(
+      2,
+      '0',
+    );
+    return '$minutes:$seconds';
   }
 
   @override
   Widget build(BuildContext context) {
-    var theme = returnTheme(context);
-    return SizedBox(
-      height:
-          screenWidth(context) < mobileScreen
-              ? 420
-              : screenHeight(context) - 120,
-      width:
-          screenWidth(context) < mobileScreenSmall
-              ? screenWidth(context) * 0.95
-              : mobileScreen - 100,
-      child: Column(
-        children: [
-          Expanded(
-            child: Stack(
-              children: [
-                Container(
-                  height:
-                      screenWidth(context) < mobileScreen
-                          ? 420
-                          : screenHeight(context) - 120,
-                  width:
-                      screenWidth(context) <
-                              mobileScreenSmall
-                          ? screenWidth(context) * 0.95
-                          : mobileScreen - 100,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(5),
-                    color: Colors.white,
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color.fromARGB(
-                          31,
-                          0,
-                          0,
-                          0,
-                        ),
-                        blurRadius: 5,
-                      ),
-                    ],
-                  ),
-                  padding: EdgeInsetsDirectional.symmetric(
-                    horizontal:
-                        screenWidth(context) <
-                                mobileScreenSmall
-                            ? 10
-                            : 20,
-                    vertical: 10,
-                  ),
-                  child: SingleChildScrollView(
-                    child: Column(
-                      mainAxisAlignment:
-                          MainAxisAlignment.center,
-                      children: [
-                        Column(
-                          children: [
-                            SizedBox(height: 20),
-                            Text(
-                              style: TextStyle(
-                                fontSize:
-                                    theme
-                                        .mobileTexts
-                                        .h2
-                                        .fontSize,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              'Update PIN',
-                            ),
-                            SizedBox(height: 7),
-                            Text(
-                              style: TextStyle(
-                                fontSize:
-                                    theme
-                                        .mobileTexts
-                                        .b2
-                                        .fontSize,
-                                fontWeight:
-                                    FontWeight.normal,
-                              ),
-                              'Enter New Access PIN Below and Save, To Update',
-                            ),
-                            SizedBox(height: 7),
-                            Container(
-                              padding: EdgeInsets.symmetric(
-                                vertical: 7,
-                                horizontal: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.grey.shade200,
-                                borderRadius:
-                                    BorderRadius.circular(
-                                      3,
-                                    ),
-                              ),
-                              child: Row(
-                                mainAxisSize:
-                                    MainAxisSize.min,
-                                spacing: 5,
-                                children: [
-                                  Text(
-                                    style: TextStyle(
-                                      fontSize:
-                                          theme
-                                              .mobileTexts
-                                              .b3
-                                              .fontSize,
-                                    ),
-                                    'Current Pin:',
-                                  ),
-                                  Text(
-                                    style: TextStyle(
-                                      fontSize:
-                                          theme
-                                              .mobileTexts
-                                              .b3
-                                              .fontSize,
-                                      fontWeight:
-                                          FontWeight.bold,
-                                    ),
-                                    returnShopProvider()
-                                            .userShop()
-                                            ?.accessPin ??
-                                        'Null',
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+    final theme = returnTheme(context);
+    final shopProvider = returnShopProvider(
+      context: context,
+    );
+    final shop = shopProvider.userShop();
+    final currentPin = shop?.accessPin;
+    final expiresAt = shop?.accessPinExpiresAt;
+    final hasPin =
+        currentPin != null && currentPin.isNotEmpty;
+    final now = DateTime.now();
+    final isValid =
+        hasPin &&
+        expiresAt != null &&
+        now.isBefore(expiresAt);
+    final remaining =
+        expiresAt != null
+            ? expiresAt.difference(now)
+            : Duration.zero;
 
-                        SizedBox(height: 15),
-                        Column(
-                          children: [
-                            Row(
-                              children: [
-                                Text(
-                                  style: TextStyle(
-                                    fontWeight:
-                                        FontWeight.bold,
-                                    color:
-                                        Colors
-                                            .grey
-                                            .shade700,
-                                  ),
-                                  'Enter New PIN',
+    final validityText =
+        expiresAt != null
+            ? DateFormat(
+              'MMM d, yyyy • hh:mm:ss a',
+            ).format(expiresAt)
+            : 'No validity time set';
+
+    return SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (shopProvider.isUpdatePin) ...[
+            LinearProgressIndicator(
+              color: theme.lightModeColor.prColor200,
+              backgroundColor: Colors.grey.shade200,
+            ),
+            const SizedBox(height: 12),
+          ],
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.grey.shade100,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: Colors.grey.shade300,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment:
+                      MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Current Access PIN',
+                      style: TextStyle(
+                        fontSize:
+                            theme.mobileTexts.b3.fontSize,
+                        color: Colors.grey.shade700,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color:
+                            isValid
+                                ? Colors.green.withValues(
+                                  alpha: 0.14,
+                                )
+                                : Colors.red.withValues(
+                                  alpha: 0.12,
                                 ),
-                              ],
-                            ),
-                            SizedBox(height: 10),
-                            PinCodeWidget(
-                              onTap: () {
-                                switchFormField(1);
-                              },
-                              focus: true,
-                              hideText: false,
-                              controller: pinController,
-                              action: () {
-                                confirmControllerFocus
-                                    .requestFocus();
-                                switchFormField(2);
-                              },
-                              // text: pin1Controller.text,
-                            ),
-                            SizedBox(height: 10),
-                            Row(
-                              children: [
-                                Text(
-                                  style: TextStyle(
-                                    fontWeight:
-                                        FontWeight.bold,
-                                    color:
-                                        Colors
-                                            .grey
-                                            .shade700,
-                                  ),
-                                  'Confirm PIN',
-                                ),
-                              ],
-                            ),
-                            SizedBox(height: 10),
-                            PinCodeWidget(
-                              focusNode:
-                                  confirmControllerFocus,
-                              onTap: () {
-                                switchFormField(2);
-                              },
-                              hideText: false,
-                              controller:
-                                  confirmPinController,
-                              action: () async {
-                                // if (confirmPinController.text !=
-                                //     currentUser().pin) {
-                                //   showDialog(
-                                //     context: context,
-                                //     builder: (context) {
-                                //       return InfoAlert(
-                                //         theme: theme,
-                                //         message:
-                                //             'Pin is Incorrect. Please Try again',
-                                //         title: 'Incorrect PIN',
-                                //       );
-                                //     },
-                                //   );
-                                //   await mainLocalLog(
-                                //     "Pin Code Now: ${confirmPinController.text}",
-                                //   );
-                                //   setState(() {
-                                //     confirmPinController.clear();
-                                //   });
-                                // } else {
-                                //   Navigator.of(context).pop(true);
-                                // }
-                              },
-                              // text: pin1Controller.text,
-                            ),
-                            SizedBox(height: 15),
-                            Visibility(
-                              visible:
-                                  screenWidth(context) >
-                                  mobileScreen,
-                              child: Container(
-                                padding: EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color:
-                                      Colors.grey.shade200,
-                                ),
-                                child: Column(
-                                  spacing: 10,
-                                  children: [
-                                    Row(
-                                      spacing: 10,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment
-                                              .spaceBetween,
-                                      children: [
-                                        CalcButtonPin(
-                                          theme: theme,
-                                          action: () {
-                                            actionPressed(
-                                              '1',
-                                            );
-                                          },
-                                          text: '1',
-                                        ),
-                                        CalcButtonPin(
-                                          theme: theme,
-                                          action: () {
-                                            actionPressed(
-                                              '2',
-                                            );
-                                          },
-                                          text: '2',
-                                        ),
-                                        CalcButtonPin(
-                                          theme: theme,
-                                          action: () {
-                                            actionPressed(
-                                              '3',
-                                            );
-                                          },
-                                          text: '3',
-                                        ),
-                                        CalcButtonPin(
-                                          theme: theme,
-                                          action: () {
-                                            actionPressed(
-                                              '4',
-                                            );
-                                          },
-                                          text: '4',
-                                        ),
-                                      ],
-                                    ),
-                                    Row(
-                                      spacing: 10,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment
-                                              .spaceBetween,
-                                      children: [
-                                        CalcButtonPin(
-                                          theme: theme,
-                                          action: () {
-                                            actionPressed(
-                                              '5',
-                                            );
-                                          },
-                                          text: '5',
-                                        ),
-                                        CalcButtonPin(
-                                          theme: theme,
-                                          action: () {
-                                            actionPressed(
-                                              '6',
-                                            );
-                                          },
-                                          text: '6',
-                                        ),
-                                        CalcButtonPin(
-                                          theme: theme,
-                                          action: () {
-                                            actionPressed(
-                                              '7',
-                                            );
-                                          },
-                                          text: '7',
-                                        ),
-                                        CalcButtonPin(
-                                          theme: theme,
-                                          action: () {
-                                            actionPressed(
-                                              '8',
-                                            );
-                                          },
-                                          text: '8',
-                                        ),
-                                      ],
-                                    ),
-                                    Row(
-                                      spacing: 10,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment
-                                              .spaceBetween,
-                                      children: [
-                                        CalcButtonPin(
-                                          theme: theme,
-                                          action: () {
-                                            actionPressed(
-                                              '9',
-                                            );
-                                          },
-                                          text: '9',
-                                        ),
-                                        CalcButtonPin(
-                                          theme: theme,
-                                          action: () {
-                                            actionPressed(
-                                              '0',
-                                            );
-                                          },
-                                          text: '0',
-                                        ),
-                                        CalcButtonPin(
-                                          theme: theme,
-                                          action: () {
-                                            actionPressed(
-                                              '00',
-                                            );
-                                          },
-                                          // text:
-                                          //     '<=',
-                                          icon:
-                                              Icons
-                                                  .backspace_outlined,
-                                          height: 20,
-                                        ),
-                                      ],
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                            SizedBox(height: 15),
-                          ],
+                        borderRadius: BorderRadius.circular(
+                          12,
                         ),
-                        SizedBox(height: 10),
+                      ),
+                      child: Text(
+                        isValid
+                            ? 'Active (${_formatRemaining(remaining)})'
+                            : (expiresAt == null
+                                ? 'Expired / Unset'
+                                : 'Expired'),
+                        style: TextStyle(
+                          fontSize:
+                              theme.mobileTexts.b4.fontSize,
+                          fontWeight: FontWeight.bold,
+                          color:
+                              isValid
+                                  ? Colors.green.shade800
+                                  : Colors.red.shade700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  mainAxisAlignment:
+                      MainAxisAlignment.spaceBetween,
+                  children: [
+                    SelectableText(
+                      hasPin ? currentPin : '----',
+                      style: TextStyle(
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 8,
+                        color:
+                            hasPin
+                                ? Colors.black87
+                                : Colors.grey.shade500,
+                      ),
+                    ),
+                    Row(
+                      spacing: 10,
+                      children: [
+                        if (authorization(
+                          authorized:
+                              Authorizations()
+                                  .generateAccessPin,
+                        ))
+                          IconButton(
+                            mouseCursor:
+                                SystemMouseCursors.click,
+                            tooltip: 'Refresh PIN',
+                            onPressed:
+                                shopProvider.isUpdatePin
+                                    ? null
+                                    : () =>
+                                        _generateNewAccessPin(
+                                          context,
+                                        ),
+                            icon: Icon(
+                              Icons.refresh,
+                              size: 28,
+                              color:
+                                  shopProvider.isUpdatePin
+                                      ? Colors.grey.shade400
+                                      : theme
+                                          .lightModeColor
+                                          .tertColor200,
+                            ),
+                          ),
+                        IconButton(
+                          mouseCursor:
+                              SystemMouseCursors.click,
+                          tooltip: 'Copy PIN',
+                          onPressed:
+                              hasPin
+                                  ? () {
+                                    copyToClipboard(
+                                      context: context,
+                                      text: currentPin,
+                                      message:
+                                          'Access PIN copied to clipboard',
+                                    );
+                                  }
+                                  : null,
+                          icon: Icon(
+                            Icons.copy_rounded,
+                            color:
+                                hasPin
+                                    ? theme
+                                        .lightModeColor
+                                        .prColor200
+                                    : Colors.grey.shade400,
+                          ),
+                        ),
                       ],
                     ),
-                  ),
+                  ],
                 ),
-                Visibility(
-                  visible:
-                      returnShopProvider(
-                        context: context,
-                      ).isUpdatePin,
-                  child: Container(
-                    height:
-                        screenWidth(context) < mobileScreen
-                            ? 420
-                            : screenHeight(context) - 120,
-                    width:
-                        screenWidth(context) <
-                                mobileScreenSmall
-                            ? screenWidth(context) * 0.95
-                            : mobileScreen - 100,
-                    decoration: BoxDecoration(
-                      color: const Color.fromARGB(
-                        34,
-                        158,
-                        158,
-                        158,
+                const Divider(height: 20),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.schedule_rounded,
+                      size: 16,
+                      color: Colors.grey.shade600,
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment:
+                            CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Last Validity Date & Time',
+                            style: TextStyle(
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b4
+                                      .fontSize,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            validityText,
+                            style: TextStyle(
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b3
+                                      .fontSize,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.black87,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    child: Center(
-                      child: returnCompProvider(
-                        context,
-                      ).showLoader(message: 'Updating'),
-                    ),
-                  ),
+                  ],
                 ),
               ],
             ),
           ),
-          SizedBox(height: 10),
-          Row(
-            spacing: 15,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Expanded(
-                child: Ink(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(5),
-                    color: Colors.grey.shade200,
-                  ),
-                  child: InkWell(
-                    mouseCursor: SystemMouseCursors.click,
-                    onTap: () {
-                      Navigator.of(context).pop();
-                    },
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 10,
-                      ),
-
-                      child: Center(
-                        child: Text(
-                          style: TextStyle(
-                            fontSize:
-                                theme
-                                    .mobileTexts
-                                    .b3
-                                    .fontSize,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.grey.shade800,
-                          ),
-                          'Cancel',
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-              Expanded(
-                child: Ink(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(5),
-                    color:
-                        theme.lightModeColor.errorColor200,
-                  ),
-                  child: InkWell(
-                    mouseCursor: SystemMouseCursors.click,
-                    onTap: () {
-                      if (!returnShopProvider()
-                          .isUpdatePin) {
-                        if (pinController.text.isEmpty ||
-                            confirmPinController
-                                .text
-                                .isEmpty) {
-                          showDialog(
-                            context: context,
-                            builder: (errorContext) {
-                              return InfoAlert(
-                                theme: theme,
-                                message:
-                                    'Empty Field(s) Detected. Please enter PIN to Proceed.',
-                                title: 'Empty Field(s)',
-                              );
-                            },
-                          );
-                        } else if (pinController.text !=
-                            confirmPinController.text) {
-                          showDialog(
-                            context: context,
-                            builder: (errorContext) {
-                              return InfoAlert(
-                                theme: theme,
-                                message:
-                                    'Pin Fields 1 and 2 are not the same. Please Correct and try again.',
-                                title: 'Pins Not The Same',
-                              );
-                            },
-                          );
-                        } else {
-                          showDialog(
-                            context: context,
-                            builder: (confirmContext) {
-                              return ConfirmationAlert(
-                                theme: theme,
-                                message:
-                                    'You are about to update your PIN. Are you sure you want to proceed?',
-                                title: 'Are you Sure?',
-                                action: () async {
-                                  Navigator.of(
-                                    confirmContext,
-                                  ).pop();
-                                  var res =
-                                      await returnShopProvider()
-                                          .updateShopPin(
-                                            newPin:
-                                                confirmPinController
-                                                    .text
-                                                    .trim(),
-                                          );
-                                  if (res == 1 &&
-                                      context.mounted) {
-                                    Navigator.of(
-                                      context,
-                                    ).pop();
-                                  }
-                                },
-                              );
-                            },
-                          );
-                        }
-                      }
-                    },
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 10,
-                      ),
-
-                      child: Center(
-                        child: Text(
-                          style: TextStyle(
-                            fontSize:
-                                theme
-                                    .mobileTexts
-                                    .b3
-                                    .fontSize,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                          'Proceed',
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
         ],
       ),
+    );
+  }
+}
+
+Future<void> _generateNewAccessPin(
+  BuildContext context,
+) async {
+  final shopProvider = returnShopProvider();
+  if (shopProvider.isUpdatePin) return;
+  final theme = returnTheme(context, listen: false);
+  final res = await shopProvider.generateNewShopPin();
+  if (res != 1 && context.mounted) {
+    showDialog(
+      context: context,
+      builder: (errorContext) {
+        return InfoAlert(
+          theme: theme,
+          title: 'Update Failed',
+          message:
+              'Could not generate a new Access PIN. Please try again.',
+        );
+      },
     );
   }
 }
@@ -625,17 +314,30 @@ void manageAccessPinAction({
   required BuildContext context,
 }) {
   var theme = returnTheme(context, listen: false);
+  final canGeneratePin = authorization(
+    authorized: Authorizations().generateAccessPin,
+  );
   showDialog(
     context: context,
     builder: (accessContext) {
       return DialogTemplate(
         theme: theme,
-        message: 'message',
-        title: 'title',
-        action: () {},
-        showTopSection: false,
-        showBottomActionButtons: false,
-        widget: ManagePinWidget(),
+        title:
+            canGeneratePin
+                ? 'Manage Access PIN'
+                : 'View Access PIN',
+        message:
+            canGeneratePin
+                ? 'Generate a one-time 4-digit PIN valid for 4 minutes for restricted staff actions.'
+                : 'View the current 4-digit Access PIN and its validity date & time.',
+        cancelText: 'Close',
+        showMainBottomActionButton: canGeneratePin,
+        actionButtonText: 'Generate New PIN',
+        action:
+            canGeneratePin
+                ? () => _generateNewAccessPin(accessContext)
+                : () {},
+        widget: const ManagePinWidget(),
       );
     },
   );

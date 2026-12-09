@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/checkout_response.dart';
+import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/components/buttons/floating_action_butto.dart';
 import 'package:stockall/components/list_tiles/main_receipt_tile.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
@@ -213,7 +214,7 @@ class _TotalSalesMobileState
                                                     .staffId ==
                                                 widget.id,
                                           )
-                                          .toList()
+                                          .where(countsAsSale)
                                           .length
                                           .toDouble()
                                       : widget.subStaffId !=
@@ -229,7 +230,7 @@ class _TotalSalesMobileState
                                                 widget
                                                     .subStaffId,
                                           )
-                                          .toList()
+                                          .where(countsAsSale)
                                           .length
                                           .toDouble()
                                       : widget.customerUuid !=
@@ -245,14 +246,14 @@ class _TotalSalesMobileState
                                                 widget
                                                     .customerUuid,
                                           )
-                                          .toList()
+                                          .where(countsAsSale)
                                           .length
                                           .toDouble()
                                       : returnReceiptProvider(
                                             context,
                                           )
                                           .returnOwnReceiptsByDayOrWeek()
-                                          .toList()
+                                          .where(countsAsSale)
                                           .length
                                           .toDouble(),
                               title: 'Sales Number',
@@ -493,23 +494,13 @@ class _TotalSalesMobileState
                                         const EdgeInsets.all(
                                           4.0,
                                         ),
-                                    child: Icon(
+                                    child: DatePickerActionIcon(
+                                      isLoading: returnReceiptProvider(context).isLoading,
+                                      hasDate:
+                                          returnReceiptProvider(context).dateSet != null ||
+                                          returnReceiptProvider(context).rangeStartDate != null,
                                       size: 20,
-                                      color:
-                                          theme
-                                              .lightModeColor
-                                              .secColor100,
-                                      returnReceiptProvider(
-                                                    context,
-                                                  ).dateSet !=
-                                                  null ||
-                                              returnReceiptProvider(
-                                                    context,
-                                                  ).rangeStartDate !=
-                                                  null
-                                          ? Icons.clear
-                                          : Icons
-                                              .date_range_outlined,
+                                      color: theme.lightModeColor.secColor100,
                                     ),
                                   ),
                                 ),

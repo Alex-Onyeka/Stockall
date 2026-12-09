@@ -6,6 +6,8 @@ import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
+import 'package:stockall/components/major/item_image_widget.dart';
+import 'package:stockall/services/item_image_service.dart';
 import 'package:stockall/components/text_fields/barcode_scanner.dart';
 import 'package:stockall/components/text_fields/edit_cart_text_field.dart';
 import 'package:stockall/components/text_fields/general_textfield.dart';
@@ -80,6 +82,7 @@ class _AddProductMobileState
   //
 
   bool isSizedTypeOpen = false;
+  List<ItemImageDraft> _imageDrafts = [];
 
   TextEditingController expiryDateC =
       TextEditingController();
@@ -210,10 +213,23 @@ class _AddProductMobileState
                 oldValue: '0',
               );
 
+              final itemUuidForImage =
+                  createdProductUuid ?? uuidGen();
+              final imageResult = await ItemImageService()
+                  .syncItemImagesForSave(
+                itemUuid: itemUuidForImage,
+                shopId: shopId(),
+                isStorage: false,
+                drafts: _imageDrafts,
+                originalUrls: const [],
+              );
+
               await dataProvider.createProduct(
                 isMultiple: false,
                 itemHistory: itemHistory,
                 product: TempProductClass(
+                  imageUrl: imageResult.primaryImageUrl,
+                  imageUrls: imageResult.imageUrls,
                   manageSalesWastage:
                       dataProvider.manageWastage,
                   deriveQuantityFromPrice:
@@ -611,6 +627,24 @@ class _AddProductMobileState
                 updatedDeptClusterId ??= uuidGen();
               }
 
+              String? finalImageUrl = widget.product?.imageUrl;
+              List<String> finalImageUrls =
+                  widget.product?.effectiveImageUrls ?? const [];
+              final editUuid = widget.product?.uuid;
+              if (editUuid != null) {
+                final imageResult = await ItemImageService()
+                    .syncItemImagesForSave(
+                  itemUuid: editUuid,
+                  shopId: widget.product!.shopId,
+                  isStorage: false,
+                  drafts: _imageDrafts,
+                  originalUrls:
+                      widget.product?.effectiveImageUrls ?? const [],
+                );
+                finalImageUrl = imageResult.primaryImageUrl;
+                finalImageUrls = imageResult.imageUrls;
+              }
+
               var res = await provider.updateProduct(
                 itemHistory: null,
                 includeQuantity: false,
@@ -618,6 +652,8 @@ class _AddProductMobileState
                 isQuantityUpdate: false,
                 quantityChange: null,
                 product: TempProductClass(
+                  imageUrl: finalImageUrl,
+                  imageUrls: finalImageUrls,
                   manageSalesWastage:
                       provider.manageWastage,
                   deriveQuantityFromPrice:
@@ -871,6 +907,15 @@ class _AddProductMobileState
       }
     } else {
       createdProductUuid = widget.product?.uuid;
+      final existingUrls = widget.product!.effectiveImageUrls;
+      _imageDrafts = [
+        for (var i = 0; i < existingUrls.length; i++)
+          ItemImageDraft(
+            id: 'existing_$i',
+            existingUrl: existingUrls[i],
+            isPrimary: i == 0,
+          ),
+      ];
     }
     // setShop();
   }
@@ -971,16 +1016,20 @@ class _AddProductMobileState
           widget.product?.heightDimension?.toString() ?? '';
       widget.widthController.text =
           widget.product?.widthDimension?.toString() ?? '';
-    } else if (context.mounted) {
+    } else if (mounted) {
       final currentDept =
           returnDepartmentProvider(
             context: context,
+            listen: false,
           ).currentDepartment()?.uuid;
       if (currentDept != null) {
-        returnData(context: context).departmentUuid =
-            currentDept;
         returnData(
           context: context,
+          listen: false,
+        ).departmentUuid = currentDept;
+        returnData(
+          context: context,
+          listen: false,
         ).initDepartments(departments: [currentDept]);
       }
     }
@@ -1054,6 +1103,24 @@ class _AddProductMobileState
                             ),
                             child: Column(
                               children: [
+                                ItemImagePickerSection(
+                                  itemUuid: widget.product?.uuid,
+                                  itemName:
+                                      widget
+                                              .nameController
+                                              .text
+                                              .isNotEmpty
+                                          ? widget
+                                              .nameController
+                                              .text
+                                          : widget.product?.name,
+                                  drafts: _imageDrafts,
+                                  onDraftsChanged: (updated) {
+                                    setState(() {
+                                      _imageDrafts = updated;
+                                    });
+                                  },
+                                ),
                                 GeneralTextField(
                                   theme: theme,
                                   hint: 'Enter Item Name',

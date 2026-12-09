@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
+import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/text_fields/general_textfield_only.dart';
 import 'package:stockall/constants/app_bar.dart';
@@ -28,7 +29,7 @@ class _CustomizeRoleMobileState
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       setState(() {
-        tempAccess = widget.user.access;
+        tempAccess = List<String>.from(widget.user.access);
       });
     });
   }
@@ -90,8 +91,10 @@ class _CustomizeRoleMobileState
                           'Your changes might not be saved when you exit this page. Are you sure you want to exit?',
                       title: 'Discard Changes',
                       action: () {
-                        Navigator.of(context).pop();
-                        Navigator.of(context).pop();
+                        Navigator.of(confirmDialog).pop();
+                        if (Navigator.of(context).canPop()) {
+                          Navigator.of(context).pop();
+                        }
                       },
                     );
                   },
@@ -182,13 +185,16 @@ class _CustomizeRoleMobileState
                                         .toList()
                                     : returnPermissionProvider()
                                         .permissions()
-                                        .firstWhere(
+                                        .where(
                                           (per) =>
                                               per.role ==
                                               'Owner',
                                         )
-                                        .access;
-                            permissionS.sort();
+                                        .firstOrNull
+                                        ?.access ??
+                                    [];
+                            permissionS = List<String>.from(permissionS)
+                              ..sort();
                             return Padding(
                               padding:
                                   const EdgeInsets.symmetric(
@@ -331,13 +337,28 @@ class _CustomizeRoleMobileState
                                               tempAccess,
                                         );
                                     if (res == 1) {
-                                      Navigator.of(
-                                        context,
-                                      ).pop();
+                                      if (context.mounted) {
+                                        Navigator.of(
+                                          context,
+                                        ).pop();
+                                      }
                                     } else {
-                                      setState(() {
-                                        isLoading = false;
-                                      });
+                                      if (mounted) {
+                                        setState(() {
+                                          isLoading = false;
+                                        });
+                                      }
+                                      if (context.mounted) {
+                                        showDialog(
+                                          context: context,
+                                          builder: (_) => InfoAlert(
+                                            theme: theme,
+                                            title: 'Update Failed',
+                                            message:
+                                                'Could not update staff access. Please check your internet connection and try again.',
+                                          ),
+                                        );
+                                      }
                                     }
                                   },
                                 );

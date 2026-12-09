@@ -12,6 +12,7 @@ import 'package:stockall/pages/report/components/export/report_export_spec.dart'
 import 'package:stockall/pages/report/customer_report/customer_analysis/class/customer_analysis_export_spec.dart';
 import 'package:stockall/pages/report/customer_report/customer_analysis/class/customer_analysis_logic.dart';
 import 'package:stockall/pages/report/customer_report/customer_report_table/class/customer_report_table_logic.dart';
+import 'package:stockall/pages/report/order_report/order_report_table/class/order_report_table_logic.dart';
 import 'package:stockall/pages/report/sales_report_/receipts_report_main/class/receipts_report_main_logic.dart';
 
 /// [customer] on [period], every record. Hidden ledgers stay empty.
@@ -51,6 +52,23 @@ ReportExportSpec customerRecordSpec({
   ReceiptsReportPeriod? period,
 }) {
   final p = period ?? base.access.initialPeriod();
+  final allTimeSlice =
+      period == null
+          ? CustomerReportSlice.of(
+            base,
+            const ReceiptsReportPeriod.allTime(),
+          )
+          : null;
+  final unpaidInvoicesOverride =
+      allTimeSlice
+          ?.invoicesOf(customer.uuid)
+          .where((r) => (r.balance ?? 0) > 0.01)
+          .toList();
+  final undeliveredOrdersOverride =
+      allTimeSlice
+          ?.ordersOf(customer.uuid)
+          .where((r) => r.status != OrderDeliveryStatus.full)
+          .toList();
   return customerAnalysisExportSpec(
     analysis: customerRecordAnalysis(
       customer: customer,
@@ -59,5 +77,8 @@ ReportExportSpec customerRecordSpec({
     period: p,
     showTotalBalance: base.access.showTotalBalance,
     currency: currency,
+    includeUnpaidAndUndelivered: true,
+    unpaidInvoicesOverride: unpaidInvoicesOverride,
+    undeliveredOrdersOverride: undeliveredOrdersOverride,
   );
 }

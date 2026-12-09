@@ -393,6 +393,21 @@ class OrdersProvider extends ChangeNotifier {
   ) async {
     try {
       await mainLocalLog('Deleting Order Offline');
+      // Cascade-delete any linked delivery receipts so stock and customer
+      // account balances are restored and no orphaned receipts remain.
+      if (order.uuid != null) {
+        final linkedReceipts =
+            returnReceiptProviderSingle().receipts
+                .where((r) => r.orderUuid == order.uuid)
+                .toList();
+        for (final rec in linkedReceipts) {
+          await deleteDeliveryReceipt(
+            receipt: rec,
+            records: rec.getItems(),
+            orderUuid: order.uuid,
+          );
+        }
+      }
       await OrdersFunc().deleteOrder(order.uuid!);
       var containsCreated =
           CreatedOrdersFunc()
@@ -651,6 +666,8 @@ class OrdersProvider extends ChangeNotifier {
             selectedCustomerName: order.customerName,
             isReceiptEdit: true,
             subStaffUuid: order.subStaffUuid,
+            // An order made from a booking stays linked to it.
+            bookingUuid: order.bookingUuid,
           );
           await returnSalesProvider().addNewCart(
             context,

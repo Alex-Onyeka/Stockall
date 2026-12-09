@@ -23,6 +23,8 @@ String returnOnlyDigits(String text) {
     return '121212121212';
   } else {
     List<String> temp = [];
+    // One digit per non-digit char, in order, to pad with.
+    List<String> fallback = [];
 
     // Step 1: extract only digits, but stop after 12
     for (var te in text.split('')) {
@@ -30,14 +32,17 @@ String returnOnlyDigits(String text) {
         if (temp.length < 12) {
           temp.add(te);
         }
+      } else {
+        fallback.add((te.codeUnitAt(0) % 10).toString());
       }
     }
 
-    // If we don't have exactly 12 digits, we cannot generate EAN-13
-    if (temp.length != 12) {
-      throw ArgumentError(
-        "Input must contain at least 12 digits.",
-      );
+    // Under 12 digits: pad from the other chars, so the same text
+    // always gives the same code. Text has 13+ chars, so enough.
+    var next = 0;
+    while (temp.length < 12) {
+      temp.add(next < fallback.length ? fallback[next] : '0');
+      next++;
     }
 
     // Step 2: calculate checksum

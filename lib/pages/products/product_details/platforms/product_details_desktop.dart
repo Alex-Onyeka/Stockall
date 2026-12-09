@@ -4,6 +4,7 @@ import 'package:stockall/classes/temp_item_history/item_history.dart';
 import 'package:stockall/classes/temp_item_history/item_history_event_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
+import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
@@ -151,48 +152,31 @@ class _ProductDetailsDesktopState
                                           .center,
                                   children: [
                                     SizedBox(height: 10),
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment
-                                              .center,
-                                      children: [
-                                        Text(
-                                          textAlign:
-                                              TextAlign
-                                                  .center,
-                                          style: TextStyle(
-                                            fontSize:
-                                                widget
-                                                    .theme
-                                                    .mobileTexts
-                                                    .h4
-                                                    .fontSize,
-                                            fontWeight:
-                                                FontWeight
-                                                    .bold,
-                                          ),
-                                          product.name,
-                                        ),
-                                        Text(
-                                          style: TextStyle(
-                                            fontSize:
-                                                widget
-                                                    .theme
-                                                    .mobileTexts
-                                                    .b2
-                                                    .fontSize,
-                                            color:
-                                                widget
-                                                    .theme
-                                                    .lightModeColor
-                                                    .secColor200,
-                                            fontWeight:
-                                                FontWeight
-                                                    .normal,
-                                          ),
+                                    ItemDetailsHeaderSection(
+                                      itemUuid: product.uuid,
+                                      imageUrl: product.imageUrl,
+                                      allImageUrls:
+                                          product.effectiveImageUrls,
+                                      name: product.name,
+                                      dateCreatedText:
                                           'Date Created:  ${formatDateTime(product.createdAt!)}',
-                                        ),
-                                      ],
+                                      nameFontSize:
+                                          widget
+                                              .theme
+                                              .mobileTexts
+                                              .h4
+                                              .fontSize,
+                                      dateFontSize:
+                                          widget
+                                              .theme
+                                              .mobileTexts
+                                              .b2
+                                              .fontSize,
+                                      dateColor:
+                                          widget
+                                              .theme
+                                              .lightModeColor
+                                              .secColor200,
                                     ),
                                     SizedBox(height: 20),
                                     priceSectionWidget(

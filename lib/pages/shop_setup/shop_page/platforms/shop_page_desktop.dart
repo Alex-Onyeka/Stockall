@@ -8,7 +8,7 @@ import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/subscription/general_settings_auth.dart';
 import 'package:stockall/constants/subscription/subscription_func.dart';
 import 'package:stockall/main.dart';
-import 'package:stockall/pages/shop_setup/edit_receipt_page/edit_receipt.dart';
+import 'package:stockall/pages/shop_setup/document_templates/edit_templates_page.dart';
 import 'package:stockall/pages/shop_setup/shop_page/components/delete_shop_button_widget.dart';
 import 'package:stockall/pages/shop_setup/shop_page/components/select_currency_widget.dart';
 import 'package:stockall/pages/shop_setup/shop_page/components/set_social_details.dart';
@@ -392,7 +392,7 @@ class ShopPageDesktopState extends State<ShopPageDesktop> {
                                 child: MainButtonTransparent(
                                   themeProvider: theme,
                                   action: () {},
-                                  text: 'Receipt Settings',
+                                  text: 'Edit Templates',
                                   constraints:
                                       BoxConstraints(),
                                 ),
@@ -834,7 +834,7 @@ class ShopPageDesktopState extends State<ShopPageDesktop> {
                                                   builder: (
                                                     context,
                                                   ) {
-                                                    return EditReceipt();
+                                                    return EditTemplatesPage();
                                                   },
                                                 ),
                                               ).then((_) {
@@ -847,7 +847,7 @@ class ShopPageDesktopState extends State<ShopPageDesktop> {
                                           );
                                         },
                                         text:
-                                            'Receipt Settings',
+                                            'Edit Templates',
                                         constraints:
                                             BoxConstraints(),
                                       ),

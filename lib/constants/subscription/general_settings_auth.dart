@@ -15,8 +15,11 @@ class GeneralSettingsAuth {
   final bool useOnScreenKeyboard;
   final bool trackCart;
   final bool manageProductions;
+  final bool manageHotel;
   final bool manageCustomersAccountAndPoints;
   final bool useCustomPrints;
+  final bool useItemImages;
+  final int maxItemImages;
 
   GeneralSettingsAuth({
     required this.addSocials,
@@ -30,8 +33,11 @@ class GeneralSettingsAuth {
     required this.useOnScreenKeyboard,
     required this.trackCart,
     required this.manageProductions,
+    required this.manageHotel,
     required this.manageCustomersAccountAndPoints,
     required this.useCustomPrints,
+    required this.useItemImages,
+    required this.maxItemImages,
   });
 }
 
@@ -172,6 +178,28 @@ class GeneralSettingsAuthAction {
       return false;
     }
     // }
+  }
+
+  bool manageHotel({
+    required BuildContext? context,
+    Function()? action,
+  }) {
+    var plan = SubscriptionProvider().subscription?.plan;
+    if (plan == null) {
+      return false;
+    }
+    if (subPlans
+        .firstWhere((pl) => pl.plan == plan)
+        .generalSettingsAuth
+        .manageHotel) {
+      action == null ? {} : action();
+      return true;
+    } else {
+      if (action != null && context != null) {
+        showUnauthorizedDialog(context);
+      }
+      return false;
+    }
   }
 
   bool useOnScreenKeyboardAction({
@@ -331,5 +359,36 @@ class GeneralSettingsAuthAction {
       }
       return false;
     }
+  }
+
+  bool useItemImagesAction({
+    required BuildContext? context,
+    Function()? action,
+  }) {
+    var plan = SubscriptionProvider().subscription?.plan;
+    if (plan == null) {
+      return false;
+    }
+    if (subPlans
+        .firstWhere((pl) => pl.plan == plan)
+        .generalSettingsAuth
+        .useItemImages) {
+      action == null ? {} : action();
+      return true;
+    } else {
+      if (action != null && context != null) {
+        showUnauthorizedDialog(context);
+      }
+      return false;
+    }
+  }
+
+  int maxItemImagesAllowed() {
+    var plan = SubscriptionProvider().subscription?.plan;
+    if (plan == null) return 0;
+    return subPlans
+        .firstWhere((pl) => pl.plan == plan)
+        .generalSettingsAuth
+        .maxItemImages;
   }
 }

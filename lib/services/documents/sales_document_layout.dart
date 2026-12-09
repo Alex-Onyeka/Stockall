@@ -6,7 +6,7 @@ import 'package:stockall/services/documents/document_sections.dart';
 //
 // Page order: header, title, general information, Items band + table,
 // totals (barcode on their left), Payments band + table, Notes band +
-// text.
+// text, closing remark.
 
 DocLayout salesDocumentLayout(SalesDocument doc, DocFormat fmt) {
   final sections = <DocSection>[
@@ -40,14 +40,13 @@ DocLayout salesDocumentLayout(SalesDocument doc, DocFormat fmt) {
       const DocBandSection('Notes', dark: false),
       DocTextSection(doc.notes!),
     ],
+    // The template's closing remark, once, at the end.
+    if (_hasText(doc.footerText)) DocRemarkSection(doc.footerText!.trim()),
   ];
   return DocLayout(
     title: doc.title,
     sections: sections,
-    footer: DocFooter(
-      left: '${_titleCase(doc.title)} No. ${doc.number}',
-      message: doc.footerText,
-    ),
+    footer: DocFooter(left: '${_titleCase(doc.title)} No. ${doc.number}'),
   );
 }
 
@@ -122,10 +121,17 @@ List<DocTotalRow> salesDocumentTotalRows(SalesDocument doc, DocFormat fmt) {
   // A payment on an invoice or a delivery on an order: what was paid on
   // this receipt and what is left on the invoice or order. The parent's
   // subtotal, discount and VAT would not add up to this payment.
+  // A refund on a booking: only what was given back.
+  if (doc.receiptKind == DocReceiptKind.bookingRefund) {
+    return [
+      DocTotalRow('Amount refunded', fmt.money(t.total.abs()), emphasize: true),
+    ];
+  }
   final parent = switch (doc.receiptKind) {
     DocReceiptKind.invoicePayment => 'Invoice',
     DocReceiptKind.orderDelivery => 'Order',
-    DocReceiptKind.sale => null,
+    DocReceiptKind.bookingPayment => 'Booking',
+    DocReceiptKind.bookingRefund || DocReceiptKind.sale => null,
   };
   if (parent != null) {
     return [
@@ -210,3 +216,5 @@ String _titleCase(String value) => value
     .split(' ')
     .map((word) => word.isEmpty ? word : word[0].toUpperCase() + word.substring(1))
     .join(' ');
+
+bool _hasText(String? value) => value != null && value.trim().isNotEmpty;

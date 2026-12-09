@@ -22,22 +22,19 @@ class _SubStaffSelectionWidgetState
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
+    final plan = returnSubcsription(context).subscription?.plan;
+    final planAllowsBulkSale =
+        plan != null &&
+        subPlans
+            .where((pl) => pl.plan == plan)
+            .any((pl) => pl.salesAuth.bulkSale);
     return Visibility(
       visible:
           returnShopProvider(
                 context: context,
               ).userShop()?.bulkSale ==
               true &&
-          subPlans
-              .firstWhere(
-                (pl) =>
-                    pl.plan ==
-                    returnSubcsription(
-                      context,
-                    ).subscription?.plan,
-              )
-              .salesAuth
-              .bulkSale,
+          planAllowsBulkSale,
       child: Column(
         children: [
           SizedBox(height: 10),
@@ -246,7 +243,7 @@ class _SubStaffSelectionWidgetState
                                                                     context:
                                                                         context,
                                                                     builder: (
-                                                                      context,
+                                                                      confirmDialogContext,
                                                                     ) {
                                                                       return ConfirmationAlert(
                                                                         theme:
@@ -264,23 +261,27 @@ class _SubStaffSelectionWidgetState
                                                                               isMain:
                                                                                   true,
                                                                               context:
-                                                                                  context,
+                                                                                  confirmDialogContext,
                                                                             );
                                                                             if (res) {
-                                                                              returnSalesProvider().deleteMainCart(
+                                                                              await returnSalesProvider().deleteMainCart(
                                                                                 cart.mainCartId!,
                                                                               );
-                                                                              Navigator.of(
-                                                                                context,
-                                                                              ).pop();
+                                                                              if (confirmDialogContext.mounted) {
+                                                                                Navigator.of(
+                                                                                  confirmDialogContext,
+                                                                                ).pop();
+                                                                              }
                                                                             }
                                                                           } else {
-                                                                            returnSalesProvider().deleteMainCart(
+                                                                            await returnSalesProvider().deleteMainCart(
                                                                               cart.mainCartId!,
                                                                             );
-                                                                            Navigator.of(
-                                                                              context,
-                                                                            ).pop();
+                                                                            if (confirmDialogContext.mounted) {
+                                                                              Navigator.of(
+                                                                                confirmDialogContext,
+                                                                              ).pop();
+                                                                            }
                                                                           }
                                                                         },
                                                                       );
@@ -292,7 +293,7 @@ class _SubStaffSelectionWidgetState
                                                                   context:
                                                                       context,
                                                                   builder: (
-                                                                    context,
+                                                                    confirmDialogContext,
                                                                   ) {
                                                                     return ConfirmationAlert(
                                                                       theme:
@@ -310,29 +311,27 @@ class _SubStaffSelectionWidgetState
                                                                             isMain:
                                                                                 false,
                                                                             context:
-                                                                                context,
+                                                                                confirmDialogContext,
                                                                           );
                                                                           if (res) {
-                                                                            returnSalesProvider().removeStaffFromMainCart(
+                                                                            await returnSalesProvider().removeStaffFromMainCart(
                                                                               cart.mainCartId!,
                                                                             );
-                                                                            // await mainLocalLog(
-                                                                            //   cart.subStaff?.staffName,
-                                                                            // );
-                                                                            Navigator.of(
-                                                                              context,
-                                                                            ).pop();
+                                                                            if (confirmDialogContext.mounted) {
+                                                                              Navigator.of(
+                                                                                confirmDialogContext,
+                                                                              ).pop();
+                                                                            }
                                                                           }
                                                                         } else {
-                                                                          returnSalesProvider().removeStaffFromMainCart(
+                                                                          await returnSalesProvider().removeStaffFromMainCart(
                                                                             cart.mainCartId!,
                                                                           );
-                                                                          // await mainLocalLog(
-                                                                          //   cart.subStaff?.staffName,
-                                                                          // );
-                                                                          Navigator.of(
-                                                                            context,
-                                                                          ).pop();
+                                                                          if (confirmDialogContext.mounted) {
+                                                                            Navigator.of(
+                                                                              confirmDialogContext,
+                                                                            ).pop();
+                                                                          }
                                                                         }
                                                                       },
                                                                     );
@@ -391,6 +390,10 @@ class _SubStaffSelectionWidgetState
                                                                     title:
                                                                         'Select Sub Staff',
                                                                     action: () async {
+                                                                      if (returnSalesProvider().selectedSubStaff ==
+                                                                          null) {
+                                                                        return;
+                                                                      }
                                                                       if (!returnSalesProvider().canDeleteMainCart(
                                                                         cartMain:
                                                                             cart,
@@ -399,14 +402,15 @@ class _SubStaffSelectionWidgetState
                                                                           isMain:
                                                                               false,
                                                                           context:
-                                                                              context,
+                                                                              templateDialog,
                                                                         );
-                                                                        if (res) {
-                                                                          if (returnSalesProvider().selectedSubStaff !=
-                                                                              null) {
-                                                                            await returnSalesProvider().addSubStaffToMainCart(
-                                                                              cart.mainCartId!,
-                                                                            );
+                                                                        if (res &&
+                                                                            returnSalesProvider().selectedSubStaff !=
+                                                                                null) {
+                                                                          await returnSalesProvider().addSubStaffToMainCart(
+                                                                            cart.mainCartId!,
+                                                                          );
+                                                                          if (templateDialog.mounted) {
                                                                             Navigator.of(
                                                                               templateDialog,
                                                                             ).pop();
@@ -416,9 +420,11 @@ class _SubStaffSelectionWidgetState
                                                                         await returnSalesProvider().addSubStaffToMainCart(
                                                                           cart.mainCartId!,
                                                                         );
-                                                                        Navigator.of(
-                                                                          templateDialog,
-                                                                        ).pop();
+                                                                        if (templateDialog.mounted) {
+                                                                          Navigator.of(
+                                                                            templateDialog,
+                                                                          ).pop();
+                                                                        }
                                                                       }
                                                                     },
                                                                     widget: SelectSubStaffListWidget(

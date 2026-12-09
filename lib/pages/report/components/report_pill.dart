@@ -10,6 +10,7 @@ class ReportPill extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
   final bool highlighted;
+  final bool isLoading;
 
   /// Text and icon colour; defaults to the accent when
   /// [highlighted], otherwise black.
@@ -22,6 +23,7 @@ class ReportPill extends StatelessWidget {
     required this.label,
     this.onTap,
     this.highlighted = false,
+    this.isLoading = false,
     this.color,
   });
 
@@ -49,7 +51,17 @@ class ReportPill extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             spacing: 6,
             children: [
-              Icon(icon, size: 16, color: fg),
+              if (isLoading)
+                SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: fg,
+                  ),
+                )
+              else
+                Icon(icon, size: 16, color: fg),
               Text(
                 label,
                 style: TextStyle(

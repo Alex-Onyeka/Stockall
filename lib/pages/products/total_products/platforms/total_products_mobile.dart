@@ -170,7 +170,7 @@ class _TotalProductsMobileState
         manageServices == 1;
     var products =
         searchController.text.isNotEmpty
-            ? returnData()
+            ? returnData(context: context)
                 .productList()
                 .where(
                   (pr) =>
@@ -183,7 +183,7 @@ class _TotalProductsMobileState
                 )
                 .toList()
             : widget.categoryUuid != null
-            ? returnData()
+            ? returnData(context: context)
                 .productList()
                 .where(
                   (pr) =>
@@ -193,7 +193,7 @@ class _TotalProductsMobileState
                       true,
                 )
                 .toList()
-            : returnData().productList();
+            : returnData(context: context).productList();
     List<TempProductClass> filterProducts() {
       switch (currentSelect) {
         case 1:
@@ -295,6 +295,10 @@ class _TotalProductsMobileState
                       : null,
               turnOff: false,
               backAction: () {
+                if (returnData().isSelectProducts) {
+                  returnData().toggleIsSelectProduct(false);
+                  return;
+                }
                 if (widget.isMainTab) {
                   returnNavProvider(
                     context,
@@ -426,9 +430,9 @@ class _TotalProductsMobileState
                             ),
                             if (!isServicesSelected &&
                                 returnShopProvider()
-                                        .userShop()
-                                        ?.manageInventoryStorage ==
-                                    true)
+                                    .userShop()
+                                    ?.manageInventoryStorage ==
+                                true)
                               PopupMenuItem(
                                 onTap: () {
                                   ItemsAuthAction()
@@ -480,44 +484,44 @@ class _TotalProductsMobileState
                                 ),
                               ),
                             if (!isServicesSelected)
-                              PopupMenuItem(
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) {
-                                        return ItemHistoryPage(
-                                          fromItemDetails:
-                                              false,
-                                        );
-                                      },
-                                    ),
-                                  );
-                                },
-                                child: Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(
-                                        horizontal: 10.0,
-                                      ),
-                                  child: Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment
-                                            .spaceBetween,
-                                    children: [
-                                      Text(
-                                        style: TextStyle(
-                                          fontSize:
-                                              theme
-                                                  .mobileTexts
-                                                  .b3
-                                                  .fontSize,
-                                        ),
-                                        'View History',
-                                      ),
-                                    ],
+                            PopupMenuItem(
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) {
+                                      return ItemHistoryPage(
+                                        fromItemDetails:
+                                            false,
+                                      );
+                                    },
                                   ),
+                                );
+                              },
+                              child: Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(
+                                      horizontal: 10.0,
+                                    ),
+                                child: Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment
+                                          .spaceBetween,
+                                  children: [
+                                    Text(
+                                      style: TextStyle(
+                                        fontSize:
+                                            theme
+                                                .mobileTexts
+                                                .b3
+                                                .fontSize,
+                                      ),
+                                      'View History',
+                                    ),
+                                  ],
                                 ),
                               ),
+                            ),
                             PopupMenuItem(
                               onTap: () {
                                 if (returnData()
@@ -714,69 +718,72 @@ class _TotalProductsMobileState
                                 },
                               )
                               : TextFieldBarcode(
-                                clearTextField: () {
-                                  setState(() {});
-                                },
-                                searchController:
-                                    searchController,
-                                onChanged: (value) {
-                                  setState(() {
-                                    if (products
-                                        .where(
-                                          (pr) =>
-                                              pr.barcode
-                                                  ?.toLowerCase() ==
-                                              searchController
-                                                  .text
-                                                  .toLowerCase(),
-                                        )
-                                        .isNotEmpty) {
-                                      ItemsAuthAction()
-                                          .useOfBArcodeAction(
-                                            context:
-                                                context,
-                                            action: () {
-                                              setState(
-                                                () {},
-                                              );
-                                            },
-                                            failAction: () {
-                                              setState(() {
-                                                searchController
-                                                    .clear();
-                                              });
-                                            },
-                                          );
-                                    } else {
+                        clearTextField: () {
+                          setState(() {});
+                        },
+                        searchController: searchController,
+                        onChanged: (value) {
+                          setState(() {
+                            if (products
+                                .where(
+                                  (pr) =>
+                                      pr.barcode
+                                          ?.toLowerCase() ==
+                                      searchController.text
+                                          .toLowerCase(),
+                                )
+                                .isNotEmpty) {
+                              ItemsAuthAction()
+                                  .useOfBArcodeAction(
+                                    context: context,
+                                    action: () {
                                       setState(() {});
-                                    }
-                                  });
-                                },
+                                    },
+                                    failAction: () {
+                                      setState(() {
+                                        searchController
+                                            .clear();
+                                      });
+                                    },
+                                  );
+                            } else {
+                              setState(() {});
+                            }
+                          });
+                        },
 
-                                onPressedScan: () async {
-                                  ItemsAuthAction()
-                                      .useOfBArcodeAction(
-                                        context: context,
-                                        action: () async {
-                                          String? result =
-                                              await scanCode(
-                                                context,
-                                                'Scan Failed',
-                                              );
-                                          setState(() {
-                                            if (result !=
-                                                null) {
-                                              searchController
-                                                      .text =
-                                                  result;
-                                            } else {
-                                              return;
-                                            }
-                                          });
-                                        },
-                                      );
-                                },
-                              ),
+                        onPressedScan: () async {
+                          ItemsAuthAction().useOfBArcodeAction(
+                            context: context,
+                            action: () async {
+                              String? result =
+                                  await scanCode(
+                                    context,
+                                    'Scan Failed',
+                                  );
+                              setState(() {
+                                if (result != null) {
+                                  searchController.text =
+                                      result;
+                                } else {
+                                  return;
+                                }
+                              });
+                              // if (!context.mounted) return;
+                              // setState(() {
+                              //   productsResult =
+                              //       products
+                              //           .where(
+                              //             (product) =>
+                              //                 product.barcode ==
+                              //                 result,
+                              //           )
+                              //           .toList();
+                              // });
+                            },
+                          );
+                        },
+                      ),
                     ),
                     Expanded(
                       child: SizedBox(
@@ -792,848 +799,866 @@ class _TotalProductsMobileState
                                       _openAddServicePlaceholder,
                                 )
                                 : Builder(
-                                  builder: (context) {
-                                    if (products.isEmpty) {
-                                      return Center(
-                                        child: SingleChildScrollView(
-                                          child: RefreshIndicator(
-                                            onRefresh:
-                                                getProductList,
-                                            color:
-                                                theme
-                                                    .lightModeColor
-                                                    .prColor300,
-                                            backgroundColor:
-                                                Colors
-                                                    .white,
-                                            displacement:
-                                                10,
-                                            child: EmptyWidgetDisplay(
-                                              buttonText:
-                                                  'Add Item',
-                                              subText:
-                                                  widget.categoryUuid ==
-                                                          null
-                                                      ? 'Click on the button below to start adding Items to your store.'
-                                                      : 'Go to your Items Page to add items to your store.',
-                                              title:
-                                                  widget.categoryUuid ==
-                                                          null
-                                                      ? 'You have no Items Yet'
-                                                      : 'You have no Items Under this Category',
-                                              svg:
-                                                  productIconSvg,
-                                              height: 35,
-                                              action: () {
-                                                if (authorization(
-                                                  authorized:
-                                                      Authorizations()
-                                                          .addProduct,
-                                                )) {
-                                                  Navigator.push(
-                                                    context,
-                                                    MaterialPageRoute(
-                                                      builder: (
-                                                        context,
-                                                      ) {
-                                                        return AddProduct();
-                                                      },
-                                                    ),
-                                                  ).then((
-                                                    _,
-                                                  ) {
-                                                    if (context
-                                                        .mounted) {}
-                                                  });
-                                                }
+                          builder: (context) {
+                            if (products.isEmpty) {
+                              return Center(
+                                child: SingleChildScrollView(
+                                  child: RefreshIndicator(
+                                    onRefresh:
+                                        getProductList,
+                                    color:
+                                        theme
+                                            .lightModeColor
+                                            .prColor300,
+                                    backgroundColor:
+                                        Colors.white,
+                                    displacement: 10,
+                                    child: EmptyWidgetDisplay(
+                                      buttonText:
+                                          'Add Item',
+                                      subText:
+                                          widget.categoryUuid ==
+                                                  null
+                                              ? 'Click on the button below to start adding Items to your store.'
+                                              : 'Go to your Items Page to add items to your store.',
+                                      title:
+                                          widget.categoryUuid ==
+                                                  null
+                                              ? 'You have no Items Yet'
+                                              : 'You have no Items Under this Category',
+                                      svg: productIconSvg,
+                                      height: 35,
+                                      action: () {
+                                        if (authorization(
+                                          authorized:
+                                              Authorizations()
+                                                  .addProduct,
+                                        )) {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (
+                                                context,
+                                              ) {
+                                                return AddProduct();
                                               },
-                                              theme:
-                                                  widget
-                                                      .theme,
-                                              altAction: () async {
-                                                await returnData()
-                                                    .getProducts(
-                                                      shopId(),
-                                                    );
-                                              },
-                                              altActionText:
-                                                  'Refresh',
-                                              altIcon:
-                                                  Icons
-                                                      .refresh,
                                             ),
-                                          ),
-                                        ),
-                                      );
-                                    } else {
-                                      return Padding(
+                                          ).then((_) {
+                                            if (mounted) {
+                                              setState(() {});
+                                            }
+                                          });
+                                        }
+                                      },
+                                      theme: widget.theme,
+                                      altAction: () async {
+                                        await returnData()
+                                            .getProducts(
+                                              shopId(),
+                                            );
+                                        if (mounted) {
+                                          setState(() {});
+                                        }
+                                      },
+                                      altActionText:
+                                          'Refresh',
+                                      altIcon:
+                                          Icons.refresh,
+                                    ),
+                                  ),
+                                ),
+                              );
+                            } else {
+                              return Padding(
+                                padding:
+                                    const EdgeInsets.fromLTRB(
+                                      10.0,
+                                      15,
+                                      10,
+                                      15,
+                                    ),
+                                child: Column(
+                                  children: [
+                                    Visibility(
+                                      visible:
+                                          widget
+                                              .categoryUuid ==
+                                          null,
+                                      child: Padding(
                                         padding:
-                                            const EdgeInsets.fromLTRB(
-                                              10.0,
-                                              15,
-                                              10,
-                                              15,
+                                            const EdgeInsets.symmetric(
+                                              horizontal:
+                                                  10.0,
                                             ),
-                                        child: Column(
-                                          children: [
-                                            Visibility(
-                                              visible:
-                                                  widget
-                                                      .categoryUuid ==
-                                                  null,
-                                              child: Padding(
-                                                padding: const EdgeInsets.symmetric(
-                                                  horizontal:
-                                                      10.0,
-                                                ),
-                                                child: SizedBox(
+                                        child: SizedBox(
+                                          width:
+                                              double
+                                                  .infinity,
+                                          // height: 40,
+                                          child: Builder(
+                                            builder: (
+                                              context,
+                                            ) {
+                                              if (returnData()
+                                                  .isSelectProducts) {
+                                                return SizedBox(
                                                   width:
                                                       double
                                                           .infinity,
-                                                  // height: 40,
-                                                  child: Builder(
-                                                    builder: (
-                                                      context,
-                                                    ) {
-                                                      if (returnData()
-                                                          .isSelectProducts) {
-                                                        return SizedBox(
-                                                          width:
-                                                              double.infinity,
-                                                          child: Center(
-                                                            child: SingleChildScrollView(
-                                                              scrollDirection:
-                                                                  Axis.horizontal,
-                                                              child: Row(
-                                                                mainAxisAlignment:
-                                                                    MainAxisAlignment.center,
-                                                                children: [
-                                                                  ProductSelectionActionButton(
-                                                                    title:
-                                                                        'Delete',
-                                                                    action: () {
-                                                                      if (returnData().selectedProducts.isNotEmpty) {
-                                                                        showDialog(
-                                                                          context:
-                                                                              context,
-                                                                          builder: (
-                                                                            confirmContext,
-                                                                          ) {
-                                                                            return ConfirmationAlert(
-                                                                              theme:
-                                                                                  theme,
-                                                                              message:
-                                                                                  'You are about to delete all the selected items. Please not that this action can not be reversed. Are you sure you want to proceed?',
-                                                                              title:
-                                                                                  'Delete Selected Items',
-                                                                              action: () async {
-                                                                                Navigator.of(
-                                                                                  confirmContext,
-                                                                                ).pop();
-                                                                                setState(
-                                                                                  () {
-                                                                                    isDeleteLoading =
-                                                                                        true;
-                                                                                  },
-                                                                                );
-                                                                                var res =
-                                                                                    await returnData().deleteSelectedProducts();
-                                                                                if (res ==
-                                                                                    0) {
-                                                                                  setState(
-                                                                                    () {
-                                                                                      isDeleteLoading =
-                                                                                          false;
-                                                                                    },
-                                                                                  );
-                                                                                  showDialog(
-                                                                                    // ignore: use_build_context_synchronously
-                                                                                    context:
-                                                                                        context,
-                                                                                    builder: (
-                                                                                      context,
-                                                                                    ) {
-                                                                                      return InfoAlert(
-                                                                                        theme:
-                                                                                            theme,
-                                                                                        message:
-                                                                                            'An error occoured while deleting selected products. Please try again.',
-                                                                                        title:
-                                                                                            'An Error Occured',
-                                                                                      );
-                                                                                    },
-                                                                                  );
-                                                                                } else {
-                                                                                  setState(
-                                                                                    () {
-                                                                                      isDeleteLoading =
-                                                                                          false;
-                                                                                    },
-                                                                                  );
-                                                                                  // returnData().toggleIsSelectProduct(
-                                                                                  //   false,
-                                                                                  // );
-                                                                                }
-                                                                              },
-                                                                            );
+                                                  child: Center(
+                                                    child: SingleChildScrollView(
+                                                      scrollDirection:
+                                                          Axis.horizontal,
+                                                      child: Row(
+                                                        mainAxisAlignment:
+                                                            MainAxisAlignment.center,
+                                                        children: [
+                                                          Visibility(
+                                                            visible: authorization(
+                                                              authorized:
+                                                                  Authorizations().deleteProduct,
+                                                            ),
+                                                            child: ProductSelectionActionButton(
+                                                              title:
+                                                                  'Delete',
+                                                            action: () {
+                                                              if (returnData().selectedProducts.isNotEmpty) {
+                                                                showDialog(
+                                                                  context:
+                                                                      context,
+                                                                  builder: (
+                                                                    confirmContext,
+                                                                  ) {
+                                                                    return ConfirmationAlert(
+                                                                      theme:
+                                                                          theme,
+                                                                      message:
+                                                                          'You are about to delete all the selected items. Please not that this action can not be reversed. Are you sure you want to proceed?',
+                                                                      title:
+                                                                          'Delete Selected Items',
+                                                                      action: () async {
+                                                                        Navigator.of(
+                                                                          confirmContext,
+                                                                        ).pop();
+                                                                        setState(
+                                                                          () {
+                                                                            isDeleteLoading =
+                                                                                true;
                                                                           },
                                                                         );
-                                                                      }
-                                                                    },
-                                                                    icon:
-                                                                        Icons.delete_outline_rounded,
-                                                                    color:
-                                                                        Colors.red.shade600,
-                                                                  ),
-                                                                  ProductSelectionActionButton(
-                                                                    title:
-                                                                        'Duplicate',
-                                                                    action: () {
-                                                                      duplicateItemsAction(
-                                                                        context:
-                                                                            context,
-                                                                        loadingAction: (
-                                                                          value,
-                                                                        ) {
+                                                                        var res =
+                                                                            await returnData().deleteSelectedProducts();
+                                                                        if (res ==
+                                                                            0) {
                                                                           setState(
                                                                             () {
                                                                               isDeleteLoading =
-                                                                                  value;
+                                                                                  false;
                                                                             },
                                                                           );
-                                                                        },
-                                                                      );
-                                                                    },
-                                                                    icon:
-                                                                        Icons.control_point_duplicate_rounded,
-                                                                    color:
-                                                                        Colors.grey,
-                                                                  ),
-                                                                  Visibility(
-                                                                    visible: authorization(
-                                                                      authorized:
-                                                                          Authorizations().transferProduct,
-                                                                    ),
-                                                                    child: ProductSelectionActionButton(
-                                                                      title:
-                                                                          'Transfer',
-                                                                      action: () {
-                                                                        launchBulkTransferWorkflow(
-                                                                          context:
-                                                                              context,
-                                                                          loadingAction: (
-                                                                            value,
-                                                                          ) {
-                                                                            setState(
-                                                                              () {
-                                                                                isDeleteLoading =
-                                                                                    value;
-                                                                              },
-                                                                            );
-                                                                          },
-                                                                        );
-                                                                      },
-                                                                      icon:
-                                                                          Icons.swap_horiz_rounded,
-                                                                      color:
-                                                                          Colors.blue.shade600,
-                                                                    ),
-                                                                  ),
-                                                                  Visibility(
-                                                                    visible:
-                                                                        authorization(
-                                                                          authorized:
-                                                                              Authorizations().updateProduct,
-                                                                        ) &&
-                                                                        authorization(
-                                                                          authorized:
-                                                                              Authorizations().updateItemQuantity,
-                                                                        ),
-                                                                    child: ProductSelectionActionButton(
-                                                                      title:
-                                                                          'Stock Adjustment',
-                                                                      action: () {
-                                                                        launchBulkStockAdjustment(
-                                                                          context:
-                                                                              context,
-                                                                          loadingAction: (
-                                                                            value,
-                                                                          ) {
-                                                                            setState(
-                                                                              () {
-                                                                                isDeleteLoading =
-                                                                                    value;
-                                                                              },
-                                                                            );
-                                                                          },
-                                                                        );
-                                                                      },
-                                                                      icon:
-                                                                          Icons.tune_rounded,
-                                                                      color:
-                                                                          Colors.grey,
-                                                                    ),
-                                                                  ),
-                                                                  Visibility(
-                                                                    visible:
-                                                                        shop(
-                                                                          context,
-                                                                        )?.manageInventoryStorage ==
-                                                                        true,
-                                                                    child: ProductSelectionActionButton(
-                                                                      title:
-                                                                          'Generate Storage',
-                                                                      action: () {
-                                                                        if (returnData().selectedProducts.isNotEmpty) {
                                                                           showDialog(
+                                                                            // ignore: use_build_context_synchronously
                                                                             context:
                                                                                 context,
                                                                             builder: (
-                                                                              confirmContext,
+                                                                              context,
                                                                             ) {
-                                                                              return ConfirmationAlert(
+                                                                              return InfoAlert(
                                                                                 theme:
                                                                                     theme,
                                                                                 message:
-                                                                                    'You are about to Generate The Storage Product equivalent for each of the selected items. This Generated item in the storage will be used to manage this selected items storage quantity. Are you sure you want to proceed?',
+                                                                                    'An error occoured while deleting selected products. Please try again.',
                                                                                 title:
-                                                                                    'Generate Selected Items',
-                                                                                action: () async {
-                                                                                  Navigator.of(
-                                                                                    confirmContext,
-                                                                                  ).pop();
-                                                                                  setState(
-                                                                                    () {
-                                                                                      isDeleteLoading =
-                                                                                          true;
-                                                                                    },
-                                                                                  );
-                                                                                  var res =
-                                                                                      await returnData().generateStorageSelectedProducts();
-                                                                                  if (res ==
-                                                                                      0) {
-                                                                                    setState(
-                                                                                      () {
-                                                                                        isDeleteLoading =
-                                                                                            false;
-                                                                                      },
-                                                                                    );
-                                                                                    showDialog(
-                                                                                      // ignore: use_build_context_synchronously
-                                                                                      context:
-                                                                                          context,
-                                                                                      builder: (
-                                                                                        context,
-                                                                                      ) {
-                                                                                        return InfoAlert(
-                                                                                          theme:
-                                                                                              theme,
-                                                                                          message:
-                                                                                              'An error occoured while Generating selected products. Please try again.',
-                                                                                          title:
-                                                                                              'An Error Occured',
-                                                                                        );
-                                                                                      },
-                                                                                    );
-                                                                                  } else {
-                                                                                    setState(
-                                                                                      () {
-                                                                                        isDeleteLoading =
-                                                                                            false;
-                                                                                      },
-                                                                                    );
-                                                                                  }
-                                                                                },
+                                                                                    'An Error Occured',
                                                                               );
                                                                             },
                                                                           );
+                                                                        } else {
+                                                                          setState(
+                                                                            () {
+                                                                              isDeleteLoading =
+                                                                                  false;
+                                                                            },
+                                                                          );
+                                                                          // returnData().toggleIsSelectProduct(
+                                                                          //   false,
+                                                                          // );
                                                                         }
                                                                       },
-                                                                      icon:
-                                                                          Icons.storage_rounded,
-                                                                      color:
-                                                                          Colors.grey,
-                                                                    ),
-                                                                  ),
-                                                                  ProductSelectionActionButton(
-                                                                    title:
-                                                                        'Cancel',
-                                                                    action: () {
-                                                                      returnData().toggleIsSelectProduct(
-                                                                        false,
-                                                                      );
-                                                                      setState(
-                                                                        () {
-                                                                          filterIndex =
-                                                                              0;
-                                                                        },
-                                                                      );
-                                                                    },
-                                                                    icon:
-                                                                        Icons.clear,
-                                                                    color:
-                                                                        Colors.grey,
-                                                                  ),
-                                                                ],
-                                                              ),
+                                                                    );
+                                                                  },
+                                                                );
+                                                              }
+                                                            },
+                                                              icon:
+                                                                  Icons.delete_outline_rounded,
+                                                              color:
+                                                                  Colors.red.shade600,
                                                             ),
                                                           ),
-                                                        );
-                                                      } else {
-                                                        if (filterIndex ==
-                                                            0) {
-                                                          return SingleChildScrollView(
-                                                            clipBehavior:
-                                                                Clip.hardEdge,
-                                                            scrollDirection:
-                                                                Axis.horizontal,
-                                                            child: Row(
-                                                              spacing:
-                                                                  5,
-                                                              mainAxisAlignment:
-                                                                  MainAxisAlignment.center,
-                                                              children: [
-                                                                ProductsFilterButton(
-                                                                  length:
-                                                                      filterProducts().length,
-                                                                  action: () {
+                                                          Visibility(
+                                                            visible: authorization(
+                                                              authorized:
+                                                                  Authorizations().addProduct,
+                                                            ),
+                                                            child: ProductSelectionActionButton(
+                                                              title:
+                                                                  'Duplicate',
+                                                            action: () {
+                                                              duplicateItemsAction(
+                                                                context:
+                                                                    context,
+                                                                loadingAction: (
+                                                                  value,
+                                                                ) {
+                                                                  setState(
+                                                                    () {
+                                                                      isDeleteLoading =
+                                                                          value;
+                                                                    },
+                                                                  );
+                                                                },
+                                                              );
+                                                            },
+                                                              icon:
+                                                                  Icons.control_point_duplicate_rounded,
+                                                              color:
+                                                                  Colors.grey,
+                                                            ),
+                                                          ),
+                                                          Visibility(
+                                                            visible: authorization(
+                                                              authorized:
+                                                                  Authorizations().transferProduct,
+                                                            ),
+                                                            child: ProductSelectionActionButton(
+                                                              title:
+                                                                  'Transfer',
+                                                              action: () {
+                                                                launchBulkTransferWorkflow(
+                                                                  context:
+                                                                      context,
+                                                                  loadingAction: (
+                                                                    value,
+                                                                  ) {
                                                                     setState(
                                                                       () {
-                                                                        changeSelected(
-                                                                          0,
-                                                                        );
+                                                                        isDeleteLoading =
+                                                                            value;
                                                                       },
                                                                     );
                                                                   },
-                                                                  currentSelected:
-                                                                      currentSelect,
-                                                                  number:
-                                                                      0,
-                                                                  title:
-                                                                      'All Items',
-                                                                  theme:
-                                                                      theme,
+                                                                );
+                                                              },
+                                                              icon:
+                                                                  Icons.swap_horiz_rounded,
+                                                              color:
+                                                                  Colors.blue.shade600,
+                                                            ),
+                                                          ),
+                                                          Visibility(
+                                                            visible:
+                                                                authorization(
+                                                                  authorized:
+                                                                      Authorizations().updateProduct,
+                                                                ) &&
+                                                                authorization(
+                                                                  authorized:
+                                                                      Authorizations().updateItemQuantity,
                                                                 ),
-                                                                ProductsFilterButton(
-                                                                  length:
-                                                                      filterProducts().length,
-                                                                  action: () {
+                                                            child: ProductSelectionActionButton(
+                                                              title:
+                                                                  'Stock Adjustment',
+                                                              action: () {
+                                                                launchBulkStockAdjustment(
+                                                                  context:
+                                                                      context,
+                                                                  loadingAction: (
+                                                                    value,
+                                                                  ) {
                                                                     setState(
                                                                       () {
-                                                                        changeSelected(
-                                                                          1,
-                                                                        );
+                                                                        isDeleteLoading =
+                                                                            value;
                                                                       },
                                                                     );
                                                                   },
-                                                                  currentSelected:
-                                                                      currentSelect,
-                                                                  number:
-                                                                      1,
-                                                                  title:
-                                                                      'In Stock',
-                                                                  theme:
-                                                                      theme,
+                                                                );
+                                                              },
+                                                              icon:
+                                                                  Icons.tune_rounded,
+                                                              color:
+                                                                  Colors.grey,
+                                                            ),
+                                                          ),
+                                                          Visibility(
+                                                            visible:
+                                                                shop(
+                                                                  context,
+                                                                )?.manageInventoryStorage ==
+                                                                true &&
+                                                                authorization(
+                                                                  authorized:
+                                                                      Authorizations().addProduct,
                                                                 ),
-                                                                ProductsFilterButton(
-                                                                  length:
-                                                                      filterProducts().length,
-                                                                  action: () {
-                                                                    setState(
-                                                                      () {
-                                                                        changeSelected(
-                                                                          2,
-                                                                        );
-                                                                      },
-                                                                    );
-                                                                  },
-                                                                  currentSelected:
-                                                                      currentSelect,
-                                                                  number:
-                                                                      2,
-                                                                  title:
-                                                                      'Low Stock',
-                                                                  theme:
-                                                                      theme,
-                                                                ),
-                                                                ProductsFilterButton(
-                                                                  length:
-                                                                      filterProducts().length,
-                                                                  currentSelected:
-                                                                      currentSelect,
-                                                                  action: () {
-                                                                    setState(
-                                                                      () {
-                                                                        changeSelected(
-                                                                          3,
-                                                                        );
-                                                                      },
-                                                                    );
-                                                                  },
-                                                                  number:
-                                                                      3,
-                                                                  title:
-                                                                      'Out of Stock',
-                                                                  theme:
-                                                                      theme,
-                                                                ),
-                                                                ProductsFilterButton(
-                                                                  length:
-                                                                      filterProducts().length,
-                                                                  currentSelected:
-                                                                      currentSelect,
-                                                                  action: () {
-                                                                    setState(
-                                                                      () {
-                                                                        changeSelected(
-                                                                          4,
-                                                                        );
-                                                                      },
-                                                                    );
-                                                                  },
-                                                                  number:
-                                                                      4,
-                                                                  title:
-                                                                      'UnManaged',
-                                                                  theme:
-                                                                      theme,
-                                                                ),
-                                                                Visibility(
-                                                                  visible:
-                                                                      returnShopProvider().userShop()?.manageDepartments ==
-                                                                      true,
-                                                                  child: ProductsFilterButton(
-                                                                    length:
-                                                                        filterProducts().length,
-                                                                    currentSelected:
-                                                                        currentSelect,
-                                                                    action: () {
-                                                                      setState(
-                                                                        () {
-                                                                          changeSelected(
-                                                                            5,
+                                                            child: ProductSelectionActionButton(
+                                                              title:
+                                                                  'Generate Storage',
+                                                              action: () {
+                                                                if (returnData().selectedProducts.isNotEmpty) {
+                                                                  showDialog(
+                                                                    context:
+                                                                        context,
+                                                                    builder: (
+                                                                      confirmContext,
+                                                                    ) {
+                                                                      return ConfirmationAlert(
+                                                                        theme:
+                                                                            theme,
+                                                                        message:
+                                                                            'You are about to Generate The Storage Product equivalent for each of the selected items. This Generated item in the storage will be used to manage this selected items storage quantity. Are you sure you want to proceed?',
+                                                                        title:
+                                                                            'Generate Selected Items',
+                                                                        action: () async {
+                                                                          Navigator.of(
+                                                                            confirmContext,
+                                                                          ).pop();
+                                                                          setState(
+                                                                            () {
+                                                                              isDeleteLoading =
+                                                                                  true;
+                                                                            },
                                                                           );
+                                                                          var res =
+                                                                              await returnData().generateStorageSelectedProducts();
+                                                                          if (res ==
+                                                                              0) {
+                                                                            setState(
+                                                                              () {
+                                                                                isDeleteLoading =
+                                                                                    false;
+                                                                              },
+                                                                            );
+                                                                            showDialog(
+                                                                              // ignore: use_build_context_synchronously
+                                                                              context:
+                                                                                  context,
+                                                                              builder: (
+                                                                                context,
+                                                                              ) {
+                                                                                return InfoAlert(
+                                                                                  theme:
+                                                                                      theme,
+                                                                                  message:
+                                                                                      'An error occoured while Generating selected products. Please try again.',
+                                                                                  title:
+                                                                                      'An Error Occured',
+                                                                                );
+                                                                              },
+                                                                            );
+                                                                          } else {
+                                                                            setState(
+                                                                              () {
+                                                                                isDeleteLoading =
+                                                                                    false;
+                                                                              },
+                                                                            );
+                                                                          }
                                                                         },
                                                                       );
                                                                     },
-                                                                    number:
-                                                                        5,
-                                                                    title:
-                                                                        'No Department',
+                                                                  );
+                                                                }
+                                                              },
+                                                              icon:
+                                                                  Icons.storage_rounded,
+                                                              color:
+                                                                  Colors.grey,
+                                                            ),
+                                                          ),
+                                                          ProductSelectionActionButton(
+                                                            title:
+                                                                'Cancel',
+                                                            action: () {
+                                                              returnData().toggleIsSelectProduct(
+                                                                false,
+                                                              );
+                                                              setState(
+                                                                () {
+                                                                  filterIndex =
+                                                                      0;
+                                                                },
+                                                              );
+                                                            },
+                                                            icon:
+                                                                Icons.clear,
+                                                            color:
+                                                                Colors.grey,
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ),
+                                                );
+                                              } else {
+                                                if (filterIndex ==
+                                                    0) {
+                                                  return SingleChildScrollView(
+                                                    clipBehavior:
+                                                        Clip.hardEdge,
+                                                    scrollDirection:
+                                                        Axis.horizontal,
+                                                    child: Row(
+                                                      spacing:
+                                                          5,
+                                                      mainAxisAlignment:
+                                                          MainAxisAlignment.center,
+                                                      children: [
+                                                        ProductsFilterButton(
+                                                          length:
+                                                              filterProducts().length,
+                                                          action: () {
+                                                            setState(
+                                                              () {
+                                                                changeSelected(
+                                                                  0,
+                                                                );
+                                                              },
+                                                            );
+                                                          },
+                                                          currentSelected:
+                                                              currentSelect,
+                                                          number:
+                                                              0,
+                                                          title:
+                                                              'All Items',
+                                                          theme:
+                                                              theme,
+                                                        ),
+                                                        ProductsFilterButton(
+                                                          length:
+                                                              filterProducts().length,
+                                                          action: () {
+                                                            setState(
+                                                              () {
+                                                                changeSelected(
+                                                                  1,
+                                                                );
+                                                              },
+                                                            );
+                                                          },
+                                                          currentSelected:
+                                                              currentSelect,
+                                                          number:
+                                                              1,
+                                                          title:
+                                                              'In Stock',
+                                                          theme:
+                                                              theme,
+                                                        ),
+                                                        ProductsFilterButton(
+                                                          length:
+                                                              filterProducts().length,
+                                                          action: () {
+                                                            setState(
+                                                              () {
+                                                                changeSelected(
+                                                                  2,
+                                                                );
+                                                              },
+                                                            );
+                                                          },
+                                                          currentSelected:
+                                                              currentSelect,
+                                                          number:
+                                                              2,
+                                                          title:
+                                                              'Low Stock',
+                                                          theme:
+                                                              theme,
+                                                        ),
+                                                        ProductsFilterButton(
+                                                          length:
+                                                              filterProducts().length,
+                                                          currentSelected:
+                                                              currentSelect,
+                                                          action: () {
+                                                            setState(
+                                                              () {
+                                                                changeSelected(
+                                                                  3,
+                                                                );
+                                                              },
+                                                            );
+                                                          },
+                                                          number:
+                                                              3,
+                                                          title:
+                                                              'Out of Stock',
+                                                          theme:
+                                                              theme,
+                                                        ),
+                                                        ProductsFilterButton(
+                                                          length:
+                                                              filterProducts().length,
+                                                          currentSelected:
+                                                              currentSelect,
+                                                          action: () {
+                                                            setState(
+                                                              () {
+                                                                changeSelected(
+                                                                  4,
+                                                                );
+                                                              },
+                                                            );
+                                                          },
+                                                          number:
+                                                              4,
+                                                          title:
+                                                              'UnManaged',
+                                                          theme:
+                                                              theme,
+                                                        ),
+                                                        Visibility(
+                                                          visible:
+                                                              returnShopProvider().userShop()?.manageDepartments ==
+                                                              true,
+                                                          child: ProductsFilterButton(
+                                                            length:
+                                                                filterProducts().length,
+                                                            currentSelected:
+                                                                currentSelect,
+                                                            action: () {
+                                                              setState(
+                                                                () {
+                                                                  changeSelected(
+                                                                    5,
+                                                                  );
+                                                                },
+                                                              );
+                                                            },
+                                                            number:
+                                                                5,
+                                                            title:
+                                                                'No Department',
+                                                            theme:
+                                                                theme,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  );
+                                                } else {
+                                                  return Center(
+                                                    child: SingleChildScrollView(
+                                                      scrollDirection:
+                                                          Axis.horizontal,
+                                                      child: Row(
+                                                        spacing:
+                                                            6,
+                                                        mainAxisAlignment:
+                                                            MainAxisAlignment.center,
+                                                        children:
+                                                            returnCategoriesProvider()
+                                                                .categories()
+                                                                .map(
+                                                                  (
+                                                                    cat,
+                                                                  ) => ProductFilterButtonCategory(
                                                                     theme:
                                                                         theme,
+                                                                    action: () {
+                                                                      setState(
+                                                                        () {
+                                                                          categoryUuid =
+                                                                              cat.uuid;
+                                                                        },
+                                                                      );
+                                                                    },
+                                                                    currentSelected:
+                                                                        categoryUuid!,
+                                                                    title:
+                                                                        cat.name,
+                                                                    uuid:
+                                                                        cat.uuid,
                                                                   ),
-                                                                ),
-                                                              ],
-                                                            ),
+                                                                )
+                                                                .toList(),
+                                                      ),
+                                                    ),
+                                                  );
+                                                }
+                                              }
+                                            },
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    SizedBox(height: 10),
+                                    Expanded(
+                                      child: Builder(
+                                        builder: (context) {
+                                          if (filterIndex ==
+                                              0) {
+                                            if (filterProducts()
+                                                .isNotEmpty) {
+                                              return RefreshIndicator(
+                                                onRefresh:
+                                                    getProductList,
+                                                color:
+                                                    theme
+                                                        .lightModeColor
+                                                        .prColor300,
+                                                backgroundColor:
+                                                    Colors
+                                                        .white,
+                                                displacement:
+                                                    10,
+                                                child: ListView.builder(
+                                                  itemCount:
+                                                      filterProducts()
+                                                          .length,
+                                                  itemBuilder: (
+                                                    context,
+                                                    index,
+                                                  ) {
+                                                    List<
+                                                      TempProductClass
+                                                    >
+                                                    products =
+                                                        filterProducts();
+
+                                                    TempProductClass
+                                                    product =
+                                                        products[index];
+
+                                                    return ProductTileMain(
+                                                      isSelectProduct:
+                                                          returnData(
+                                                            context:
+                                                                context,
+                                                          ).isSelectProducts,
+                                                      uuidList:
+                                                          returnData(
+                                                                context:
+                                                                    context,
+                                                              ).selectedProducts
+                                                              .map(
+                                                                (
+                                                                  pr,
+                                                                ) =>
+                                                                    pr.uuid!,
+                                                              )
+                                                              .toList(),
+                                                      action: () {
+                                                        if (returnData().isSelectProducts) {
+                                                          returnData().selectProduct(
+                                                            product,
                                                           );
                                                         } else {
-                                                          return Center(
-                                                            child: SingleChildScrollView(
-                                                              scrollDirection:
-                                                                  Axis.horizontal,
-                                                              child: Row(
-                                                                spacing:
-                                                                    6,
-                                                                mainAxisAlignment:
-                                                                    MainAxisAlignment.center,
-                                                                children:
-                                                                    returnCategoriesProvider()
-                                                                        .categories()
-                                                                        .map(
-                                                                          (
-                                                                            cat,
-                                                                          ) => ProductFilterButtonCategory(
-                                                                            theme:
-                                                                                theme,
-                                                                            action: () {
-                                                                              setState(
-                                                                                () {
-                                                                                  categoryUuid =
-                                                                                      cat.uuid;
-                                                                                },
-                                                                              );
-                                                                            },
-                                                                            currentSelected:
-                                                                                categoryUuid!,
-                                                                            title:
-                                                                                cat.name,
-                                                                            uuid:
-                                                                                cat.uuid,
-                                                                          ),
-                                                                        )
-                                                                        .toList(),
-                                                              ),
+                                                          Navigator.push(
+                                                            context,
+                                                            MaterialPageRoute(
+                                                              builder: (
+                                                                context,
+                                                              ) {
+                                                                return ProductDetailsPage(
+                                                                  productUuid:
+                                                                      product.uuid!,
+                                                                );
+                                                              },
                                                             ),
+                                                          ).then(
+                                                            (
+                                                              _,
+                                                            ) {
+                                                              if (context.mounted) {
+                                                                setState(
+                                                                  () {},
+                                                                );
+                                                              }
+                                                            },
                                                           );
                                                         }
-                                                      }
-                                                    },
-                                                  ),
+                                                      },
+                                                      longPress: () {
+                                                        returnData().toggleIsSelectProduct(
+                                                          true,
+                                                        );
+                                                        setState(() {
+                                                          filterIndex =
+                                                              0;
+                                                        });
+                                                        returnData().selectProduct(
+                                                          product,
+                                                        );
+                                                      },
+                                                      theme:
+                                                          theme,
+                                                      product:
+                                                          product,
+                                                    );
+                                                  },
                                                 ),
-                                              ),
-                                            ),
-                                            SizedBox(
-                                              height: 10,
-                                            ),
-                                            Expanded(
-                                              child: Builder(
-                                                builder: (
-                                                  context,
-                                                ) {
-                                                  if (filterIndex ==
-                                                      0) {
-                                                    if (filterProducts()
-                                                        .isNotEmpty) {
-                                                      return RefreshIndicator(
-                                                        onRefresh:
-                                                            getProductList,
-                                                        color:
-                                                            theme.lightModeColor.prColor300,
-                                                        backgroundColor:
-                                                            Colors.white,
-                                                        displacement:
-                                                            10,
-                                                        child: ListView.builder(
-                                                          itemCount:
-                                                              filterProducts().length,
-                                                          itemBuilder: (
-                                                            context,
-                                                            index,
-                                                          ) {
-                                                            List<
-                                                              TempProductClass
-                                                            >
-                                                            products =
-                                                                filterProducts();
+                                              );
+                                            } else {
+                                              return Padding(
+                                                padding:
+                                                    const EdgeInsets.only(
+                                                      bottom:
+                                                          30.0,
+                                                    ),
+                                                child: EmptyWidgetDisplayOnly(
+                                                  title:
+                                                      'Empty List',
+                                                  subText:
+                                                      'You Don\'t have any item under this category',
 
-                                                            TempProductClass
-                                                            product =
-                                                                products[index];
+                                                  icon:
+                                                      Icons
+                                                          .dangerous_outlined,
+                                                  theme:
+                                                      theme,
+                                                  height:
+                                                      40,
+                                                ),
+                                              );
+                                            }
+                                          } else {
+                                            if (categoryFilterProducts()
+                                                .isNotEmpty) {
+                                              return RefreshIndicator(
+                                                onRefresh:
+                                                    getProductList,
+                                                color:
+                                                    theme
+                                                        .lightModeColor
+                                                        .prColor300,
+                                                backgroundColor:
+                                                    Colors
+                                                        .white,
+                                                displacement:
+                                                    10,
+                                                child: ListView.builder(
+                                                  itemCount:
+                                                      categoryFilterProducts()
+                                                          .length,
+                                                  itemBuilder: (
+                                                    context,
+                                                    index,
+                                                  ) {
+                                                    List<
+                                                      TempProductClass
+                                                    >
+                                                    products =
+                                                        categoryFilterProducts();
 
-                                                            return ProductTileMain(
-                                                              isSelectProduct:
-                                                                  returnData(
-                                                                    context:
-                                                                        context,
-                                                                  ).isSelectProducts,
-                                                              uuidList:
-                                                                  returnData(
-                                                                        context:
-                                                                            context,
-                                                                      ).selectedProducts
-                                                                      .map(
-                                                                        (
-                                                                          pr,
-                                                                        ) =>
-                                                                            pr.uuid!,
-                                                                      )
-                                                                      .toList(),
-                                                              action: () {
-                                                                if (returnData().isSelectProducts) {
-                                                                  returnData().selectProduct(
-                                                                    product,
-                                                                  );
-                                                                } else {
-                                                                  Navigator.push(
+                                                    TempProductClass
+                                                    product =
+                                                        products[index];
+
+                                                    return ProductTileMain(
+                                                      isSelectProduct:
+                                                          returnData(
+                                                            context:
+                                                                context,
+                                                          ).isSelectProducts,
+                                                      uuidList:
+                                                          returnData(
+                                                                context:
                                                                     context,
-                                                                    MaterialPageRoute(
-                                                                      builder: (
-                                                                        context,
-                                                                      ) {
-                                                                        return ProductDetailsPage(
-                                                                          productUuid:
-                                                                              product.uuid!,
-                                                                        );
-                                                                      },
-                                                                    ),
-                                                                  ).then(
-                                                                    (
-                                                                      _,
-                                                                    ) {
-                                                                      if (context.mounted) {
-                                                                        setState(
-                                                                          () {},
-                                                                        );
-                                                                      }
-                                                                    },
-                                                                  );
-                                                                }
-                                                              },
-                                                              longPress: () {
-                                                                returnData().toggleIsSelectProduct(
-                                                                  true,
-                                                                );
-                                                                setState(
-                                                                  () {
-                                                                    filterIndex =
-                                                                        0;
-                                                                  },
-                                                                );
-                                                                returnData().selectProduct(
-                                                                  product,
-                                                                );
-                                                              },
-                                                              theme:
-                                                                  theme,
-                                                              product:
-                                                                  product,
-                                                            );
-                                                          },
-                                                        ),
-                                                      );
-                                                    } else {
-                                                      return Padding(
-                                                        padding: const EdgeInsets.only(
-                                                          bottom:
-                                                              30.0,
-                                                        ),
-                                                        child: EmptyWidgetDisplayOnly(
-                                                          title:
-                                                              'Empty List',
-                                                          subText:
-                                                              'You Don\'t have any item under this category',
-
-                                                          icon:
-                                                              Icons.dangerous_outlined,
-                                                          theme:
-                                                              theme,
-                                                          height:
-                                                              40,
-                                                        ),
-                                                      );
-                                                    }
-                                                  } else {
-                                                    if (categoryFilterProducts()
-                                                        .isNotEmpty) {
-                                                      return RefreshIndicator(
-                                                        onRefresh:
-                                                            getProductList,
-                                                        color:
-                                                            theme.lightModeColor.prColor300,
-                                                        backgroundColor:
-                                                            Colors.white,
-                                                        displacement:
-                                                            10,
-                                                        child: ListView.builder(
-                                                          itemCount:
-                                                              categoryFilterProducts().length,
-                                                          itemBuilder: (
+                                                              ).selectedProducts
+                                                              .map(
+                                                                (
+                                                                  pr,
+                                                                ) =>
+                                                                    pr.uuid!,
+                                                              )
+                                                              .toList(),
+                                                      action: () {
+                                                        if (returnData().isSelectProducts) {
+                                                          returnData().selectProduct(
+                                                            product,
+                                                          );
+                                                        } else {
+                                                          Navigator.push(
                                                             context,
-                                                            index,
-                                                          ) {
-                                                            List<
-                                                              TempProductClass
-                                                            >
-                                                            products =
-                                                                categoryFilterProducts();
-
-                                                            TempProductClass
-                                                            product =
-                                                                products[index];
-
-                                                            return ProductTileMain(
-                                                              isSelectProduct:
-                                                                  returnData(
-                                                                    context:
-                                                                        context,
-                                                                  ).isSelectProducts,
-                                                              uuidList:
-                                                                  returnData(
-                                                                        context:
-                                                                            context,
-                                                                      ).selectedProducts
-                                                                      .map(
-                                                                        (
-                                                                          pr,
-                                                                        ) =>
-                                                                            pr.uuid!,
-                                                                      )
-                                                                      .toList(),
-                                                              action: () {
-                                                                if (returnData().isSelectProducts) {
-                                                                  returnData().selectProduct(
-                                                                    product,
-                                                                  );
-                                                                } else {
-                                                                  Navigator.push(
-                                                                    context,
-                                                                    MaterialPageRoute(
-                                                                      builder: (
-                                                                        context,
-                                                                      ) {
-                                                                        return ProductDetailsPage(
-                                                                          productUuid:
-                                                                              product.uuid!,
-                                                                        );
-                                                                      },
-                                                                    ),
-                                                                  ).then(
-                                                                    (
-                                                                      _,
-                                                                    ) {
-                                                                      if (context.mounted) {
-                                                                        setState(
-                                                                          () {},
-                                                                        );
-                                                                      }
-                                                                    },
-                                                                  );
-                                                                }
-                                                              },
-                                                              longPress: () {
-                                                                returnData().toggleIsSelectProduct(
-                                                                  true,
+                                                            MaterialPageRoute(
+                                                              builder: (
+                                                                context,
+                                                              ) {
+                                                                return ProductDetailsPage(
+                                                                  productUuid:
+                                                                      product.uuid!,
                                                                 );
+                                                              },
+                                                            ),
+                                                          ).then(
+                                                            (
+                                                              _,
+                                                            ) {
+                                                              if (context.mounted) {
                                                                 setState(
-                                                                  () {
-                                                                    filterIndex =
-                                                                        0;
-                                                                  },
+                                                                  () {},
                                                                 );
-                                                                returnData().selectProduct(
-                                                                  product,
-                                                                );
-                                                              },
-                                                              theme:
-                                                                  theme,
-                                                              product:
-                                                                  product,
-                                                            );
-                                                          },
-                                                        ),
-                                                      );
-                                                    } else {
-                                                      return Padding(
-                                                        padding: const EdgeInsets.only(
-                                                          bottom:
-                                                              30.0,
-                                                        ),
-                                                        child: EmptyWidgetDisplayOnly(
-                                                          title:
-                                                              'Empty List',
-                                                          subText:
-                                                              'You Don\'t have any item under this category',
+                                                              }
+                                                            },
+                                                          );
+                                                        }
+                                                      },
+                                                      longPress: () {
+                                                        returnData().toggleIsSelectProduct(
+                                                          true,
+                                                        );
+                                                        setState(() {
+                                                          filterIndex =
+                                                              0;
+                                                        });
+                                                        returnData().selectProduct(
+                                                          product,
+                                                        );
+                                                      },
+                                                      theme:
+                                                          theme,
+                                                      product:
+                                                          product,
+                                                    );
+                                                  },
+                                                ),
+                                              );
+                                            } else {
+                                              return Padding(
+                                                padding:
+                                                    const EdgeInsets.only(
+                                                      bottom:
+                                                          30.0,
+                                                    ),
+                                                child: EmptyWidgetDisplayOnly(
+                                                  title:
+                                                      'Empty List',
+                                                  subText:
+                                                      'You Don\'t have any item under this category',
 
-                                                          icon:
-                                                              Icons.dangerous_outlined,
-                                                          theme:
-                                                              theme,
-                                                          height:
-                                                              40,
-                                                        ),
-                                                      );
-                                                    }
-                                                  }
-                                                },
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      );
-                                    }
-                                  },
+                                                  icon:
+                                                      Icons
+                                                          .dangerous_outlined,
+                                                  theme:
+                                                      theme,
+                                                  height:
+                                                      40,
+                                                ),
+                                              );
+                                            }
+                                          }
+                                        },
+                                      ),
+                                    ),
+                                  ],
                                 ),
+                              );
+                            }
+                          },
+                        ),
                       ),
                     ),
                   ],

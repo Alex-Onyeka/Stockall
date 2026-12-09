@@ -127,6 +127,8 @@ void main() {
         'Receipts',
         'Invoices',
         'Orders',
+        'Unpaid Invoices',
+        'Undelivered Orders',
         'Reward Earnings',
         'Account Transactions',
       ]);
@@ -153,6 +155,7 @@ void main() {
       expect(m['Account Balance']!.raw, 500);
       expect(m['Reward Earnings']!.raw, 20);
       expect(m['Total Balance']!.raw, 520);
+      expect(m['Unpaid Invoices Total']!.raw, 300);
     });
   });
 
@@ -218,6 +221,8 @@ void main() {
           'Receipts',
           'Invoices',
           'Orders',
+          'Unpaid Invoices',
+          'Undelivered Orders',
         ]);
         final m = statistics(s);
         for (final k in ['Account Balance', 'Reward Earnings', 'Total Balance']) {

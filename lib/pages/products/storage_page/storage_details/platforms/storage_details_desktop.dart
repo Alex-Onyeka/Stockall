@@ -4,6 +4,7 @@ import 'package:stockall/classes/temp_storage_item_history/storage_item_history_
 // import 'package:path/path.dart';
 import 'package:stockall/classes/temp_storage_product/temp_storage_products.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
+import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
@@ -141,57 +142,47 @@ class _StorageDetailsDesktopState extends State<StorageDetailsDesktop> {
                                   crossAxisAlignment: CrossAxisAlignment.center,
                                   children: [
                                     SizedBox(height: 10),
-                                    Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.center,
-                                      children: [
-                                        Text(
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                            fontSize:
-                                                widget
-                                                    .theme
-                                                    .mobileTexts
-                                                    .h4
-                                                    .fontSize,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                          product.name,
-                                        ),
-                                        Text(
-                                          style: TextStyle(
-                                            fontSize:
-                                                widget
-                                                    .theme
-                                                    .mobileTexts
-                                                    .b3
-                                                    .fontSize,
-                                            color:
-                                                widget
-                                                    .theme
-                                                    .lightModeColor
-                                                    .secColor200,
-                                            fontWeight: FontWeight.normal,
-                                          ),
+                                    ItemDetailsHeaderSection(
+                                      itemUuid: product.uuid,
+                                      imageUrl: product.imageUrl,
+                                      allImageUrls:
+                                          product.effectiveImageUrls,
+                                      name: product.name,
+                                      dateCreatedText:
                                           'Date Created:  ${formatDateTime(product.createdAt ?? DateTime.now())}',
-                                        ),
-                                        if (product.quantityType ==
-                                            2)
-                                          Text(
-                                            style: TextStyle(
-                                              fontSize:
-                                                  widget
-                                                      .theme
-                                                      .mobileTexts
-                                                      .b3
-                                                      .fontSize,
-                                              fontWeight:
-                                                  FontWeight
-                                                      .bold,
-                                            ),
-                                            '2D Item. Sheet Size:${formatDimensionsLabel(product.widthDimension, product.heightDimension, unit: product.dimensionUnit)}',
-                                          ),
-                                      ],
+                                      nameFontSize:
+                                          widget
+                                              .theme
+                                              .mobileTexts
+                                              .h4
+                                              .fontSize,
+                                      dateFontSize:
+                                          widget
+                                              .theme
+                                              .mobileTexts
+                                              .b3
+                                              .fontSize,
+                                      dateColor:
+                                          widget
+                                              .theme
+                                              .lightModeColor
+                                              .secColor200,
+                                      extraSubtitle:
+                                          product.quantityType == 2
+                                              ? Text(
+                                                style: TextStyle(
+                                                  fontSize:
+                                                      widget
+                                                          .theme
+                                                          .mobileTexts
+                                                          .b3
+                                                          .fontSize,
+                                                  fontWeight:
+                                                      FontWeight.bold,
+                                                ),
+                                                '2D Item. Sheet Size:${formatDimensionsLabel(product.widthDimension, product.heightDimension, unit: product.dimensionUnit)}',
+                                              )
+                                              : null,
                                     ),
                                     SizedBox(height: 20),
                                     Row(

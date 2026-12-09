@@ -13,6 +13,7 @@ import 'package:stockall/pages/report/customer_report/customer_report_table/clas
 import 'package:stockall/pages/report/customer_report/customer_reward_earnings/class/customer_reward_earnings_logic.dart';
 import 'package:stockall/pages/report/invoice_report/invoice_report_table/class/invoice_report_export_spec.dart'
     show invoiceStatusLabel;
+import 'package:stockall/pages/report/invoice_report/invoice_report_table/class/invoice_report_table_logic.dart';
 import 'package:stockall/pages/report/order_report/order_report_table/class/order_report_table_logic.dart';
 import 'package:stockall/pages/report/sales_report_/receipts_report_main/class/receipts_report_main_logic.dart';
 
@@ -110,10 +111,29 @@ ReportExportSpec customerAnalysisExportSpec({
   required ReceiptsReportPeriod period,
   required bool showTotalBalance,
   required String currency,
+  bool includeUnpaidAndUndelivered = false,
+  List<InvoiceReportRow>? unpaidInvoicesOverride,
+  List<OrderReportRow>? undeliveredOrdersOverride,
 }) {
   final f = ExportFormatter(currency: currency);
   final a = analysis;
   final s = a.summary;
+  final unpaidInvoices =
+      unpaidInvoicesOverride ??
+      a.recentInvoices.where((r) => (r.balance ?? 0) > 0.01).toList();
+  final unpaidInvoicesTotal = unpaidInvoices.fold<double>(
+    0,
+    (sum, r) => sum + (r.balance ?? 0),
+  );
+  final undeliveredOrders =
+      undeliveredOrdersOverride ??
+      a.recentOrders
+          .where((r) => r.status != OrderDeliveryStatus.full)
+          .toList();
+  final undeliveredOrdersTotal = undeliveredOrders.fold<double>(
+    0,
+    (sum, r) => sum + r.total,
+  );
   ExportMetric money(String label, double v, String note) =>
       ExportMetric(label: label, value: v, note: note);
   ExportMetric count(String label, int v, String note) => ExportMetric(
@@ -183,6 +203,18 @@ ReportExportSpec customerAnalysisExportSpec({
           money('Order Total', s.orderTotal, 'After discount, with VAT'),
           money('Order Paid', s.orderPaid, 'Payments on the orders'),
           money('Order Balance', s.orderBalance, 'Still to pay on the orders'),
+          if (includeUnpaidAndUndelivered) ...[
+            money(
+              'Unpaid Invoices Total',
+              unpaidInvoicesTotal,
+              '${unpaidInvoices.length} unpaid invoice(s)',
+            ),
+            money(
+              'Undelivered Orders Total',
+              undeliveredOrdersTotal,
+              '${undeliveredOrders.length} undelivered order(s)',
+            ),
+          ],
           exportDateMetric('First Purchase', s.firstPurchase, note: 'Sales receipt, invoice or order'),
           exportDateMetric('Last Purchase', s.lastPurchase, note: 'Sales receipt, invoice or order'),
         ],
@@ -222,6 +254,34 @@ ReportExportSpec customerAnalysisExportSpec({
         f: f,
         emptyMessage: 'No orders in this period.',
       ),
+      if (includeUnpaidAndUndelivered)
+        recentRecordsSection(
+          title:
+              'Unpaid Invoices (Total: ${f.money(unpaidInvoicesTotal)})',
+          total: unpaidInvoices.length,
+          rows: unpaidInvoices,
+          record: (r) => r.displayId,
+          date: (r) => r.createdAt.toLocal(),
+          detail: (r) => invoiceStatusLabel(r.status),
+          amount: (r) => r.invoiceTotal,
+          balance: (r) => r.balance,
+          f: f,
+          emptyMessage: 'No unpaid invoices in this period.',
+        ),
+      if (includeUnpaidAndUndelivered)
+        recentRecordsSection(
+          title:
+              'Undelivered Orders (Total: ${f.money(undeliveredOrdersTotal)})',
+          total: undeliveredOrders.length,
+          rows: undeliveredOrders,
+          record: (r) => r.displayId,
+          date: (r) => r.createdAt,
+          detail: (r) => r.status?.label ?? 'Unknown',
+          amount: (r) => r.total,
+          balance: (r) => r.balance,
+          f: f,
+          emptyMessage: 'No undelivered orders in this period.',
+        ),
       if (a.showReward)
         ledger(
           'Reward Earnings',

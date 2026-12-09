@@ -26,6 +26,7 @@ import 'package:stockall/pages/categories/categories_page.dart';
 import 'package:stockall/pages/custom_printing_page/custom_printing_page.dart';
 import 'package:stockall/pages/departments/departments_dashboard.dart';
 import 'package:stockall/pages/profile/profile_page.dart';
+import 'package:stockall/pages/room_attendants/room_attendants_page.dart';
 import 'package:stockall/pages/settings/components/clear_total_cache_widget.dart';
 import 'package:stockall/pages/settings/components/view_app_logs_widget.dart';
 import 'package:stockall/pages/settings/components/view_update_info.dart';
@@ -34,14 +35,16 @@ import 'package:stockall/pages/settings/components/manage_departments_toggle_swi
 import 'package:stockall/pages/settings/components/manage_inventory_switch_toggle.dart';
 import 'package:stockall/pages/settings/components/set_closing_time.dart';
 import 'package:stockall/pages/settings/components/toggle_bulk_sale.dart';
+import 'package:stockall/pages/settings/components/toggle_manage_hotel.dart';
 import 'package:stockall/pages/settings/components/toggle_manage_productions.dart';
 import 'package:stockall/pages/settings/components/toggle_manage_services.dart';
 import 'package:stockall/pages/settings/components/toggle_print_continuous_docket.dart';
 import 'package:stockall/pages/settings/components/toggle_print_sales_docket.dart';
 import 'package:stockall/pages/settings/components/toggle_track_cart.dart';
+import 'package:stockall/pages/settings/components/toggle_use_item_images.dart';
 import 'package:stockall/pages/settings/components/use_screen_keyboard.dart';
 import 'package:stockall/pages/settings/settings_page.dart';
-import 'package:stockall/pages/shop_setup/edit_receipt_page/edit_receipt.dart';
+import 'package:stockall/pages/shop_setup/document_templates/edit_templates_page.dart';
 import 'package:stockall/pages/shop_setup/shop_dashboard/shop_dashboard.dart';
 import 'package:stockall/pages/shop_setup/shop_page/shop_page.dart';
 import 'package:stockall/pages/sub_staffs/sub_staffs_page.dart';
@@ -199,23 +202,45 @@ class _SettingsItemsListState
             icon: Icons.settings_suggest_outlined,
           ),
         ),
-        Visibility(
-          visible: authorization(
-            authorized: Authorizations().manageAccessPin,
-          ),
-          child: NavListTileDesktopAlt(
-            height: 18,
-            action: () {
-              manageAccessPinAction(context: context);
-            },
-            title: 'Manage Access Pin',
-            icon: Icons.key,
-          ),
+        NavListTileDesktopAlt(
+          height: 18,
+          action: () {
+            manageAccessPinAction(context: context);
+          },
+          title:
+              authorization(
+                    authorized: Authorizations().generateAccessPin,
+                  )
+                  ? 'Manage Access Pin'
+                  : 'View Access Pin',
+          icon: Icons.key,
         ),
         ManageInventoryToggleSwitch(),
         // UseGroupUnitToggle(),
         ToggleManageProductions(),
         ToggleManageServices(),
+        ToggleManageHotel(),
+        Visibility(
+          visible:
+              authorization(
+                authorized: Authorizations().viewRoomAttendants,
+              ) &&
+              !isStoreKeeper() &&
+              (shop(context)?.manageHotel == true),
+          child: NavListTileDesktopAlt(
+            height: 18,
+            action: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => const RoomAttendantsPage(),
+                ),
+              );
+            },
+            title: 'Manage Room Attendants',
+            icon: Icons.cleaning_services_outlined,
+          ),
+        ),
         // ToggleWholeSaleSwitch(),
         ManageDepartmentsToggleSwitch(),
         Visibility(
@@ -457,6 +482,7 @@ class _SettingsItemsListState
         TogglePrintContinuousDocket(),
         UseScreenKeyboard(),
         ToggleTrackCart(),
+        ToggleUseItemImages(),
         SetClosingTime(),
 
         Visibility(
@@ -514,15 +540,15 @@ class _SettingsItemsListState
                           context,
                           MaterialPageRoute(
                             builder: (context) {
-                              return EditReceipt();
+                              return EditTemplatesPage();
                             },
                           ),
                         );
                       },
                     );
               },
-              title: 'Edit Receipt Template',
-              icon: Icons.receipt,
+              title: 'Edit Templates',
+              icon: Icons.description_outlined,
             ),
           ),
         ),

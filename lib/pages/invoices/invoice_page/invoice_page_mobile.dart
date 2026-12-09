@@ -71,6 +71,18 @@ class _InvoicePageMobileState
   bool isDownloadLoading = false;
   bool isPrintingInvoice = false;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final uuid = widget.checkoutResponse.invoice?.uuid;
+      if (uuid == null || uuid.isEmpty) return;
+      await returnInvoicesProvider().loadSingleInvoice(uuid: uuid);
+      if (!mounted) return;
+      setState(() {});
+    });
+  }
+
   void _handleBack(BuildContext context) {
     if (Navigator.canPop(context)) {
       Navigator.pop(context);
@@ -87,9 +99,6 @@ class _InvoicePageMobileState
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
-    List<TempProductSaleRecord> saleRecords =
-        widget.checkoutResponse.invoice?.getItemsNoVoid() ??
-        [];
     TempInvoice? invoice = returnInvoicesProvider()
         .invoicesMain
         .firstWhere(
@@ -122,6 +131,8 @@ class _InvoicePageMobileState
                 );
           },
         );
+    List<TempProductSaleRecord> saleRecords =
+        invoice.getItemsNoVoid() ?? [];
     String? customer;
     TempCustomersClass? customersClass;
 

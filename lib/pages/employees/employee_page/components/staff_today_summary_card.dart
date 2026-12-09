@@ -110,7 +110,19 @@ class StaffTodaySummaryCard extends StatelessWidget {
                             theme.mobileTexts.b4.fontSize,
                         color: Colors.grey.shade200,
                       ),
-                      'Today\'s Activity'.toUpperCase(),
+                      (data.period.isSingleDay &&
+                                  data.period.start != null &&
+                                  formatDateTime(
+                                        data.period.start!,
+                                      ) ==
+                                      formatDateTime(
+                                        resolveBusinessDate(
+                                          DateTime.now(),
+                                        ),
+                                      )
+                              ? 'Today\'s Activity'
+                              : 'Activity')
+                          .toUpperCase(),
                     ),
                     Text(
                       key: const ValueKey(
@@ -121,7 +133,13 @@ class StaffTodaySummaryCard extends StatelessWidget {
                             theme.mobileTexts.b5.fontSize,
                         color: Colors.grey.shade300,
                       ),
-                      formatDateTime(data.period.start!),
+                      data.period.isAllTime
+                          ? 'All Time'
+                          : data.period.isSingleDay
+                          ? formatDateTime(
+                            data.period.start!,
+                          )
+                          : '${formatDateTime(data.period.start!)} - ${formatDateTime(data.period.end!)}',
                     ),
                   ],
                 ),

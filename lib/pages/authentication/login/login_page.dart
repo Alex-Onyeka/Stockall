@@ -18,14 +18,21 @@ class _LoginPageState extends State<LoginPage> {
       TextEditingController();
   TextEditingController passwordController =
       TextEditingController();
+  TextEditingController usernameController =
+      TextEditingController();
+  TextEditingController pinController =
+      TextEditingController();
 
   bool checked = false;
+  bool isPinLogin = false;
 
   @override
   void dispose() {
     super.dispose();
     emailController.dispose();
     passwordController.dispose();
+    usernameController.dispose();
+    pinController.dispose();
   }
 
   @override
@@ -43,6 +50,10 @@ class _LoginPageState extends State<LoginPage> {
               theme: theme,
               emailController: emailController,
               passwordController: passwordController,
+              usernameController: usernameController,
+              pinController: pinController,
+              isPinLogin: isPinLogin,
+              onModeChanged: (val) => setState(() => isPinLogin = val),
             );
           } else {
             return LoginDesktop(
@@ -50,6 +61,10 @@ class _LoginPageState extends State<LoginPage> {
               theme: theme,
               emailController: emailController,
               passwordController: passwordController,
+              usernameController: usernameController,
+              pinController: pinController,
+              isPinLogin: isPinLogin,
+              onModeChanged: (val) => setState(() => isPinLogin = val),
             );
           }
         },

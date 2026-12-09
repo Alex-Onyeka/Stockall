@@ -112,7 +112,7 @@ class DraftsButton extends StatelessWidget {
   }
 }
 
-class DraftsListSheet extends StatelessWidget {
+class DraftsListSheet extends StatefulWidget {
   final BuildContext parentContext;
   const DraftsListSheet({
     super.key,
@@ -157,6 +157,32 @@ class DraftsListSheet extends StatelessWidget {
   }
 
   @override
+  State<DraftsListSheet> createState() =>
+      _DraftsListSheetState();
+}
+
+class _DraftsListSheetState extends State<DraftsListSheet> {
+  bool _isRefreshing = false;
+
+  Future<void> _refreshDrafts() async {
+    if (_isRefreshing) return;
+    final shopId = returnShopProvider().userShop()?.shopId;
+    if (shopId == null) return;
+    setState(() {
+      _isRefreshing = true;
+    });
+    try {
+      await returnDraftsProvider().loadDrafts(shopId);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isRefreshing = false;
+        });
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
     final drafts =
@@ -177,6 +203,21 @@ class DraftsListSheet extends StatelessWidget {
                   ),
                   'Saved Drafts',
                 ),
+              ),
+              IconButton(
+                tooltip: 'Refresh Drafts',
+                onPressed:
+                    _isRefreshing ? null : _refreshDrafts,
+                icon:
+                    _isRefreshing
+                        ? SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        )
+                        : Icon(Icons.refresh_rounded),
               ),
               IconButton(
                 onPressed: () {
@@ -210,7 +251,7 @@ class DraftsListSheet extends StatelessWidget {
                                 (item) => DraftListTile(
                                   draft: item,
                                   parentContext:
-                                      parentContext,
+                                      widget.parentContext,
                                 ),
                               )
                               .toList(),

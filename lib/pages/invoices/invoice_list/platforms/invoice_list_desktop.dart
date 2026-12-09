@@ -765,25 +765,13 @@ class _InvoiceListBodyDesktopState
                                           : 'Set Date',
                                     ),
                                   ],
-                                  Icon(
+                                  DatePickerActionIcon(
+                                    isLoading: returnInvoicesProvider(context: context).isLoading,
+                                    hasDate:
+                                        returnInvoicesProvider(context: context).dateSet != null ||
+                                        returnInvoicesProvider(context: context).rangeStartDate != null,
                                     size: 20,
-                                    color:
-                                        theme
-                                            .lightModeColor
-                                            .secColor100,
-                                    returnInvoicesProvider(
-                                                  context:
-                                                      context,
-                                                ).dateSet !=
-                                                null ||
-                                            returnInvoicesProvider(
-                                                  context:
-                                                      context,
-                                                ).rangeStartDate !=
-                                                null
-                                        ? Icons.clear
-                                        : Icons
-                                            .date_range_outlined,
+                                    color: theme.lightModeColor.secColor100,
                                   ),
                                 ],
                               ),

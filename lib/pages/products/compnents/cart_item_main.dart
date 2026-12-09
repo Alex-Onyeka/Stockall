@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
+import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/main.dart';
@@ -64,27 +65,58 @@ class _CartItemMainState extends State<CartItemMain> {
 
             child: Row(
               children: [
-                Container(
-                  height: 50,
-                  width: 30,
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(5),
-                    color:
+                (widget.cartItem.isVoid != true &&
+                        returnShopProvider(
+                          context: context,
+                        ).isUseItemImagesEnabled())
+                    ? Builder(
+                      builder: (context) {
+                        final liveProduct =
+                            widget.cartItem.itemUuid != null
+                                ? returnData(context: context)
+                                    .productListMain
+                                    .where(
+                                      (p) =>
+                                          p.uuid ==
+                                          widget.cartItem.itemUuid,
+                                    )
+                                    .firstOrNull
+                                : null;
+                        final displayProduct =
+                            liveProduct ?? widget.cartItem.item;
+                        return ItemImageWidget(
+                          itemUuid: displayProduct.uuid,
+                          imageUrl: displayProduct.imageUrl,
+                          allImageUrls:
+                              displayProduct.effectiveImageUrls,
+                          itemName: displayProduct.name,
+                          width: 45,
+                          height: 50,
+                          borderRadius: 5,
+                        );
+                      },
+                    )
+                    : Container(
+                      height: 50,
+                      width: 30,
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(5),
+                        color:
+                            widget.cartItem.isVoid == true
+                                ? const Color.fromARGB(
+                                  255,
+                                  255,
+                                  211,
+                                  208,
+                                )
+                                : Colors.grey.shade200,
+                      ),
+                      child: Icon(
                         widget.cartItem.isVoid == true
-                            ? const Color.fromARGB(
-                              255,
-                              255,
-                              211,
-                              208,
-                            )
-                            : Colors.grey.shade200,
-                  ),
-                  child: Icon(
-                    widget.cartItem.isVoid == true
-                        ? Icons.clear
-                        : Icons.shopping_bag_outlined,
-                  ),
-                ),
+                            ? Icons.clear
+                            : Icons.shopping_bag_outlined,
+                      ),
+                    ),
                 SizedBox(width: 10),
                 Expanded(
                   child: Column(

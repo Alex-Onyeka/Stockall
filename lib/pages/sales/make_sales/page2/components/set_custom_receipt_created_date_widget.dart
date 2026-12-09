@@ -6,7 +6,17 @@ import 'package:stockall/main.dart';
 
 class SetCustomReceiptCreatedDateWidget
     extends StatelessWidget {
-  const SetCustomReceiptCreatedDateWidget({super.key});
+  final DateTime? customDate;
+  final TimeOfDay? timeOfDay;
+  final ValueChanged<DateTime?>? onDateChanged;
+  final ValueChanged<TimeOfDay?>? onTimeChanged;
+  const SetCustomReceiptCreatedDateWidget({
+    super.key,
+    this.customDate,
+    this.timeOfDay,
+    this.onDateChanged,
+    this.onTimeChanged,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -26,10 +36,13 @@ class SetCustomReceiptCreatedDateWidget
               Expanded(
                 child: Builder(
                   builder: (context) {
-                    if (returnSalesProviderContext(
-                          context,
-                        ).currentCart().customDate ==
-                        null) {
+                    final activeDate =
+                        onDateChanged != null
+                            ? customDate
+                            : returnSalesProviderContext(
+                              context,
+                            ).currentCart().customDate;
+                    if (activeDate == null) {
                       return Material(
                         color: Colors.transparent,
                         child: Ink(
@@ -50,10 +63,14 @@ class SetCustomReceiptCreatedDateWidget
                                     theme,
                                     context,
                                   );
-                              returnSalesProvider()
-                                  .updateReceiptCreatedDate(
-                                    createdDate: date,
-                                  );
+                              if (onDateChanged != null) {
+                                onDateChanged!(date);
+                              } else {
+                                returnSalesProvider()
+                                    .updateReceiptCreatedDate(
+                                      createdDate: date,
+                                    );
+                              }
                             },
                             borderRadius:
                                 BorderRadius.circular(5),
@@ -136,12 +153,7 @@ class SetCustomReceiptCreatedDateWidget
                                             FontWeight.bold,
                                       ),
                                       formatDateTime(
-                                        returnSalesProviderContext(
-                                                  context,
-                                                )
-                                                .currentCart()
-                                                .customDate ??
-                                            DateTime.now(),
+                                        activeDate,
                                       ),
                                     ),
                                   ],
@@ -149,13 +161,7 @@ class SetCustomReceiptCreatedDateWidget
                               ],
                             ),
                             Visibility(
-                              visible:
-                                  returnSalesProviderContext(
-                                        context,
-                                      )
-                                      .currentCart()
-                                      .customDate !=
-                                  null,
+                              visible: true,
                               child: Material(
                                 color: Colors.transparent,
                                 child: InkWell(
@@ -167,8 +173,12 @@ class SetCustomReceiptCreatedDateWidget
                                         5,
                                       ),
                                   onTap: () {
-                                    returnSalesProvider()
-                                        .updateReceiptCreatedDate();
+                                    if (onDateChanged != null) {
+                                      onDateChanged!(null);
+                                    } else {
+                                      returnSalesProvider()
+                                          .updateReceiptCreatedDate();
+                                    }
                                   },
                                   child: Padding(
                                     padding:
@@ -194,10 +204,13 @@ class SetCustomReceiptCreatedDateWidget
               Expanded(
                 child: Builder(
                   builder: (context) {
-                    if (returnSalesProviderContext(
-                          context,
-                        ).currentCart().timeOfDay ==
-                        null) {
+                    final activeTime =
+                        onTimeChanged != null
+                            ? timeOfDay
+                            : returnSalesProviderContext(
+                              context,
+                            ).currentCart().timeOfDay;
+                    if (activeTime == null) {
                       return Material(
                         color: Colors.transparent,
                         child: Ink(
@@ -218,10 +231,14 @@ class SetCustomReceiptCreatedDateWidget
                                     theme,
                                     context,
                                   );
-                              returnSalesProvider()
-                                  .updateReceiptCreatedTime(
-                                    timeOfDay: date,
-                                  );
+                              if (onTimeChanged != null) {
+                                onTimeChanged!(date);
+                              } else {
+                                returnSalesProvider()
+                                    .updateReceiptCreatedTime(
+                                      timeOfDay: date,
+                                    );
+                              }
                             },
                             borderRadius:
                                 BorderRadius.circular(5),
@@ -315,12 +332,7 @@ class SetCustomReceiptCreatedDateWidget
                                             FontWeight.bold,
                                       ),
                                       formatTimeOfDay(
-                                        returnSalesProviderContext(
-                                                  context,
-                                                )
-                                                .currentCart()
-                                                .timeOfDay ??
-                                            TimeOfDay.now(),
+                                        activeTime,
                                       ),
                                     ),
                                   ],
@@ -328,13 +340,7 @@ class SetCustomReceiptCreatedDateWidget
                               ],
                             ),
                             Visibility(
-                              visible:
-                                  returnSalesProviderContext(
-                                        context,
-                                      )
-                                      .currentCart()
-                                      .timeOfDay !=
-                                  null,
+                              visible: true,
                               child: Material(
                                 color: Colors.transparent,
                                 child: InkWell(
@@ -346,8 +352,12 @@ class SetCustomReceiptCreatedDateWidget
                                         5,
                                       ),
                                   onTap: () {
-                                    returnSalesProvider()
-                                        .updateReceiptCreatedTime();
+                                    if (onTimeChanged != null) {
+                                      onTimeChanged!(null);
+                                    } else {
+                                      returnSalesProvider()
+                                          .updateReceiptCreatedTime();
+                                    }
                                   },
                                   child: Padding(
                                     padding:

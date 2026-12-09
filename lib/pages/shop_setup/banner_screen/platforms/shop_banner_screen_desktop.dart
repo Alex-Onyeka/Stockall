@@ -6,7 +6,6 @@ import 'package:stockall/components/buttons/main_button_transparent.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/helpers/clean_up_url/clean_up_url.dart';
 import 'package:stockall/main.dart';
-import 'package:stockall/pages/authentication/auth_landing/auth_landing.dart';
 import 'package:stockall/pages/shop_setup/banner_screen/copy_staff_id/copy_staff_id.dart';
 import 'package:stockall/pages/shop_setup/shop_setup_one/shop_setup_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -365,19 +364,6 @@ class _ShopBannerScreenDesktopState
                                               allowLogout:
                                                   true,
                                             );
-                                        if (context
-                                            .mounted) {
-                                          Navigator.pushReplacement(
-                                            context,
-                                            MaterialPageRoute(
-                                              builder: (
-                                                context,
-                                              ) {
-                                                return AuthLanding();
-                                              },
-                                            ),
-                                          );
-                                        }
                                       },
                                     );
                                   },

@@ -6,8 +6,18 @@ import 'dart:typed_data';
 
 enum DocAlign { left, center, right }
 
-// The business printing the document: its logo or name on the left, its
-// contact lines on the right.
+// How the shop's header is arranged (the document template's layout).
+// A4: standard (logo or name left, contacts right), centred (stacked in
+// the middle) or compact (logo and name side by side, contacts on one
+// line beneath). Roll: centred or left.
+enum DocHeaderLayout { standard, centred, compact, left }
+
+// The logo's size on the page; medium is the size documents had before
+// templates.
+enum DocLogoSize { small, medium, large }
+
+// The business printing the document: its logo, name, contact lines and
+// reference, and how the template arranges them.
 class DocShop {
   final String name;
   final bool showName;
@@ -18,6 +28,8 @@ class DocShop {
   final bool logoIsWide;
   final List<String> contactLines;
   final String? reference;
+  final DocHeaderLayout layout;
+  final DocLogoSize logoSize;
 
   const DocShop({
     required this.name,
@@ -26,7 +38,13 @@ class DocShop {
     this.logoIsWide = false,
     this.contactLines = const [],
     this.reference,
+    this.layout = DocHeaderLayout.standard,
+    this.logoSize = DocLogoSize.medium,
   });
+
+  // The name prints when the template shows it, and always when there is
+  // no logo to stand for the shop.
+  bool get printsName => showName || logo == null;
 }
 
 // One label/value pair of the general information box.
@@ -154,6 +172,14 @@ class DocTextSection extends DocSection {
   final String text;
 
   const DocTextSection(this.text);
+}
+
+// The template's closing remark, centred once at the end of the
+// document (e.g. "Thank you for shopping with us").
+class DocRemarkSection extends DocSection {
+  final String text;
+
+  const DocRemarkSection(this.text);
 }
 
 // Shown at the bottom of every page.

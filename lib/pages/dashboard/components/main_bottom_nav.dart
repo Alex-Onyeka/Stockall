@@ -172,8 +172,17 @@ class MainBottomNav extends StatelessWidget {
                       },
                     ),
                   );
-                } else {
+                } else if (action != null) {
                   action!();
+                } else {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) {
+                        return MakeSalesPage();
+                      },
+                    ),
+                  );
                 }
               } else {
                 Navigator.push(

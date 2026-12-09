@@ -381,10 +381,10 @@ void main() {
     test('display id from the uuid digits', () {
       // 12 digits plus the EAN-13 check digit, as purchase history.
       expect(row(purchase()).displayId, '#0000000000017');
-      // Too few digits: the uuid itself, never a dropped row.
+      // Too few digits: padded from the other chars, never throws.
       expect(
         row(purchase(uuid: 'p-abcdefghijk1')).displayId,
-        '#p-abcdefghijk1',
+        '#1257890123459',
       );
     });
 

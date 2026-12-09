@@ -239,15 +239,9 @@ class PurchaseReportRow {
 /// Builds [PurchaseReportRow]s. No purchase is modified.
 class PurchaseReportRowBuilder {
   /// `#` and the digits of the uuid, as purchase history shows it.
-  /// `returnOnlyDigits` throws for a uuid with under 12 digits;
-  /// the uuid itself is shown then, so the row is never dropped.
   static String displayId(TempPurchase purchase) {
     final uuid = purchase.uuid ?? '';
-    try {
-      return '#${returnOnlyDigits(uuid)}';
-    } on ArgumentError {
-      return '#$uuid';
-    }
+    return '#${returnOnlyDigits(uuid)}';
   }
 
   /// Name saved on the purchase, else the current name of its

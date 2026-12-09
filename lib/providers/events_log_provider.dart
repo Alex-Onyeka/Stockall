@@ -22,6 +22,13 @@ class EventsLogProvider with ChangeNotifier {
   factory EventsLogProvider() => _instance;
   EventsLogProvider._internal();
 
+  /// Log title for a receipt or invoice: the last item and how
+  /// many others. A sale with no items still gets a title.
+  static String itemsTitle(List<String> productNames) {
+    if (productNames.isEmpty) return 'No items.';
+    return '${productNames.last} and (${productNames.length - 1}) others.';
+  }
+
   List<TempEventLogClass> logs = [];
   final Set<String> _fetchedDateKeys = {};
   int? _fetchedShopId;
@@ -505,16 +512,18 @@ class EventsLogProvider with ChangeNotifier {
     );
   }
 
+  // [message] replaces the "Sale ..." message, e.g. for booking
+  // payments and refunds.
   TempEventLogClass receiptAdapter(
     TempMainReceipt receipt,
     List<String> productNames,
-    int event,
-  ) {
+    int event, {
+    String? message,
+  }) {
     return TempEventLogClass(
       shopId: shopId(),
       tableName: 'receipts',
-      title:
-          '${productNames.last} and (${productNames.length - 1}) others.',
+      title: itemsTitle(productNames),
       event:
           event == 1
               ? 'created'
@@ -522,11 +531,12 @@ class EventsLogProvider with ChangeNotifier {
               ? 'updated'
               : 'deleted',
       message:
-          event == 1
+          message ??
+          (event == 1
               ? 'New Sale Created #${receipt.uuid!.split('-').first.substring(0, 5).toUpperCase()}'
               : event == 2
               ? 'Sale Updated #${receipt.uuid!.split('-').first.substring(0, 5).toUpperCase()}'
-              : 'Sale Deleted #${receipt.uuid!.split('-').first.substring(0, 5).toUpperCase()}',
+              : 'Sale Deleted #${receipt.uuid!.split('-').first.substring(0, 5).toUpperCase()}'),
       staffName:
           returnUserProviderSingle().currentUserMain!.name,
       departmentName:
@@ -557,8 +567,7 @@ class EventsLogProvider with ChangeNotifier {
     return TempEventLogClass(
       shopId: shopId(),
       tableName: 'invoices',
-      title:
-          '${productNames.last} and (${productNames.length - 1}) others.',
+      title: itemsTitle(productNames),
       event:
           event == 1
               ? 'created'

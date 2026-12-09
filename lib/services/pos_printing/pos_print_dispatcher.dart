@@ -2,15 +2,18 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
+import 'package:stockall/components/alert_dialogues/printer_settings_dialog.dart';
 import 'package:stockall/main.dart' show mainLocalLog, returnShopProvider;
 import 'package:stockall/providers/pos_printer/device_service.dart';
 import 'package:stockall/services/documents/document_model.dart';
+import 'package:stockall/services/documents/document_sections.dart'
+    show DocHeaderLayout;
 import 'package:stockall/services/navigation_service.dart' show navigatorKey;
 import 'package:stockall/services/pos_printing/pos_print_rules.dart';
-import 'package:stockall/services/pos_printing/pos_printer_setup_dialog.dart';
 import 'package:stockall/services/pos_printing/pos_printer_store.dart';
 import 'package:stockall/services/pos_printing/pos_transports.dart';
 import 'package:stockall/services/pos_printing/roll_document_escpos.dart';
+import 'package:stockall/services/printing/pdf_escpos_raster.dart';
 
 // Prints a document on the roll printer.
 //
@@ -28,6 +31,54 @@ Future<void> printRollDocument({
   required SalesDocument document,
   required DocFormat format,
   required Future<Uint8List> Function(int printerType) rollPdf,
+  int? shopPrintType,
+}) {
+  return _dispatchRollPrint(
+    context: context,
+    rollPdf: rollPdf,
+    shopPrintType: shopPrintType,
+    buildChunks:
+        (target) async =>
+            buildRollEscPos(
+              document,
+              format,
+              paper: target.paper,
+              logo: rollLogoBands(
+                document.shop.logo,
+                target.paper,
+                size: document.shop.logoSize,
+                left: document.shop.layout == DocHeaderLayout.left,
+              ),
+              cut: target.cut,
+              feedLines: DeviceService.isPos ? 5 : 4,
+            ).build(),
+  );
+}
+
+Future<void> printRollPdfBytes({
+  required BuildContext context,
+  required Future<Uint8List> Function(int printerType) rollPdf,
+  int? shopPrintType,
+}) {
+  return _dispatchRollPrint(
+    context: context,
+    rollPdf: rollPdf,
+    shopPrintType: shopPrintType,
+    buildChunks: (target) async {
+      final bytes = await rollPdf(target.paper.printerType);
+      return pdfToEscPosRaster(
+        bytes,
+        printerType: target.paper.printerType,
+      );
+    },
+  );
+}
+
+Future<void> _dispatchRollPrint({
+  required BuildContext context,
+  required Future<Uint8List> Function(int printerType) rollPdf,
+  required Future<List<Uint8List>> Function(PosPrinterConfig target)
+  buildChunks,
   int? shopPrintType,
 }) async {
   final platform = currentPosPlatform();
@@ -62,30 +113,22 @@ Future<void> printRollDocument({
 
       case PosSetupRoute():
         if (!context.mounted) return;
-        final picked = await showPosPrinterSetup(
-          context,
-          platform: platform,
-          paper: initialPaper(printer, shopPrintType),
-          current: printer,
-        );
-        if (picked == null) return;
-        final change = printerAfterSetup(printer, picked);
-        if (change.save) await PosPrinterStore.save(picked);
-        printer = change.printer;
+        final saved = await showPrinterSettingsDialog(context);
+        if (saved == null) return;
+        printer = await PosPrinterStore.load();
+        if (!saved.hasPrinter) {
+          if (platform == PosPlatform.android || platform == PosPlatform.ios) {
+            return;
+          }
+          await _systemPrint(rollPdf, saved.paper);
+          return;
+        }
         choosePrinter = false;
         continue; // Print on it straight away.
 
       case PosDirectRoute(printer: final target):
         try {
-          final chunks =
-              buildRollEscPos(
-                document,
-                format,
-                paper: target.paper,
-                logo: rollLogoBands(document.shop.logo, target.paper),
-                cut: target.cut,
-                feedLines: DeviceService.isPos ? 5 : 4,
-              ).build();
+          final chunks = await buildChunks(target);
           await sendToPosPrinter(target, chunks);
           return;
         } catch (e, stackTrace) {
@@ -124,15 +167,9 @@ Future<PosPrinterConfig?> changePosPrinter(
   if (platform == PosPlatform.web) return null;
   final current = await PosPrinterStore.load();
   if (!context.mounted) return current;
-  final picked = await showPosPrinterSetup(
-    context,
-    platform: platform,
-    paper: initialPaper(current, shopPrintType),
-    current: current,
-  );
-  final change = printerAfterSetup(current, picked);
-  if (change.save) await PosPrinterStore.save(change.printer!);
-  return change.printer;
+  final saved = await showPrinterSettingsDialog(context);
+  if (saved == null) return current;
+  return PosPrinterStore.load();
 }
 
 // The settings entry (Edit Receipt Template menu, mobile and desktop).

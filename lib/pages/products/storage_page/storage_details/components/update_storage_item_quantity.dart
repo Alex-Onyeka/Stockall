@@ -929,8 +929,11 @@ class _StorageQuantityUpdateWidgetState
                                 ItemHistory
                                 itemHistory = ItemHistory(
                                   event:
-                                      ItemHistoryEventClass
-                                          .transferedIn,
+                                      (currentIndex == 1)
+                                          ? ItemHistoryEventClass
+                                              .transferedIn
+                                          : ItemHistoryEventClass
+                                              .transferedOut,
                                   isManaged:
                                       newPr.isManaged,
                                   source:

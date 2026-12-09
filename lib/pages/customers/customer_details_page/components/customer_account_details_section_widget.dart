@@ -1295,9 +1295,7 @@ class CustomerPrintButtonWidget extends StatelessWidget {
                         final settings =
                             await AppPrinterService.loadSettings();
                         if (!parentContext.mounted) return;
-                        if (!kIsWeb &&
-                            !settings.hasPrinter &&
-                            shop?.printType == null) {
+                        if (!kIsWeb && !settings.hasPrinter) {
                           final saved = await showPrinterSettingsDialog(
                             parentContext,
                           );
@@ -1306,6 +1304,7 @@ class CustomerPrintButtonWidget extends StatelessWidget {
                         final activeSettings =
                             await AppPrinterService.loadSettings();
                         if (!parentContext.mounted) return;
+                        if (!kIsWeb && !activeSettings.hasPrinter) return;
                         if (activeSettings.documentType ==
                             AppPrintDocumentType.a4) {
                           await printCustomerAccountBalanceA4Pdf(
@@ -1426,6 +1425,7 @@ Future<void> topUpAction({
                   customerAccountReceipt:
                       customerAccountReceipt,
                 );
+            if (!context.mounted) return;
             Navigator.of(confirmContext).pop();
             if (popSecondContext != false) {
               Navigator.of(context).pop();

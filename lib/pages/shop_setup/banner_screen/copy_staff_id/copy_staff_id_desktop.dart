@@ -34,19 +34,21 @@ class _CopyStaffIdDesktopState
   String hideText(String text) {
     if (showId) {
       return text;
+    } else if (text.length < 6) {
+      return '*' * text.length;
     } else {
-      return '${text.substring(0, 3)}************${text.substring(text.length - 3, text.length)}';
+      return '${text.substring(0, 3)}************${text.substring(text.length - 3)}';
     }
   }
 
-  late Future<TempUserClass> userFuture;
-  Future<TempUserClass> getUser() async {
+  late Future<TempUserClass?> userFuture;
+  Future<TempUserClass?> getUser() async {
     var tempUser = await returnUserProvider(
       context,
       listen: false,
     ).fetchCurrentUser(context);
 
-    return tempUser!;
+    return tempUser;
   }
 
   @override
@@ -163,7 +165,7 @@ class _CopyStaffIdDesktopState
                                               .mobileTexts
                                               .b1
                                               .textStyleNormal,
-                                      "Send your Id to your employee",
+                                      "Send your Id to your employer",
                                     ),
                                   ],
                                 ),
@@ -193,7 +195,8 @@ class _CopyStaffIdDesktopState
                                   ),
                                   hideText(
                                     AuthService()
-                                        .currentUser!,
+                                            .currentUser ??
+                                        '',
                                   ),
                                 ),
                                 Row(
@@ -252,7 +255,8 @@ class _CopyStaffIdDesktopState
                                           ClipboardData(
                                             text:
                                                 AuthService()
-                                                    .currentUser!,
+                                                        .currentUser ??
+                                                    '',
                                           ),
                                         );
                                         if (context

@@ -27,6 +27,11 @@ import 'package:stockall/pages/report/components/export/report_export_spec.dart'
 import 'package:stockall/pages/report/components/export/report_pdf_builder.dart';
 import 'package:stockall/pages/report/components/export/report_roll_builder.dart';
 import 'package:stockall/providers/excel_provider.dart';
+import 'package:stockall/classes/document_templates/document_template.dart';
+import 'package:stockall/services/documents/document_downloads.dart'
+    show DocShopAssets, currentTemplate;
+import 'package:stockall/services/documents/document_mappers.dart'
+    show docShopFromTemplate;
 import 'package:stockall/components/alert_dialogues/printer_settings_dialog.dart';
 import 'package:stockall/services/barcode_generation/barcode_import_helper.dart'
     show listPrinters;
@@ -92,31 +97,34 @@ class DefaultReportExportBackend implements ReportExportBackend {
     final shop = returnShopProvider().userShop();
     String clean(String? v) => (v ?? '').trim();
 
-    final details = <String>[];
-    if (shop != null) {
-      if (shop.showAddress != false) {
-        final address = [
-          clean(shop.shopAddress),
-          clean(shop.city),
-          clean(shop.state),
-        ].where((p) => p.isNotEmpty).join(', ');
-        if (address.isNotEmpty) details.add(address);
-      }
-      if (shop.showPhone != false && clean(shop.phoneNumber).isNotEmpty) {
-        details.add(clean(shop.phoneNumber));
-      }
-      if (shop.showEmail != false && clean(shop.email).isNotEmpty) {
-        details.add(clean(shop.email));
-      }
+    // The Reports template, A4 and roll: header and closing remark.
+    // Reports carry no shop ID line, as before.
+    ReportTemplateHeader? header(TemplateFormat format) {
+      if (shop == null) return null;
+      final template = currentTemplate(TemplateDocType.report, format);
+      final assets = DocShopAssets.current();
+      return ReportTemplateHeader(
+        shop: docShopFromTemplate(
+          shop,
+          template,
+          logo: assets.logo,
+          logoIsWide: assets.logoIsWide,
+          addressWithCityAndState: true,
+        ),
+        remark: template.closingRemark,
+      );
     }
 
+    final a4 = header(TemplateFormat.a4);
     final user = clean(currentUser().name);
     return ExportContext(
       shopName: clean(shop?.name),
       currencySymbol: shop?.currency ?? '',
       generatedBy: user.isEmpty ? 'Unknown' : user,
       generatedAt: DateTime.now(),
-      shopDetails: details,
+      shopDetails: a4?.shop.contactLines ?? const [],
+      a4Header: a4,
+      rollHeader: header(TemplateFormat.roll),
     );
   }
 

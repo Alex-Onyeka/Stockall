@@ -26,6 +26,7 @@ class StaffTodaySection extends StatelessWidget {
   final String emptyText;
   final VoidCallback onViewAll;
   final List<Widget> rows;
+  final bool isToday;
 
   const StaffTodaySection({
     super.key,
@@ -36,6 +37,7 @@ class StaffTodaySection extends StatelessWidget {
     required this.emptyText,
     required this.onViewAll,
     required this.rows,
+    this.isToday = true,
   });
 
   @override
@@ -71,7 +73,8 @@ class StaffTodaySection extends StatelessWidget {
                     fontSize: theme.mobileTexts.b4.fontSize,
                     fontWeight: FontWeight.bold,
                   ),
-                  'Today\'s $title'.toUpperCase(),
+                  (isToday ? 'Today\'s $title' : title)
+                      .toUpperCase(),
                 ),
               ),
               const SizedBox(width: 6),
@@ -155,6 +158,11 @@ List<Widget> staffTodaySections({
   final s = data.summary;
   final key = data.staffKey;
   final period = data.period;
+  final isToday =
+      period.isSingleDay &&
+      period.start != null &&
+      formatDateTime(period.start!) ==
+          formatDateTime(resolveBusinessDate(DateTime.now()));
 
   return [
     StaffTodaySection(
@@ -162,7 +170,9 @@ List<Widget> staffTodaySections({
       title: 'Sales',
       icon: Icons.receipt_outlined,
       count: s.receiptCount,
-      emptyText: 'No sales today',
+      emptyText:
+          isToday ? 'No sales today' : 'No sales in this period',
+      isToday: isToday,
       onViewAll:
           () => report.openReceiptsTable(
             context,
@@ -179,7 +189,11 @@ List<Widget> staffTodaySections({
       title: 'Invoices',
       icon: Icons.description_outlined,
       count: s.invoiceCount,
-      emptyText: 'No invoices today',
+      emptyText:
+          isToday
+              ? 'No invoices today'
+              : 'No invoices in this period',
+      isToday: isToday,
       onViewAll:
           () => report.openInvoiceTable(
             context,
@@ -196,7 +210,11 @@ List<Widget> staffTodaySections({
         title: 'Orders',
         icon: Icons.shopping_bag_outlined,
         count: s.orderCount,
-        emptyText: 'No orders today',
+        emptyText:
+            isToday
+                ? 'No orders today'
+                : 'No orders in this period',
+        isToday: isToday,
         onViewAll:
             () => report.openOrderTable(
               context,
@@ -214,7 +232,11 @@ List<Widget> staffTodaySections({
         title: 'Purchases',
         icon: Icons.local_shipping_outlined,
         count: s.purchaseCount,
-        emptyText: 'No purchases today',
+        emptyText:
+            isToday
+                ? 'No purchases today'
+                : 'No purchases in this period',
+        isToday: isToday,
         onViewAll:
             () => report.openPurchaseTable(
               context,
@@ -237,7 +259,11 @@ List<Widget> staffTodaySections({
         title: 'Expenses',
         icon: Icons.money_off_outlined,
         count: s.expenseCount,
-        emptyText: 'No expenses today',
+        emptyText:
+            isToday
+                ? 'No expenses today'
+                : 'No expenses in this period',
+        isToday: isToday,
         onViewAll: () => report.openExpensesTable(context, key, period),
         rows: [
           for (final r in a.recentExpenses)

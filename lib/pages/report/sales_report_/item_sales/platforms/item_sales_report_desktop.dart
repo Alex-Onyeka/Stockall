@@ -502,23 +502,13 @@ class _ItemSalesReportDesktopState
                                             ? 'Clear'
                                             : 'Set Date',
                                       ),
-                                      Icon(
+                                      DatePickerActionIcon(
+                                        isLoading: returnReceiptProvider(context).isLoading,
+                                        hasDate:
+                                            returnReceiptProvider(context).dateSet != null ||
+                                            returnReceiptProvider(context).rangeStartDate != null,
                                         size: 20,
-                                        color:
-                                            theme
-                                                .lightModeColor
-                                                .secColor100,
-                                        returnReceiptProvider(
-                                                      context,
-                                                    ).dateSet !=
-                                                    null ||
-                                                returnReceiptProvider(
-                                                      context,
-                                                    ).rangeStartDate !=
-                                                    null
-                                            ? Icons.clear
-                                            : Icons
-                                                .date_range_outlined,
+                                        color: theme.lightModeColor.secColor100,
                                       ),
                                     ],
                                   ),

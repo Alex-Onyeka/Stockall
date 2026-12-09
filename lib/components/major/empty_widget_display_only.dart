@@ -118,27 +118,33 @@ class EmptyWidgetDisplayOnly extends StatelessWidget {
                           },
                           child: Container(
                             padding: EdgeInsets.symmetric(
-                              horizontal: 50,
+                              horizontal: 16,
                               vertical: 15,
                             ),
                             child: Row(
+                              mainAxisSize: MainAxisSize.min,
                               spacing: 5,
                               mainAxisAlignment:
                                   MainAxisAlignment.center,
                               children: [
-                                Text(
-                                  style: TextStyle(
-                                    color:
-                                        theme
-                                            .lightModeColor
-                                            .secColor200,
-                                    fontSize:
-                                        theme
-                                            .mobileTexts
-                                            .b2
-                                            .fontSize,
+                                Flexible(
+                                  child: Text(
+                                    overflow:
+                                        TextOverflow.ellipsis,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      color:
+                                          theme
+                                              .lightModeColor
+                                              .secColor200,
+                                      fontSize:
+                                          theme
+                                              .mobileTexts
+                                              .b2
+                                              .fontSize,
+                                    ),
+                                    altActionText ?? '',
                                   ),
-                                  altActionText ?? '',
                                 ),
                                 Icon(
                                   color:

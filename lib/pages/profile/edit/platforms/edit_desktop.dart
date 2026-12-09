@@ -55,7 +55,7 @@ class _EditDesktopState extends State<EditDesktop> {
       widget.nameController.text = widget.user.name;
       widget.phoneController.text = widget.user.phone ?? '';
     } else if (widget.action == 'email') {
-      widget.oldEmailController.text = widget.user.email;
+      widget.oldEmailController.text = widget.user.email ?? '';
     }
   }
 

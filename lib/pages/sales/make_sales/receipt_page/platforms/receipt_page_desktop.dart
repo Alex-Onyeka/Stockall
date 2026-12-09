@@ -6,15 +6,20 @@ import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
+import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/alert_dialogues/printer_settings_dialog.dart';
 import 'package:stockall/components/major/top_banner_two.dart';
 import 'package:stockall/constants/calculations.dart';
-import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/generate_barcode.dart';
 import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/bookings/components/receipt_booking_block.dart';
 import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
+import 'package:stockall/pages/sales/make_sales/receipt_page/components/edit_invoice_part_payment_dialog.dart';
+import 'package:stockall/pages/sales/make_sales/receipt_page/components/receipt_template_header.dart';
+import 'package:stockall/services/documents/document_downloads.dart'
+    show receiptTemplateType;
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/auth_service.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
@@ -329,311 +334,13 @@ class _ReceiptDetailsContainerState
                       child: SingleChildScrollView(
                         child: Column(
                           children: [
-                            Builder(
-                              builder: (context) {
-                                if (returnShopProvider(
-                                      context: context,
-                                    ).selectedLogo !=
-                                    null) {
-                                  return Column(
-                                    children: [
-                                      Container(
-                                        height:
-                                            (returnShopProvider(
-                                                          context:
-                                                              context,
-                                                        ).imageWidth ??
-                                                        0) >
-                                                    (2 *
-                                                        (returnShopProvider(context: context).imageHeight ??
-                                                            0))
-                                                ? 40
-                                                : 100,
-                                        width: 400,
-                                        decoration:
-                                            BoxDecoration(),
-                                        child: Image.memory(
-                                          returnShopProvider(
-                                            context:
-                                                context,
-                                          ).selectedLogo!,
-                                          fit:
-                                              BoxFit
-                                                  .contain,
-                                        ),
-                                      ),
-                                      SizedBox(height: 5),
-                                    ],
-                                  );
-                                } else {
-                                  return Container();
-                                }
-                              },
-                            ),
-
-                            Column(
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment
-                                          .center,
-                                  children: [
-                                    Text(
-                                      textAlign:
-                                          TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize:
-                                            widget
-                                                .theme
-                                                .mobileTexts
-                                                .b4
-                                                .fontSize,
-                                        fontWeight:
-                                            FontWeight.bold,
-                                      ),
-                                      "Shop Id: ${shopRef()}",
-                                    ),
-                                  ],
-                                ),
-                                Visibility(
-                                  visible:
-                                      widget
-                                          .shop
-                                          .showShopName!,
-                                  child: Text(
-                                    textAlign:
-                                        TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize:
-                                          widget
-                                              .theme
-                                              .mobileTexts
-                                              .h4
-                                              .fontSize,
-                                      fontWeight:
-                                          FontWeight.bold,
-                                    ),
-                                    widget.shop.name,
-                                  ),
-                                ),
-                                Visibility(
-                                  visible:
-                                      widget
-                                          .shop
-                                          .showEmail! &&
-                                      widget.shop.email !=
-                                          null,
-                                  child: Column(
-                                    children: [
-                                      SizedBox(height: 4),
-                                      Text(
-                                        style: TextStyle(
-                                          fontSize:
-                                              widget
-                                                  .theme
-                                                  .mobileTexts
-                                                  .b3
-                                                  .fontSize,
-                                          fontWeight:
-                                              FontWeight
-                                                  .bold,
-                                          color:
-                                              Colors
-                                                  .grey
-                                                  .shade700,
-                                        ),
-                                        widget.shop.email ??
-                                            'Email Not Set',
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Visibility(
-                                  visible:
-                                      widget
-                                          .shop
-                                          .showAddress!,
-                                  child: Column(
-                                    children: [
-                                      SizedBox(height: 4),
-                                      Text(
-                                        style: TextStyle(
-                                          fontSize:
-                                              widget
-                                                  .theme
-                                                  .mobileTexts
-                                                  .b3
-                                                  .fontSize,
-                                        ),
-                                        widget
-                                                .shop
-                                                .shopAddress ??
-                                            'Address Not Set',
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Visibility(
-                                  visible:
-                                      widget
-                                          .shop
-                                          .showPhone! &&
-                                      widget
-                                              .shop
-                                              .phoneNumber !=
-                                          null,
-                                  child: Column(
-                                    children: [
-                                      SizedBox(height: 4),
-                                      Text(
-                                        style: TextStyle(
-                                          fontSize:
-                                              widget
-                                                  .theme
-                                                  .mobileTexts
-                                                  .b3
-                                                  .fontSize,
-                                        ),
-                                        widget
-                                                .shop
-                                                .phoneNumber ??
-                                            'Phone Number Not Set',
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Visibility(
-                                  visible:
-                                      widget
-                                          .shop
-                                          .showInstaTop!,
-                                  child: Column(
-                                    children: [
-                                      SizedBox(height: 4),
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment
-                                                .center,
-                                        // spacing: 10,
-                                        children: [
-                                          // Image.asset(
-                                          //   height: 15,
-                                          //   width: 15,
-                                          //   mainLogoIcon,
-                                          // ),
-                                          Text(
-                                            style: TextStyle(
-                                              fontSize:
-                                                  widget
-                                                      .theme
-                                                      .mobileTexts
-                                                      .b4
-                                                      .fontSize,
-                                              color:
-                                                  Colors
-                                                      .grey
-                                                      .shade600,
-                                              fontWeight:
-                                                  FontWeight
-                                                      .bold,
-                                            ),
-                                            "Instagram: ",
-                                          ),
-                                          Text(
-                                            style: TextStyle(
-                                              fontSize:
-                                                  widget
-                                                      .theme
-                                                      .mobileTexts
-                                                      .b3
-                                                      .fontSize,
-                                              color:
-                                                  Colors
-                                                      .grey
-                                                      .shade600,
-                                              fontWeight:
-                                                  FontWeight
-                                                      .normal,
-                                            ),
-                                            widget
-                                                    .shop
-                                                    .instaHandle ??
-                                                'Instagram Not Set',
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                Visibility(
-                                  visible:
-                                      widget
-                                          .shop
-                                          .showFacebookTop!,
-                                  child: Column(
-                                    children: [
-                                      SizedBox(height: 4),
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment
-                                                .center,
-                                        spacing: 0,
-                                        children: [
-                                          // Image.asset(
-                                          //   height: 15,
-                                          //   width: 15,
-                                          //   mainLogoIcon,
-                                          // ),
-                                          Text(
-                                            style: TextStyle(
-                                              fontSize:
-                                                  widget
-                                                      .theme
-                                                      .mobileTexts
-                                                      .b4
-                                                      .fontSize,
-                                              color:
-                                                  Colors
-                                                      .grey
-                                                      .shade600,
-                                              fontWeight:
-                                                  FontWeight
-                                                      .bold,
-                                            ),
-                                            "Facebook: ",
-                                          ),
-                                          Text(
-                                            style: TextStyle(
-                                              fontSize:
-                                                  widget
-                                                      .theme
-                                                      .mobileTexts
-                                                      .b3
-                                                      .fontSize,
-                                              color:
-                                                  Colors
-                                                      .grey
-                                                      .shade600,
-                                              fontWeight:
-                                                  FontWeight
-                                                      .normal,
-                                            ),
-                                            widget
-                                                    .shop
-                                                    .faceBookHandle ??
-                                                'FaceBook Not Set',
-                                          ),
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
+                            ReceiptTemplateHeader(
+                              theme: widget.theme,
+                              type: receiptTemplateType(widget.mainReceipt),
                             ),
                             SizedBox(height: 10),
                             Visibility(
                               visible:
-                                  widget.shop.showFirst! &&
                                   widget
                                           .mainReceipt
                                           .subStaffName !=
@@ -727,337 +434,325 @@ class _ReceiptDetailsContainerState
                                 ],
                               ),
                             ),
-                            Visibility(
-                              visible:
-                                  widget.shop.showFirst!,
-                              child: Column(
-                                children: [
-                                  SizedBox(height: 5),
-                                  Row(
-                                    spacing: 10,
-                                    children: [
-                                      Expanded(
-                                        flex: 6,
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment
-                                                  .start,
-                                          children: [
-                                            Text(
-                                              style: TextStyle(
-                                                fontSize:
-                                                    widget
-                                                        .theme
-                                                        .mobileTexts
-                                                        .b3
-                                                        .fontSize,
-                                                fontWeight:
-                                                    FontWeight
-                                                        .bold,
-                                              ),
-                                              widget.mainReceipt.subStaffName !=
-                                                      null
-                                                  ? 'Waiter'
-                                                  : 'Cashier',
-                                            ),
-                                            Text(
-                                              style: TextStyle(
-                                                fontSize:
-                                                    widget
-                                                        .theme
-                                                        .mobileTexts
-                                                        .b2
-                                                        .fontSize,
-                                                fontWeight:
-                                                    FontWeight
-                                                        .normal,
-                                              ),
-                                              widget
-                                                      .mainReceipt
-                                                      .subStaffName ??
-                                                  staff
-                                                      ?.name ??
+                            Column(
+                              children: [
+                                SizedBox(height: 5),
+                                Row(
+                                  spacing: 10,
+                                  children: [
+                                    Expanded(
+                                      flex: 6,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment
+                                                .start,
+                                        children: [
+                                          Text(
+                                            style: TextStyle(
+                                              fontSize:
                                                   widget
-                                                      .mainReceipt
-                                                      .staffName ??
-                                                  'Not Set',
+                                                      .theme
+                                                      .mobileTexts
+                                                      .b3
+                                                      .fontSize,
+                                              fontWeight:
+                                                  FontWeight
+                                                      .bold,
                                             ),
-                                          ],
-                                        ),
+                                            widget.mainReceipt.subStaffName !=
+                                                    null
+                                                ? 'Waiter'
+                                                : 'Cashier',
+                                          ),
+                                          Text(
+                                            style: TextStyle(
+                                              fontSize:
+                                                  widget
+                                                      .theme
+                                                      .mobileTexts
+                                                      .b2
+                                                      .fontSize,
+                                              fontWeight:
+                                                  FontWeight
+                                                      .normal,
+                                            ),
+                                            widget
+                                                    .mainReceipt
+                                                    .subStaffName ??
+                                                staff
+                                                    ?.name ??
+                                                widget
+                                                    .mainReceipt
+                                                    .staffName ??
+                                                'Not Set',
+                                          ),
+                                        ],
                                       ),
-                                      Expanded(
-                                        flex: 4,
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment
-                                                  .start,
-                                          children: [
-                                            Text(
-                                              style: TextStyle(
-                                                fontSize:
-                                                    widget
-                                                        .theme
-                                                        .mobileTexts
-                                                        .b3
-                                                        .fontSize,
-                                                fontWeight:
-                                                    FontWeight
-                                                        .bold,
-                                              ),
-                                              'Customer',
+                                    ),
+                                    Expanded(
+                                      flex: 4,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment
+                                                .start,
+                                        children: [
+                                          Text(
+                                            style: TextStyle(
+                                              fontSize:
+                                                  widget
+                                                      .theme
+                                                      .mobileTexts
+                                                      .b3
+                                                      .fontSize,
+                                              fontWeight:
+                                                  FontWeight
+                                                      .bold,
                                             ),
-                                            Text(
-                                              style: TextStyle(
-                                                fontSize:
-                                                    widget
-                                                        .theme
-                                                        .mobileTexts
-                                                        .b2
-                                                        .fontSize,
-                                                fontWeight:
-                                                    FontWeight
-                                                        .normal,
-                                              ),
-                                              customer ??
-                                                  'Not Saved',
+                                            'Customer',
+                                          ),
+                                          Text(
+                                            style: TextStyle(
+                                              fontSize:
+                                                  widget
+                                                      .theme
+                                                      .mobileTexts
+                                                      .b2
+                                                      .fontSize,
+                                              fontWeight:
+                                                  FontWeight
+                                                      .normal,
                                             ),
-                                          ],
-                                        ),
+                                            customer ??
+                                                'Not Saved',
+                                          ),
+                                        ],
                                       ),
-                                    ],
-                                  ),
-                                ],
-                              ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
-                            Visibility(
-                              visible:
-                                  widget.shop.showSecond!,
-                              child: Column(
-                                children: [
-                                  SizedBox(height: 5),
-                                  Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment
-                                            .start,
-                                    spacing: 10,
-                                    children: [
-                                      Expanded(
-                                        flex: 6,
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment
-                                                  .start,
-                                          children: [
-                                            Text(
-                                              style: TextStyle(
-                                                fontSize:
-                                                    widget
-                                                        .theme
-                                                        .mobileTexts
-                                                        .b3
-                                                        .fontSize,
-                                                fontWeight:
-                                                    FontWeight
-                                                        .bold,
-                                              ),
-                                              'Payment Method',
+                            Column(
+                              children: [
+                                SizedBox(height: 5),
+                                Row(
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment
+                                          .start,
+                                  spacing: 10,
+                                  children: [
+                                    Expanded(
+                                      flex: 6,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment
+                                                .start,
+                                        children: [
+                                          Text(
+                                            style: TextStyle(
+                                              fontSize:
+                                                  widget
+                                                      .theme
+                                                      .mobileTexts
+                                                      .b3
+                                                      .fontSize,
+                                              fontWeight:
+                                                  FontWeight
+                                                      .bold,
                                             ),
-                                            Column(
-                                              crossAxisAlignment:
-                                                  CrossAxisAlignment
-                                                      .start,
-                                              children: [
-                                                ...widget.mainReceipt.displayPayments().map(
-                                                  (
-                                                    payment,
-                                                  ) => Padding(
-                                                    padding: const EdgeInsets.only(
-                                                      bottom:
-                                                          2,
-                                                    ),
-                                                    child: Text.rich(
-                                                      TextSpan(
-                                                        children: [
-                                                          TextSpan(
-                                                            text:
-                                                                '${payment.method}: ',
-                                                            style: TextStyle(
-                                                              fontSize:
-                                                                  widget.theme.mobileTexts.b3.fontSize,
-                                                              fontWeight:
-                                                                  FontWeight.normal,
-                                                            ),
+                                            'Payment Method',
+                                          ),
+                                          Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment
+                                                    .start,
+                                            children: [
+                                              ...widget.mainReceipt.displayPayments().map(
+                                                (
+                                                  payment,
+                                                ) => Padding(
+                                                  padding: const EdgeInsets.only(
+                                                    bottom:
+                                                        2,
+                                                  ),
+                                                  child: Text.rich(
+                                                    TextSpan(
+                                                      children: [
+                                                        TextSpan(
+                                                          text:
+                                                              '${payment.method}: ',
+                                                          style: TextStyle(
+                                                            fontSize:
+                                                                widget.theme.mobileTexts.b3.fontSize,
+                                                            fontWeight:
+                                                                FontWeight.normal,
                                                           ),
-                                                          TextSpan(
-                                                            text: formatMoneyMid(
-                                                              amount:
-                                                                  payment.amount,
-                                                              context:
-                                                                  context,
-                                                            ),
-                                                            style: TextStyle(
-                                                              fontSize:
-                                                                  widget.theme.mobileTexts.b3.fontSize,
-                                                              fontWeight:
-                                                                  FontWeight.bold,
-                                                            ),
+                                                        ),
+                                                        TextSpan(
+                                                          text: formatMoneyMid(
+                                                            amount:
+                                                                payment.amount,
+                                                            context:
+                                                                context,
                                                           ),
-                                                        ],
-                                                      ),
+                                                          style: TextStyle(
+                                                            fontSize:
+                                                                widget.theme.mobileTexts.b3.fontSize,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                          ),
+                                                        ),
+                                                      ],
                                                     ),
                                                   ),
                                                 ),
-                                              ],
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      Expanded(
-                                        flex: 4,
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment
-                                                  .start,
-                                          children: [
-                                            Text(
-                                              style: TextStyle(
-                                                fontSize:
-                                                    widget
-                                                        .theme
-                                                        .mobileTexts
-                                                        .b3
-                                                        .fontSize,
-                                                fontWeight:
-                                                    FontWeight
-                                                        .bold,
                                               ),
-                                              '#Ticket Id',
-                                            ),
-                                            Text(
-                                              style: TextStyle(
-                                                fontSize:
-                                                    widget
-                                                        .theme
-                                                        .mobileTexts
-                                                        .b2
-                                                        .fontSize,
-                                                fontWeight:
-                                                    FontWeight
-                                                        .normal,
-                                              ),
-                                              widget
-                                                      .mainReceipt
-                                                      .barcode ??
-                                                  returnOnlyDigits(
-                                                    widget.mainReceipt.uuid ??
-                                                        '',
-                                                  ),
-                                            ),
-                                          ],
-                                        ),
+                                            ],
+                                          ),
+                                        ],
                                       ),
-                                    ],
-                                  ),
-                                ],
-                              ),
+                                    ),
+                                    Expanded(
+                                      flex: 4,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment
+                                                .start,
+                                        children: [
+                                          Text(
+                                            style: TextStyle(
+                                              fontSize:
+                                                  widget
+                                                      .theme
+                                                      .mobileTexts
+                                                      .b3
+                                                      .fontSize,
+                                              fontWeight:
+                                                  FontWeight
+                                                      .bold,
+                                            ),
+                                            '#Ticket Id',
+                                          ),
+                                          Text(
+                                            style: TextStyle(
+                                              fontSize:
+                                                  widget
+                                                      .theme
+                                                      .mobileTexts
+                                                      .b2
+                                                      .fontSize,
+                                              fontWeight:
+                                                  FontWeight
+                                                      .normal,
+                                            ),
+                                            widget
+                                                    .mainReceipt
+                                                    .barcode ??
+                                                returnOnlyDigits(
+                                                  widget.mainReceipt.uuid ??
+                                                      '',
+                                                ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
-                            Visibility(
-                              visible:
-                                  widget.shop.showThird!,
-                              child: Column(
-                                children: [
-                                  SizedBox(height: 5),
-                                  Row(
-                                    spacing: 10,
-                                    children: [
-                                      Expanded(
-                                        flex: 6,
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment
-                                                  .start,
-                                          children: [
-                                            Text(
-                                              style: TextStyle(
-                                                fontSize:
-                                                    widget
-                                                        .theme
-                                                        .mobileTexts
-                                                        .b3
-                                                        .fontSize,
-                                                fontWeight:
-                                                    FontWeight
-                                                        .bold,
-                                              ),
-                                              'Date',
+                            Column(
+                              children: [
+                                SizedBox(height: 5),
+                                Row(
+                                  spacing: 10,
+                                  children: [
+                                    Expanded(
+                                      flex: 6,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment
+                                                .start,
+                                        children: [
+                                          Text(
+                                            style: TextStyle(
+                                              fontSize:
+                                                  widget
+                                                      .theme
+                                                      .mobileTexts
+                                                      .b3
+                                                      .fontSize,
+                                              fontWeight:
+                                                  FontWeight
+                                                      .bold,
                                             ),
-                                            Text(
-                                              style: TextStyle(
-                                                fontSize:
-                                                    widget
-                                                        .theme
-                                                        .mobileTexts
-                                                        .b3
-                                                        .fontSize,
-                                                fontWeight:
-                                                    FontWeight
-                                                        .normal,
-                                              ),
-                                              formatDateTime(
-                                                widget
-                                                    .mainReceipt
-                                                    .createdAt,
-                                              ),
+                                            'Date',
+                                          ),
+                                          Text(
+                                            style: TextStyle(
+                                              fontSize:
+                                                  widget
+                                                      .theme
+                                                      .mobileTexts
+                                                      .b3
+                                                      .fontSize,
+                                              fontWeight:
+                                                  FontWeight
+                                                      .normal,
                                             ),
-                                          ],
-                                        ),
+                                            formatDateTime(
+                                              widget
+                                                  .mainReceipt
+                                                  .createdAt,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                      Expanded(
-                                        flex: 4,
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment
-                                                  .start,
-                                          children: [
-                                            Text(
-                                              style: TextStyle(
-                                                fontSize:
-                                                    widget
-                                                        .theme
-                                                        .mobileTexts
-                                                        .b3
-                                                        .fontSize,
-                                                fontWeight:
-                                                    FontWeight
-                                                        .bold,
-                                              ),
-                                              'Time',
+                                    ),
+                                    Expanded(
+                                      flex: 4,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment
+                                                .start,
+                                        children: [
+                                          Text(
+                                            style: TextStyle(
+                                              fontSize:
+                                                  widget
+                                                      .theme
+                                                      .mobileTexts
+                                                      .b3
+                                                      .fontSize,
+                                              fontWeight:
+                                                  FontWeight
+                                                      .bold,
                                             ),
-                                            Text(
-                                              style: TextStyle(
-                                                fontSize:
-                                                    widget
-                                                        .theme
-                                                        .mobileTexts
-                                                        .b3
-                                                        .fontSize,
-                                                fontWeight:
-                                                    FontWeight
-                                                        .normal,
-                                              ),
-                                              formatTime(
-                                                widget
-                                                    .mainReceipt
-                                                    .createdAt,
-                                              ),
+                                            'Time',
+                                          ),
+                                          Text(
+                                            style: TextStyle(
+                                              fontSize:
+                                                  widget
+                                                      .theme
+                                                      .mobileTexts
+                                                      .b3
+                                                      .fontSize,
+                                              fontWeight:
+                                                  FontWeight
+                                                      .normal,
                                             ),
-                                          ],
-                                        ),
+                                            formatTime(
+                                              widget
+                                                  .mainReceipt
+                                                  .createdAt,
+                                            ),
+                                          ),
+                                        ],
                                       ),
-                                    ],
-                                  ),
-                                ],
-                              ),
+                                    ),
+                                  ],
+                                ),
+                              ],
                             ),
                             Visibility(
                               visible:
@@ -1124,6 +819,14 @@ class _ReceiptDetailsContainerState
                             ),
                             SizedBox(height: 5),
                             Divider(),
+                            // Booking payments and refunds have no
+                            // items: the booking instead.
+                            if (widget.mainReceipt.isBookingReceipt)
+                              ReceiptBookingBlock(
+                                receipt: widget.mainReceipt,
+                                theme: widget.theme,
+                              ),
+                            if (!widget.mainReceipt.isBookingReceipt)
                             Row(
                               children: [
                                 Text(
@@ -1445,6 +1148,10 @@ class _ReceiptDetailsContainerState
                                 ),
                               ],
                             ),
+                            ReceiptTemplateRemark(
+                              theme: widget.theme,
+                              type: receiptTemplateType(widget.mainReceipt),
+                            ),
                           ],
                         ),
                       ),
@@ -1453,6 +1160,9 @@ class _ReceiptDetailsContainerState
                     Divider(),
                     Column(
                       children: [
+                        // No subtotal on a booking receipt: the
+                        // booking block shows the amount.
+                        if (!widget.mainReceipt.isBookingReceipt)
                         Row(
                           mainAxisAlignment:
                               MainAxisAlignment
@@ -1796,6 +1506,25 @@ class _ReceiptDetailsContainerState
                       theme: widget.theme,
                       icon: Icons.delete_outline_rounded,
                       action: () {
+                        // A booking payment can't be deleted while refunds
+                        // would then be more than payments.
+                        final bookingBlock =
+                            widget.mainReceipt.isBookingReceipt
+                                ? returnBookingRecordsProvider()
+                                    .deleteBlockedReason(widget.mainReceipt)
+                                : null;
+                        if (bookingBlock != null) {
+                          showDialog(
+                            context: context,
+                            builder:
+                                (_) => InfoAlert(
+                                  theme: widget.theme,
+                                  title: 'Delete the Refund First',
+                                  message: bookingBlock,
+                                ),
+                          );
+                          return;
+                        }
                         final receiptP =
                             returnReceiptProvider(
                               context,
@@ -1854,6 +1583,21 @@ class _ReceiptDetailsContainerState
                                                 .mainReceipt
                                                 .orderUuid,
                                       );
+                                } else if (widget
+                                            .mainReceipt
+                                            .getSalesTypeIndex() ==
+                                        4 ||
+                                    widget.mainReceipt
+                                            .getSalesTypeIndex() ==
+                                        5) {
+                                  // Booking payment or refund: account
+                                  // entries reversed and the booking's
+                                  // amount paid corrected.
+                                  deleteResult =
+                                      await returnBookingRecordsProvider()
+                                          .deleteBookingReceipt(
+                                            widget.mainReceipt,
+                                          );
                                 }
 
                                 if (deleteResult != 1) {
@@ -1864,9 +1608,11 @@ class _ReceiptDetailsContainerState
                                     ScaffoldMessenger.of(
                                       context,
                                     ).showSnackBar(
-                                      const SnackBar(
+                                      SnackBar(
                                         content: Text(
-                                          'Receipt was not deleted because its order quantities could not be restored safely.',
+                                          widget.mainReceipt.isBookingReceipt
+                                              ? 'Receipt was not deleted. Please try again.'
+                                              : 'Receipt was not deleted because its order quantities could not be restored safely.',
                                         ),
                                       ),
                                     );
@@ -1914,8 +1660,13 @@ class _ReceiptDetailsContainerState
                           authorized:
                               Authorizations().updateSale,
                         ) &&
-                        widget.mainReceipt.isInvoice ==
-                            false,
+                        (widget.mainReceipt.isInvoice ==
+                                false ||
+                            widget.mainReceipt.invoiceUuid !=
+                                null) &&
+                        // A booking receipt is changed from its
+                        // booking, not in the cart.
+                        !widget.mainReceipt.isBookingReceipt,
                     child: BottomActionButton(
                       color: Colors.grey,
                       iconSize: 20,
@@ -1923,10 +1674,24 @@ class _ReceiptDetailsContainerState
                       icon: Icons.edit,
                       text: 'Edit',
                       action: () {
-                        returnSalesProvider().onEditReceipt(
-                          receipt: widget.mainReceipt,
-                          context: context,
-                        );
+                        if (widget.mainReceipt.isInvoice &&
+                            widget.mainReceipt.invoiceUuid !=
+                                null) {
+                          editInvoicePartPaymentDialog(
+                            context: context,
+                            receipt: widget.mainReceipt,
+                            onUpdated: () {
+                              if (mounted) {
+                                setState(() {});
+                              }
+                            },
+                          );
+                        } else {
+                          returnSalesProvider().onEditReceipt(
+                            receipt: widget.mainReceipt,
+                            context: context,
+                          );
+                        }
                       },
                     ),
                   ),

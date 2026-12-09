@@ -81,6 +81,7 @@ class ReceiptsReportPeriodButton extends StatelessWidget {
   final ThemeProvider theme;
   final ReceiptsReportPeriod period;
   final bool enabled;
+  final bool isLoading;
   final ValueChanged<ReceiptsReportPeriod> onChanged;
 
   const ReceiptsReportPeriodButton({
@@ -88,6 +89,7 @@ class ReceiptsReportPeriodButton extends StatelessWidget {
     required this.theme,
     required this.period,
     required this.enabled,
+    this.isLoading = false,
     required this.onChanged,
   });
 
@@ -172,8 +174,11 @@ class ReceiptsReportPeriodButton extends StatelessWidget {
             child: ReportPill(
               theme: theme,
               icon: Icons.event_rounded,
-              label: 'Date: ${receiptsPeriodLabel(period)}',
+              label: isLoading
+                  ? 'Loading...'
+                  : 'Date: ${receiptsPeriodLabel(period)}',
               highlighted: !isToday,
+              isLoading: isLoading,
             ),
           ),
         ),
@@ -197,7 +202,8 @@ class ReceiptsReportPeriodButton extends StatelessWidget {
 
 /// Staff, Customer, Sub-Staff, Department, Channel and Type
 /// dropdowns, for a filter panel's Wrap. Each change goes through
-/// [onApply].
+/// [onApply]. The booking types are offered with
+/// [showBookingTypes] (Manage Hotel on), or while one is selected.
 List<Widget> receiptsKeyFilterFields({
   required ThemeProvider theme,
   required ReceiptsReportFilters filters,
@@ -205,7 +211,10 @@ List<Widget> receiptsKeyFilterFields({
   required bool departmentsEnabled,
   required bool subStaffEnabled,
   required void Function(VoidCallback change) onApply,
+  bool showBookingTypes = false,
 }) {
+  final bookingTypes =
+      showBookingTypes || filters.type?.isBooking == true;
   Widget keyDropdown({
     required String title,
     required String allLabel,
@@ -305,12 +314,14 @@ List<Widget> receiptsKeyFilterFields({
             value: null,
             label: 'All types',
           ),
-          ...ReceiptType.values.map(
-            (t) => ReportSearchableOption<ReceiptType?>(
-              value: t,
-              label: t.label,
-            ),
-          ),
+          ...ReceiptType.values
+              .where((t) => bookingTypes || !t.isBooking)
+              .map(
+                (t) => ReportSearchableOption<ReceiptType?>(
+                  value: t,
+                  label: t.label,
+                ),
+              ),
         ],
         onChanged: (v) => onApply(() => filters.type = v),
         theme: theme,

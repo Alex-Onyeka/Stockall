@@ -25,16 +25,21 @@ class _SupplierListState extends State<SupplierList> {
   @override
   void initState() {
     super.initState();
-    returnNavProvider(context, listen: false).navigate(4);
-    // WidgetsBinding.instance.addPostFrameCallback((_) async {
-    //   await returnNavProvider(
-    //     context,
-    //     listen: false,
-    //   ).validate(context);
-    //   setState(() {
-    //     // stillLoading = false;
-    //   });
-    // });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      returnNavProvider(context, listen: false).navigate(4);
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final nav = returnNavProviderSingle();
+      if (nav.currentPage == 4) {
+        nav.navigate(0);
+      }
+    });
+    super.dispose();
   }
 
   @override
