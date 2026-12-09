@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_orders/order_items.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/providers/theme_provider.dart';
+import 'package:stockall/classes/services/service_line_status.dart';
 
 class OrderItemListTileOrderPage extends StatelessWidget {
   const OrderItemListTileOrderPage({
@@ -70,7 +71,12 @@ class OrderItemListTileOrderPage extends StatelessWidget {
                                     .fontSize,
                             fontWeight: FontWeight.bold,
                           ),
-                          "${formatLargeNumberDouble(record.quantity)} ${record.getUnit()}${record.wastageNote().isNotEmpty ? ' (${record.wastageNote()})' : ''}",
+                          record.isServiceLine
+                              ? serviceQuantityLabel(
+                                record.quantity,
+                                record.getUnit(),
+                              )
+                              : "${formatLargeNumberDouble(record.quantity)} ${record.getUnit()}${record.wastageNote().isNotEmpty ? ' (${record.wastageNote()})' : ''}",
                         ),
                       ],
                     ),
@@ -102,7 +108,13 @@ class OrderItemListTileOrderPage extends StatelessWidget {
                                       .fontSize,
                               fontWeight: FontWeight.bold,
                             ),
-                            "${formatLargeNumberDouble(record.remainingQuantity ?? record.quantity)} ${record.getUnit()}",
+                            record.isServiceLine
+                                ? serviceQuantityLabel(
+                                  record.remainingQuantity ??
+                                      record.quantity,
+                                  record.getUnit(),
+                                )
+                                : "${formatLargeNumberDouble(record.remainingQuantity ?? record.quantity)} ${record.getUnit()}",
                           ),
                         ],
                       ),

@@ -2761,12 +2761,8 @@ class SalesProvider extends ChangeNotifier {
                 final product = cartItem.getItem();
                 return TempProductSaleRecord(
                   serviceUuid: cartItem.serviceUuid,
-                  // As on the invoice line it pays for.
-                  serviceStatus: serviceLineStatus(
-                    serviceUuid: cartItem.serviceUuid,
-                    lineUuid: cartItem.uuid,
-                    previousLines: invoiceSaleRecords,
-                  ),
+                  // The status lives on the invoice line only.
+                  serviceStatus: null,
                   isPercentageWastage:
                       cartItem.isPercentageWastage,
                   wastageAmount: cartItem.wastageAmount,

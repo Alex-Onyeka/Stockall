@@ -1,0 +1,258 @@
+import 'package:flutter/material.dart';
+import 'package:stockall/classes/checkout_response.dart';
+import 'package:stockall/classes/services/service_line_status.dart';
+import 'package:stockall/classes/services/sold_service_lines.dart';
+import 'package:stockall/components/major/empty_widget_display_only.dart';
+import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/main.dart';
+import 'package:stockall/pages/products/compnents/product_filter_button.dart';
+import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
+import 'package:stockall/pages/services/sold_services/sold_service_tile.dart';
+import 'package:stockall/providers/invoices_provider.dart';
+import 'package:stockall/providers/receipts_provider.dart';
+import 'package:stockall/providers/theme_provider.dart';
+
+// The Sales page's Services view: one tile per sold service line in
+// the Sales page's date window and the current department, with a
+// search (service or customer) and a status filter. Its total is
+// the value of the services sold, unpaid invoices included: a
+// breakdown of sales, never added to the Sales page or dashboard
+// totals.
+class SoldServicesView extends StatefulWidget {
+  final ThemeProvider theme;
+  final bool isDesktop;
+
+  const SoldServicesView({
+    super.key,
+    required this.theme,
+    this.isDesktop = false,
+  });
+
+  @override
+  State<SoldServicesView> createState() => _SoldServicesViewState();
+}
+
+class _SoldServicesViewState extends State<SoldServicesView> {
+  final TextEditingController searchController = TextEditingController();
+  String? statusKey;
+  late ({DateTime start, DateTime end}) window;
+
+  ({DateTime start, DateTime end}) currentWindow() {
+    final receipts = ReceiptsProvider();
+    return salesWindow(
+      dateSet: receipts.dateSet,
+      rangeStartDate: receipts.rangeStartDate,
+      rangeEndDate: receipts.rangeEndDate,
+    );
+  }
+
+  // The Sales page's date changed: fetch that window's invoices too
+  // (loadInvoices skips days it already has). The Invoices page's own
+  // date filter is left as it is.
+  void onSalesChanged() {
+    final next = currentWindow();
+    if (next == window) return;
+    window = next;
+    final receipts = ReceiptsProvider();
+    final start =
+        receipts.rangeStartDate ??
+        receipts.dateSet ??
+        resolveBusinessDate(DateTime.now());
+    final end = receipts.rangeEndDate ?? receipts.dateSet ?? start;
+    InvoicesProvider().loadInvoices(
+      shopId(),
+      startDate: start,
+      endDate: end,
+    );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    window = currentWindow();
+    ReceiptsProvider().addListener(onSalesChanged);
+  }
+
+  @override
+  void dispose() {
+    ReceiptsProvider().removeListener(onSalesChanged);
+    searchController.dispose();
+    super.dispose();
+  }
+
+  void open(SoldServiceLine sold) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder:
+            (_) => ReceiptPage(
+              response:
+                  sold.isInvoice
+                      ? CheckoutResponse(invoice: sold.invoice)
+                      : CheckoutResponse(receipt: sold.receipt),
+              isMain: false,
+            ),
+      ),
+    ).then((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = widget.theme;
+    final receipts = returnReceiptProvider(context);
+    final invoices = returnInvoicesProvider(context: context);
+    // Status labels follow the services.
+    returnServicesProvider(context: context);
+    final all = soldServiceLines(
+      receipts: receipts.returnReceiptsBasedOnPaymentMethod(),
+      invoices: salesWindowInvoices(invoices.invoicesMain, currentWindow()),
+    );
+    final statuses = soldServiceStatuses(all);
+    if (statusKey != null && !statuses.contains(statusKey)) {
+      statusKey = null;
+    }
+    final shown = filterSoldServiceLines(
+      all,
+      statusKey: statusKey,
+      search: searchController.text,
+    );
+    final total = soldServicesTotal(shown);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 38,
+          child: TextField(
+            key: const ValueKey('soldServicesSearch'),
+            controller: searchController,
+            onChanged: (_) => setState(() {}),
+            style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+            decoration: InputDecoration(
+              hintText: 'Search service or customer',
+              prefixIcon: const Icon(Icons.search, size: 18),
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 10,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(5),
+                borderSide: BorderSide(color: Colors.grey.shade300),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(5),
+                borderSide: BorderSide(color: Colors.grey.shade300),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            spacing: 6,
+            children: [
+              ProductsFilterButton(
+                key: const ValueKey('soldServicesStatusAll'),
+                action: () => setState(() => statusKey = null),
+                currentSelected:
+                    statusKey == null ? 0 : statuses.indexOf(statusKey!) + 1,
+                number: 0,
+                title: 'All',
+                theme: theme,
+              ),
+              for (var i = 0; i < statuses.length; i++)
+                ProductsFilterButton(
+                  key: ValueKey('soldServicesStatus-${statuses[i]}'),
+                  action: () => setState(() => statusKey = statuses[i]),
+                  currentSelected:
+                      statusKey == null
+                          ? 0
+                          : statuses.indexOf(statusKey!) + 1,
+                  number: i + 1,
+                  title: statusLabel(statuses[i], all),
+                  theme: theme,
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          key: const ValueKey('soldServicesTotal'),
+          'Services sold: '
+          '${formatMoneyMid(amount: total, context: context)} · '
+          '${shown.length} sold',
+          style: TextStyle(
+            fontSize: theme.mobileTexts.b3.fontSize,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+        Text(
+          'Value of services sold, including unpaid invoices',
+          style: TextStyle(
+            fontSize: theme.mobileTexts.b4.fontSize,
+            color: Colors.grey.shade600,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Expanded(
+          child:
+              shown.isEmpty
+                  ? EmptyWidgetDisplayOnly(
+                    title: 'No Services Sold',
+                    subText:
+                        all.isEmpty
+                            ? 'No services were sold in this period'
+                            : 'No sold services match this filter',
+                    icon: Icons.clear,
+                    theme: theme,
+                    height: 35,
+                  )
+                  : LayoutBuilder(
+                    builder: (context, constraints) {
+                      final columns =
+                          widget.isDesktop
+                              ? (constraints.maxWidth / 420).floor().clamp(
+                                1,
+                                3,
+                              )
+                              : 1;
+                      final width =
+                          (constraints.maxWidth - (columns - 1) * 12) /
+                          columns;
+                      return SingleChildScrollView(
+                        child: Wrap(
+                          spacing: 12,
+                          children: [
+                            for (final sold in shown)
+                              SizedBox(
+                                width: width,
+                                child: SoldServiceTile(
+                                  key: ValueKey(
+                                    'soldService-${sold.line.uuid}',
+                                  ),
+                                  sold: sold,
+                                  theme: theme,
+                                  onTap: () => open(sold),
+                                  onStatusChanged:
+                                      (_) => setState(() {}),
+                                ),
+                              ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+        ),
+      ],
+    );
+  }
+
+  String statusLabel(String key, List<SoldServiceLine> lines) {
+    final serviceUuid =
+        lines.firstWhere((sold) => sold.status == key).line.serviceUuid;
+    return serviceStatusDefinition(key, serviceUuid).label;
+  }
+}

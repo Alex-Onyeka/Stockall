@@ -753,10 +753,10 @@ class InvoicesProvider extends ChangeNotifier {
               'Sales Record about to be Created',
             );
             return TempProductSaleRecord(
-              // A payment's lines are the invoice's: same service
-              // and status.
+              // A payment's lines are the invoice's: same service,
+              // but the status lives on the invoice line only.
               serviceUuid: record.serviceUuid,
-              serviceStatus: record.serviceStatus,
+              serviceStatus: null,
               isPercentageWastage:
                   record.isPercentageWastage,
               wastageAmount: record.wastageAmount,

@@ -194,9 +194,12 @@ class ReceiptsProvider extends ChangeNotifier {
   }
 
   // UPDATE an existing receipt
+  // [refreshCustomerAccounts] false skips redoing the receipt's
+  // customer reward and account entries (a service status change).
   Future<TempMainReceipt?> updateReceipt(
-    TempMainReceipt receipt,
-  ) async {
+    TempMainReceipt receipt, {
+    bool refreshCustomerAccounts = true,
+  }) async {
     try {
       await mainLocalLog('Inner Receipt Update Started');
       await MainReceiptFunc().createReceipt(receipt);
@@ -217,76 +220,78 @@ class ReceiptsProvider extends ChangeNotifier {
         );
       }
 
-      // Re-evaluate customer rewards & accounts:
-      List<CustomerAccountReceipts> accountReceipts =
-          returnCustomerAccountReceiptsProvider()
-              .customerAccountReceipts
-              .where(
-                (item) => item.receiptUuid == receipt.uuid,
-              )
-              .toList();
-      if (accountReceipts.isEmpty) {
-        accountReceipts =
-            CustomerAccountReceiptsFunc()
-                .getCustomerAccountReceipts()
+      if (refreshCustomerAccounts) {
+        // Re-evaluate customer rewards & accounts:
+        List<CustomerAccountReceipts> accountReceipts =
+            returnCustomerAccountReceiptsProvider()
+                .customerAccountReceipts
                 .where(
-                  (item) =>
-                      item.receiptUuid == receipt.uuid,
+                  (item) => item.receiptUuid == receipt.uuid,
                 )
                 .toList();
-      }
-      if (accountReceipts.isNotEmpty) {
-        await returnCustomerAccountReceiptsProvider()
-            .deleteCustomerAccountReceipts(
-              customerReceipts: accountReceipts,
-              updateCustomerBalance: true,
-            );
-      }
-
-      if (receipt.customerUuid != null) {
-        if (returnShopProvider()
-                    .userShop()
-                    ?.manageCustomerReward ==
-                true &&
-            !receipt.isInvoice &&
-            receipt.invoiceUuid == null &&
-            // Customer rewards are off for booking receipts.
-            !receipt.isBookingReceipt) {
-          CustomerAccountReceipts customerAccountReceipt =
-              CustomerAccountReceipts(
-                receiptUuid: receipt.uuid,
-                isBalance: false,
-                isAdd: true,
-                amount: receipt.getCustomerReward(),
-                customerName: receipt.customerName,
-                customerUuid: receipt.customerUuid,
-              );
+        if (accountReceipts.isEmpty) {
+          accountReceipts =
+              CustomerAccountReceiptsFunc()
+                  .getCustomerAccountReceipts()
+                  .where(
+                    (item) =>
+                        item.receiptUuid == receipt.uuid,
+                  )
+                  .toList();
+        }
+        if (accountReceipts.isNotEmpty) {
           await returnCustomerAccountReceiptsProvider()
-              .createCustomerAccountReceipts(
-                customerAccountReceipt:
-                    customerAccountReceipt,
+              .deleteCustomerAccountReceipts(
+                customerReceipts: accountReceipts,
+                updateCustomerBalance: true,
               );
         }
 
-        if (returnShopProvider()
-                    .userShop()
-                    ?.manageCustomerAccount ==
-                true &&
-            (receipt.customerAccount ?? 0) > 0) {
-          CustomerAccountReceipts customerAccountReceipt =
-              CustomerAccountReceipts(
-                receiptUuid: receipt.uuid,
-                isBalance: true,
-                isAdd: false,
-                amount: receipt.customerAccount ?? 0,
-                customerName: receipt.customerName,
-                customerUuid: receipt.customerUuid,
-              );
-          await returnCustomerAccountReceiptsProvider()
-              .createCustomerAccountReceipts(
-                customerAccountReceipt:
-                    customerAccountReceipt,
-              );
+        if (receipt.customerUuid != null) {
+          if (returnShopProvider()
+                      .userShop()
+                      ?.manageCustomerReward ==
+                  true &&
+              !receipt.isInvoice &&
+              receipt.invoiceUuid == null &&
+              // Customer rewards are off for booking receipts.
+              !receipt.isBookingReceipt) {
+            CustomerAccountReceipts customerAccountReceipt =
+                CustomerAccountReceipts(
+                  receiptUuid: receipt.uuid,
+                  isBalance: false,
+                  isAdd: true,
+                  amount: receipt.getCustomerReward(),
+                  customerName: receipt.customerName,
+                  customerUuid: receipt.customerUuid,
+                );
+            await returnCustomerAccountReceiptsProvider()
+                .createCustomerAccountReceipts(
+                  customerAccountReceipt:
+                      customerAccountReceipt,
+                );
+          }
+
+          if (returnShopProvider()
+                      .userShop()
+                      ?.manageCustomerAccount ==
+                  true &&
+              (receipt.customerAccount ?? 0) > 0) {
+            CustomerAccountReceipts customerAccountReceipt =
+                CustomerAccountReceipts(
+                  receiptUuid: receipt.uuid,
+                  isBalance: true,
+                  isAdd: false,
+                  amount: receipt.customerAccount ?? 0,
+                  customerName: receipt.customerName,
+                  customerUuid: receipt.customerUuid,
+                );
+            await returnCustomerAccountReceiptsProvider()
+                .createCustomerAccountReceipts(
+                  customerAccountReceipt:
+                      customerAccountReceipt,
+                );
+          }
         }
       }
 

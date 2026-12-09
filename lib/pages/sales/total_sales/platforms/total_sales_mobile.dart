@@ -15,6 +15,8 @@ import 'package:stockall/pages/products/compnents/product_filter_button.dart';
 import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
 import 'package:stockall/pages/sales/search_receipt/search_receipt_page.dart';
+import 'package:stockall/pages/services/sold_services/receipts_services_switch.dart';
+import 'package:stockall/pages/services/sold_services/sold_services_view.dart';
 
 class TotalSalesMobile extends StatefulWidget {
   final String? id;
@@ -61,6 +63,16 @@ class _TotalSalesMobileState
       listen: false,
     ).clearDate();
   }
+
+  // The Receipts/Services switch is on the Sales page itself, not
+  // on one staff member's, sub-staff's or customer's sales.
+  bool get servicesSwitchAllowed =>
+      widget.id == null &&
+      widget.subStaffId == null &&
+      widget.customerUuid == null;
+
+  bool get showsServices =>
+      servicesSwitchAllowed && ReceiptsServicesSwitch.showsServicesNow();
 
   @override
   Widget build(BuildContext context) {
@@ -262,6 +274,14 @@ class _TotalSalesMobileState
                             ),
                           ],
                         ),
+                        if (servicesSwitchAllowed)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: ReceiptsServicesSwitch(
+                              theme: theme,
+                              onChanged: (_) => setState(() {}),
+                            ),
+                          ),
                         Visibility(
                           visible:
                               !authorization(
@@ -311,7 +331,9 @@ class _TotalSalesMobileState
                               ),
                               SizedBox(width: 5),
                               Expanded(
-                                child: Center(
+                                child: showsServices
+                                    ? const SizedBox.shrink()
+                                    : Center(
                                   child: SingleChildScrollView(
                                     scrollDirection:
                                         Axis.horizontal,
@@ -512,7 +534,9 @@ class _TotalSalesMobileState
                     ),
                   ),
                   Expanded(
-                    child: Builder(
+                    child: showsServices
+                        ? SoldServicesView(theme: theme)
+                        : Builder(
                       builder: (context) {
                         if (widget.id != null
                             ? returnReceiptProvider(context)

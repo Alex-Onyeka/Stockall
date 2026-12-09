@@ -15,6 +15,9 @@ import 'package:stockall/local_database/cart_func/cart_func.dart';
 import 'package:stockall/local_database/item_history/item_histories_func.dart';
 import 'package:stockall/local_database/products/products_func.dart';
 import 'package:stockall/local_database/services/services_func.dart';
+import 'package:stockall/local_database/shop/shop_func.dart';
+import 'package:stockall/local_database/users/user_func.dart';
+import 'package:stockall/classes/user_class/temp_user_class.dart';
 import 'package:stockall/providers/app_version_provider.dart';
 import 'package:stockall/providers/categories_provider.dart';
 import 'package:stockall/providers/comp_provider.dart';
@@ -396,4 +399,26 @@ Future<void> setUpServiceSales() async {
   setServicesOn(true);
   await loadServices(allServices());
   await storeSoda();
+}
+
+// Stores the harness's shop on the device too. A page that runs to the
+// end on the real clock (the receipt page's logo load) reloads the
+// shops from the device when offline, and would otherwise lose it.
+// The offline reload keeps the shops whose employees include the
+// signed-in user (staff-a) as found in the users box.
+Future<void> storeShopOffline() async {
+  final shop = ShopProvider().userShops.first;
+  shop.employees = [...?shop.employees, 'staff-a'];
+  await ShopFunc().insertShops([shop]);
+  await UserFunc().insertUser(
+    TempUserClass(
+      userId: 'staff-a',
+      password: '',
+      name: 'Ada',
+      email: '',
+      role: 'Staff',
+      departmentUuids: const [],
+      access: const [],
+    ),
+  );
 }

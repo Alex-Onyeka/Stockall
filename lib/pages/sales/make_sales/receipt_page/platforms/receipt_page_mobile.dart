@@ -23,6 +23,9 @@ import 'package:stockall/services/documents/document_downloads.dart'
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/auth_service.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
+import 'package:stockall/classes/services/service_line_status.dart';
+import 'package:stockall/pages/services/components/document_line_sections.dart';
+import 'package:stockall/pages/services/components/service_status_control.dart';
 
 class ReceiptPageMobile extends StatefulWidget {
   final bool isMain;
@@ -799,9 +802,11 @@ class _ReceiptDetailsContainerState
                               children: [
                                 Column(
                                   children:
-                                      records.map((
-                                        productRecord,
-                                      ) {
+                                      documentLineSections(
+                                        lines: records,
+                                        isService: (record) => record.isServiceLine,
+                                        theme: widget.theme,
+                                        line: (productRecord) {
                                         return Container(
                                           margin:
                                               EdgeInsets.symmetric(
@@ -869,11 +874,22 @@ class _ReceiptDetailsContainerState
                                                                 fontWeight:
                                                                     FontWeight.bold,
                                                               ),
-                                                              'Qty: ${productRecord.quantityText()} ${productRecord.unit == 'Others' || productRecord.unit == null ? 'Unit(s)' : productRecord.unit}',
+                                                              productRecord.isServiceLine
+                                                                  ? 'Qty: ${serviceQuantityLabel(productRecord.quantity, productRecord.unit)}'
+                                                                  : 'Qty: ${productRecord.quantityText()} ${productRecord.unit == 'Others' || productRecord.unit == null ? 'Unit(s)' : productRecord.unit}',
                                                             ),
                                                           ),
                                                         ],
                                                       ),
+                                                      if (productRecord.isServiceLine &&
+                                                          !isInvoicePaymentReceipt(
+                                                            widget.mainReceipt,
+                                                          ))
+                                                        ServiceStatusControl(
+                                                          line: productRecord,
+                                                          receiptUuid: widget.mainReceipt.uuid,
+                                                          theme: widget.theme,
+                                                        ),
                                                     ],
                                                   ),
                                                 ),
@@ -956,7 +972,8 @@ class _ReceiptDetailsContainerState
                                             ),
                                           ),
                                         );
-                                      }).toList(),
+                                        },
+                                      ),
                                 ),
                                 Visibility(
                                   visible:

@@ -562,8 +562,9 @@ class EventsLogProvider with ChangeNotifier {
   TempEventLogClass invoiceAdapter(
     TempInvoice invoice,
     List<String> productNames,
-    int event,
-  ) {
+    int event, {
+    String? message,
+  }) {
     return TempEventLogClass(
       shopId: shopId(),
       tableName: 'invoices',
@@ -575,11 +576,12 @@ class EventsLogProvider with ChangeNotifier {
               ? 'updated'
               : 'deleted',
       message:
-          event == 1
+          message ??
+          (event == 1
               ? 'New Invoice Created #${invoice.uuid!.split('-').first.substring(0, 5).toUpperCase()}'
               : event == 2
               ? 'Invoice Updated #${invoice.uuid!.split('-').first.substring(0, 5).toUpperCase()}'
-              : 'Invoice Deleted #${invoice.uuid!.split('-').first.substring(0, 5).toUpperCase()}',
+              : 'Invoice Deleted #${invoice.uuid!.split('-').first.substring(0, 5).toUpperCase()}'),
       staffName:
           returnUserProviderSingle().currentUserMain!.name,
       departmentName:

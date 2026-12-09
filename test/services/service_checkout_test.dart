@@ -209,7 +209,7 @@ void main() {
   });
 
   testWidgets('an invoice with part payment: the item stock drops; the '
-      'service and its part-payment receipt keep the service', (
+      'part-payment receipt keeps the service, not the status', (
     tester,
   ) async {
     final context = await host(tester);
@@ -234,7 +234,8 @@ void main() {
     expect(paid, isNotEmpty);
     final paidLine = serviceRecord(paid.first.getItems());
     expect(paidLine.serviceUuid, consultUuid);
-    expect(paidLine.serviceStatus, 'pending');
+    // The status lives on the invoice line only.
+    expect(paidLine.serviceStatus, isNull);
 
     final back = InvoicesProvider().convertInvoiceToCartItems(
       invoice: invoice,

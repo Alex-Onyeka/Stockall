@@ -25,6 +25,9 @@ import 'package:stockall/services/auth_service.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 import 'package:stockall/services/printing/printer_service_mobile.dart'
     show scanBluetoothPrintersinvoice;
+import 'package:stockall/classes/services/service_line_status.dart';
+import 'package:stockall/pages/services/components/document_line_sections.dart';
+import 'package:stockall/pages/services/components/service_status_control.dart';
 
 class InvoicePageDesktop extends StatefulWidget {
   final CheckoutResponse checkoutResponse;
@@ -830,9 +833,12 @@ class _InvoicePageDesktopState
                                   ),
                                   Column(
                                     children:
-                                        saleRecords
-                                            .map(
-                                              (
+                                        documentLineSections(
+                                          lines: saleRecords,
+                                          isService: (line) => line.isServiceLine,
+                                          theme: theme,
+                                          line:
+                                            (
                                                 record,
                                               ) => Padding(
                                                 padding:
@@ -912,10 +918,21 @@ class _InvoicePageDesktopState
                                                                   fontWeight:
                                                                       FontWeight.bold,
                                                                 ),
-                                                                '${record.unit}',
+                                                                record.isServiceLine
+                                                                    ? serviceUnitLabel(
+                                                                      record.displayQuantity(),
+                                                                      record.unit,
+                                                                    )
+                                                                    : '${record.unit}',
                                                               ),
                                                             ],
                                                           ),
+                                                          if (record.isServiceLine)
+                                                            ServiceStatusControl(
+                                                              line: record,
+                                                              invoiceUuid: invoice.uuid,
+                                                              theme: theme,
+                                                            ),
                                                         ],
                                                       ),
                                                     ),
@@ -983,8 +1000,7 @@ class _InvoicePageDesktopState
                                                   ],
                                                 ),
                                               ),
-                                            )
-                                            .toList(),
+                                            ),
                                   ),
                                   SizedBox(height: 15),
                                   Divider(

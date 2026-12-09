@@ -22,6 +22,7 @@ import 'package:stockall/services/auth_service.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 import 'package:stockall/services/printing/printer_service_mobile.dart'
     show scanBluetoothPrintersOrder;
+import 'package:stockall/pages/services/components/document_line_sections.dart';
 
 class OrderPageDesktop extends StatefulWidget {
   final CheckoutResponse checkoutResponse;
@@ -738,9 +739,12 @@ class _OrderPageDesktopState
                                   ),
                                   Column(
                                     children:
-                                        orderItems
-                                            .map(
-                                              (
+                                        documentLineSections(
+                                          lines: orderItems,
+                                          isService: (line) => line.isServiceLine,
+                                          theme: theme,
+                                          line:
+                                            (
                                                 record,
                                               ) => OrderItemListTileOrderPage(
                                                 theme:
@@ -748,8 +752,7 @@ class _OrderPageDesktopState
                                                 record:
                                                     record,
                                               ),
-                                            )
-                                            .toList(),
+                                            ),
                                   ),
                                   SizedBox(height: 15),
                                   Divider(
