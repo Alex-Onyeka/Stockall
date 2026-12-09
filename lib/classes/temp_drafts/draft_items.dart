@@ -113,6 +113,12 @@ class DraftItems extends HiveObject {
   @HiveField(34)
   double? dimensionUnitConversion;
 
+  // Field 35 is reserved for group sales.
+
+  // The service this line holds, or null for an item line.
+  @HiveField(36)
+  String? serviceUuid;
+
   DraftItems({
     required this.uuid,
     required this.draftId,
@@ -149,7 +155,10 @@ class DraftItems extends HiveObject {
     this.wastageUnitUuid,
     this.dimensionUnit,
     this.dimensionUnitConversion,
+    this.serviceUuid,
   });
+
+  bool get isServiceLine => serviceUuid != null;
 
   factory DraftItems.fromJson(Map<String, dynamic> json) {
     return DraftItems(
@@ -215,6 +224,7 @@ class DraftItems extends HiveObject {
       dimensionUnit: json['dimension_unit'] as String?,
       dimensionUnitConversion:
           (json['dimension_unit_conversion'] as num?)?.toDouble(),
+      serviceUuid: json['service_uuid'] as String?,
     );
   }
 
@@ -259,6 +269,7 @@ class DraftItems extends HiveObject {
       'wastage_unit_uuid': wastageUnitUuid,
       'dimension_unit': dimensionUnit,
       'dimension_unit_conversion': dimensionUnitConversion,
+      'service_uuid': serviceUuid,
     };
   }
 }

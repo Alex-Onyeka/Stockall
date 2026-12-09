@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
+import 'package:stockall/classes/services/service_cart_mapper.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
@@ -752,6 +753,10 @@ class InvoicesProvider extends ChangeNotifier {
               'Sales Record about to be Created',
             );
             return TempProductSaleRecord(
+              // A payment's lines are the invoice's: same service
+              // and status.
+              serviceUuid: record.serviceUuid,
+              serviceStatus: record.serviceStatus,
               isPercentageWastage:
                   record.isPercentageWastage,
               wastageAmount: record.wastageAmount,
@@ -1135,6 +1140,7 @@ class InvoicesProvider extends ChangeNotifier {
       useWholeSalePrice: record.useWholeSalePrice ?? false,
       useGroupQuantity: record.useGroupQuantity ?? false,
       qttyPerGroup: record.qttyPerGroup,
+      serviceUuid: record.serviceUuid,
     );
   }
 
@@ -1146,6 +1152,16 @@ class InvoicesProvider extends ChangeNotifier {
     List<TempCartItem> cartItems = [];
 
     for (var record in saleRecords) {
+      // A service line keeps its service, never a custom item.
+      if (record.isServiceLine) {
+        cartItems.add(
+          saleRecordToCartItem(
+            record: record.copy(),
+            product: serviceSaleRecordProduct(record),
+          ),
+        );
+        continue;
+      }
       var product = returnData().productListMain.where(
         (p) => p.uuid == record.productUuid,
       );

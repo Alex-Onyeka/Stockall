@@ -18,6 +18,8 @@ import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/compnents/cart_item_main.dart';
 import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
+import 'package:stockall/pages/sales/make_sales/page1/platforms/components/cart_sections.dart';
+import 'package:stockall/pages/services/sell_service/service_sale_dialog.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 // Booking Details' New Order: a cart for [booking] built from the Make
@@ -163,6 +165,11 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
   }
 
   void _editItem(ThemeProvider theme, TempCartItem item) {
+    // A service line opens the service dialog.
+    if (item.isServiceLine) {
+      editServiceLine(context: context, line: item);
+      return;
+    }
     final exists = returnData().productList().any(
       (p) => p.uuid == (item.itemUuid ?? item.item.uuid),
     );
@@ -562,13 +569,20 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
                           ),
                         ),
                       ),
-                      for (final item in items)
-                        CartItemMain(
-                          theme: theme,
-                          cartItem: item,
-                          editAction: () => _editItem(theme, item),
-                          deleteCartItem: () => _removeItem(theme, item),
-                        ),
+                      for (final entry in cartSectionEntries(items))
+                        if (entry.isHeading)
+                          CartSectionHeading(
+                            title: entry.heading!,
+                            theme: theme,
+                          )
+                        else
+                          CartItemMain(
+                            theme: theme,
+                            cartItem: entry.line!,
+                            editAction: () => _editItem(theme, entry.line!),
+                            deleteCartItem:
+                                () => _removeItem(theme, entry.line!),
+                          ),
                     ],
                   ),
         ),

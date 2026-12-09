@@ -63,13 +63,15 @@ class TempProductSaleRecordAdapter extends TypeAdapter<TempProductSaleRecord> {
       wastageUnitUuid: fields[43] as String?,
       dimensionUnit: fields[44] as String?,
       dimensionUnitConversion: fields[45] as double?,
+      serviceUuid: fields[47] as String?,
+      serviceStatus: fields[48] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempProductSaleRecord obj) {
     writer
-      ..writeByte(46)
+      ..writeByte(48)
       ..writeByte(0)
       ..write(obj.productRecordId)
       ..writeByte(1)
@@ -161,7 +163,11 @@ class TempProductSaleRecordAdapter extends TypeAdapter<TempProductSaleRecord> {
       ..writeByte(44)
       ..write(obj.dimensionUnit)
       ..writeByte(45)
-      ..write(obj.dimensionUnitConversion);
+      ..write(obj.dimensionUnitConversion)
+      ..writeByte(47)
+      ..write(obj.serviceUuid)
+      ..writeByte(48)
+      ..write(obj.serviceStatus);
   }
 
   @override

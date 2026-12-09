@@ -145,6 +145,12 @@ class OrderItems extends HiveObject {
   @HiveField(44)
   String? wastageUnitUuid;
 
+  // Field 45 is reserved for group sales.
+
+  // The service this line orders, or null for an item line.
+  @HiveField(46)
+  String? serviceUuid;
+
   OrderItems({
     required this.uuid,
     required this.orderId,
@@ -191,7 +197,10 @@ class OrderItems extends HiveObject {
     this.wastageUnitUuid,
     this.dimensionUnit,
     this.dimensionUnitConversion,
+    this.serviceUuid,
   });
+
+  bool get isServiceLine => serviceUuid != null;
 
   factory OrderItems.fromJson(Map<String, dynamic> json) {
     return OrderItems(
@@ -269,6 +278,7 @@ class OrderItems extends HiveObject {
       dimensionUnitConversion:
           (json['dimension_unit_conversion'] as num?)
               ?.toDouble(),
+      serviceUuid: json['service_uuid'] as String?,
     );
   }
 
@@ -325,6 +335,7 @@ class OrderItems extends HiveObject {
       'wastage_unit_uuid': wastageUnitUuid,
       'dimension_unit': dimensionUnit,
       'dimension_unit_conversion': dimensionUnitConversion,
+      'service_uuid': serviceUuid,
     };
   }
 
@@ -373,6 +384,7 @@ class OrderItems extends HiveObject {
     String? wastageUnitUuid,
     String? dimensionUnit,
     double? dimensionUnitConversion,
+    String? serviceUuid,
   }) {
     return OrderItems(
       uuid: uuid ?? this.uuid,
@@ -434,6 +446,7 @@ class OrderItems extends HiveObject {
       dimensionUnitConversion:
           dimensionUnitConversion ??
           this.dimensionUnitConversion,
+      serviceUuid: serviceUuid ?? this.serviceUuid,
     );
   }
 

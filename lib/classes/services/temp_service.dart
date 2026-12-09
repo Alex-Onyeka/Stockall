@@ -1,8 +1,8 @@
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/services/service_cart_mapper.dart';
 import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
-import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
 
 part 'temp_service.g.dart';
 
@@ -444,6 +444,7 @@ class ServiceModel extends HiveObject {
     );
   }
 
+  // The cart line snapshot; serviceCartProduct is the one mapper.
   TempProductClass toTempProduct({
     Map<String, dynamic>? details,
     String? assignedStaffId,
@@ -451,51 +452,8 @@ class ServiceModel extends HiveObject {
     DateTime? startDate,
     DateTime? endDate,
   }) {
-    final config = pricingConfig;
-    final unitLabel =
-        config.method == ServicePricingMethod.unitBased &&
-                (config.unitName?.isNotEmpty ?? false)
-            ? config.unitName!
-            : 'Service';
-    final primaryUnit = ProductUnitsClass(
-      uuid: 'unit-$uuid',
-      staffUuid: '',
-      createdAt: DateTime.now(),
-      staffName: '',
-      conversion: 1.0,
-      name: unitLabel,
-      isPrimary: true,
-      productUuid: uuid,
-    );
-    return TempProductClass(
-      uuid: uuid,
-      name: name,
-      shopId: shopId,
-      barcode: serviceCode,
-      category: null,
-      unit: unitLabel,
-      isRefundable: false,
-      costPrice: cost,
-      sellingPrice: effectivePrice,
-      discount: allowDiscount ? 0.0 : null,
-      startDate: startDate,
-      endDate: endDate,
-      setCustomPrice: setCustomPrice || config.method == ServicePricingMethod.custom,
-      departmentName: '',
-      departmentUuid:
-          effectiveDepartmentUuids.isNotEmpty ? effectiveDepartmentUuids.first : '',
-      isManaged: false,
-      groupUnit: '',
-      qttyPerGroup: 1.0,
-      wholeSalePrice: 0.0,
-      storageUuid: '',
-      categories: categories ?? [],
-      useGroupUnit: false,
-      unitsList: [primaryUnit],
-      pricesList: pricesList ?? [],
-      widthDimension: 0.0,
-      heightDimension: 0.0,
-      manageSalesWastage: false,
-    );
+    return serviceCartProduct(this)
+      ..startDate = startDate
+      ..endDate = endDate;
   }
 }

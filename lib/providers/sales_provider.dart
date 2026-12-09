@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/checkout_response.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
+import 'package:stockall/classes/services/service_cart_mapper.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
@@ -1520,10 +1521,20 @@ class SalesProvider extends ChangeNotifier {
     int receiptId = 0,
     String? receiptUuid,
     String? invoiceUuid,
+    // Lines already saved in the document being edited: a service
+    // line keeps its status; new service lines start at the
+    // service's starting status.
+    Iterable<TempProductSaleRecord> previousLines = const [],
   }) {
     return cartItems.map((cartItem) {
       final product = cartItem.getItem();
       return TempProductSaleRecord(
+        serviceUuid: cartItem.serviceUuid,
+        serviceStatus: serviceLineStatus(
+          serviceUuid: cartItem.serviceUuid,
+          lineUuid: cartItem.uuid,
+          previousLines: previousLines,
+        ),
         isPercentageWastage: cartItem.isPercentageWastage,
         wastageAmount: cartItem.wastageAmount,
         wastageUnitUuid: cartItem.wastageUnitUuid,
@@ -1584,6 +1595,11 @@ class SalesProvider extends ChangeNotifier {
     DateTime? createdAt,
   }) async {
     final allProductUuids = <String>{};
+    // Service lines hold no stock: no change and no item history.
+    oldCartItems =
+        oldCartItems.where((i) => !i.isServiceLine).toList();
+    newCartItems =
+        newCartItems.where((i) => !i.isServiceLine).toList();
     for (final item in oldCartItems) {
       final u = item.itemUuid ?? item.item.uuid;
       if (u != null && u.isNotEmpty) {
@@ -2029,6 +2045,7 @@ class SalesProvider extends ChangeNotifier {
         departmentUuid: departmentUuid(),
         receiptId: receipt.id ?? 0,
         receiptUuid: receipt.uuid,
+        previousLines: existingReceipt?.getItems() ?? const [],
       );
       receipt.items = productSaleRecords;
       if (isReceiptEdit) {
@@ -2166,6 +2183,9 @@ class SalesProvider extends ChangeNotifier {
                   <String, List<TempCartItem>>{};
               for (final cartItem
                   in salesCartItem.getCartItems()) {
+                // Service lines take no stock and write no item
+                // history.
+                if (cartItem.isServiceLine) continue;
                 final key =
                     (cartItem.item.uuid != null &&
                             cartItem.item.uuid!.isNotEmpty)
@@ -2374,7 +2394,8 @@ class SalesProvider extends ChangeNotifier {
 
               // Step 4: Create new product for items with addToStock == true
               for (final record in productSaleRecords) {
-                if (record.addToStock == true &&
+                if (record.serviceUuid == null &&
+                    record.addToStock == true &&
                     returnData()
                         .productList()
                         .where(
@@ -2643,6 +2664,7 @@ class SalesProvider extends ChangeNotifier {
           departmentName: departmentName(),
           departmentUuid: departmentUuid(),
           invoiceUuid: invoice.uuid,
+          previousLines: existingInvoice?.getItems() ?? const [],
         );
 
         invoice.items = invoiceSaleRecords;
@@ -2738,6 +2760,13 @@ class SalesProvider extends ChangeNotifier {
               salesCartItem.getCartItems().map((cartItem) {
                 final product = cartItem.getItem();
                 return TempProductSaleRecord(
+                  serviceUuid: cartItem.serviceUuid,
+                  // As on the invoice line it pays for.
+                  serviceStatus: serviceLineStatus(
+                    serviceUuid: cartItem.serviceUuid,
+                    lineUuid: cartItem.uuid,
+                    previousLines: invoiceSaleRecords,
+                  ),
                   isPercentageWastage:
                       cartItem.isPercentageWastage,
                   wastageAmount: cartItem.wastageAmount,
@@ -2878,6 +2907,9 @@ class SalesProvider extends ChangeNotifier {
                   <String, List<TempCartItem>>{};
               for (final cartItem
                   in salesCartItem.getCartItems()) {
+                // Service lines take no stock and write no item
+                // history.
+                if (cartItem.isServiceLine) continue;
                 final key =
                     (cartItem.item.uuid != null &&
                             cartItem.item.uuid!.isNotEmpty)
@@ -3087,7 +3119,8 @@ class SalesProvider extends ChangeNotifier {
               // Step 4: Create new product for items with addToStock == true
               for (final record in productSaleRecords) {
                 // ignore: use_build_context_synchronously
-                if (record.addToStock == true &&
+                if (record.serviceUuid == null &&
+                    record.addToStock == true &&
                     // ignore: use_build_context_synchronously
                     returnData()
                         .productList()
@@ -3333,6 +3366,7 @@ class SalesProvider extends ChangeNotifier {
             }
 
             return OrderItems(
+              serviceUuid: cartItem.serviceUuid,
               isPercentageWastage:
                   cartItem.isPercentageWastage,
               wastageAmount: cartItem.wastageAmount,
@@ -3429,6 +3463,9 @@ class SalesProvider extends ChangeNotifier {
                 <String, List<TempCartItem>>{};
             for (final cartItem
                 in salesCartItem.getCartItems()) {
+              // Service lines take no stock and write no item
+              // history.
+              if (cartItem.isServiceLine) continue;
               final key =
                   (cartItem.item.uuid != null &&
                           cartItem.item.uuid!.isNotEmpty)
@@ -3534,7 +3571,8 @@ class SalesProvider extends ChangeNotifier {
             try {
               // Step 4: Create new product for items with addToStock == true
               for (final record in orderItems) {
-                if (record.addToStock == true &&
+                if (record.serviceUuid == null &&
+                    record.addToStock == true &&
                     returnData()
                         .productList()
                         .where(
@@ -4351,6 +4389,8 @@ class SalesProvider extends ChangeNotifier {
     final checked = <String>{};
 
     for (final line in cart.getCartItems()) {
+      // Service lines hold no stock.
+      if (line.isServiceLine) continue;
       final itemUuid = line.itemUuid ?? line.item.uuid;
       if (itemUuid == null || !checked.add(itemUuid))
         continue;
@@ -4415,6 +4455,11 @@ class SalesProvider extends ChangeNotifier {
     // bool? useGroupUnit,
     required bool isEdit,
   }) {
+    // Services have no stock.
+    if (newCartItem.isServiceLine) {
+      return true;
+    }
+
     // This cart type does not have stock restrictions.
     if (isStockFreeCartType(
       currentCart().cartItemTypeIndex,
@@ -4752,6 +4797,7 @@ class SalesProvider extends ChangeNotifier {
     } else {
       item.item = newItem.item;
       item.itemUuid = newItem.itemUuid ?? newItem.item.uuid;
+      item.serviceUuid = newItem.serviceUuid;
       item.unitUuid = newItem.unitUuid;
       item.priceUuid = newItem.priceUuid;
       item.quantity = newItem.quantity;
@@ -5517,6 +5563,7 @@ class SalesProvider extends ChangeNotifier {
       useWholeSalePrice: record.useWholeSalePrice ?? false,
       useGroupQuantity: record.useGroupQuantity ?? false,
       qttyPerGroup: record.qttyPerGroup,
+      serviceUuid: record.serviceUuid,
     );
   }
 
@@ -5528,6 +5575,15 @@ class SalesProvider extends ChangeNotifier {
     List<TempCartItem> cartItems = [];
 
     for (var record in saleRecords) {
+      if (record.isServiceLine) {
+        cartItems.add(
+          saleRecordToCartItem(
+            record: record.copy(),
+            product: serviceSaleRecordProduct(record),
+          ),
+        );
+        continue;
+      }
       var product = returnData().productListMain.where(
         (p) => p.uuid == record.productUuid,
       );

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/checkout_response.dart';
+import 'package:stockall/classes/services/service_cart_mapper.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/classes/temp_item_history/item_history.dart';
@@ -777,6 +778,7 @@ class OrdersProvider extends ChangeNotifier {
       useWholeSalePrice: record.useWholeSalePrice ?? false,
       useGroupQuantity: record.useGroupQuantity ?? false,
       qttyPerGroup: record.qttyPerGroup,
+      serviceUuid: record.serviceUuid,
     );
   }
 
@@ -788,6 +790,16 @@ class OrdersProvider extends ChangeNotifier {
     List<TempCartItem> cartItems = [];
 
     for (var record in saleRecords) {
+      // A service line keeps its service, never a custom item.
+      if (record.isServiceLine) {
+        cartItems.add(
+          saleRecordToCartItem(
+            record: record.copyWith(),
+            product: serviceOrderItemProduct(record),
+          ),
+        );
+        continue;
+      }
       var product = returnData().productList().where(
         (p) => p.uuid == record.productUuid,
       );
@@ -1145,6 +1157,11 @@ class OrdersProvider extends ChangeNotifier {
               'Sales Record about to be Created',
             );
             return TempProductSaleRecord(
+              // A delivered service starts at its starting status.
+              serviceUuid: record.serviceUuid,
+              serviceStatus: serviceStartingStatus(
+                record.serviceUuid,
+              ),
               isPercentageWastage:
                   record.isPercentageWastage,
               wastageAmount: record.wastageAmount,
@@ -1248,6 +1265,8 @@ class OrdersProvider extends ChangeNotifier {
         await returnReceiptProviderSingle()
             .loadReceiptsOffline(shopId());
         for (var item in orderItemsTemp) {
+          // Service lines hold no stock.
+          if (item.isServiceLine) continue;
           List<TempProductClass> products =
               returnData().productListMain
                   .where(

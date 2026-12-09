@@ -5,8 +5,12 @@ import 'package:stockall/components/text_fields/text_field_barcode.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/play_sounds.dart';
 import 'package:stockall/constants/subscription/sales_auth.dart';
+import 'package:stockall/local_database/services_view_prefs/services_view_prefs.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/sales/make_sales/page1/platforms/components/right_bar_section.dart';
+import 'package:stockall/pages/services/sell_service/items_services_switch.dart';
+import 'package:stockall/pages/services/sell_service/service_sale_dialog.dart';
+import 'package:stockall/pages/services/sell_service/service_tile_cart_search.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 class BarcodeAndSearchTextField extends StatefulWidget {
@@ -36,6 +40,57 @@ class BarcodeAndSearchTextField extends StatefulWidget {
 
 class _BarcodeAndSearchTextFieldState
     extends State<BarcodeAndSearchTextField> {
+  // Up to 5 services in the current department whose name has
+  // the search text. Barcodes stay with items.
+  Widget serviceResults(BuildContext context) {
+    final query =
+        widget.searchController.text.trim().toLowerCase();
+    final services =
+        returnServicesProvider(context: context)
+            .servicesInCurrentDepartment
+            .where(
+              (service) =>
+                  service.name.toLowerCase().contains(query),
+            )
+            .take(5)
+            .toList();
+    if (services.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: Text(
+            'No Service Found',
+            style: TextStyle(
+              fontSize: widget.theme.mobileTexts.b3.fontSize,
+            ),
+          ),
+        ),
+      );
+    }
+    return Column(
+      spacing: 5,
+      children:
+          services
+              .map(
+                (service) => ServiceTileCartSearch(
+                  service: service,
+                  theme: widget.theme,
+                  action: () async {
+                    await addServiceToCartFromList(
+                      context: context,
+                      service: service,
+                      onAdded: () {
+                        widget.searchController.clear();
+                        if (mounted) setState(() {});
+                      },
+                    );
+                  },
+                ),
+              )
+              .toList(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     List<TempProductClass> products =
@@ -109,8 +164,13 @@ class _BarcodeAndSearchTextFieldState
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(5),
                 ),
-                child: Builder(
-                  builder: (context) {
+                // Follows the Items/Services switch on the pane.
+                child: ListenableBuilder(
+                  listenable: ServicesViewPrefs(),
+                  builder: (context, _) {
+                    if (ItemsServicesSwitch.showsServicesNow()) {
+                      return serviceResults(context);
+                    }
                     if (products.isEmpty) {
                       return Center(
                         child: Material(

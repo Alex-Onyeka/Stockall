@@ -159,6 +159,9 @@ class ProductRecordFunc {
         if (activeRecords.isEmpty) continue;
 
         final refRecord = activeRecords.first;
+        // Service lines took no stock: nothing to restore and no
+        // item history.
+        if (refRecord.isServiceLine) continue;
         final isProductManaged =
             refRecord.isProductManaged ?? false;
         final productUuid = refRecord.productUuid;
@@ -434,6 +437,9 @@ class ProductRecordFunc {
         if (activeRecords.isEmpty) continue;
 
         final refRecord = activeRecords.first;
+        // Service lines took no stock: nothing to restore and no
+        // item history.
+        if (refRecord.isServiceLine) continue;
         final isProductManaged =
             refRecord.isProductManaged ?? false;
         final productUuid = refRecord.productUuid;

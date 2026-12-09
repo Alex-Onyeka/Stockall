@@ -150,6 +150,16 @@ class TempProductSaleRecord {
   @HiveField(45)
   double? dimensionUnitConversion;
 
+  // Field 46 is reserved for group sales.
+
+  // The service this line sold, or null for an item line.
+  @HiveField(47)
+  String? serviceUuid;
+
+  // Status key of a service line (e.g. 'pending'), or null.
+  @HiveField(48)
+  String? serviceStatus;
+
   TempProductSaleRecord({
     this.productRecordId,
     required this.createdAt,
@@ -197,7 +207,11 @@ class TempProductSaleRecord {
     this.wastageUnitUuid,
     this.dimensionUnit,
     this.dimensionUnitConversion,
+    this.serviceUuid,
+    this.serviceStatus,
   });
+
+  bool get isServiceLine => serviceUuid != null;
 
   factory TempProductSaleRecord.fromJson(
     Map<String, dynamic> json,
@@ -275,6 +289,8 @@ class TempProductSaleRecord {
       dimensionUnitConversion:
           (json['dimension_unit_conversion'] as num?)
               ?.toDouble(),
+      serviceUuid: json['service_uuid'] as String?,
+      serviceStatus: json['service_status'] as String?,
     );
   }
 
@@ -330,6 +346,8 @@ class TempProductSaleRecord {
       'wastage_unit_uuid': wastageUnitUuid,
       'dimension_unit': dimensionUnit,
       'dimension_unit_conversion': dimensionUnitConversion,
+      'service_uuid': serviceUuid,
+      'service_status': serviceStatus,
     };
   }
 
@@ -415,6 +433,8 @@ class TempProductSaleRecord {
     bool? isPercentageWastage,
     double? wastageAmount,
     String? wastageUnitUuid,
+    String? serviceUuid,
+    String? serviceStatus,
   }) {
     return TempProductSaleRecord(
       productRecordId:
@@ -474,6 +494,8 @@ class TempProductSaleRecord {
       dimensionUnitConversion:
           dimensionUnitConversion ??
           this.dimensionUnitConversion,
+      serviceUuid: serviceUuid ?? this.serviceUuid,
+      serviceStatus: serviceStatus ?? this.serviceStatus,
     );
   }
 

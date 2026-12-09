@@ -91,6 +91,12 @@ class TempCartItem extends HiveObject {
   @HiveField(25)
   String? wastageUnitUuid;
 
+  // Field 26 is reserved for group sales.
+
+  // The service this line sells, or null for an item line.
+  @HiveField(27)
+  String? serviceUuid;
+
   TempCartItem({
     required this.item,
     required this.itemUuid,
@@ -118,7 +124,10 @@ class TempCartItem extends HiveObject {
     required this.isPercentageWastage,
     required this.wastageAmount,
     this.wastageUnitUuid,
+    this.serviceUuid,
   });
+
+  bool get isServiceLine => serviceUuid != null;
 
   // A line for [product] added without the sale dialog (barcode
   // scans), with the fields the dialog path sets. 2D lines take
@@ -197,6 +206,7 @@ class TempCartItem extends HiveObject {
       wastageAmount:
           (json['wastage_amount'] as num?)?.toDouble(),
       wastageUnitUuid: json['wastage_unit_uuid'] as String?,
+      serviceUuid: json['service_uuid'] as String?,
     );
   }
 
@@ -227,6 +237,7 @@ class TempCartItem extends HiveObject {
     'is_percentage_wastage': isPercentageWastage,
     'wastage_amount': wastageAmount,
     'wastage_unit_uuid': wastageUnitUuid,
+    'service_uuid': serviceUuid,
   };
 
   TempCartItem copyWith({
@@ -256,6 +267,7 @@ class TempCartItem extends HiveObject {
     bool? isPercentageWastage,
     double? wastageAmount,
     String? wastageUnitUuid,
+    String? serviceUuid,
   }) {
     return TempCartItem(
       item: item ?? this.item,
@@ -292,6 +304,7 @@ class TempCartItem extends HiveObject {
       wastageAmount: wastageAmount ?? this.wastageAmount,
       wastageUnitUuid:
           wastageUnitUuid ?? this.wastageUnitUuid,
+      serviceUuid: serviceUuid ?? this.serviceUuid,
     );
   }
 
@@ -804,6 +817,7 @@ class TempCartItem extends HiveObject {
       isPercentageWastage: isPercentageWastage,
       wastageAmount: wastageAmount,
       wastageUnitUuid: wastageUnitUuid,
+      serviceUuid: serviceUuid,
     );
   }
 

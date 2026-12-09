@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/services/service_cart_mapper.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/classes/temp_drafts/draft_items.dart';
@@ -254,6 +255,7 @@ class DraftsProvider extends ChangeNotifier {
     return cartItems.map((cartItem) {
       final product = cartItem.getItem() ?? cartItem.item;
       return DraftItems(
+        serviceUuid: cartItem.serviceUuid,
         isPercentageWastage: cartItem.isPercentageWastage,
         wastageAmount: cartItem.wastageAmount,
         wastageUnitUuid: cartItem.wastageUnitUuid,
@@ -337,6 +339,7 @@ class DraftsProvider extends ChangeNotifier {
       isVoid: record.isVoid,
       unitUuid: record.unitUuid,
       priceUuid: record.priceUuid,
+      serviceUuid: record.serviceUuid,
     );
   }
 
@@ -344,6 +347,16 @@ class DraftsProvider extends ChangeNotifier {
     List<TempCartItem> cartItems = [];
 
     for (var record in draft.draftItems) {
+      // A service line keeps its service, never a custom item.
+      if (record.isServiceLine) {
+        cartItems.add(
+          draftItemToCartItem(
+            record: record,
+            product: serviceDraftItemProduct(record),
+          ),
+        );
+        continue;
+      }
       var products = returnData().productList().where(
         (p) => p.uuid == record.productUuid,
       );

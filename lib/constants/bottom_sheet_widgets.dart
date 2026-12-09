@@ -37,6 +37,9 @@ import 'package:stockall/pages/products/compnents/product_tile_cart_search.dart'
 import 'package:stockall/pages/products/product_details/platforms/components/price_selection_widget.dart';
 import 'package:stockall/pages/products/product_details/platforms/components/unit_selection_widget.dart';
 import 'package:stockall/pages/sales/make_sales/page1/platforms/components/right_bar_section.dart';
+import 'package:stockall/pages/services/sell_service/items_services_switch.dart';
+import 'package:stockall/pages/services/sell_service/service_sale_dialog.dart';
+import 'package:stockall/pages/services/sell_service/service_tile_cart_search.dart';
 import 'package:stockall/providers/data_provider.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
@@ -5018,6 +5021,70 @@ class _CustomBottomPanelState
 
   CategoryClass? selectedCat;
 
+  // Services in the current department, by the search text and
+  // the chosen category, when the switch is on Services.
+  Widget servicesList(
+    BuildContext context,
+    ThemeProvider theme,
+  ) {
+    final query =
+        widget.searchController.text.trim().toLowerCase();
+    final services =
+        returnServicesProvider(context: context)
+            .servicesInCurrentDepartment
+            .where(
+              (service) =>
+                  (query.isEmpty ||
+                      service.name.toLowerCase().contains(
+                        query,
+                      )) &&
+                  (selectedCat == null ||
+                      (service.categories ?? []).contains(
+                        selectedCat!.uuid,
+                      )),
+            )
+            .toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(30, 15, 30, 5),
+          child: Text(
+            'Found ${services.length} Service(s)',
+            style: TextStyle(
+              fontSize: theme.mobileTexts.b1.fontSize,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.only(top: 5),
+            itemCount: services.length,
+            itemBuilder: (_, index) {
+              final service = services[index];
+              return ServiceTileCartSearch(
+                service: service,
+                theme: theme,
+                action: () {
+                  addServiceToCartFromList(
+                    context: context,
+                    service: service,
+                    onAdded: () {
+                      if (context.mounted) {
+                        Navigator.of(context).pop();
+                      }
+                    },
+                  );
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
@@ -5124,7 +5191,9 @@ class _CustomBottomPanelState
                                       ),
                                     ),
                                     Text(
-                                      'Search For items',
+                                      ItemsServicesSwitch.showsServicesNow()
+                                          ? 'Search For services'
+                                          : 'Search For items',
                                       style: TextStyle(
                                         fontSize:
                                             returnTheme(
@@ -5171,6 +5240,21 @@ class _CustomBottomPanelState
                             ),
                           ),
                           SizedBox(height: 10),
+                          // Items/Services, when Services is on.
+                          Padding(
+                            padding:
+                                const EdgeInsets.fromLTRB(
+                                  20,
+                                  0,
+                                  20,
+                                  10,
+                                ),
+                            child: ItemsServicesSwitch(
+                              theme: theme,
+                              onChanged:
+                                  (_) => setState(() {}),
+                            ),
+                          ),
                           Padding(
                             padding:
                                 const EdgeInsets.symmetric(
@@ -5481,6 +5565,12 @@ class _CustomBottomPanelState
                                     children: [
                                       Builder(
                                         builder: (context) {
+                                          if (ItemsServicesSwitch.showsServicesNow()) {
+                                            return servicesList(
+                                              context,
+                                              theme,
+                                            );
+                                          }
                                           var products =
                                               selectedCat ==
                                                       null

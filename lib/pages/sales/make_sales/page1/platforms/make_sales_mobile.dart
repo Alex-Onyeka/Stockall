@@ -29,6 +29,8 @@ import 'package:stockall/pages/products/compnents/cart_item_main.dart';
 import 'package:stockall/pages/sales/make_sales/page1/platforms/components/sub_staff_selection_widget.dart';
 import 'package:stockall/pages/sales/make_sales/page2/make_sales_two.dart';
 import 'package:stockall/components/drafts/drafts_list_sheet.dart';
+import 'package:stockall/pages/sales/make_sales/page1/platforms/components/cart_sections.dart';
+import 'package:stockall/pages/services/sell_service/service_sale_dialog.dart';
 
 class MakeSalesMobile extends StatefulWidget {
   final TextEditingController searchController;
@@ -1795,9 +1797,16 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                 children: [
                                                   Column(
                                                     children:
-                                                        items.map((
-                                                          item,
+                                                        cartSectionEntries(items).map((
+                                                          entry,
                                                         ) {
+                                                          if (entry.isHeading) {
+                                                            return CartSectionHeading(
+                                                              title: entry.heading!,
+                                                              theme: theme,
+                                                            );
+                                                          }
+                                                          final item = entry.line!;
                                                           return CartItemMain(
                                                             deleteCartItem: () async {
                                                               showDialog(
@@ -1847,6 +1856,15 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                               );
                                                             },
                                                             editAction: () {
+                                                              // A service line opens the service dialog,
+                                                              // never the custom-item dialog.
+                                                              if (item.isServiceLine) {
+                                                                editServiceLine(
+                                                                  context: context,
+                                                                  line: item,
+                                                                );
+                                                                return;
+                                                              }
                                                               if (returnData()
                                                                   .productList()
                                                                   .where(
@@ -1973,6 +1991,8 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                                       );
                                                                     },
                                                                     editAction: () {
+                                                                      // Removed service lines aren't edited.
+                                                                      if (item.isServiceLine) return;
                                                                       if (returnData()
                                                                           .productList()
                                                                           .where(

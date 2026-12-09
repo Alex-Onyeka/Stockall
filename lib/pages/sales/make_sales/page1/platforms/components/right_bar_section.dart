@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/services/temp_service.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
@@ -8,6 +9,9 @@ import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/compnents/product_tile_cart_search.dart';
+import 'package:stockall/pages/services/sell_service/items_services_switch.dart';
+import 'package:stockall/pages/services/sell_service/service_sale_dialog.dart';
+import 'package:stockall/pages/services/sell_service/service_tile_cart_search.dart';
 
 class RightBarSection extends StatefulWidget {
   const RightBarSection({super.key});
@@ -51,9 +55,23 @@ class _RightBarSectionState extends State<RightBarSection> {
   final ScrollController horizontalController =
       ScrollController();
 
+  // Services in the current department and chosen category.
+  List<ServiceModel> paneServices(BuildContext context) {
+    return returnServicesProvider(context: context)
+        .servicesInCurrentDepartment
+        .where(
+          (service) =>
+              currentCat == null ||
+              (service.categories ?? []).contains(currentCat),
+        )
+        .toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
+    final showsServices =
+        ItemsServicesSwitch.showsServicesNow();
     return Column(
       children: [
         Padding(
@@ -288,6 +306,17 @@ class _RightBarSectionState extends State<RightBarSection> {
                     Expanded(
                       child: Column(
                         children: [
+                          // Items/Services, when Services is on.
+                          Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: 8.0,
+                            ),
+                            child: ItemsServicesSwitch(
+                              theme: theme,
+                              onChanged:
+                                  (_) => setState(() {}),
+                            ),
+                          ),
                           Padding(
                             padding: const EdgeInsets.only(
                               bottom: 5.0,
@@ -305,7 +334,9 @@ class _RightBarSectionState extends State<RightBarSection> {
                                     fontWeight:
                                         FontWeight.bold,
                                   ),
-                                  'Items Found:',
+                                  showsServices
+                                      ? 'Services Found:'
+                                      : 'Items Found:',
                                 ),
                                 Text(
                                   style: TextStyle(
@@ -317,17 +348,41 @@ class _RightBarSectionState extends State<RightBarSection> {
                                     fontWeight:
                                         FontWeight.bold,
                                   ),
-                                  "[ ${returnData().productList().where((item) {
-                                    if (currentCat == null) {
-                                      return true;
-                                    } else {
-                                      return item.categories?.contains(currentCat) == true;
-                                    }
-                                  }).length} ]",
+                                  showsServices
+                                      ? '[ ${paneServices(context).length} ]'
+                                      : "[ ${returnData().productList().where((item) {
+                                        if (currentCat == null) {
+                                          return true;
+                                        } else {
+                                          return item.categories?.contains(currentCat) == true;
+                                        }
+                                      }).length} ]",
                                 ),
                               ],
                             ),
                           ),
+                          if (showsServices)
+                            Expanded(
+                              child: ListView(
+                                children:
+                                    paneServices(context)
+                                        .map(
+                                          (service) =>
+                                              ServiceTileCartSearch(
+                                                service: service,
+                                                theme: theme,
+                                                action: () {
+                                                  addServiceToCartFromList(
+                                                    context: context,
+                                                    service: service,
+                                                  );
+                                                },
+                                              ),
+                                        )
+                                        .toList(),
+                              ),
+                            )
+                          else
                           Expanded(
                             child: ListView(
                               children:

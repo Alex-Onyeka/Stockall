@@ -52,13 +52,14 @@ class DraftItemsAdapter extends TypeAdapter<DraftItems> {
       wastageUnitUuid: fields[32] as String?,
       dimensionUnit: fields[33] as String?,
       dimensionUnitConversion: fields[34] as double?,
+      serviceUuid: fields[36] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, DraftItems obj) {
     writer
-      ..writeByte(35)
+      ..writeByte(36)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -128,7 +129,9 @@ class DraftItemsAdapter extends TypeAdapter<DraftItems> {
       ..writeByte(33)
       ..write(obj.dimensionUnit)
       ..writeByte(34)
-      ..write(obj.dimensionUnitConversion);
+      ..write(obj.dimensionUnitConversion)
+      ..writeByte(36)
+      ..write(obj.serviceUuid);
   }
 
   @override
