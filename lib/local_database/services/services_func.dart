@@ -169,6 +169,11 @@ class ServicesFunc {
     return pendingSyncBox.isEmpty;
   }
 
+  int pendingCount() {
+    if (!_initialized) return 0;
+    return pendingSyncBox.length;
+  }
+
   Future<void> clearAll() async {
     if (!_initialized) return;
     await servicesBox.clear();

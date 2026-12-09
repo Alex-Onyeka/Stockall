@@ -419,4 +419,91 @@ void main() {
       expect(readSvc.serviceStatusEnum, ServiceStatus.available);
     });
   });
+
+  group('Sale Statuses Order', () {
+    ServiceModel svc(List<ServiceStatusDefinition> statuses) {
+      final model = ServiceModel(
+        uuid: 'svc-order',
+        shopId: 1,
+        name: 'Laundry',
+        createdAt: DateTime.utc(2026),
+        updatedAt: DateTime.utc(2026),
+      );
+      model.allowedStatuses = statuses;
+      return model;
+    }
+
+    final atHub = ServiceStatusDefinition.custom(
+      label: 'At Hub',
+      colorValue: 0xFF00796B,
+    );
+    final ironing = ServiceStatusDefinition.custom(
+      label: 'Ironing',
+      colorValue: 0xFF7B1FA2,
+    );
+
+    test('inCatalogOrder puts catalogue statuses first, customs after', () {
+      final ordered = ServiceStatusCatalog.inCatalogOrder([
+        atHub,
+        ServiceStatusCatalog.completed,
+        ironing,
+        ServiceStatusCatalog.booked,
+        ServiceStatusCatalog.available,
+        ServiceStatusCatalog.inProgress,
+      ]);
+      expect(ordered.map((s) => s.key).toList(), [
+        'available',
+        'booked',
+        'in_progress',
+        'completed',
+        'at_hub',
+        'ironing',
+      ]);
+    });
+
+    test('inCatalogOrder keeps a repeated status once', () {
+      final ordered = ServiceStatusCatalog.inCatalogOrder([
+        ServiceStatusCatalog.ready,
+        ServiceStatusCatalog.pending,
+        ServiceStatusCatalog.ready,
+      ]);
+      expect(ordered.map((s) => s.key).toList(), ['pending', 'ready']);
+    });
+
+    test('Sale statuses leave out Available/Unavailable', () {
+      final model = svc([
+        ServiceStatusCatalog.available,
+        ServiceStatusCatalog.unavailable,
+        ServiceStatusCatalog.delivered,
+        ServiceStatusCatalog.processing,
+        atHub,
+      ]);
+      expect(model.saleStatuses.map((s) => s.key).toList(), [
+        'processing',
+        'delivered',
+        'at_hub',
+      ]);
+    });
+
+    test('The starting status is the first sale status in catalogue order',
+        () {
+      final model = svc([
+        ServiceStatusCatalog.completed,
+        ServiceStatusCatalog.available,
+        ServiceStatusCatalog.confirmed,
+      ]);
+      expect(model.startingStatus?.key, 'confirmed');
+    });
+
+    test('A service with no sale statuses has no starting status', () {
+      expect(svc([]).startingStatus, isNull);
+      expect(
+        svc([
+          ServiceStatusCatalog.available,
+          ServiceStatusCatalog.unavailable,
+        ]).startingStatus,
+        isNull,
+      );
+    });
+  });
 }

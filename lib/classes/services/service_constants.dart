@@ -708,6 +708,29 @@ class ServiceStatusCatalog {
     cancelled,
   ];
 
+  /// [statuses] in catalogue order ([defaults]), then any custom statuses
+  /// in the order given. A key that appears twice is kept once.
+  static List<ServiceStatusDefinition> inCatalogOrder(
+    List<ServiceStatusDefinition> statuses,
+  ) {
+    final seen = <String>{};
+    final unique = <ServiceStatusDefinition>[];
+    for (final s in statuses) {
+      if (seen.add(s.key)) unique.add(s);
+    }
+    int rank(ServiceStatusDefinition s) {
+      final i = defaults.indexWhere((d) => d.key == s.key);
+      return i == -1 ? defaults.length : i;
+    }
+
+    final indexed = unique.asMap().entries.toList()
+      ..sort((a, b) {
+        final byRank = rank(a.value).compareTo(rank(b.value));
+        return byRank != 0 ? byRank : a.key.compareTo(b.key);
+      });
+    return indexed.map((e) => e.value).toList();
+  }
+
   static ServiceStatusDefinition? findByKey(String? rawKey) {
     if (rawKey == null || rawKey.trim().isEmpty) return null;
     final key = ServiceStatusDefinition.normalizeKey(rawKey);

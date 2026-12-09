@@ -300,6 +300,24 @@ class Authorizations {
   String printBookingDetails = 'Print Booking Details';
   String viewHotelReport = 'View Hotel Report';
   String toggleManageHotel = 'Toggle Manage Hotel';
+
+  // Services Permissions
+  String addServices = 'Add Services';
+  String updateServices = 'Update Services';
+  String deleteServices = 'Delete Services';
+  String updateServiceStatus = 'Update Service Status';
+}
+
+/// The Services permissions, in the order the Customize Staff Role page
+/// lists them under "Services".
+List<String> servicesPermissions() {
+  final auth = Authorizations();
+  return [
+    auth.addServices,
+    auth.updateServices,
+    auth.deleteServices,
+    auth.updateServiceStatus,
+  ];
 }
 
 bool authorization({required String authorized}) {

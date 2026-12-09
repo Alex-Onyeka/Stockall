@@ -286,6 +286,27 @@ class _AddServicePageState extends State<AddServicePage> {
 
   Future<void> _saveService() async {
     final theme = returnTheme(context, listen: false);
+    final isEditing = widget.service != null;
+    if (!authorization(
+      authorized:
+          isEditing
+              ? Authorizations().updateServices
+              : Authorizations().addServices,
+    )) {
+      showDialog(
+        context: context,
+        builder:
+            (_) => InfoAlert(
+              theme: theme,
+              title: 'Not Allowed',
+              message:
+                  isEditing
+                      ? 'You need the Update Services permission to change a service.'
+                      : 'You need the Add Services permission to add a service.',
+            ),
+      );
+      return;
+    }
     final name = _nameController.text.trim();
     if (name.isEmpty) {
       showDialog(

@@ -33,6 +33,7 @@ import 'package:stockall/pages/products/total_products/platforms/components/bulk
 import 'package:stockall/pages/products/total_products/platforms/components/bulk_stock_adjustment_dialog.dart';
 import 'package:stockall/pages/products/total_products/platforms/components/product_duplication_dialog.dart';
 import 'package:stockall/pages/products/total_products/platforms/components/selection_back_scope.dart';
+import 'package:stockall/local_database/services_view_prefs/services_view_prefs.dart';
 import 'package:stockall/pages/products/total_products/platforms/components/total_services_view.dart';
 import 'package:stockall/pages/services/add_service/add_service_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -78,6 +79,9 @@ class _TotalProductsDesktopState
   void initState() {
     super.initState();
     returnData().toggleFloatingAction(context);
+    // The Items/Services choice is remembered per shop on this device.
+    manageServices =
+        ServicesViewPrefs().itemsShowsServicesNow() ? 1 : 0;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (returnCategoriesProvider()
           .categories()
@@ -100,8 +104,7 @@ class _TotalProductsDesktopState
 
   Future<void> getProductList() async {
     if (manageServices == 1 &&
-        (returnShopProvider().userShop()?.manageServices ??
-            false)) {
+        returnShopProvider().isServicesOn()) {
       await returnServicesProvider().fetchServices(
         shopId: shopId(),
         forceRemote: true,
@@ -119,6 +122,11 @@ class _TotalProductsDesktopState
       TextEditingController();
 
   void _openAddServicePlaceholder() {
+    if (!authorization(
+      authorized: Authorizations().addServices,
+    )) {
+      return;
+    }
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -203,9 +211,10 @@ class _TotalProductsDesktopState
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
+    final bool servicesOn =
+        returnShopProvider(context: context).isServicesOn();
     final bool isServicesSelected =
-        (shop(context)?.manageServices ?? false) &&
-        manageServices == 1;
+        servicesOn && manageServices == 1;
     var products =
         searchController.text.isNotEmpty
             ? returnData(context: context)
@@ -366,10 +375,7 @@ class _TotalProductsDesktopState
                             context: context,
                             title: 'All Items',
                             titleWidget:
-                                (shop(
-                                          context,
-                                        )?.manageServices ??
-                                        false)
+                                servicesOn
                                     ? Row(
                                       children: [
                                         Expanded(
@@ -383,6 +389,11 @@ class _TotalProductsDesktopState
                                                 manageServices =
                                                     0;
                                               });
+                                              ServicesViewPrefs()
+                                                  .setItemsShowsServices(
+                                                    shopId(),
+                                                    false,
+                                                  );
                                             },
                                             myNum: 0,
                                             theme: theme,
@@ -401,6 +412,11 @@ class _TotalProductsDesktopState
                                                 filterIndex =
                                                     0;
                                               });
+                                              ServicesViewPrefs()
+                                                  .setItemsShowsServices(
+                                                    shopId(),
+                                                    true,
+                                                  );
                                               returnData()
                                                   .toggleIsSelectProduct(
                                                     false,
@@ -769,8 +785,11 @@ class _TotalProductsDesktopState
                             visible:
                                 authorization(
                                   authorized:
-                                      Authorizations()
-                                          .addProduct,
+                                      isServicesSelected
+                                          ? Authorizations()
+                                              .addServices
+                                          : Authorizations()
+                                              .addProduct,
                                 ) &&
                                 widget.categoryUuid == null,
                             child: Column(

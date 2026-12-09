@@ -6,6 +6,7 @@ import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/text_fields/general_textfield_only.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/employees/customize_role/components/role_permission_groups.dart';
 
 class CustomizeRoleMobile extends StatefulWidget {
   final TempUserClass user;
@@ -161,40 +162,31 @@ class _CustomizeRoleMobileState
                               ),
                             );
                           } else {
-                            List<String> permissionS =
-                                accessController
-                                        .text
-                                        .isNotEmpty
-                                    ? returnPermissionProvider()
-                                        .permissions()
-                                        .firstWhere(
-                                          (per) =>
-                                              per.role ==
-                                              'Owner',
-                                        )
-                                        .access
-                                        .where(
-                                          (acc) => acc
-                                              .toLowerCase()
-                                              .contains(
-                                                accessController
-                                                    .text
-                                                    .toLowerCase(),
-                                              ),
-                                        )
-                                        .toList()
-                                    : returnPermissionProvider()
-                                        .permissions()
-                                        .where(
-                                          (per) =>
-                                              per.role ==
-                                              'Owner',
-                                        )
-                                        .firstOrNull
-                                        ?.access ??
-                                    [];
-                            permissionS = List<String>.from(permissionS)
-                              ..sort();
+                            final groups = groupRolePermissions(
+                              catalogue:
+                                  returnPermissionProvider()
+                                      .permissions()
+                                      .where(
+                                        (per) =>
+                                            per.role ==
+                                            'Owner',
+                                      )
+                                      .firstOrNull
+                                      ?.access ??
+                                  [],
+                              query: accessController.text,
+                              servicesOn:
+                                  returnShopProvider()
+                                      .isServicesOn(),
+                            );
+                            // null marks the "Services" heading.
+                            final List<String?> permissionS = [
+                              ...groups.general,
+                              if (groups.services.isNotEmpty) ...[
+                                null,
+                                ...groups.services,
+                              ],
+                            ];
                             return Padding(
                               padding:
                                   const EdgeInsets.symmetric(
@@ -206,7 +198,12 @@ class _CustomizeRoleMobileState
                                         .map(
                                           (
                                             permit,
-                                          ) => InkWell(
+                                          ) => permit == null
+                                              ? PermissionGroupHeading(
+                                                title: 'Services',
+                                                theme: theme,
+                                              )
+                                              : InkWell(
                                             mouseCursor:
                                                 SystemMouseCursors
                                                     .click,

@@ -1755,6 +1755,11 @@ class ShopProvider extends ChangeNotifier {
         await returnServicesProvider().toggleManageService(
           value: nextValue,
         );
+        if (nextValue) {
+          await returnServicesProvider().fetchServices(
+            shopId: shop.shopId!,
+          );
+        }
         manageServices = false;
         returnSalesProvider().selectFistMainCart();
         notifyListeners();
@@ -1770,6 +1775,11 @@ class ShopProvider extends ChangeNotifier {
           await returnServicesProvider().toggleManageService(
             value: nextValue,
           );
+          if (nextValue) {
+            await returnServicesProvider().loadServicesOffline(
+              shop.shopId!,
+            );
+          }
           manageServices = false;
           notifyListeners();
           return 1;
@@ -1930,6 +1940,15 @@ class ShopProvider extends ChangeNotifier {
   bool isHotelOn() {
     return userShop()?.manageHotel == true &&
         GeneralSettingsAuthAction().manageHotel(
+          context: null,
+        );
+  }
+
+  // Manage Services is on for this shop and the plan allows it
+  // (every paid plan).
+  bool isServicesOn() {
+    return userShop()?.manageServices == true &&
+        GeneralSettingsAuthAction().manageServices(
           context: null,
         );
   }

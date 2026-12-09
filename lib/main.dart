@@ -14,6 +14,7 @@ import 'package:stockall/classes/user_class/temp_user_class.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/local_database/app_logs/app_logs_func.dart';
 import 'package:stockall/local_database/main_database.dart';
+import 'package:stockall/local_database/services_view_prefs/services_view_prefs.dart';
 import 'package:stockall/local_database/visibility_box/visibility_box.dart';
 import 'package:stockall/pages/alt_display/alt_display.dart';
 import 'package:stockall/pages/authentication/base_page/base_page.dart';
@@ -1380,6 +1381,20 @@ ServicesProvider returnServicesProvider({
   }
 }
 
+ServicesViewPrefs returnServicesViewPrefs({
+  BuildContext? context,
+  bool listen = true,
+}) {
+  if (context == null) {
+    return ServicesViewPrefs();
+  } else {
+    return Provider.of<ServicesViewPrefs>(
+      context,
+      listen: listen,
+    );
+  }
+}
+
 Widget colorWidget(
   Widget widget,
   bool isPrimary,
@@ -1634,6 +1649,9 @@ class _MyAppState extends State<MyApp>
         ),
         ChangeNotifierProvider(
           create: (_) => ServicesProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => ServicesViewPrefs(),
         ),
       ],
       child: MaterialApp(

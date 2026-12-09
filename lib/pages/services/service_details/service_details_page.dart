@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/services/temp_service.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
+import 'package:stockall/components/alert_dialogues/dialog_template.dart';
+import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/toggle_button/my_toggle_button.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -26,6 +28,23 @@ class ServiceDetailsPage extends StatefulWidget {
 
 class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
   bool _isLoading = false;
+  String _loadingMessage = 'Deleting Service...';
+
+  String _unitName(ServiceModel service) {
+    final unit = service.pricingConfig.unitName;
+    return (unit?.isNotEmpty ?? false) ? unit! : 'Unit';
+  }
+
+  String _pricingMethodLabel(ServiceModel service) {
+    switch (service.pricingConfig.method) {
+      case ServicePricingMethod.fixed:
+        return 'Fixed Price';
+      case ServicePricingMethod.unitBased:
+        return 'Unit-Based';
+      case ServicePricingMethod.custom:
+        return 'Custom Price';
+    }
+  }
 
   String _formatPricingValue(BuildContext context, ServiceModel service) {
     final config = service.pricingConfig;
@@ -37,15 +56,277 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
           context: context,
         );
       case ServicePricingMethod.unitBased:
-        final unit = (config.unitName?.isNotEmpty ?? false)
-            ? config.unitName!
-            : 'Unit';
-        return '${formatMoneyBig(amount: price, context: context)} / $unit';
+        return '${formatMoneyBig(amount: price, context: context)} per ${_unitName(service)}';
       case ServicePricingMethod.custom:
         return price > 0
             ? formatMoneyBig(amount: price, context: context)
             : 'Entered at Sale';
     }
+  }
+
+  // Saves the sale statuses; Available/Unavailable entries are kept.
+  Future<void> _saveSaleStatuses(
+    ServiceModel service,
+    int shopI,
+    List<ServiceStatusDefinition> saleStatuses,
+  ) async {
+    final theme = returnTheme(context, listen: false);
+    final kept =
+        service.allowedStatuses
+            .where((s) => !s.isTransactionStatus)
+            .toList();
+    setState(() {
+      _loadingMessage = 'Saving Statuses...';
+      _isLoading = true;
+    });
+    final ok = await returnServicesProvider()
+        .updateServiceAllowedStatuses(
+          serviceUuid: service.uuid,
+          shopId: shopI,
+          statuses: [...kept, ...saleStatuses],
+        );
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+    });
+    if (!ok) {
+      showDialog(
+        context: context,
+        builder:
+            (_) => InfoAlert(
+              theme: theme,
+              title: 'Save Failed',
+              message:
+                  'Could not save the statuses. Please try again.',
+            ),
+      );
+    }
+  }
+
+  void _showAddStatusDialog(ServiceModel service, int shopI) {
+    final theme = returnTheme(context, listen: false);
+    final current = service.saleStatuses;
+    final options =
+        ServiceStatusCatalog.transactionDefaults
+            .where((d) => !current.any((s) => s.key == d.key))
+            .toList();
+    if (options.isEmpty) {
+      showDialog(
+        context: context,
+        builder:
+            (_) => InfoAlert(
+              theme: theme,
+              title: 'All Statuses Added',
+              message:
+                  'This service already has every status in the list.',
+            ),
+      );
+      return;
+    }
+    final picked = <ServiceStatusDefinition>[];
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, setDialogState) {
+            return DialogTemplate(
+              theme: theme,
+              title: 'Add Statuses',
+              message:
+                  'Choose the statuses a sale of this service can move through.',
+              actionButtonText: 'Add Statuses',
+              cancelText: 'Cancel',
+              cancelAction:
+                  () => Navigator.of(dialogContext).pop(),
+              action: () async {
+                if (picked.isEmpty) return;
+                Navigator.of(dialogContext).pop();
+                await _saveSaleStatuses(service, shopI, [
+                  ...current,
+                  ...picked,
+                ]);
+              },
+              widget: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children:
+                    options.map((def) {
+                      final isPicked = picked.any(
+                        (s) => s.key == def.key,
+                      );
+                      return FilterChip(
+                        label: Text(def.label),
+                        selected: isPicked,
+                        labelStyle: TextStyle(
+                          color:
+                              isPicked
+                                  ? def.color
+                                  : Colors.grey.shade700,
+                          fontWeight:
+                              isPicked
+                                  ? FontWeight.w600
+                                  : FontWeight.normal,
+                          fontSize: theme.mobileTexts.b3.fontSize,
+                        ),
+                        mouseCursor: SystemMouseCursors.click,
+                        onSelected: (checked) {
+                          setDialogState(() {
+                            if (checked) {
+                              picked.add(def);
+                            } else {
+                              picked.removeWhere(
+                                (s) => s.key == def.key,
+                              );
+                            }
+                          });
+                        },
+                      );
+                    }).toList(),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildSaleStatuses(
+    BuildContext context,
+    ThemeProvider theme,
+    ServiceModel service,
+    int shopI,
+    bool canUpdate,
+  ) {
+    final statuses = service.saleStatuses;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Sale Statuses',
+                style: TextStyle(
+                  fontSize: theme.mobileTexts.b3.fontSize,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              if (canUpdate)
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    mouseCursor: SystemMouseCursors.click,
+                    onTap: () => _showAddStatusDialog(service, shopI),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 6.0,
+                        horizontal: 10,
+                      ),
+                      child: Row(
+                        spacing: 5,
+                        children: [
+                          const Icon(Icons.add, size: 16),
+                          Text(
+                            'Add Status',
+                            style: TextStyle(
+                              fontSize: theme.mobileTexts.b3.fontSize,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          Text(
+            statuses.isEmpty
+                ? 'No sale statuses. A sale of this service will have no status.'
+                : 'A new sale of this service starts at the first status.',
+            style: TextStyle(
+              fontSize: theme.mobileTexts.b4.fontSize,
+              color: Colors.grey.shade600,
+            ),
+          ),
+          ...statuses.asMap().entries.map((entry) {
+            final s = entry.value;
+            final isStarting = entry.key == 0;
+            return Container(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 6,
+              ),
+              decoration: BoxDecoration(
+                color: s.color.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: s.color.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                spacing: 8,
+                children: [
+                  CircleAvatar(backgroundColor: s.color, radius: 4),
+                  Expanded(
+                    child: Text(
+                      s.label,
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b3.fontSize,
+                        fontWeight: FontWeight.w600,
+                        color: s.color,
+                      ),
+                    ),
+                  ),
+                  if (isStarting)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.lightModeColor.prColor300
+                            .withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        'Starting status',
+                        style: TextStyle(
+                          fontSize: theme.mobileTexts.b4.fontSize,
+                          fontWeight: FontWeight.w600,
+                          color: theme.lightModeColor.prColor300,
+                        ),
+                      ),
+                    ),
+                  if (canUpdate)
+                    InkWell(
+                      mouseCursor: SystemMouseCursors.click,
+                      onTap:
+                          () => _saveSaleStatuses(
+                            service,
+                            shopI,
+                            statuses
+                                .where((x) => x.key != s.key)
+                                .toList(),
+                          ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4.0),
+                        child: Icon(
+                          Icons.close,
+                          size: 16,
+                          color: Colors.grey.shade700,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
   }
 
   String _formatCategories(BuildContext context, ServiceModel service) {
@@ -84,7 +365,8 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
     ThemeProvider theme,
     ServiceModel service,
   ) {
-    final config = service.pricingConfig;
+    final isUnitBased =
+        service.pricingConfig.method == ServicePricingMethod.unitBased;
 
     return Container(
       width: double.infinity,
@@ -94,55 +376,82 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: Colors.grey.shade200),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 10,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 4,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                config.method.label,
-                style: TextStyle(
-                  fontSize: theme.mobileTexts.b4.fontSize,
-                  color: Colors.grey.shade600,
-                  fontWeight: FontWeight.w600,
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    Text(
+                      _pricingMethodLabel(service),
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b4.fontSize,
+                        color: Colors.grey.shade600,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (isUnitBased)
+                      Text(
+                        'Unit: ${_unitName(service)}',
+                        style: TextStyle(
+                          fontSize: theme.mobileTexts.b4.fontSize,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                    Text(
+                      _formatPricingValue(context, service),
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.h4.fontSize,
+                        fontWeight: FontWeight.bold,
+                        color: theme.lightModeColor.prColor300,
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              Text(
-                _formatPricingValue(context, service),
-                style: TextStyle(
-                  fontSize: theme.mobileTexts.h4.fontSize,
-                  fontWeight: FontWeight.bold,
-                  color: theme.lightModeColor.prColor300,
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: 4,
+                children: [
+                  Text(
+                    isUnitBased
+                        ? 'Cost per ${_unitName(service)}'
+                        : 'Service Cost',
+                    style: TextStyle(
+                      fontSize: theme.mobileTexts.b4.fontSize,
+                      color: Colors.grey.shade600,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    formatMoneyBig(
+                      amount: service.cost,
+                      context: context,
+                    ),
+                    style: TextStyle(
+                      fontSize: theme.mobileTexts.b2.fontSize,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            spacing: 4,
-            children: [
-              Text(
-                'Service Cost',
-                style: TextStyle(
-                  fontSize: theme.mobileTexts.b4.fontSize,
-                  color: Colors.grey.shade600,
-                  fontWeight: FontWeight.w600,
-                ),
+          if (service.setCustomPrice)
+            Text(
+              'Custom price can be set at sale',
+              style: TextStyle(
+                fontSize: theme.mobileTexts.b4.fontSize,
+                color: Colors.grey.shade700,
+                fontStyle: FontStyle.italic,
               ),
-              Text(
-                formatMoneyBig(
-                  amount: service.cost,
-                  context: context,
-                ),
-                style: TextStyle(
-                  fontSize: theme.mobileTexts.b2.fontSize,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
+            ),
         ],
       ),
     );
@@ -156,6 +465,12 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
   ) {
     final statusDef = service.serviceStatusDefinition;
     final isAvailable = service.serviceStatusEnum == ServiceStatus.available;
+    final canUpdate = authorization(
+      authorized: Authorizations().updateServices,
+    );
+    final canDelete = authorization(
+      authorized: Authorizations().deleteServices,
+    );
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 15.0),
@@ -212,36 +527,37 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 10.0),
                     child: Column(
                       children: [
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 5.0),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Service Available?',
-                                style: TextStyle(
-                                  fontSize: theme.mobileTexts.b2.fontSize,
+                        if (canUpdate)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 5.0),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  'Service Available?',
+                                  style: TextStyle(
+                                    fontSize: theme.mobileTexts.b2.fontSize,
+                                  ),
                                 ),
-                              ),
-                              MyToggleButton(
-                                theme: theme,
-                                isSmall: true,
-                                boolValue: isAvailable,
-                                toggle: () async {
-                                  final nextStatus = isAvailable
-                                      ? ServiceStatus.unavailable
-                                      : ServiceStatus.available;
-                                  await returnServicesProvider()
-                                      .updateServiceCatalogStatus(
-                                    serviceUuid: service.uuid,
-                                    shopId: shopI,
-                                    status: nextStatus,
-                                  );
-                                },
-                              ),
-                            ],
+                                MyToggleButton(
+                                  theme: theme,
+                                  isSmall: true,
+                                  boolValue: isAvailable,
+                                  toggle: () async {
+                                    final nextStatus = isAvailable
+                                        ? ServiceStatus.unavailable
+                                        : ServiceStatus.available;
+                                    await returnServicesProvider()
+                                        .updateServiceCatalogStatus(
+                                      serviceUuid: service.uuid,
+                                      shopId: shopI,
+                                      status: nextStatus,
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
                         if (service.description != null &&
                             service.description!.trim().isNotEmpty)
                           BottomInfoSection(
@@ -289,188 +605,142 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                     const SizedBox(height: 16),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 10.0),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          'Configured Selling Prices',
-                          style: TextStyle(
-                            fontSize: theme.mobileTexts.b3.fontSize,
-                            fontWeight: FontWeight.bold,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 6,
+                        children: [
+                          Text(
+                            'Selling Prices',
+                            style: TextStyle(
+                              fontSize: theme.mobileTexts.b3.fontSize,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10.0),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: service.pricesList!.map((p) {
-                            return Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: p.isPrimary
-                                    ? theme.lightModeColor.prColor300
-                                        .withValues(alpha: 0.12)
-                                    : Colors.grey.shade100,
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: p.isPrimary
-                                      ? theme.lightModeColor.prColor300
-                                      : Colors.grey.shade300,
-                                ),
-                              ),
-                              child: Text(
-                                '${formatMoneyBig(amount: p.priceValue, context: context)}${(p.name?.isNotEmpty ?? false) ? ' (${p.name})' : ''}${p.isPrimary ? ' • Primary' : ''}',
-                                style: TextStyle(
-                                  fontSize: theme.mobileTexts.b4.fontSize,
-                                  fontWeight: p.isPrimary
-                                      ? FontWeight.bold
-                                      : FontWeight.w500,
-                                  color: p.isPrimary
-                                      ? theme.lightModeColor.prColor300
-                                      : Colors.grey.shade800,
-                                ),
-                              ),
-                            );
-                          }).toList(),
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (service.allowedStatuses.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10.0),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Text(
-                          'Configured Service Statuses',
-                          style: TextStyle(
-                            fontSize: theme.mobileTexts.b3.fontSize,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10.0),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: service.allowedStatuses.map((s) {
-                            return Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 5,
-                              ),
-                              decoration: BoxDecoration(
-                                color: s.color.withValues(alpha: 0.12),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: s.color.withValues(alpha: 0.4),
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                spacing: 6,
-                                children: [
-                                  CircleAvatar(
-                                    backgroundColor: s.color,
-                                    radius: 4,
+                          ...service.pricesList!.map((p) {
+                            final name = (p.name?.isNotEmpty ?? false)
+                                ? p.name!
+                                : 'Price';
+                            return Row(
+                              spacing: 8,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    name,
+                                    style: TextStyle(
+                                      fontSize: theme.mobileTexts.b3.fontSize,
+                                    ),
                                   ),
+                                ),
+                                if (p.isPrimary)
                                   Text(
-                                    s.label,
+                                    'Primary',
                                     style: TextStyle(
                                       fontSize: theme.mobileTexts.b4.fontSize,
                                       fontWeight: FontWeight.w600,
-                                      color: s.color,
+                                      color: theme.lightModeColor.prColor300,
                                     ),
                                   ),
-                                ],
-                              ),
+                                Text(
+                                  service.pricingConfig.method ==
+                                          ServicePricingMethod.unitBased
+                                      ? '${formatMoneyBig(amount: p.priceValue, context: context)} per ${_unitName(service)}'
+                                      : formatMoneyBig(
+                                          amount: p.priceValue,
+                                          context: context,
+                                        ),
+                                  style: TextStyle(
+                                    fontSize: theme.mobileTexts.b3.fontSize,
+                                    fontWeight: p.isPrimary
+                                        ? FontWeight.bold
+                                        : FontWeight.w500,
+                                  ),
+                                ),
+                              ],
                             );
-                          }).toList(),
-                        ),
+                          }),
+                        ],
                       ),
                     ),
                   ],
+                  const SizedBox(height: 16),
+                  _buildSaleStatuses(
+                    context,
+                    theme,
+                    service,
+                    shopI,
+                    canUpdate,
+                  ),
                   const SizedBox(height: 20),
                 ],
               ),
             ),
           ),
           const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            spacing: 8,
-            children: [
-              Expanded(
-                child: EditButton(
-                  text: 'Edit',
-                  icon: Icons.edit_outlined,
-                  color: theme.lightModeColor.prColor300,
-                  theme: theme,
-                  action: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => AddServicePage(service: service),
-                      ),
-                    );
-                  },
-                ),
-              ),
-              Expanded(
-                child: EditButton(
-                  text: 'Delete',
-                  icon: Icons.delete_outline,
-                  color: Colors.red,
-                  theme: theme,
-                  action: () {
-                    final safeContext = context;
-                    showDialog(
-                      context: safeContext,
-                      builder: (confirmDialog) {
-                        return ConfirmationAlert(
-                          theme: theme,
-                          title: 'Delete Service?',
-                          message:
-                              'Are you sure you want to delete "${service.name}"?',
-                          action: () async {
-                            Navigator.of(confirmDialog).pop();
-                            setState(() {
-                              _isLoading = true;
-                            });
-                            await returnServicesProvider().deleteService(
-                              service.uuid,
-                              shopI,
+          if (canUpdate || canDelete)
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 8,
+              children: [
+                if (canUpdate)
+                  Expanded(
+                    child: EditButton(
+                      text: 'Edit',
+                      icon: Icons.edit_outlined,
+                      color: theme.lightModeColor.prColor300,
+                      theme: theme,
+                      action: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => AddServicePage(service: service),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                if (canDelete)
+                  Expanded(
+                    child: EditButton(
+                      text: 'Delete',
+                      icon: Icons.delete_outline,
+                      color: Colors.red,
+                      theme: theme,
+                      action: () {
+                        final safeContext = context;
+                        showDialog(
+                          context: safeContext,
+                          builder: (confirmDialog) {
+                            return ConfirmationAlert(
+                              theme: theme,
+                              title: 'Delete Service?',
+                              message:
+                                  'Are you sure you want to delete "${service.name}"?',
+                              action: () async {
+                                Navigator.of(confirmDialog).pop();
+                                setState(() {
+                                  _loadingMessage = 'Deleting Service...';
+                                  _isLoading = true;
+                                });
+                                await returnServicesProvider().deleteService(
+                                  service.uuid,
+                                  shopI,
+                                );
+                                if (!mounted) return;
+                                setState(() {
+                                  _isLoading = false;
+                                });
+                                if (safeContext.mounted) {
+                                  Navigator.of(safeContext).pop();
+                                }
+                              },
                             );
-                            if (!mounted) return;
-                            setState(() {
-                              _isLoading = false;
-                            });
-                            if (safeContext.mounted) {
-                              Navigator.of(safeContext).pop();
-                            }
                           },
                         );
                       },
-                    );
-                  },
-                ),
-              ),
-            ],
-          ),
+                    ),
+                  ),
+              ],
+            ),
           const SizedBox(height: 12),
         ],
       ),
@@ -507,7 +777,7 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
           ),
           if (_isLoading)
             returnCompProvider(context, listen: false)
-                .showLoader(message: 'Deleting Service...'),
+                .showLoader(message: _loadingMessage),
         ],
       );
     }
@@ -549,7 +819,7 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                   ),
                   if (_isLoading)
                     returnCompProvider(context, listen: false)
-                        .showLoader(message: 'Deleting Service...'),
+                        .showLoader(message: _loadingMessage),
                 ],
               ),
             ),

@@ -192,6 +192,19 @@ class ServiceModel extends HiveObject {
     allowedStatusesRaw = statuses.map((s) => s.toJson()).toList();
   }
 
+  /// The statuses a sold line of this service moves through, in catalogue
+  /// order. Available/Unavailable are the service's availability, not
+  /// sale statuses, so they are left out.
+  List<ServiceStatusDefinition> get saleStatuses =>
+      ServiceStatusCatalog.inCatalogOrder(
+        allowedStatuses.where((s) => s.isTransactionStatus).toList(),
+      );
+
+  /// The status a new sale of this service starts at, or null when the
+  /// service has no sale statuses.
+  ServiceStatusDefinition? get startingStatus =>
+      saleStatuses.firstOrNull;
+
   void addAllowedStatus(ServiceStatusDefinition statusDef) {
     final current = List<ServiceStatusDefinition>.from(allowedStatuses);
     final idx = current.indexWhere((s) => s.key == statusDef.key);

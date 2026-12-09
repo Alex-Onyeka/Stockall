@@ -269,6 +269,23 @@ class ServicesProvider extends ChangeNotifier {
     }).toList();
   }
 
+  /// Services in the current department, by the same rule as
+  /// [DataProvider.productList] (unassigned services always show).
+  List<ServiceModel> get servicesInCurrentDepartment {
+    return _services.where((s) {
+      return returnDepartmentProvider().matchesCurrentDepartment(
+        departmentUuids: s.effectiveDepartmentUuids,
+        includeUnassignedWhenDeptSelected: true,
+      );
+    }).toList();
+  }
+
+  /// Loads the shop's services from the device only.
+  Future<void> loadServicesOffline(int shopId) async {
+    _services = _servicesFunc.getServices(shopId);
+    notifyListeners();
+  }
+
   Future<void> fetchServices({
     required int shopId,
     bool forceRemote = false,
@@ -329,6 +346,10 @@ class ServicesProvider extends ChangeNotifier {
         );
         return false;
       }
+      // The first sale status is where a sale starts: keep catalogue order.
+      service.allowedStatuses = ServiceStatusCatalog.inCatalogOrder(
+        service.allowedStatuses,
+      );
 
       await _servicesFunc.putService(service);
       _services.insert(0, service);
@@ -377,6 +398,10 @@ class ServicesProvider extends ChangeNotifier {
         );
         return false;
       }
+      // The first sale status is where a sale starts: keep catalogue order.
+      service.allowedStatuses = ServiceStatusCatalog.inCatalogOrder(
+        service.allowedStatuses,
+      );
 
       service.updatedAt = DateTime.now();
       await _servicesFunc.putService(service);
@@ -554,8 +579,26 @@ class ServicesProvider extends ChangeNotifier {
     }
   }
 
-  /// Replays queued offline service and service_record mutations to Supabase.
+  /// Removes queued 'service_record' entries: service records are no
+  /// longer used, so they are discarded rather than replayed.
+  Future<int> discardServiceRecordOperations() async {
+    var discarded = 0;
+    for (final op in _servicesFunc.getPendingSyncOperations()) {
+      if (op['entity']?.toString() != 'service_record') continue;
+      final key = op['_key']?.toString();
+      if (key == null) continue;
+      await _servicesFunc.removePendingSyncOperation(key);
+      discarded++;
+      await mainLocalLog(
+        'Discarded queued service_record ${op['action']} for ${op['uuid']}: service records are no longer used',
+      );
+    }
+    return discarded;
+  }
+
+  /// Replays queued offline service mutations to Supabase.
   Future<void> syncPendingOperations() async {
+    await discardServiceRecordOperations();
     final ops = _servicesFunc.getPendingSyncOperations();
     if (ops.isEmpty) return;
 
@@ -577,16 +620,13 @@ class ServicesProvider extends ChangeNotifier {
               : null;
 
       if (key == null ||
-          entity == null ||
+          entity != 'service' ||
           action == null ||
           uuid == null) {
         continue;
       }
 
-      final table =
-          entity == 'service'
-              ? 'services'
-              : 'service_records';
+      const table = 'services';
 
       try {
         if (action == 'create' && payload != null) {

@@ -124,6 +124,14 @@ class _DashboardDesktopState
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
     var productsLocal = returnData().productList();
+    // All Items counts products and, with Services on, services too
+    // (both follow the selected department).
+    final servicesCount =
+        returnShopProvider().isServicesOn()
+            ? returnServicesProvider(
+              context: context,
+            ).servicesInCurrentDepartment.length
+            : 0;
     if (returnShopProvider().userShop() == null) {
       return Scaffold(
         body: returnCompProvider(
@@ -471,7 +479,7 @@ class _DashboardDesktopState
                                                           icon:
                                                               productIconSvg,
                                                           number:
-                                                              '${productsLocal.length}',
+                                                              '${productsLocal.length + servicesCount}',
                                                           title:
                                                               'All Items',
                                                           action: () {

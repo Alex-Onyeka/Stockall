@@ -657,6 +657,7 @@ class RefreshFunctions {
     if (shopProvider.isHotelOn()) {
       await getHotelData();
     }
+    await getServicesData();
     await getProducts();
     await getMainReceipts(forceRefresh: true);
     await getInvoices(forceRefresh: true, fetchAll: true);
@@ -685,6 +686,14 @@ class RefreshFunctions {
   Future<void> getHotelData() async {
     await returnRoomsProvider().getRooms();
     await returnBookingRecordsProvider().getActiveBookings();
+  }
+
+  // Services catalogue (Manage Services on and on the plan): local first,
+  // then the queued changes are replayed and the list fetched when online.
+  Future<void> getServicesData() async {
+    final shopId = shopProvider.userShop()?.shopId;
+    if (shopId == null || !shopProvider.isServicesOn()) return;
+    await returnServicesProvider().fetchServices(shopId: shopId);
   }
 
   Future<void> _safeStep(
@@ -741,6 +750,7 @@ class RefreshFunctions {
     if (shopProvider.isHotelOn()) {
       await _safeStep('getHotelData', getHotelData);
     }
+    await _safeStep('getServicesData', getServicesData);
     await _safeStep('getProducts', () => getProducts());
     await _safeStep(
       'getMainReceipts',
@@ -929,6 +939,7 @@ class RefreshFunctions {
 
                   await returnDepartmentProvider()
                       .getDepartments();
+                  await getServicesData();
                   await getProducts();
                   if (safeContext.mounted) {
                     await getMainReceipts();
@@ -980,6 +991,7 @@ class RefreshFunctions {
             "Allowed Items RefreshAll: ${dataProvider.allowedRangeItems}",
           );
           await returnDepartmentProvider().getDepartments();
+          await getServicesData();
           await getProducts();
           if (safeContext.mounted) {
             await getMainReceipts();
@@ -1059,11 +1071,17 @@ Future<void> loadAllDataOffline({
   await returnOrdersProvider().loadOrdersOffline(shopId());
   await returnDraftsProvider().loadDraftsOffline(shopId());
   await loadHotelDataOffline();
+  await loadServicesOffline();
 }
 
 Future<void> loadHotelDataOffline() async {
   await returnRoomsProvider().getRoomsOffline();
   await returnBookingRecordsProvider().getBookingsOffline();
+}
+
+Future<void> loadServicesOffline() async {
+  if (!returnShopProvider().isServicesOn()) return;
+  await returnServicesProvider().loadServicesOffline(shopId());
 }
 
 Future<void> loadDashboardDataOffline() async {
@@ -1087,4 +1105,5 @@ Future<void> loadDashboardDataOffline() async {
   );
   await returnData().getProductsOffline(shopId());
   await loadHotelDataOffline();
+  await loadServicesOffline();
 }

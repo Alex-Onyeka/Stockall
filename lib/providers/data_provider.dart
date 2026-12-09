@@ -80,6 +80,7 @@ import 'package:stockall/local_database/booking_records/booking_records_func.dar
 import 'package:stockall/local_database/booking_records/unsync_funcs/created/created_booking_records_func.dart';
 import 'package:stockall/local_database/booking_records/unsync_funcs/deleted/deleted_booking_records_func.dart';
 import 'package:stockall/local_database/booking_records/unsync_funcs/updated/updated_booking_records_func.dart';
+import 'package:stockall/local_database/services/services_func.dart';
 import 'package:stockall/local_database/room_attendants/room_attendants_func.dart';
 import 'package:stockall/local_database/room_attendants/unsync_funcs/created/created_room_attendants_func.dart';
 import 'package:stockall/local_database/room_attendants/unsync_funcs/deleted/deleted_room_attendants_func.dart';
@@ -1675,6 +1676,11 @@ class DataProvider extends ChangeNotifier {
               await mainLocalLog('Finished Syncing Deleted Bookings');
               setSyncProgress(81);
             }
+            // Services: replay the queued creates, updates and deletes.
+            if (!ServicesFunc().isSynced() && isOnline) {
+              await returnServicesProvider().syncPendingOperations();
+              await mainLocalLog('Finished Syncing Services');
+            }
           } else {
             // await ShopFunc().clearShop();
           }
@@ -1897,7 +1903,8 @@ class DataProvider extends ChangeNotifier {
           !RoomCategoriesFunc().hasPendingChanges() &&
           !RoomAttendantsFunc().hasPendingChanges() &&
           !RoomsFunc().hasPendingChanges() &&
-          !BookingRecordsFunc().hasPendingChanges()) {
+          !BookingRecordsFunc().hasPendingChanges() &&
+          ServicesFunc().isSynced()) {
         return 1;
       } else {
         return 0;
@@ -2767,6 +2774,17 @@ class DataProvider extends ChangeNotifier {
         );
       }
     });
+
+    // Services (one queue for creates, updates and deletes)
+    final pendingServices = ServicesFunc().pendingCount();
+    if (pendingServices > 0) {
+      tempItems.add(
+        UnsyncedItems(
+          name: 'Services',
+          quantity: pendingServices.toDouble(),
+        ),
+      );
+    }
 
     return tempItems;
   }
