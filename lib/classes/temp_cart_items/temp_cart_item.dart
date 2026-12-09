@@ -3,7 +3,6 @@ import 'package:stockall/classes/temp_product_class/prices_class/product_prices_
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
 import 'package:stockall/constants/calculations.dart';
-import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/main.dart';
 import 'package:hive/hive.dart';
 
@@ -467,17 +466,21 @@ class TempCartItem extends HiveObject {
   }
 
   double discountCost() {
+    final total = totalCost();
+    if (total <= 0) return 0;
+    double raw;
     if (returnDiscount() != null) {
-      return (totalCost() *
-          ((returnDiscount() ?? 0) / 100));
+      final pct = (returnDiscount() ?? 0).clamp(0.0, 100.0);
+      raw = total * (pct / 100);
     } else if (returnFixedDiscount() != null) {
-      return returnFixedDiscount() ?? 0;
+      raw = returnFixedDiscount() ?? 0;
     } else if (getItem()?.discount != null) {
-      return (totalCost() *
-          ((getItem()?.discount ?? 0) / 100));
+      final pct = (getItem()?.discount ?? 0).clamp(0.0, 100.0);
+      raw = total * (pct / 100);
     } else {
-      return 0;
+      raw = 0;
     }
+    return raw.clamp(0.0, total);
   }
 
   double totalCost() {
@@ -501,8 +504,9 @@ class TempCartItem extends HiveObject {
 
   double revenue() {
     final netAmount = totalCost() - discountCost();
-    if (returnShopProvider().userShop()!.applyVAT!) {
-      return netAmount + (netAmount * (vat / 100));
+    final vatRate = returnShopProvider().getVat();
+    if (vatRate > 0) {
+      return netAmount + (netAmount * (vatRate / 100));
     } else {
       return netAmount;
     }

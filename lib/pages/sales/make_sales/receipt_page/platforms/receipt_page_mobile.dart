@@ -1332,6 +1332,76 @@ class _ReceiptDetailsContainerState
                         ),
                         Visibility(
                           visible:
+                              widget.mainReceipt.serviceCharge !=
+                                  null &&
+                              widget.mainReceipt.serviceCharge != 0,
+                          child: Column(
+                            children: [
+                              const SizedBox(height: 2),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    flex: 4,
+                                    child: Row(
+                                      children: [
+                                        Text(
+                                          style: TextStyle(
+                                            fontSize:
+                                                widget
+                                                    .theme
+                                                    .mobileTexts
+                                                    .b4
+                                                    .fontSize,
+                                          ),
+                                          'Service Charge',
+                                        ),
+                                        Text(
+                                          style: TextStyle(
+                                            fontSize:
+                                                widget
+                                                    .theme
+                                                    .mobileTexts
+                                                    .b4
+                                                    .fontSize,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                          ' (${widget.mainReceipt.serviceCharge ?? 0}%)',
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  Expanded(
+                                    flex: 3,
+                                    child: Text(
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize:
+                                            widget
+                                                .theme
+                                                .mobileTexts
+                                                .b4
+                                                .fontSize,
+                                      ),
+                                      formatMoney(
+                                        returnReceiptProvider(
+                                          context,
+                                          listen: false,
+                                        ).getServiceChargeForReceipt(
+                                          widget.mainReceipt,
+                                        ),
+                                        context,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                        Visibility(
+                          visible:
                               widget.mainReceipt.balance !=
                               null,
                           child: Column(

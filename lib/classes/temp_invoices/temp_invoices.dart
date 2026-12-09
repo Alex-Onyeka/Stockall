@@ -307,14 +307,18 @@ class TempInvoice extends HiveObject {
   }
 
   double getDiscountAmountForInvoice() {
+    final sub = getOriginalCostInvoice();
+    if (sub <= 0) return 0;
+    double raw;
     if (fixedDiscount != null) {
-      return (fixedDiscount ?? 0);
+      raw = fixedDiscount ?? 0;
     } else if (generalDiscount != null) {
-      return (getOriginalCostInvoice() *
-          ((generalDiscount ?? 0) / 100));
+      final pct = (generalDiscount ?? 0).clamp(0.0, 100.0);
+      raw = sub * (pct / 100);
     } else {
-      return 0;
+      raw = 0;
     }
+    return raw.clamp(0.0, sub);
   }
 
   double getAmountPaid() {

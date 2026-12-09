@@ -139,28 +139,46 @@ EscPosBuilder buildReceiptEscPos({
     'Subtotal:',
     money(receiptsProvider.getOriginalCostReceipt(receipt)),
   );
-  if (!noReceiptDiscount) {
+  final receiptDiscountAmt = receiptsProvider.getDiscountAmountForReceipt(receipt);
+  if (!noReceiptDiscount && receiptDiscountAmt > 0.0005) {
+    final pctStr =
+        receipt.generalDiscount != null
+            ? (receipt.generalDiscount! == receipt.generalDiscount!.truncateToDouble()
+                ? receipt.generalDiscount!.toInt().toString()
+                : receipt.generalDiscount!.toString())
+            : null;
     _totalRow(
       b,
-      receipt.generalDiscount != null
-          ? 'Discount: (${receipt.generalDiscount}%)'
-          : 'Discount:',
-      money(
-        receiptsProvider.getDiscountAmountForReceipt(
-          receipt,
-        ),
-      ),
+      pctStr != null ? 'Discount ($pctStr%):' : 'Discount:',
+      money(receiptDiscountAmt),
     );
+  } else if (noReceiptDiscount) {
+    final itemDiscounts = records.fold<double>(0.0, (sum, r) => sum + (r.discountedAmount ?? 0));
+    if (itemDiscounts > 0.0005) {
+      _totalRow(b, 'Item Discounts:', money(itemDiscounts));
+    }
   }
-  if (receipt.vat != null) {
+  if ((receipt.vat ?? 0) > 0) {
+    final vatRateStr =
+        receipt.vat! == receipt.vat!.truncateToDouble()
+            ? receipt.vat!.toInt().toString()
+            : receipt.vat!.toString();
     _totalRow(
       b,
-      'VAT: (${receipt.vat ?? 0}%)',
+      'VAT ($vatRateStr%):',
       money(receiptsProvider.getVATForReceipt(receipt)),
     );
   }
-  if (receipt.balance != null) {
-    _totalRow(b, 'Balance:', money(receipt.balance ?? 0));
+  if ((receipt.serviceCharge ?? 0) > 0) {
+    final scRateStr =
+        receipt.serviceCharge! == receipt.serviceCharge!.truncateToDouble()
+            ? receipt.serviceCharge!.toInt().toString()
+            : receipt.serviceCharge!.toString();
+    _totalRow(
+      b,
+      'Service Charge ($scRateStr%):',
+      money(receiptsProvider.getServiceChargeForReceipt(receipt)),
+    );
   }
   _totalRow(
     b,
@@ -170,6 +188,9 @@ EscPosBuilder buildReceiptEscPos({
     ),
     emphasize: true,
   );
+  if (receipt.balance != null) {
+    _totalRow(b, 'Balance:', money(receipt.balance ?? 0));
+  }
 
   _footer(b, shop, ticketId);
   return b;
@@ -297,32 +318,46 @@ EscPosBuilder buildInvoiceEscPos({
     'Subtotal:',
     money(invoice.getOriginalCostInvoice()),
   );
-  if (!noInvoiceDiscount) {
+  final invoiceDiscountAmt = invoice.getDiscountAmountForInvoice();
+  if (!noInvoiceDiscount && invoiceDiscountAmt > 0.0005) {
+    final pctStr =
+        invoice.generalDiscount != null
+            ? (invoice.generalDiscount! == invoice.generalDiscount!.truncateToDouble()
+                ? invoice.generalDiscount!.toInt().toString()
+                : invoice.generalDiscount!.toString())
+            : null;
     _totalRow(
       b,
-      invoice.generalDiscount != null
-          ? 'Discount: (${invoice.generalDiscount}%)'
-          : 'Discount:',
-      money(invoice.getDiscountAmountForInvoice()),
+      pctStr != null ? 'Discount ($pctStr%):' : 'Discount:',
+      money(invoiceDiscountAmt),
     );
+  } else if (noInvoiceDiscount) {
+    final itemDiscounts = records.fold<double>(0.0, (sum, r) => sum + (r.discountedAmount ?? 0));
+    if (itemDiscounts > 0.0005) {
+      _totalRow(b, 'Item Discounts:', money(itemDiscounts));
+    }
   }
-  if (invoice.vat != null) {
+  if ((invoice.vat ?? 0) > 0) {
+    final vatRateStr =
+        invoice.vat! == invoice.vat!.truncateToDouble()
+            ? invoice.vat!.toInt().toString()
+            : invoice.vat!.toString();
     _totalRow(
       b,
-      'VAT: (${invoice.vat ?? 0}%)',
+      'VAT ($vatRateStr%):',
       money(invoice.getVATInvoice()),
     );
   }
-  if (invoice.getBalance() > 0) {
-    _totalRow(b, 'Balance:', money(invoice.getBalance()));
-  }
-  _totalRow(b, 'Paid:', money(invoice.getAmountPaid()));
   _totalRow(
     b,
     'Total:',
     money(invoice.getTotalMainRevenueInvoice()),
     emphasize: true,
   );
+  _totalRow(b, 'Paid:', money(invoice.getAmountPaid()));
+  if (invoice.getBalance() > 0) {
+    _totalRow(b, 'Balance:', money(invoice.getBalance()));
+  }
 
   _footer(b, shop, ticketId);
   return b;
@@ -399,22 +434,34 @@ EscPosBuilder buildOrderEscPos({
     'Subtotal:',
     money(ordersProvider.getOriginalCostOrder(order)),
   );
-  if (order.fixedDiscount != null ||
-      order.generalDiscount != null) {
+  final orderDiscountAmt = ordersProvider.getDiscountAmountForOrder(order);
+  final noOrderDiscount = order.fixedDiscount == null && order.generalDiscount == null;
+  if (!noOrderDiscount && orderDiscountAmt > 0.0005) {
+    final pctStr =
+        order.generalDiscount != null
+            ? (order.generalDiscount! == order.generalDiscount!.truncateToDouble()
+                ? order.generalDiscount!.toInt().toString()
+                : order.generalDiscount!.toString())
+            : null;
     _totalRow(
       b,
-      order.generalDiscount != null
-          ? 'Discount: (${order.generalDiscount}%)'
-          : 'Discount:',
-      money(
-        ordersProvider.getDiscountAmountForOrder(order),
-      ),
+      pctStr != null ? 'Discount ($pctStr%):' : 'Discount:',
+      money(orderDiscountAmt),
     );
+  } else if (noOrderDiscount) {
+    final itemDiscounts = records.fold<double>(0.0, (sum, r) => sum + (r.discountedAmount ?? 0));
+    if (itemDiscounts > 0.0005) {
+      _totalRow(b, 'Item Discounts:', money(itemDiscounts));
+    }
   }
-  if (order.vat != null) {
+  if ((order.vat ?? 0) > 0) {
+    final vatRateStr =
+        order.vat! == order.vat!.truncateToDouble()
+            ? order.vat!.toInt().toString()
+            : order.vat!.toString();
     _totalRow(
       b,
-      'VAT: (${order.vat ?? 0}%)',
+      'VAT ($vatRateStr%):',
       money(ordersProvider.getVATForOrder(order)),
     );
   }

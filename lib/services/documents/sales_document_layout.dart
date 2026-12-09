@@ -147,8 +147,16 @@ List<DocTotalRow> salesDocumentTotalRows(SalesDocument doc, DocFormat fmt) {
   if (t.discount > 0.0005) {
     rows.add(DocTotalRow(t.discountLabel, fmt.minus(t.discount)));
   }
-  if (t.vatRate != null) {
+  if ((t.vatRate ?? 0) > 0) {
     rows.add(DocTotalRow('VAT (${fmt.rate(t.vatRate!)})', fmt.money(t.vat)));
+  }
+  if ((t.serviceChargeRate ?? 0) > 0) {
+    rows.add(
+      DocTotalRow(
+        'Service Charge (${fmt.rate(t.serviceChargeRate!)})',
+        fmt.money(t.serviceCharge),
+      ),
+    );
   }
   if (t.adjustment != null) {
     rows.add(DocTotalRow('Price adjustment', fmt.money(t.adjustment!)));

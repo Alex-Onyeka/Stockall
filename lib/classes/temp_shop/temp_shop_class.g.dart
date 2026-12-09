@@ -109,13 +109,15 @@ class TempShopClassAdapter
       autoOpenTimeString: fields[71] as String?,
       autoCloseTimeString: fields[72] as String?,
       sessionControlledRecords: (fields[73] as List?)?.cast<String>(),
+      useServiceCharge: fields[74] as bool?,
+      serviceChargePercent: (fields[75] as num?)?.toDouble(),
     );
   }
 
   @override
   void write(BinaryWriter writer, TempShopClass obj) {
     writer
-      ..writeByte(73)
+      ..writeByte(75)
       ..writeByte(0)
       ..write(obj.shopId)
       ..writeByte(1)
@@ -257,7 +259,11 @@ class TempShopClassAdapter
       ..writeByte(72)
       ..write(obj.autoCloseTimeString)
       ..writeByte(73)
-      ..write(obj.sessionControlledRecords);
+      ..write(obj.sessionControlledRecords)
+      ..writeByte(74)
+      ..write(obj.useServiceCharge)
+      ..writeByte(75)
+      ..write(obj.serviceChargePercent);
   }
 
   @override

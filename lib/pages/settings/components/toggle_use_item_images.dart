@@ -15,7 +15,7 @@ class ToggleUseItemImages extends StatelessWidget {
     var theme = returnTheme(context);
     return Visibility(
       visible: authorization(
-        authorized: Authorizations().manageShop,
+        authorized: Authorizations().toggleUseItemImages,
       ),
       child: SubWrapper(
         isVisible:

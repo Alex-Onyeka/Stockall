@@ -247,6 +247,12 @@ class TempShopClass {
   @HiveField(73)
   List<String>? sessionControlledRecords;
 
+  @HiveField(74)
+  bool? useServiceCharge;
+
+  @HiveField(75)
+  double? serviceChargePercent;
+
   TempShopClass({
     this.shopId,
     required this.createdAt,
@@ -322,7 +328,14 @@ class TempShopClass {
     this.autoOpenTimeString,
     this.autoCloseTimeString,
     this.sessionControlledRecords,
+    this.useServiceCharge,
+    this.serviceChargePercent,
   });
+
+  double get effectiveServiceChargePercent =>
+      (useServiceCharge == true && (serviceChargePercent ?? 0) > 0)
+          ? serviceChargePercent!
+          : 0.0;
 
   bool get isBusinessSessionsEnabled => enableBusinessSessions ?? false;
 
@@ -477,6 +490,9 @@ class TempShopClass {
           json['session_controlled_records'] != null
               ? List<String>.from(json['session_controlled_records'] as List)
               : null,
+      useServiceCharge: json['use_service_charge'] as bool?,
+      serviceChargePercent:
+          (json['service_charge_percent'] as num?)?.toDouble(),
     );
   }
 
@@ -574,6 +590,10 @@ class TempShopClass {
         'auto_close_time': autoCloseTimeString,
       if (sessionControlledRecords != null)
         'session_controlled_records': sessionControlledRecords,
+      if (useServiceCharge != null)
+        'use_service_charge': useServiceCharge,
+      if (serviceChargePercent != null)
+        'service_charge_percent': serviceChargePercent,
     };
   }
 
@@ -650,6 +670,8 @@ class TempShopClass {
     String? autoOpenTimeString,
     String? autoCloseTimeString,
     List<String>? sessionControlledRecords,
+    bool? useServiceCharge,
+    double? serviceChargePercent,
   }) {
     return TempShopClass(
       shopId: shopId ?? this.shopId,
@@ -749,6 +771,9 @@ class TempShopClass {
       autoCloseTimeString: autoCloseTimeString ?? this.autoCloseTimeString,
       sessionControlledRecords:
           sessionControlledRecords ?? this.sessionControlledRecords,
+      useServiceCharge: useServiceCharge ?? this.useServiceCharge,
+      serviceChargePercent:
+          serviceChargePercent ?? this.serviceChargePercent,
     );
   }
 }

@@ -4,7 +4,6 @@ import 'package:stockall/classes/document_templates/document_template.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/constants/calculations.dart';
-import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/main.dart';
 import 'package:universal_html/html.dart' as html;
 import 'package:pdf/pdf.dart';
@@ -15,6 +14,7 @@ import 'package:stockall/services/documents/document_model.dart';
 import 'package:stockall/services/documents/document_sections.dart';
 import 'package:stockall/services/documents/pdf_document_kit.dart';
 import 'package:stockall/services/documents/roll_pdf_header.dart';
+import 'package:stockall/services/pos_printing/pos_print_dispatcher.dart';
 import 'package:stockall/services/pos_printing/pos_print_rules.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -88,23 +88,40 @@ Future<bool> printDocket({
   required List<TempCartItem> items,
   required bool setTotal,
 }) async {
-  final Uint8List pdfBytes = await _buildDocketPdf(
-    context: context,
-    fileName: fileName,
-    waiter: waiter,
-    cart: cart,
-    items: items,
-    setTotal: setTotal,
-  );
-
-  var res = await AppPrinterService.printPdf(
-    onLayout: (_) async => pdfBytes,
-  );
-  if (res) {
-    await returnSalesProvider()
-        .updateCurrentCartIsPrintedDocket();
+  final settings = await AppPrinterService.loadSettings();
+  if (settings.documentType == AppPrintDocumentType.a4) {
+    final Uint8List pdfBytes = await _buildPdfA4Docket(
+      cart: cart,
+      waiter: waiter,
+      items: items,
+      setTotal: setTotal,
+    );
+    final res = await AppPrinterService.printPdf(
+      onLayout: (_) async => pdfBytes,
+    );
+    if (res) {
+      await returnSalesProvider().updateCurrentCartIsPrintedDocket();
+    }
+    return res;
   }
-  return res;
+
+  if (!context.mounted) return false;
+  await printRollPdfBytes(
+    context: context,
+    shopPrintType: settings.paper.printerType,
+    rollPdf:
+        (printerType) => _buildPdfRoll(
+          context: context,
+          fileName: fileName,
+          waiter: waiter,
+          cart: cart,
+          items: items,
+          setTotal: setTotal,
+          paper: paperFromPrinterType(printerType),
+        ),
+  );
+  await returnSalesProvider().updateCurrentCartIsPrintedDocket();
+  return true;
 }
 
 // The docket as Printer Settings sets it: an A4 page when the printer
@@ -145,6 +162,83 @@ String _ticketNo(TempCart cart) {
   return (id.length > 5 ? id.substring(0, 5) : id).toUpperCase();
 }
 
+class _DocketSummary {
+  final double subtotal;
+  final double discount;
+  final String discountLabel;
+  final bool hasDocumentDiscount;
+  final double vatRate;
+  final double vatAmount;
+  final double serviceChargeRate;
+  final double serviceChargeAmount;
+  final double total;
+
+  const _DocketSummary({
+    required this.subtotal,
+    required this.discount,
+    required this.discountLabel,
+    required this.hasDocumentDiscount,
+    required this.vatRate,
+    required this.vatAmount,
+    required this.serviceChargeRate,
+    required this.serviceChargeAmount,
+    required this.total,
+  });
+
+  factory _DocketSummary.compute({
+    required TempCart cart,
+    required List<TempCartItem> items,
+  }) {
+    final subtotal = items.fold<double>(
+      0.0,
+      (sum, item) => sum + item.totalCost(),
+    );
+    double discount = 0.0;
+    String discountLabel = 'Discount';
+    final hasDocDiscount =
+        cart.fixedDiscount != null || cart.discount != null;
+
+    if (subtotal > 0) {
+      if (cart.fixedDiscount != null) {
+        discount = (cart.fixedDiscount ?? 0).clamp(0.0, subtotal);
+      } else if (cart.discount != null) {
+        final pct = (cart.discount ?? 0).clamp(0.0, 100.0);
+        final rateStr =
+            pct == pct.truncateToDouble() ? pct.toInt().toString() : '$pct';
+        discountLabel = 'Discount ($rateStr%)';
+        discount = (subtotal * (pct / 100)).clamp(0.0, subtotal);
+      } else {
+        final itemDiscounts = items.fold<double>(
+          0.0,
+          (sum, item) => sum + item.discountCost(),
+        );
+        discount = itemDiscounts.clamp(0.0, subtotal);
+        discountLabel = 'Item Discounts';
+      }
+    }
+
+    final net = (subtotal - discount).clamp(0.0, double.infinity);
+    final shopProvider = returnShopProvider();
+    final vatRate = shopProvider.getVat();
+    final vatAmount = vatRate > 0 ? net * (vatRate / 100.0) : 0.0;
+    final scRate = shopProvider.getServiceChargePercent();
+    final scAmount = scRate > 0 ? net * (scRate / 100.0) : 0.0;
+    final total = (net + vatAmount + scAmount).clamp(0.0, double.infinity);
+
+    return _DocketSummary(
+      subtotal: subtotal,
+      discount: discount,
+      discountLabel: discountLabel,
+      hasDocumentDiscount: hasDocDiscount,
+      vatRate: vatRate,
+      vatAmount: vatAmount,
+      serviceChargeRate: scRate,
+      serviceChargeAmount: scAmount,
+      total: total,
+    );
+  }
+}
+
 // The A4 docket (docketA4Layout): a bill with the Dockets A4
 // template's header, totals and remark, or a kitchen ticket.
 Future<Uint8List> _buildPdfA4Docket({
@@ -159,8 +253,7 @@ Future<Uint8List> _buildPdfA4Docket({
     TemplateFormat.a4,
   );
   final fmt = DocFormat(currency: shop?.currency ?? '');
-  final sales = returnSalesProvider();
-  final applyVat = shop?.applyVAT == true;
+  final summary = _DocketSummary.compute(cart: cart, items: items);
   final layout = docketA4Layout(
     withTotals: setTotal,
     shop:
@@ -185,22 +278,25 @@ Future<Uint8List> _buildPdfA4Docket({
         ),
     ],
     totals: [
-      DocTotalRow('Subtotal', fmt.money(sales.calcSubTotal())),
-      if (cart.fixedDiscount != null || cart.discount != null)
+      DocTotalRow('Subtotal', fmt.money(summary.subtotal)),
+      if (summary.discount > 0.0005)
         DocTotalRow(
-          cart.discount != null
-              ? 'Discount (${fmt.rate(cart.discount!)})'
-              : 'Discount',
-          fmt.minus(sales.calcDiscountMain()),
+          summary.discountLabel,
+          fmt.minus(summary.discount),
         ),
-      if (applyVat)
+      if (summary.vatRate > 0)
         DocTotalRow(
-          'VAT (${fmt.rate(vat)})',
-          fmt.money(sales.calcVatAmount()),
+          'VAT (${fmt.rate(summary.vatRate)})',
+          fmt.money(summary.vatAmount),
+        ),
+      if (summary.serviceChargeRate > 0)
+        DocTotalRow(
+          'Service Charge (${fmt.rate(summary.serviceChargeRate)})',
+          fmt.money(summary.serviceChargeAmount),
         ),
       DocTotalRow(
         'Total',
-        fmt.money(sales.calcFinalTotal()),
+        fmt.money(summary.total),
         emphasize: true,
       ),
     ],
@@ -240,6 +336,7 @@ Future<Uint8List> _buildPdfRoll({
   //         ? 5
   //         : 7;
   double totalText = narrow ? 8 : 10;
+  final summary = _DocketSummary.compute(cart: cart, items: items);
   final pdf = pw.Document();
 
   // Load Plus Jakarta Sans from assets
@@ -627,17 +724,18 @@ Future<Uint8List> _buildPdfRoll({
                             '[ ${formatLargeNumberDouble(record.quantity)} ] ',
                           ),
                         ),
-                        pw.Expanded(
-                          flex: 4,
-                          child: pw.Text(
-                            style: pw.TextStyle(
-                              fontSize: parText,
-                              fontWeight:
-                                  pw.FontWeight.bold,
+                        if (setTotal)
+                          pw.Expanded(
+                            flex: 4,
+                            child: pw.Text(
+                              style: pw.TextStyle(
+                                fontSize: parText,
+                                fontWeight:
+                                    pw.FontWeight.bold,
+                              ),
+                              '[ ${formatLargeNumberDouble(record.revenue())} ] ',
                             ),
-                            '[ ${formatLargeNumberDouble(record.revenue())} ] ',
                           ),
-                        ),
                       ],
                     ),
                   ),
@@ -674,9 +772,7 @@ Future<Uint8List> _buildPdfRoll({
                                     fontSize: parText,
                                   ),
                                   formatMoneyMid(
-                                    amount:
-                                        returnSalesProvider()
-                                            .calcSubTotal(),
+                                    amount: summary.subtotal,
                                     context: context,
                                   ),
                                 ),
@@ -685,9 +781,7 @@ Future<Uint8List> _buildPdfRoll({
                           ),
                           pw.Builder(
                             builder: (pdfContext) {
-                              if (cart.fixedDiscount !=
-                                      null ||
-                                  cart.discount != null) {
+                              if (summary.discount > 0.0005) {
                                 return pw.Column(
                                   children: [
                                     pw.SizedBox(height: 1),
@@ -699,47 +793,24 @@ Future<Uint8List> _buildPdfRoll({
                                       children: [
                                         pw.Expanded(
                                           flex: 9,
-                                          child: pw.Row(
-                                            children: [
-                                              pw.Text(
-                                                style: pw.TextStyle(
-                                                  font:
-                                                      fontRegular,
-                                                  fontSize:
-                                                      parText,
-                                                ),
-                                                'Discount:',
-                                              ),
-                                              pw.Text(
-                                                style: pw.TextStyle(
-                                                  font:
-                                                      fontRegular,
-                                                  fontSize:
-                                                      parText,
-                                                ),
-                                                cart.discount !=
-                                                        null
-                                                    ? " (${cart.discount}%)"
-                                                    : '',
-                                              ),
-                                            ],
+                                          child: pw.Text(
+                                            style: pw.TextStyle(
+                                              font: fontRegular,
+                                              fontSize: parText,
+                                            ),
+                                            '${summary.discountLabel}:',
                                           ),
                                         ),
                                         pw.Expanded(
                                           flex: 7,
                                           child: pw.Text(
                                             style: pw.TextStyle(
-                                              font:
-                                                  fontRegular,
-                                              fontSize:
-                                                  parText,
+                                              font: fontRegular,
+                                              fontSize: parText,
                                             ),
                                             formatMoneyMid(
-                                              amount:
-                                                  returnSalesProvider()
-                                                      .calcDiscountMain(),
-                                              context:
-                                                  context,
+                                              amount: summary.discount,
+                                              context: context,
                                             ),
                                           ),
                                         ),
@@ -755,10 +826,12 @@ Future<Uint8List> _buildPdfRoll({
                           pw.SizedBox(height: 1),
                           pw.Builder(
                             builder: (pdfContext) {
-                              if (returnShopProvider()
-                                      .userShop()
-                                      ?.applyVAT ==
-                                  true) {
+                              if (summary.vatRate > 0) {
+                                final vatStr =
+                                    summary.vatRate ==
+                                            summary.vatRate.truncateToDouble()
+                                        ? summary.vatRate.toInt().toString()
+                                        : summary.vatRate.toString();
                                 return pw.Column(
                                   children: [
                                     pw.Row(
@@ -769,44 +842,77 @@ Future<Uint8List> _buildPdfRoll({
                                       children: [
                                         pw.Expanded(
                                           flex: 9,
-                                          child: pw.Row(
-                                            children: [
-                                              pw.Text(
-                                                style: pw.TextStyle(
-                                                  font:
-                                                      fontRegular,
-                                                  fontSize:
-                                                      parText,
-                                                ),
-                                                'VAT:',
-                                              ),
-                                              pw.Text(
-                                                style: pw.TextStyle(
-                                                  font:
-                                                      fontRegular,
-                                                  fontSize:
-                                                      parText,
-                                                ),
-                                                '(${returnShopProvider().userShop()?.applyVAT == true ? vat : 0}%)',
-                                              ),
-                                            ],
+                                          child: pw.Text(
+                                            style: pw.TextStyle(
+                                              font: fontRegular,
+                                              fontSize: parText,
+                                            ),
+                                            'VAT ($vatStr%):',
                                           ),
                                         ),
                                         pw.Expanded(
                                           flex: 7,
                                           child: pw.Text(
                                             style: pw.TextStyle(
-                                              font:
-                                                  fontRegular,
-                                              fontSize:
-                                                  parText,
+                                              font: fontRegular,
+                                              fontSize: parText,
+                                            ),
+                                            formatMoneyMid(
+                                              amount: summary.vatAmount,
+                                              context: context,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    pw.SizedBox(height: 1),
+                                  ],
+                                );
+                              } else {
+                                return pw.Container();
+                              }
+                            },
+                          ),
+                          pw.Builder(
+                            builder: (pdfContext) {
+                              if (summary.serviceChargeRate > 0) {
+                                final scStr =
+                                    summary.serviceChargeRate ==
+                                            summary.serviceChargeRate
+                                                .truncateToDouble()
+                                        ? summary.serviceChargeRate
+                                            .toInt()
+                                            .toString()
+                                        : summary.serviceChargeRate.toString();
+                                return pw.Column(
+                                  children: [
+                                    pw.Row(
+                                      mainAxisAlignment:
+                                          pw
+                                              .MainAxisAlignment
+                                              .spaceEvenly,
+                                      children: [
+                                        pw.Expanded(
+                                          flex: 9,
+                                          child: pw.Text(
+                                            style: pw.TextStyle(
+                                              font: fontRegular,
+                                              fontSize: parText,
+                                            ),
+                                            'Service Charge ($scStr%):',
+                                          ),
+                                        ),
+                                        pw.Expanded(
+                                          flex: 7,
+                                          child: pw.Text(
+                                            style: pw.TextStyle(
+                                              font: fontRegular,
+                                              fontSize: parText,
                                             ),
                                             formatMoneyMid(
                                               amount:
-                                                  returnSalesProvider()
-                                                      .calcVatAmount(),
-                                              context:
-                                                  context,
+                                                  summary.serviceChargeAmount,
+                                              context: context,
                                             ),
                                           ),
                                         ),
@@ -844,9 +950,7 @@ Future<Uint8List> _buildPdfRoll({
                                     fontSize: totalText,
                                   ),
                                   formatMoneyMid(
-                                    amount:
-                                        returnSalesProvider()
-                                            .calcFinalTotal(),
+                                    amount: summary.total,
                                     context: context,
                                   ),
                                 ),

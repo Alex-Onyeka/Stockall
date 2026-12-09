@@ -1710,14 +1710,18 @@ class OrdersProvider extends ChangeNotifier {
   // }
 
   double getDiscountAmountForOrder(Orders order) {
+    final sub = getOriginalCostOrder(order);
+    if (sub <= 0) return 0;
+    double raw;
     if (order.fixedDiscount != null) {
-      return (order.fixedDiscount ?? 0);
+      raw = order.fixedDiscount ?? 0;
     } else if (order.generalDiscount != null) {
-      return (getOriginalCostOrder(order) *
-          ((order.generalDiscount ?? 0) / 100));
+      final pct = (order.generalDiscount ?? 0).clamp(0.0, 100.0);
+      raw = sub * (pct / 100);
     } else {
-      return 0;
+      raw = 0;
     }
+    return raw.clamp(0.0, sub);
   }
 
   List<OrderItems> returnOrderItemsByDayOrWeek() {
@@ -1808,8 +1812,18 @@ class OrdersProvider extends ChangeNotifier {
   //
 
   double getVATForOrder(Orders order) {
-    return (getOriginalCostOrder(order) *
-        ((order.vat ?? 0) / 100));
+    final rate = order.vat ?? 0;
+    if (rate <= 0) return 0.0;
+    final subtotal = getOriginalCostOrder(order);
+    double discount = getDiscountAmountForOrder(order);
+    if (discount <= 0) {
+      discount = order.orderItems.fold<double>(
+        0.0,
+        (sum, item) => sum + (item.discountedAmount ?? 0),
+      );
+    }
+    final taxableBase = (subtotal - discount).clamp(0.0, double.infinity);
+    return taxableBase * (rate / 100.0);
   }
 
   double getOriginalCostOrder(Orders order) {

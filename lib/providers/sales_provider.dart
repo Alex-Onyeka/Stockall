@@ -1296,7 +1296,7 @@ class SalesProvider extends ChangeNotifier {
                 .reversed
                 .toList(),
         vat:
-            returnShopProvider().userShop()!.applyVAT!
+            returnShopProvider().userShop()?.applyVAT == true
                 ? vat
                 : 0,
         fixedDiscount: currentCart().fixedDiscount,
@@ -1342,7 +1342,7 @@ class SalesProvider extends ChangeNotifier {
                 .reversed
                 .toList(),
         vat:
-            returnShopProvider().userShop()!.applyVAT!
+            returnShopProvider().userShop()?.applyVAT == true
                 ? vat
                 : 0,
         fixedDiscount: currentCart().fixedDiscount,
@@ -2019,6 +2019,10 @@ class SalesProvider extends ChangeNotifier {
             returnShopProvider().userShop()?.applyVAT ==
                     true
                 ? vat
+                : null,
+        serviceCharge:
+            returnShopProvider().getServiceChargePercent() > 0
+                ? returnShopProvider().getServiceChargePercent()
                 : null,
         originalCost: calcSubTotal(),
         balance: null,
@@ -3838,7 +3842,7 @@ class SalesProvider extends ChangeNotifier {
         fixedDiscount: currentCart().fixedDiscount,
         percentDiscount: currentCart().discount,
         vat:
-            returnShopProvider().userShop()!.applyVAT!
+            returnShopProvider().userShop()?.applyVAT == true
                 ? vat
                 : 0,
       ),
@@ -3863,18 +3867,21 @@ class SalesProvider extends ChangeNotifier {
   }
 
   double calcDiscountMain() {
+    final sub = calcSubTotal();
+    if (sub <= 0) return 0;
+    double raw;
     if (currentCart().fixedDiscount != null) {
-      return currentCart().fixedDiscount ?? 0;
+      raw = currentCart().fixedDiscount ?? 0;
     } else if (currentCart().discount != null) {
-      return calcSubTotal() *
-          ((currentCart().discount ?? 0) / 100);
+      final pct = (currentCart().discount ?? 0).clamp(0.0, 100.0);
+      raw = sub * (pct / 100);
     } else {
-      double tempTotalDiscount = 0;
+      raw = 0;
       for (var item in currentCart().getCartItems()) {
-        tempTotalDiscount += item.discountCost();
+        raw += item.discountCost();
       }
-      return tempTotalDiscount;
     }
+    return raw.clamp(0.0, sub);
   }
 
   double calcCashBackReward() {
@@ -4069,13 +4076,23 @@ class SalesProvider extends ChangeNotifier {
   }
 
   double calcVatAmount() {
-    double tempTotal = 0;
-    for (var item in currentCart().getCartItems()) {
-      tempTotal +=
-          ((item.totalCost() - item.discountCost()) *
-              (returnShopProvider().getVat() / 100));
-    }
-    return tempTotal;
+    final vatRate = returnShopProvider().getVat();
+    if (vatRate <= 0) return 0.0;
+    final taxableBase = (calcSubTotal() - calcDiscountMain()).clamp(
+      0.0,
+      double.infinity,
+    );
+    return taxableBase * (vatRate / 100.0);
+  }
+
+  double calcServiceChargeAmount() {
+    final rate = returnShopProvider().getServiceChargePercent();
+    if (rate <= 0) return 0.0;
+    final taxableBase = (calcSubTotal() - calcDiscountMain()).clamp(
+      0.0,
+      double.infinity,
+    );
+    return taxableBase * (rate / 100.0);
   }
 
   double calcSubTotal() {
@@ -4089,7 +4106,8 @@ class SalesProvider extends ChangeNotifier {
   double calcFinalTotal() {
     double total =
         ((calcSubTotal() - calcDiscountMain()) +
-            calcVatAmount());
+            calcVatAmount() +
+            calcServiceChargeAmount());
     return total < 0 ? 0.0 : total;
   }
 
@@ -4817,7 +4835,7 @@ class SalesProvider extends ChangeNotifier {
         fixedDiscount: currentCart().fixedDiscount,
         percentDiscount: currentCart().discount,
         vat:
-            returnShopProvider().userShop()!.applyVAT!
+            returnShopProvider().userShop()?.applyVAT == true
                 ? vat
                 : 0,
       ),
@@ -4855,7 +4873,7 @@ class SalesProvider extends ChangeNotifier {
         fixedDiscount: currentCart().fixedDiscount,
         percentDiscount: currentCart().discount,
         vat:
-            returnShopProvider().userShop()!.applyVAT!
+            returnShopProvider().userShop()?.applyVAT == true
                 ? vat
                 : 0,
       ),
@@ -5300,7 +5318,7 @@ class SalesProvider extends ChangeNotifier {
         fixedDiscount: currentCart().fixedDiscount,
         percentDiscount: currentCart().discount,
         vat:
-            returnShopProvider().userShop()!.applyVAT!
+            returnShopProvider().userShop()?.applyVAT == true
                 ? vat
                 : 0,
       ),

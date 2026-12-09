@@ -2026,23 +2026,50 @@ class ReceiptsProvider extends ChangeNotifier {
   }
 
   double getVATForReceipt(TempMainReceipt receipt) {
-    var vat =
-        ((receipt.originalCost ?? 0) *
-            ((receipt.vat ?? 0) / 100));
-    return vat;
+    final rate = receipt.vat ?? 0;
+    if (rate <= 0) return 0.0;
+    final subtotal = receipt.originalCost ?? 0;
+    double discount = getDiscountAmountForReceipt(receipt);
+    if (discount <= 0) {
+      discount = receipt.getItems().fold<double>(
+        0.0,
+        (sum, item) => sum + (item.discountedAmount ?? 0),
+      );
+    }
+    final taxableBase = (subtotal - discount).clamp(0.0, double.infinity);
+    return taxableBase * (rate / 100.0);
+  }
+
+  double getServiceChargeForReceipt(TempMainReceipt receipt) {
+    final rate = receipt.serviceCharge ?? 0;
+    if (rate <= 0) return 0.0;
+    final subtotal = receipt.originalCost ?? 0;
+    double discount = getDiscountAmountForReceipt(receipt);
+    if (discount <= 0) {
+      discount = receipt.getItems().fold<double>(
+        0.0,
+        (sum, item) => sum + (item.discountedAmount ?? 0),
+      );
+    }
+    final taxableBase = (subtotal - discount).clamp(0.0, double.infinity);
+    return taxableBase * (rate / 100.0);
   }
 
   double getDiscountAmountForReceipt(
     TempMainReceipt receipt,
   ) {
+    final sub = getOriginalCostReceipt(receipt);
+    if (sub <= 0) return 0;
+    double raw;
     if (receipt.fixedDiscount != null) {
-      return (receipt.fixedDiscount ?? 0);
+      raw = receipt.fixedDiscount ?? 0;
     } else if (receipt.generalDiscount != null) {
-      return (getOriginalCostReceipt(receipt) *
-          ((receipt.generalDiscount ?? 0) / 100));
+      final pct = (receipt.generalDiscount ?? 0).clamp(0.0, 100.0);
+      raw = sub * (pct / 100);
     } else {
-      return 0;
+      raw = 0;
     }
+    return raw.clamp(0.0, sub);
   }
 
   double getOriginalCostReceipt(TempMainReceipt receipt) {

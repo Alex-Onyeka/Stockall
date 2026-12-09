@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/components/text_fields/edit_cart_text_field.dart';
-import 'package:stockall/constants/bottom_sheet_widgets.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
@@ -11,76 +10,103 @@ class DocketListTileWidget extends StatefulWidget {
     required this.list,
     required this.theme,
     required this.item,
+    this.selectAllVersion = 0,
   });
 
   final List<TempCartItem> list;
   final ThemeProvider theme;
   final TempCartItem item;
+  final int selectAllVersion;
 
   @override
-  State<DocketListTileWidget> createState() =>
-      _DocketListTileWidgetState();
+  State<DocketListTileWidget> createState() => _DocketListTileWidgetState();
 }
 
-class _DocketListTileWidgetState
-    extends State<DocketListTileWidget> {
-  TempCartItem? newItem;
-  TextEditingController controller =
-      TextEditingController();
+class _DocketListTileWidgetState extends State<DocketListTileWidget> {
+  late TempCartItem newItem;
+  final TextEditingController controller = TextEditingController();
+
+  int _findSelectedIndex() {
+    return widget.list.indexWhere(
+      (e) => e.uuid == widget.item.uuid && e.itemUuid == widget.item.itemUuid,
+    );
+  }
+
+  bool get _isSelected => _findSelectedIndex() != -1;
+
+  void _syncSelectedItem() {
+    final idx = _findSelectedIndex();
+    if (idx != -1) {
+      widget.list[idx] = newItem;
+    } else {
+      widget.list.add(newItem);
+    }
+  }
+
+  void _removeSelectedItem() {
+    widget.list.removeWhere(
+      (e) => e.uuid == widget.item.uuid && e.itemUuid == widget.item.itemUuid,
+    );
+  }
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      setState(() {
-        newItem = widget.item.copyWith();
-        controller.text = widget.item.quantity.toString();
-      });
-    });
+    newItem = widget.item.copyWith();
+    controller.text = widget.item.quantity.toString();
+  }
+
+  @override
+  void didUpdateWidget(covariant DocketListTileWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selectAllVersion != oldWidget.selectAllVersion) {
+      newItem = widget.item.copyWith();
+      controller.text = widget.item.quantity.toString();
+      if (_isSelected) {
+        _syncSelectedItem();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final selected = _isSelected;
     return Material(
       color: Colors.transparent,
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
         onTap: () {
           setState(() {
-            if (widget.list.contains(newItem)) {
-              widget.list.remove(newItem);
+            if (selected) {
+              _removeSelectedItem();
             } else {
-              widget.list.add(newItem!);
-              if (controller.text.isEmpty) {
-                newItem?.quantity++;
-                controller.text =
-                    (newItem?.quantity ?? 0).toString();
+              if (newItem.quantity <= 0) {
+                newItem.quantity = widget.item.quantity;
+                controller.text = newItem.quantity.toString();
               }
+              _syncSelectedItem();
             }
           });
         },
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            vertical: 7.0,
-            horizontal: 12,
-          ),
+          padding: const EdgeInsets.symmetric(vertical: 7.0, horizontal: 12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
-            mainAxisAlignment:
-                MainAxisAlignment.spaceBetween,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Expanded(
                 child: Text(
                   style: TextStyle(
-                    fontSize:
-                        widget
-                            .theme
-                            .mobileTexts
-                            .b3
-                            .fontSize,
+                    fontSize: widget.theme.mobileTexts.b3.fontSize,
                     fontWeight: FontWeight.bold,
                   ),
-                  newItem?.getItem()?.name ?? 'Name',
+                  newItem.getItem()?.name ?? 'Name',
                 ),
               ),
               Row(
@@ -89,32 +115,24 @@ class _DocketListTileWidgetState
                 children: [
                   Ink(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(
-                        3,
-                      ),
+                      borderRadius: BorderRadius.circular(3),
                       color: Colors.grey.shade200,
                     ),
                     child: InkWell(
                       mouseCursor: SystemMouseCursors.click,
-                      borderRadius: BorderRadius.circular(
-                        3,
-                      ),
+                      borderRadius: BorderRadius.circular(3),
                       onTap: () {
                         setState(() {
-                          if ((newItem?.quantity ?? 0) >
-                              0) {
-                            newItem?.quantity--;
-                            controller.text =
-                                (newItem?.quantity ?? 0)
-                                    .toString();
+                          if (newItem.quantity > 0) {
+                            newItem.quantity--;
                           }
-                          if ((newItem?.quantity ?? 0) ==
-                              0) {
-                            widget.list.remove(newItem);
+                          if (newItem.quantity <= 0) {
+                            newItem.quantity = 0;
+                            _removeSelectedItem();
+                          } else {
+                            _syncSelectedItem();
                           }
-                          controller.text =
-                              (newItem?.quantity ?? 0)
-                                  .toString();
+                          controller.text = newItem.quantity.toString();
                         });
                       },
                       child: Container(
@@ -122,7 +140,7 @@ class _DocketListTileWidgetState
                           vertical: 7.0,
                           horizontal: 8,
                         ),
-                        child: Icon(
+                        child: const Icon(
                           size: 14,
                           Icons.arrow_back_ios_new_rounded,
                         ),
@@ -136,37 +154,20 @@ class _DocketListTileWidgetState
                       title: '',
                       hint: '0',
                       showTitle: false,
-                      onTap: () {
-                        showOnScreenKeyboard();
-                      },
                       onChanged: (value) {
-                        if (widget.item.quantity >
-                            (double.tryParse(
-                                  value.replaceAll(',', ''),
-                                ) ??
-                                0)) {
-                          setState(() {
-                            newItem?.quantity =
-                                double.tryParse(
-                                  controller.text
-                                      .replaceAll(',', ''),
-                                ) ??
-                                0;
-                          });
-                        } else {
-                          setState(() {
-                            newItem?.quantity =
-                                widget.item.quantity;
-                            controller.text =
-                                (newItem?.quantity ?? 0)
-                                    .toString();
-                          });
-                        }
+                        final parsed =
+                            double.tryParse(value.replaceAll(',', '')) ?? 0;
                         setState(() {
-                          if (!widget.list.contains(
-                            newItem,
-                          )) {
-                            widget.list.add(newItem!);
+                          if (parsed <= 0) {
+                            newItem.quantity = 0;
+                            _removeSelectedItem();
+                          } else if (widget.item.quantity > parsed) {
+                            newItem.quantity = parsed;
+                            _syncSelectedItem();
+                          } else {
+                            newItem.quantity = widget.item.quantity;
+                            controller.text = newItem.quantity.toString();
+                            _syncSelectedItem();
                           }
                         });
                       },
@@ -176,35 +177,23 @@ class _DocketListTileWidgetState
                   ),
                   Ink(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(
-                        3,
-                      ),
+                      borderRadius: BorderRadius.circular(3),
                       color: Colors.grey.shade200,
                     ),
                     child: InkWell(
                       mouseCursor: SystemMouseCursors.click,
-                      borderRadius: BorderRadius.circular(
-                        3,
-                      ),
+                      borderRadius: BorderRadius.circular(3),
                       onTap: () {
-                        // await mainLocalLog(widget.item.quantity);
                         setState(() {
-                          if (widget.item.quantity >
-                              (newItem?.quantity ?? 0)) {
-                            newItem?.quantity++;
-                            if (!widget.list.contains(
-                              newItem,
-                            )) {
-                              widget.list.add(newItem!);
-                            }
-                            controller.text =
-                                (newItem?.quantity ?? 0)
-                                    .toString();
+                          if (widget.item.quantity > newItem.quantity) {
+                            newItem.quantity++;
+                            _syncSelectedItem();
+                            controller.text = newItem.quantity.toString();
                           }
                         });
                       },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
+                      child: const Padding(
+                        padding: EdgeInsets.symmetric(
                           vertical: 7.0,
                           horizontal: 8,
                         ),
@@ -222,23 +211,18 @@ class _DocketListTileWidgetState
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     Container(
-                      padding: EdgeInsets.all(2),
+                      padding: const EdgeInsets.all(2),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.grey,
-                        ),
+                        border: Border.all(color: Colors.grey),
                       ),
                       child: Container(
-                        padding: EdgeInsets.all(5),
+                        padding: const EdgeInsets.all(5),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
                           color:
-                              widget.list.contains(newItem)
-                                  ? widget
-                                      .theme
-                                      .lightModeColor
-                                      .prColor250
+                              selected
+                                  ? widget.theme.lightModeColor.prColor250
                                   : Colors.transparent,
                         ),
                       ),

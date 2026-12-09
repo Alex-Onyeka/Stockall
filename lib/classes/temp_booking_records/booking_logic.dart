@@ -734,8 +734,12 @@ BookingPrice bookingPriceOf(BookingRecord booking) {
       booking.rateValue != null &&
       unit != null &&
       unit != RoomPriceUnit.custom;
-  final discount = booking.discount ?? 0;
+  final rawDiscount = booking.discount ?? 0;
   final isFixed = BookingDiscountType.isFixed(booking.discountType);
+  final clampedDiscount =
+      rawDiscount <= 0
+          ? 0.0
+          : (isFixed ? rawDiscount : rawDiscount.clamp(0.0, 100.0));
   return BookingPrice(
     billedHours: booking.billedHours,
     rateUnit: unit,
@@ -748,16 +752,18 @@ BookingPrice bookingPriceOf(BookingRecord booking) {
             : (booking.rateValue != null ? 1 : 0),
     isCustomRate: booking.isCustomRate,
     subtotal: booking.subtotal,
-    discount: discount,
+    discount: clampedDiscount,
     discountType:
         isFixed ? BookingDiscountType.fixed : BookingDiscountType.percentage,
     discountAmount:
         booking.isCustomAmount
             ? 0
             : roundMoney(
-              isFixed
-                  ? (discount > booking.subtotal ? booking.subtotal : discount)
-                  : booking.subtotal * discount / 100,
+              booking.subtotal <= 0
+                  ? 0
+                  : (isFixed
+                      ? clampedDiscount.clamp(0.0, booking.subtotal)
+                      : booking.subtotal * clampedDiscount / 100),
             ),
     isCustomAmount: booking.isCustomAmount,
     total: booking.amount,

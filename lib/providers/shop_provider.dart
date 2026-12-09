@@ -1016,6 +1016,73 @@ class ShopProvider extends ChangeNotifier {
     }
   }
 
+  double getServiceChargePercent() {
+    return userShop()?.effectiveServiceChargePercent ?? 0.0;
+  }
+
+  bool isServiceChargeLoading = false;
+
+  Future<int> updateServiceCharge({
+    required bool useServiceCharge,
+    double? serviceChargePercent,
+  }) async {
+    final current = userShop();
+    if (current == null || current.shopId == null) return 0;
+
+    isServiceChargeLoading = true;
+    notifyListeners();
+
+    final pct =
+        serviceChargePercent ?? current.serviceChargePercent ?? 0.0;
+
+    try {
+      final isOnline = await connectivity.isOnline();
+      if (isOnline) {
+        final Map<String, dynamic>? res =
+            await supabase
+                .from('shops')
+                .update({
+                  'use_service_charge': useServiceCharge,
+                  'service_charge_percent': pct,
+                })
+                .eq('shop_id', current.shopId!)
+                .select()
+                .maybeSingle();
+        if (res != null) {
+          await _applyUpdatedShopResponse(res);
+          isServiceChargeLoading = false;
+          notifyListeners();
+          return 1;
+        }
+      }
+
+      final updated = current.copyWith(
+        updatedAt: DateTime.now(),
+        useServiceCharge: useServiceCharge,
+        serviceChargePercent: pct,
+      );
+      final idx = userShops.indexWhere((s) => s.shopId == updated.shopId);
+      if (idx != -1) {
+        userShops[idx] = updated;
+      }
+      await ShopFunc().updateShop(updated);
+      await UpdatedShopFunc().createUpdatedShop(UpdatedShop(shop: updated));
+      setShops(userShops);
+      isServiceChargeLoading = false;
+      notifyListeners();
+      return 1;
+    } catch (e, s) {
+      await mainLocalLog(
+        '❌ Failed to update service charge: $e',
+        error: e,
+        stackTrace: s,
+      );
+      isServiceChargeLoading = false;
+      notifyListeners();
+      return 0;
+    }
+  }
+
   void clearShop() {
     userShops.clear();
     _lastShopsFetchedAt = null;

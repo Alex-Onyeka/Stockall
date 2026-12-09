@@ -2650,6 +2650,66 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                               ),
                                             ],
                                           ),
+                                          Visibility(
+                                            visible:
+                                                returnShopProvider(
+                                                  context: context,
+                                                ).getServiceChargePercent() >
+                                                0,
+                                            child: Padding(
+                                              padding: const EdgeInsets.only(
+                                                top: 4,
+                                              ),
+                                              child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment
+                                                        .spaceBetween,
+                                                children: [
+                                                  Row(
+                                                    children: [
+                                                      Text(
+                                                        style: TextStyle(
+                                                          fontSize:
+                                                              theme
+                                                                  .mobileTexts
+                                                                  .b4
+                                                                  .fontSize,
+                                                        ),
+                                                        'Service Charge',
+                                                      ),
+                                                      Text(
+                                                        style: TextStyle(
+                                                          fontSize:
+                                                              theme
+                                                                  .mobileTexts
+                                                                  .b4
+                                                                  .fontSize,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                        ),
+                                                        ' (${returnShopProvider(context: context).getServiceChargePercent()}%)',
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  Text(
+                                                    style: TextStyle(
+                                                      fontSize:
+                                                          theme
+                                                              .mobileTexts
+                                                              .b4
+                                                              .fontSize,
+                                                    ),
+                                                    formatMoney(
+                                                      returnSalesProviderContext(
+                                                        context,
+                                                      ).calcServiceChargeAmount(),
+                                                      context,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
                                           SizedBox(
                                             height: 0,
                                           ),

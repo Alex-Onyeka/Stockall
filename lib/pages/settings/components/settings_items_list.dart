@@ -20,10 +20,10 @@ import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/constants/subscription/multiple_stores_auth.dart';
 import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/constants/subscription/subscription_func.dart';
-import 'package:stockall/helpers/business_session_helper.dart';
+// import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/main.dart';
-import 'package:stockall/pages/business_sessions/business_sessions_control_page.dart';
-import 'package:stockall/pages/business_sessions/business_sessions_settings_page.dart';
+// import 'package:stockall/pages/business_sessions/business_sessions_control_page.dart';
+// import 'package:stockall/pages/business_sessions/business_sessions_settings_page.dart';
 import 'package:stockall/pages/barcode_printing_page/barcode_printing_page.dart';
 import 'package:stockall/pages/categories/categories_page.dart';
 import 'package:stockall/pages/custom_printing_page/custom_printing_page.dart';
@@ -34,6 +34,7 @@ import 'package:stockall/pages/settings/components/clear_total_cache_widget.dart
 import 'package:stockall/pages/settings/components/view_app_logs_widget.dart';
 import 'package:stockall/pages/settings/components/view_update_info.dart';
 import 'package:stockall/pages/settings/components/manage_access_pin.dart';
+import 'package:stockall/pages/settings/components/manage_service_charge.dart';
 import 'package:stockall/pages/settings/components/manage_departments_toggle_switch.dart';
 import 'package:stockall/pages/settings/components/manage_inventory_switch_toggle.dart';
 import 'package:stockall/pages/settings/components/set_closing_time.dart';
@@ -123,7 +124,8 @@ class _SettingsItemsListState
         ),
         Visibility(
           visible: authorization(
-            authorized: Authorizations().manageShop,
+            authorized:
+                Authorizations().managePaymentMethods,
           ),
           child: NavListTileDesktopAlt(
             height: 18,
@@ -193,7 +195,8 @@ class _SettingsItemsListState
         ),
         Visibility(
           visible: authorization(
-            authorized: Authorizations().manageShop,
+            authorized:
+                Authorizations().setBusinessHeadquarters,
           ),
           child: NavListTileDesktopAlt(
             height: 18,
@@ -211,7 +214,8 @@ class _SettingsItemsListState
           },
           title:
               authorization(
-                    authorized: Authorizations().generateAccessPin,
+                    authorized:
+                        Authorizations().generateAccessPin,
                   )
                   ? 'Manage Access Pin'
                   : 'View Access Pin',
@@ -224,7 +228,8 @@ class _SettingsItemsListState
         Visibility(
           visible:
               authorization(
-                authorized: Authorizations().viewRoomAttendants,
+                authorized:
+                    Authorizations().viewRoomAttendants,
               ) &&
               (shop(context)?.manageHotel == true),
           child: NavListTileDesktopAlt(
@@ -233,7 +238,9 @@ class _SettingsItemsListState
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => const RoomAttendantsPage(),
+                  builder:
+                      (context) =>
+                          const RoomAttendantsPage(),
                 ),
               );
             },
@@ -247,7 +254,8 @@ class _SettingsItemsListState
           visible:
               authorization(
                 authorized:
-                    Authorizations().manageDepartmentsDashboard,
+                    Authorizations()
+                        .manageDepartmentsDashboard,
               ) &&
               shop(context)?.manageDepartments == true,
           child: SubWrapper(
@@ -485,44 +493,45 @@ class _SettingsItemsListState
         ToggleTrackCart(),
         ToggleUseItemImages(),
         SetClosingTime(),
-        Visibility(
-          visible: canUserManageBusinessSessionSettings(),
-          child: NavListTileDesktopAlt(
-            height: 18,
-            action: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const BusinessSessionsSettingsPage(),
-                ),
-              );
-            },
-            title: 'Business Open & Close Settings',
-            icon: Icons.schedule_rounded,
-          ),
-        ),
-        Visibility(
-          visible:
-              (returnShopProvider()
-                      .userShop()
-                      ?.isBusinessSessionsEnabled ==
-                  true) &&
-              canUserOpenCloseBusiness(),
-          child: NavListTileDesktopAlt(
-            height: 18,
-            action: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const BusinessSessionsControlPage(),
-                ),
-              );
-            },
-            title: 'Open / Close Business',
-            icon: Icons.storefront_rounded,
-          ),
-        ),
+        const ManageServiceCharge(),
 
+        // Visibility(
+        //   visible: canUserManageBusinessSessionSettings(),
+        //   child: NavListTileDesktopAlt(
+        //     height: 18,
+        //     action: () {
+        //       Navigator.push(
+        //         context,
+        //         MaterialPageRoute(
+        //           builder: (_) => const BusinessSessionsSettingsPage(),
+        //         ),
+        //       );
+        //     },
+        //     title: 'Business Open & Close Settings',
+        //     icon: Icons.schedule_rounded,
+        //   ),
+        // ),
+        // Visibility(
+        //   visible:
+        //       (returnShopProvider()
+        //               .userShop()
+        //               ?.isBusinessSessionsEnabled ==
+        //           true) &&
+        //       canUserOpenCloseBusiness(),
+        //   child: NavListTileDesktopAlt(
+        //     height: 18,
+        //     action: () {
+        //       Navigator.push(
+        //         context,
+        //         MaterialPageRoute(
+        //           builder: (_) => const BusinessSessionsControlPage(),
+        //         ),
+        //       );
+        //     },
+        //     title: 'Open / Close Business',
+        //     icon: Icons.storefront_rounded,
+        //   ),
+        // ),
         Visibility(
           visible: authorization(
             authorized: Authorizations().updateProduct,
@@ -1245,7 +1254,7 @@ class _SettingsItemsListState
         // ),
         Visibility(
           visible: authorization(
-            authorized: Authorizations().manageShop,
+            authorized: Authorizations().manageSubscription,
           ),
           child: NavListTileDesktopAlt(
             height: 18,

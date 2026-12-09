@@ -2617,6 +2617,8 @@ class _MakeSalesDesktopState
                                                           bool
                                                           showTotal =
                                                               false;
+                                                          int selectAllVersion =
+                                                              0;
                                                           showDialog(
                                                             context:
                                                                 context,
@@ -2653,40 +2655,38 @@ class _MakeSalesDesktopState
                                                                               Navigator.of(
                                                                                 confirmContext,
                                                                               ).pop();
-                                                                              if (list.isEmpty) {
-                                                                                setState(
-                                                                                  () {
-                                                                                    if (showTotal ==
-                                                                                        true) {
-                                                                                      showTotal =
-                                                                                          false;
-                                                                                      list.clear();
-                                                                                    } else {
-                                                                                      showTotal =
-                                                                                          true;
-                                                                                      list.clear();
-                                                                                      list.addAll(
-                                                                                        returnSalesProvider().currentCart().cartItems,
-                                                                                      );
-                                                                                    }
-                                                                                  },
+                                                                              final itemsToPrint =
+                                                                                  list
+                                                                                      .where((i) => i.quantity > 0)
+                                                                                      .toList();
+                                                                              if (itemsToPrint.isEmpty) {
+                                                                                itemsToPrint.addAll(
+                                                                                  returnSalesProvider()
+                                                                                      .currentCart()
+                                                                                      .cartItems
+                                                                                      .where((i) => i.quantity > 0),
                                                                                 );
                                                                               }
+                                                                              final ts = DateTime.now().microsecondsSinceEpoch.toString();
+                                                                              final fileName =
+                                                                                  'DocketSlip${ts.length > 5 ? ts.substring(ts.length - 5) : ts}';
+                                                                              final waiterName =
+                                                                                  returnSalesProvider().currentMainCart().subStaff?.staffName ??
+                                                                                  'Not Set';
                                                                               if (kIsWeb) {
                                                                                 var res = await downloadDocket(
                                                                                   setTotal:
                                                                                       showTotal,
                                                                                   items:
-                                                                                      list,
+                                                                                      itemsToPrint,
                                                                                   cart:
                                                                                       returnSalesProvider().currentCart(),
                                                                                   context:
                                                                                       context,
                                                                                   fileName:
-                                                                                      'DocketSlip${DateTime.now().microsecondsSinceEpoch.toString().substring(0, 5)}',
+                                                                                      fileName,
                                                                                   waiter:
-                                                                                      returnSalesProvider().currentMainCart().subStaff?.staffName ??
-                                                                                      'Not Set',
+                                                                                      waiterName,
                                                                                 );
                                                                                 if (res &&
                                                                                     firstContext.mounted) {
@@ -2699,16 +2699,15 @@ class _MakeSalesDesktopState
                                                                                   setTotal:
                                                                                       showTotal,
                                                                                   items:
-                                                                                      list,
+                                                                                      itemsToPrint,
                                                                                   cart:
                                                                                       returnSalesProvider().currentCart(),
                                                                                   context:
                                                                                       context,
                                                                                   fileName:
-                                                                                      'DocketSlip${DateTime.now().microsecondsSinceEpoch.toString().substring(0, 5)}',
+                                                                                      fileName,
                                                                                   waiter:
-                                                                                      returnSalesProvider().currentMainCart().subStaff?.staffName ??
-                                                                                      'Not Set',
+                                                                                      waiterName,
                                                                                 );
                                                                                 if (res &&
                                                                                     firstContext.mounted) {
@@ -2756,6 +2755,8 @@ class _MakeSalesDesktopState
                                                                                                   list,
                                                                                               theme:
                                                                                                   theme,
+                                                                                              selectAllVersion:
+                                                                                                  selectAllVersion,
                                                                                             ),
                                                                                           )
                                                                                           .toList(),
@@ -2807,9 +2808,10 @@ class _MakeSalesDesktopState
                                                                                               true;
                                                                                           list.clear();
                                                                                           list.addAll(
-                                                                                            returnSalesProvider().currentCart().cartItems,
+                                                                                            returnSalesProvider().currentCart().cartItems.map((e) => e.copyWith()),
                                                                                           );
                                                                                         }
+                                                                                        selectAllVersion++;
                                                                                       },
                                                                                     );
                                                                                   },
@@ -3029,6 +3031,62 @@ class _MakeSalesDesktopState
                                           ],
                                         ),
                                       ],
+                                    ),
+                                    Visibility(
+                                      visible:
+                                          returnShopProvider(
+                                            context: context,
+                                          ).getServiceChargePercent() >
+                                          0,
+                                      child: Padding(
+                                        padding: const EdgeInsets.only(top: 4),
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Row(
+                                              children: [
+                                                Text(
+                                                  style: TextStyle(
+                                                    fontSize:
+                                                        theme
+                                                            .mobileTexts
+                                                            .b4
+                                                            .fontSize,
+                                                  ),
+                                                  'Service Charge',
+                                                ),
+                                                Text(
+                                                  style: TextStyle(
+                                                    fontSize:
+                                                        theme
+                                                            .mobileTexts
+                                                            .b4
+                                                            .fontSize,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                  ' (${returnShopProvider(context: context).getServiceChargePercent()}%)',
+                                                ),
+                                              ],
+                                            ),
+                                            Text(
+                                              style: TextStyle(
+                                                fontSize:
+                                                    theme
+                                                        .mobileTexts
+                                                        .b4
+                                                        .fontSize,
+                                              ),
+                                              formatMoney(
+                                                returnSalesProviderContext(
+                                                  context,
+                                                ).calcServiceChargeAmount(),
+                                                context,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
                                     SizedBox(height: 5),
                                     Row(

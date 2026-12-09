@@ -23,7 +23,7 @@ class _SetClosingTimeState extends State<SetClosingTime> {
     var theme = returnTheme(context);
     return Visibility(
       visible: authorization(
-        authorized: Authorizations().manageShop,
+        authorized: Authorizations().setClosingSalesTime,
       ),
       child: SubWrapper(
         isVisible:

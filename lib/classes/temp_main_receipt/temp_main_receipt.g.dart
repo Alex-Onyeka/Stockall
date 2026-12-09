@@ -62,13 +62,14 @@ class TempMainReceiptAdapter
       bookingStart: fields[37] as DateTime?,
       bookingEnd: fields[38] as DateTime?,
       sessionUuid: fields[39] as String?,
+      serviceCharge: (fields[40] as num?)?.toDouble(),
     );
   }
 
   @override
   void write(BinaryWriter writer, TempMainReceipt obj) {
     writer
-      ..writeByte(40)
+      ..writeByte(41)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -148,7 +149,9 @@ class TempMainReceiptAdapter
       ..writeByte(38)
       ..write(obj.bookingEnd)
       ..writeByte(39)
-      ..write(obj.sessionUuid);
+      ..write(obj.sessionUuid)
+      ..writeByte(40)
+      ..write(obj.serviceCharge);
   }
 
   @override

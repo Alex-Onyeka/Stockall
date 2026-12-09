@@ -191,7 +191,14 @@ class Authorizations {
   String viewDate = 'View Date';
   String switchStores = 'Switch Stores';
   String manageShop = 'Manage Shop';
+  String managePaymentMethods = 'Manage Payment Methods';
+  String setBusinessHeadquarters = 'Set Business Head Quarter';
+  String manageSubscription = 'Manage Subscription';
+  String setClosingSalesTime = 'Set Closing Sales Time';
+  String toggleUseItemImages = 'Toggle Use Item Images';
+  String manageBusinessSessionSettings = 'Manage Business Session Settings';
   String openCloseBusiness = 'Open and Close Business';
+  String manageServiceCharge = 'Manage Service Charge';
   String createShop = 'Create Shop';
   String viewAllShops = 'View All Shops';
   String deleteShop = 'Delete Shop';

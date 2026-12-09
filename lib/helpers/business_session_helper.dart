@@ -23,13 +23,14 @@ bool sessionMatchesRecord({
 
 /// Checks whether the current user can open/close business sessions.
 bool canUserOpenCloseBusiness() {
-  return authorization(authorized: Authorizations().openCloseBusiness) ||
-      authorization(authorized: Authorizations().manageShop);
+  return authorization(authorized: Authorizations().openCloseBusiness);
 }
 
 /// Checks whether the current user can configure business session settings.
 bool canUserManageBusinessSessionSettings() {
-  return authorization(authorized: Authorizations().manageShop);
+  return authorization(
+    authorized: Authorizations().manageBusinessSessionSettings,
+  );
 }
 
 /// Ensures business is open for [recordType] in [departmentUuid] before

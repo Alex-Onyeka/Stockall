@@ -804,6 +804,41 @@ class _MakeSalesMobileTwoState
                                 ),
                                 Visibility(
                                   visible:
+                                      returnShopProvider(
+                                        context: context,
+                                      ).getServiceChargePercent() >
+                                      0,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(top: 6),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          'Service Charge (${returnShopProvider(context: context).getServiceChargePercent()}%)',
+                                          style: TextStyle(
+                                            fontSize:
+                                                theme.mobileTexts.b4.fontSize,
+                                          ),
+                                        ),
+                                        Text(
+                                          formatMoney(
+                                            returnSalesProviderContext(
+                                              context,
+                                            ).calcServiceChargeAmount(),
+                                            context,
+                                          ),
+                                          style: TextStyle(
+                                            fontSize:
+                                                theme.mobileTexts.b4.fontSize,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                Visibility(
+                                  visible:
                                       GeneralSettingsAuthAction()
                                           .manageCustomersAccountAndPoints(
                                             context: null,
