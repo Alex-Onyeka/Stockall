@@ -501,6 +501,7 @@ class MainDatabase extends ChangeNotifier {
   }
 }
 
-// 160-169 are reserved for Services; hotel uses 170-188; document
-// templates use 189-190.
-int highestHiveClassIndex = 190;
+// 160-164 are used by feat/lan-sync; hotel uses 170-188; document
+// templates use 189-190; 191 is reserved for feat/group-sales
+// (GroupProductItem); Services use 192-193.
+int highestHiveClassIndex = 193;

@@ -4,7 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
 import 'package:stockall/classes/manage_services/manage_services_local.dart';
 import 'package:stockall/classes/services/service_constants.dart';
-import 'package:stockall/classes/services/service_record.dart';
 import 'package:stockall/classes/services/temp_service.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_sub_staff/temp_sub_staff.dart';
@@ -92,7 +91,9 @@ void main() {
       final prices = [
         ProductPricesClass(
           uuid: 'p1',
-          shopId: 101,
+          staffUuid: null,
+          staffName: null,
+          createdAt: now,
           itemUuid: 'svc-barber',
           priceValue: 5000,
           isPrimary: false,
@@ -100,7 +101,9 @@ void main() {
         ),
         ProductPricesClass(
           uuid: 'p2',
-          shopId: 101,
+          staffUuid: null,
+          staffName: null,
+          createdAt: now,
           itemUuid: 'svc-barber',
           priceValue: 6000,
           isPrimary: true,
@@ -108,7 +111,9 @@ void main() {
         ),
         ProductPricesClass(
           uuid: 'p3',
-          shopId: 101,
+          staffUuid: null,
+          staffName: null,
+          createdAt: now,
           itemUuid: 'svc-barber',
           priceValue: 7000,
           isPrimary: false,
@@ -131,7 +136,7 @@ void main() {
       final tempProduct = service.toTempProduct();
       expect(tempProduct.sellingPrice, 6000);
       expect(tempProduct.setCustomPrice, isTrue);
-      expect(tempProduct.pricesList.length, 3);
+      expect(tempProduct.pricesList?.length, 3);
 
       final json = service.toJson();
       expect(json['set_custom_price'], isTrue);
@@ -255,7 +260,7 @@ void main() {
   });
 
   group('Generic Services Status Separation & Scheduling', () {
-    test('Service catalogue status and transaction status remain distinct', () {
+    test('Service catalogue status rejects a transaction status', () {
       final now = DateTime.utc(2026, 11, 29, 10, 0);
       final service = ServiceModel(
         uuid: 'svc-hotel-1',
@@ -275,35 +280,6 @@ void main() {
       service.serviceStatusEnum = ServiceStatus.unavailable;
       expect(service.serviceStatusEnum, ServiceStatus.unavailable);
       expect(service.isActive, isFalse);
-
-      final start = DateTime.utc(2026, 12, 5, 14, 0);
-      final end = DateTime.utc(2026, 12, 8, 12, 0);
-      final record = ServiceRecordModel(
-        uuid: 'rec-1',
-        shopId: 101,
-        createdAt: now,
-        updatedAt: now,
-        transactionStatus: ServiceStatus.booked.value,
-        scheduledStart: start,
-        scheduledEnd: end,
-      );
-
-      expect(record.transactionStatusEnum, ServiceStatus.booked);
-      expect(record.hasSchedule, isTrue);
-      expect(record.scheduledStart, start);
-      expect(record.scheduledEnd, end);
-
-      // Attempting to assign catalogue status to transaction falls back safely
-      record.transactionStatusEnum = ServiceStatus.available;
-      expect(record.transactionStatusEnum, ServiceStatus.booked);
-
-      record.transactionStatusEnum = ServiceStatus.inProgress;
-      expect(record.transactionStatusEnum, ServiceStatus.inProgress);
-
-      final decoded = ServiceRecordModel.fromJson(record.toJson());
-      expect(decoded.transactionStatusEnum, ServiceStatus.inProgress);
-      expect(decoded.scheduledStart, start);
-      expect(decoded.scheduledEnd, end);
     });
 
     test('Local status catalog provides colors and per-service allowed statuses', () {
@@ -344,17 +320,12 @@ void main() {
         0xFF6D4C41,
       );
 
-      final record = ServiceRecordModel(
-        uuid: 'rec-del-1',
-        shopId: 101,
-        createdAt: now,
-        updatedAt: now,
-      );
-      expect(record.setTransactionStatusKey('available'), isFalse);
-      expect(record.setTransactionStatusKey('en_route'), isTrue);
-      expect(record.transactionStatus, 'en_route');
-      expect(record.transactionStatusDefinition.label, 'En-Route');
-      expect(record.transactionStatusDefinition.colorValue, 0xFF1E88E5);
+      expect(ServiceStatusCatalog.available.isTransactionStatus, isFalse);
+      expect(ServiceStatusCatalog.enRoute.isTransactionStatus, isTrue);
+      final enRoute = ServiceStatusCatalog.findByKey('en_route');
+      expect(enRoute?.key, 'en_route');
+      expect(enRoute?.label, 'En-Route');
+      expect(enRoute?.colorValue, 0xFF1E88E5);
     });
   });
 
@@ -370,9 +341,6 @@ void main() {
       if (!Hive.isAdapterRegistered(ServiceModelAdapter().typeId)) {
         Hive.registerAdapter(ServiceModelAdapter());
       }
-      if (!Hive.isAdapterRegistered(ServiceRecordModelAdapter().typeId)) {
-        Hive.registerAdapter(ServiceRecordModelAdapter());
-      }
       if (!Hive.isAdapterRegistered(ProductPricesClassAdapter().typeId)) {
         Hive.registerAdapter(ProductPricesClassAdapter());
       }
@@ -385,12 +353,10 @@ void main() {
       }
     });
 
-    test('Persists and reads ServiceModel, ServiceRecordModel, and ManageServicesLocal', () async {
+    test('Persists and reads ServiceModel and ManageServicesLocal', () async {
       final manageBox =
           await Hive.openBox<ManageServicesLocal>('test_manage_services');
       final servicesBox = await Hive.openBox<ServiceModel>('test_services');
-      final recordsBox =
-          await Hive.openBox<ServiceRecordModel>('test_service_records');
 
       await manageBox.put('cfg', ManageServicesLocal(uuid: 'cfg', isOn: true));
       expect(manageBox.get('cfg')?.isOn, isTrue);
@@ -412,7 +378,9 @@ void main() {
         pricesList: [
           ProductPricesClass(
             uuid: 'hp-1',
-            shopId: 55,
+            staffUuid: null,
+            staffName: null,
+            createdAt: now,
             itemUuid: 'svc-hive-1',
             priceValue: 250.0,
             isPrimary: true,
@@ -420,7 +388,9 @@ void main() {
           ),
           ProductPricesClass(
             uuid: 'hp-2',
-            shopId: 55,
+            staffUuid: null,
+            staffName: null,
+            createdAt: now,
             itemUuid: 'svc-hive-1',
             priceValue: 400.0,
             isPrimary: false,
@@ -447,28 +417,6 @@ void main() {
       expect(readSvc.categories, ['cat-1']);
       expect(readSvc.effectiveDepartmentUuids, ['dept-1']);
       expect(readSvc.serviceStatusEnum, ServiceStatus.available);
-
-      final rec = ServiceRecordModel(
-        uuid: 'rec-hive-1',
-        shopId: 55,
-        createdAt: now,
-        updatedAt: now,
-        transactionStatus: ServiceStatus.booked.value,
-        scheduledStart: DateTime.utc(2026, 12, 10, 10, 0),
-        scheduledEnd: DateTime.utc(2026, 12, 10, 12, 0),
-        assignedStaffType: ServiceStaffType.subStaff.value,
-        assignedSubStaffUuid: 'sub-99',
-        assignedStaffName: 'Bola',
-        totalAmount: 10000,
-      );
-      await recordsBox.put(rec.uuid, rec);
-
-      final readRec = recordsBox.get(rec.uuid);
-      expect(readRec, isNotNull);
-      expect(readRec!.transactionStatusEnum, ServiceStatus.booked);
-      expect(readRec.scheduledStart, DateTime.utc(2026, 12, 10, 10, 0));
-      expect(readRec.scheduledEnd, DateTime.utc(2026, 12, 10, 12, 0));
-      expect(readRec.staffAssignment?.subStaffUuid, 'sub-99');
     });
   });
 }

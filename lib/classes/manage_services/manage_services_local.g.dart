@@ -8,7 +8,7 @@ part of 'manage_services_local.dart';
 
 class ManageServicesLocalAdapter extends TypeAdapter<ManageServicesLocal> {
   @override
-  final int typeId = 160;
+  final int typeId = 193;
 
   @override
   ManageServicesLocal read(BinaryReader reader) {

@@ -1,7 +1,7 @@
 import 'package:hive/hive.dart';
 part 'manage_services_local.g.dart';
 
-@HiveType(typeId: 160)
+@HiveType(typeId: 193)
 class ManageServicesLocal extends HiveObject {
   @HiveField(0)
   String uuid;

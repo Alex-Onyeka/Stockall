@@ -168,7 +168,6 @@ import 'package:stockall/classes/temp_room_attendants/unsynced/created/created_r
 import 'package:stockall/classes/temp_room_attendants/unsynced/deleted/deleted_room_attendant.dart';
 import 'package:stockall/classes/temp_room_attendants/unsynced/updated/updated_room_attendant.dart';
 import 'package:stockall/classes/manage_services/manage_services_local.dart';
-import 'package:stockall/classes/services/service_record.dart';
 import 'package:stockall/classes/services/temp_service.dart';
 import 'package:stockall/local_database/new_feature_pop_up_func/new_feature_pop_up_class.dart';
 import 'package:stockall/local_database/hive_box_helper.dart';
@@ -348,5 +347,4 @@ void registerAllHiveAdapters() {
   safeRegisterAdapter(DeletedRoomAttendantAdapter());
   safeRegisterAdapter(ManageServicesLocalAdapter());
   safeRegisterAdapter(ServiceModelAdapter());
-  safeRegisterAdapter(ServiceRecordModelAdapter());
 }

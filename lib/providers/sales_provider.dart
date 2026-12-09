@@ -37,11 +37,7 @@ import 'package:stockall/local_database/product_record_func.dart/product_record_
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/alt_display/alt_display.dart';
 import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
-import 'package:provider/provider.dart';
-import 'package:stockall/classes/services/service_constants.dart';
-import 'package:stockall/classes/services/service_record.dart';
 import 'package:stockall/providers/connectivity_provider.dart';
-import 'package:stockall/providers/services_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SalesProvider extends ChangeNotifier {
@@ -1020,11 +1016,9 @@ class SalesProvider extends ChangeNotifier {
     scanBarcodeCartPageNode.requestFocus();
   }
 
-  // Orders (3), Drafts (4) and Service Sales (5) don't consume stock.
+  // Orders (3) and Drafts (4) don't consume stock.
   bool isStockFreeCartType(int? cartItemTypeIndex) {
-    return cartItemTypeIndex == 3 ||
-        cartItemTypeIndex == 4 ||
-        cartItemTypeIndex == 5;
+    return cartItemTypeIndex == 3 || cartItemTypeIndex == 4;
   }
 
   TempProductClass? getStockConflictForCartSwitch() {
@@ -3252,7 +3246,7 @@ class SalesProvider extends ChangeNotifier {
         await mainLocalLog('Error Step 1: ${e.toString()}');
         return null;
       }
-    } else if (currentCart().cartItemTypeIndex == 3) {
+    } else {
       await mainLocalLog('Order Creation Begin');
       final uuid =
           currentCart().orderUuidEdit ??
@@ -3710,211 +3704,7 @@ class SalesProvider extends ChangeNotifier {
         await mainLocalLog('Error Step 1: ${e.toString()}');
         return null;
       }
-    } else if (currentCart().cartItemTypeIndex == 5) {
-      // -------------------------------------------------------------
-      // SERVICE SALE CHECKOUT BRANCH
-      // -------------------------------------------------------------
-      try {
-        final uuid =
-            currentCart().receiptUuidEdit ??
-            currentCart().id ??
-            uuidGen();
-
-        double subtotal = 0.0;
-        double totalCost = 0.0;
-        final cartItems = salesCartItem.getCartItems();
-        final servicesProv = Provider.of<ServicesProvider>(
-          context,
-          listen: false,
-        );
-
-        final List<Map<String, dynamic>> itemsSnapshotList = [];
-        DateTime? recordScheduledStart;
-        DateTime? recordScheduledEnd;
-        ServiceStaffAssignment? recordStaffAssignment;
-
-        for (final cartItem in cartItems) {
-          final itemQty = cartItem.quantity;
-          final unitPrice =
-              cartItem.customPrice ??
-              cartItem.item.sellingPrice ??
-              0.0;
-          final unitCost = cartItem.item.costPrice;
-
-          final lineTotal = unitPrice * itemQty;
-          final lineCost = unitCost * itemQty;
-          final lineProfit = lineTotal - lineCost;
-
-          subtotal += lineTotal;
-          totalCost += lineCost;
-
-          final savedDetails = servicesProv.getItemDetails(cartItem.uuid);
-
-          final DateTime? itemStart = savedDetails?['startDate'] != null
-              ? DateTime.tryParse(savedDetails!['startDate'].toString())
-              : cartItem.item.startDate;
-          final DateTime? itemEnd = savedDetails?['endDate'] != null
-              ? DateTime.tryParse(savedDetails!['endDate'].toString())
-              : cartItem.item.endDate;
-
-          if (itemStart != null &&
-              (recordScheduledStart == null ||
-                  itemStart.isBefore(recordScheduledStart))) {
-            recordScheduledStart = itemStart;
-          }
-          if (itemEnd != null &&
-              (recordScheduledEnd == null ||
-                  itemEnd.isAfter(recordScheduledEnd))) {
-            recordScheduledEnd = itemEnd;
-          }
-
-          final itemStaffAssignment = servicesProv.resolveStaffAssignment(
-            staffType: ServiceStaffType.fromString(
-              savedDetails?['assignedStaffType']?.toString(),
-            ),
-            userId: savedDetails?['assignedUserId']?.toString(),
-            subStaffUuid: savedDetails?['assignedSubStaffUuid']?.toString(),
-            staffName: savedDetails?['assignedStaffName']?.toString(),
-          );
-          recordStaffAssignment ??= itemStaffAssignment;
-
-          final itemSnapshot = <String, dynamic>{
-            'serviceUuid': cartItem.item.uuid ?? cartItem.itemUuid ?? '',
-            'serviceName': cartItem.item.name,
-            'description': savedDetails?['description'],
-            'category': cartItem.item.category,
-            'quantity': itemQty,
-            'unitPrice': unitPrice,
-            'unitName': savedDetails?['unitName'] ?? cartItem.item.unit,
-            'pricingMethod': savedDetails?['pricingMethod'],
-            'unitCost': unitCost,
-            'lineTotal': lineTotal,
-            'lineCost': lineCost,
-            'lineProfit': lineProfit,
-            'assignedStaffType': itemStaffAssignment?.staffType.value,
-            'assignedUserId': itemStaffAssignment?.userId,
-            'assignedSubStaffUuid': itemStaffAssignment?.subStaffUuid,
-            'assignedStaffId': itemStaffAssignment?.effectiveId ?? staffUuid(),
-            'assignedStaffName':
-                itemStaffAssignment?.staffName ?? staffName(),
-            'startDate': itemStart?.toIso8601String(),
-            'endDate': itemEnd?.toIso8601String(),
-            'details': savedDetails?['details'] ?? {},
-          };
-
-          itemsSnapshotList.add(itemSnapshot);
-        }
-
-        final double discountPercent = currentCart().discount ?? 0.0;
-        final double fixedDiscount = currentCart().fixedDiscount ?? 0.0;
-        double discountedAmount = 0.0;
-        if (discountPercent > 0) {
-          discountedAmount += subtotal * (discountPercent / 100);
-        }
-        discountedAmount += fixedDiscount;
-
-        final double vatPercent =
-            returnShopProvider().userShop()?.applyVAT == true ? vat : 0.0;
-        final double taxableAmount =
-            (subtotal - discountedAmount).clamp(0.0, double.infinity);
-        final double vatAmount = taxableAmount * (vatPercent / 100);
-
-        final double totalAmount =
-            (taxableAmount + vatAmount).clamp(0.0, double.infinity);
-        final double profit = totalAmount - totalCost;
-        final double margin =
-            totalAmount > 0 ? (profit / totalAmount) * 100 : 0.0;
-
-        final double amountPaid = partPayment ?? breakdown.total;
-        final double balance =
-            (totalAmount - amountPaid).clamp(0.0, double.infinity);
-
-        int paymentStatus;
-        if (amountPaid <= 0) {
-          paymentStatus = 0;
-        } else if (amountPaid < totalAmount - 0.001) {
-          paymentStatus = 1;
-        } else {
-          paymentStatus = 2;
-        }
-
-        final List<Map<String, dynamic>> paymentRecords = [];
-        if (amountPaid > 0) {
-          paymentRecords.add({
-            'paymentId': uuidGen(),
-            'amount': amountPaid,
-            'paymentMethod':
-                breakdown.isSplit ? 3 : (breakdown.bank > 0 ? 2 : 1),
-            'paymentDate': createdAt.toIso8601String(),
-            'staffId': staffUuid(),
-            'staffName': staffName(),
-            'reference': currentCart().comment ?? '',
-          });
-        }
-
-        recordStaffAssignment ??= servicesProv.resolveStaffAssignment();
-
-        final serviceRecord = ServiceRecordModel(
-          uuid: uuid,
-          shopId: shopId,
-          createdAt: createdAt,
-          updatedAt: DateTime.now(),
-          userId: staffUuid(),
-          userName: staffName(),
-          departmentId: departmentUuid(),
-          departmentName: departmentName(),
-          customerId: customerUuid(),
-          customerName: customerName(),
-          subtotal: subtotal,
-          discount: discountPercent,
-          discountedAmount: discountedAmount,
-          vat: vatAmount,
-          totalAmount: totalAmount,
-          totalCost: totalCost,
-          profit: profit,
-          margin: margin,
-          amountPaid: amountPaid,
-          balance: balance,
-          paymentMethod:
-              breakdown.isSplit ? 3 : (breakdown.bank > 0 ? 2 : 1),
-          paymentStatus: paymentStatus,
-          serviceStatus: ServiceStatus.booked.toLegacyServiceStatus(),
-          transactionStatus: ServiceStatus.booked.value,
-          scheduledStart: recordScheduledStart,
-          scheduledEnd: recordScheduledEnd,
-          assignedStaffType: recordStaffAssignment?.staffType.value,
-          assignedUserId: recordStaffAssignment?.userId,
-          assignedSubStaffUuid: recordStaffAssignment?.subStaffUuid,
-          assignedStaffName: recordStaffAssignment?.staffName ?? staffName(),
-          itemCount: cartItems.length,
-          comment: currentCart().comment,
-          paymentRecordsRaw: paymentRecords,
-          itemsRaw: itemsSnapshotList,
-        );
-
-        await servicesProv.createServiceRecord(serviceRecord);
-        servicesProv.clearAllItemDetails();
-
-        try {
-          await deleteCart(
-            cartId: cartIdCache,
-            context: context,
-          );
-        } catch (e) {
-          await mainLocalLog(
-            "Error Deleting Cart Inside Service Checkout: ${e.toString()}",
-          );
-        }
-        notifyListeners();
-
-        return CheckoutResponse(serviceRecord: serviceRecord);
-      } catch (e, stack) {
-        await mainLocalLog('Error in Service Checkout: $e \n$stack');
-        return null;
-      }
     }
-
-    return null;
   }
 
   // Future<void> deleteCart

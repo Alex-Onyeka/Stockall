@@ -8,7 +8,7 @@ part of 'temp_service.dart';
 
 class ServiceModelAdapter extends TypeAdapter<ServiceModel> {
   @override
-  final int typeId = 161;
+  final int typeId = 192;
 
   @override
   ServiceModel read(BinaryReader reader) {
