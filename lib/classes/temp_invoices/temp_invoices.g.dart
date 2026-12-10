@@ -46,13 +46,16 @@ class TempInvoiceAdapter extends TypeAdapter<TempInvoice> {
       paymentEntries: (fields[29] as List?)?.cast<PaymentEntry>(),
       selectedBank: fields[30] as PaymentMethod?,
       bookingUuid: fields[31] as String?,
+      sessionUuid: fields[32] as String?,
+      checkoutStaffUuid: fields[33] as String?,
+      checkoutStaffName: fields[34] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempInvoice obj) {
     writer
-      ..writeByte(29)
+      ..writeByte(32)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -110,7 +113,13 @@ class TempInvoiceAdapter extends TypeAdapter<TempInvoice> {
       ..writeByte(30)
       ..write(obj.selectedBank)
       ..writeByte(31)
-      ..write(obj.bookingUuid);
+      ..write(obj.bookingUuid)
+      ..writeByte(32)
+      ..write(obj.sessionUuid)
+      ..writeByte(33)
+      ..write(obj.checkoutStaffUuid)
+      ..writeByte(34)
+      ..write(obj.checkoutStaffName);
   }
 
   @override

@@ -188,10 +188,17 @@ class DataProvider extends ChangeNotifier {
     required ItemHistory? itemHistory,
     required bool isMultiple,
   }) async {
+    product.uuid ??= uuidGen();
     product.updatedAt = DateTime.now();
     product.createdAt ??= DateTime.now();
 
-    await ProductsFunc().createProduct(product);
+    final saved = await ProductsFunc().createProduct(product);
+    if (saved != 1) {
+      await mainLocalLog(
+        'Failed to save product ${product.name} locally; skipping history & sync queue',
+      );
+      return;
+    }
     await CreatedProductFunc().createProduct(
       CreatedProducts(
         product: product,
@@ -229,10 +236,17 @@ class DataProvider extends ChangeNotifier {
   ) async {
     for (final product in products) {
       final now = DateTime.now();
+      product.uuid ??= uuidGen();
       product.updatedAt = now;
       product.createdAt ??= now;
 
-      await ProductsFunc().createProduct(product);
+      final saved = await ProductsFunc().createProduct(product);
+      if (saved != 1) {
+        await mainLocalLog(
+          'Failed to save bulk product ${product.name} locally; skipping history & sync queue',
+        );
+        continue;
+      }
       await CreatedProductFunc().createProduct(
         CreatedProducts(
           product: product,
@@ -253,8 +267,9 @@ class DataProvider extends ChangeNotifier {
           destination:
               ItemHistoryEventClass.productDestination,
           event: ItemHistoryEventClass.itemCreated,
-          isManaged: true,
-          unit: 'Not Set',
+          isManaged: product.isManaged,
+          unit: product.unit,
+          primaryUnit: product.unit,
           shopId: shopId(),
           title: 'Item Created',
           quantityChange: quantity,
@@ -378,27 +393,30 @@ class DataProvider extends ChangeNotifier {
             CreatedProductFunc().getProducts().toList();
         int count = 0;
         for (var item in tempProducts) {
+          final uuid = item.product.uuid;
+          if (uuid == null || uuid.isEmpty) {
+            await mainLocalLog(
+              'Skipping created product with null/empty uuid: ${item.product.name}',
+            );
+            continue;
+          }
           try {
             await supabase
                 .from('products')
-                .insert(
+                .upsert(
                   item.product.toJson(
                     isIncludeQuantity:
                         item.includeQuantity ?? true,
                   ),
+                  onConflict: 'uuid',
                 );
             count++;
-            await CreatedProductFunc().deleteProduct(
-              item.product.uuid!,
-            );
+            await CreatedProductFunc().deleteProduct(uuid);
           } on PostgrestException catch (e) {
-            // 23505: duplicate, 23503: foreign key violation, 23502: not-null
-            if (e.code == '23505' ||
-                e.code == '23503' ||
-                e.code == '23502') {
-              await CreatedProductFunc().deleteProduct(
-                item.product.uuid!,
-              );
+            // 23505: duplicate already in Supabase; keep transient errors
+            // (e.g. 23503 FK on unsynced dept/category) queued for retry.
+            if (e.code == '23505') {
+              await CreatedProductFunc().deleteProduct(uuid);
             }
             await mainLocalLog(
               'Error Synchronizing Product ${item.product.name}: $e',
@@ -450,8 +468,9 @@ class DataProvider extends ChangeNotifier {
           await mainLocalLog(
             '${data.length} items deleted successfully',
           );
-          await DeletedProductsFunc()
-              .clearDeletedProducts();
+          for (final id in uuids) {
+            await DeletedProductsFunc().deleteProductUuid(id);
+          }
         } catch (batchErr) {
           await mainLocalLog(
             'Batch delete failed, falling back to item-by-item: $batchErr',
@@ -1714,6 +1733,9 @@ class DataProvider extends ChangeNotifier {
           returnShopProvider().userShop()?.shopId;
       if (currentShopId != null &&
           await connectivity.isOnline()) {
+        await returnBusinessSessionProviderSingle()
+            .loadSessions(currentShopId, forceRefresh: true);
+        await returnOnlineCartsProviderSingle().syncPendingCarts();
         await returnReceiptProviderSingle().loadReceipts(
           currentShopId,
         );
@@ -2846,13 +2868,47 @@ class DataProvider extends ChangeNotifier {
 
   void setAllowedRange({int? plan}) {
     allowedRangeItems =
-        plan == 3
-            ? null
-            : subPlans
-                .firstWhere((sub) => sub.plan == plan)
-                .itemsAuth
-                .numberOfItems;
+        subPlans
+            .where((sub) => sub.plan == plan)
+            .firstOrNull
+            ?.itemsAuth
+            .numberOfItems;
     notifyListeners();
+  }
+
+  Future<List<TempProductClass>> _fetchPaginatedProductsForShop(
+    int shopId,
+  ) async {
+    final fetchedList = <TempProductClass>[];
+    const pageSize = 1000;
+    var from = 0;
+    while (true) {
+      if (allowedRangeItems != null && from >= allowedRangeItems!) {
+        break;
+      }
+      final to =
+          allowedRangeItems != null
+              ? (from + pageSize - 1).clamp(from, allowedRangeItems! - 1)
+              : from + pageSize - 1;
+      final data = await supabase
+          .from('products')
+          .select()
+          .eq('shop_id', shopId)
+          .order('name', ascending: true)
+          .range(from, to);
+
+      final pageItems =
+          (data as List)
+              .map((json) => TempProductClass.fromJson(json))
+              .toList();
+      fetchedList.addAll(pageItems);
+      if (pageItems.length < pageSize) break;
+      from += pageSize;
+    }
+    fetchedList.sort(
+      (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+    );
+    return fetchedList;
   }
 
   Future<List<TempProductClass>> getProducts(
@@ -2862,104 +2918,18 @@ class DataProvider extends ChangeNotifier {
     bool isOnline = await connectivity.isOnline();
     await getProductsOffline(shopId);
     if (isOnline && !isSyncing) {
-      final firstEnd =
-          allowedRangeItems != null
-              ? (allowedRangeItems! - 1).clamp(0, 999)
-              : 999;
-      final data = await supabase
-          .from('products')
-          .select()
-          .eq('shop_id', shopId)
-          .order('name', ascending: true)
-          .range(0, firstEnd);
+      final fetchedList = await _fetchPaginatedProductsForShop(shopId);
 
-      await mainLocalLog('Items gotten: ${data.length}');
+      await mainLocalLog('Items gotten: ${fetchedList.length}');
 
-      productListMain =
-          (data as List)
-              .map(
-                (json) => TempProductClass.fromJson(json),
-              )
-              .toList();
-      productListMain.sort(
-        (a, b) => a.name.toLowerCase().compareTo(
-          b.name.toLowerCase(),
-        ),
-      );
-      await mainLocalLog(
-        'Product List Set: ${productListMain.length}',
-      );
-      if (data.length >= 1000 &&
-          (allowedRangeItems == null ||
-              allowedRangeItems! > 1000)) {
-        final secondEnd =
-            allowedRangeItems != null
-                ? (allowedRangeItems! - 1).clamp(1000, 1999)
-                : 1999;
-        final data2 = await supabase
-            .from('products')
-            .select()
-            .eq('shop_id', shopId)
-            .order('name', ascending: true)
-            .range(1000, secondEnd);
-        await mainLocalLog(
-          'Items 2 gotten: ${data2.length}',
-        );
-        productListMain.addAll(
-          (data2 as List)
-              .map(
-                (stuff) => TempProductClass.fromJson(stuff),
-              )
-              .toList(),
-        );
-        productListMain.sort(
-          (a, b) => a.name.toLowerCase().compareTo(
-            b.name.toLowerCase(),
-          ),
-        );
-        await mainLocalLog(
-          'Product List 2 Set: ${productListMain.length}',
-        );
-
-        if (productListMain.length >= 2000 &&
-            (allowedRangeItems == null ||
-                allowedRangeItems! > 2000)) {
-          final thirdEnd =
-              allowedRangeItems != null
-                  ? (allowedRangeItems! - 1).clamp(
-                    2000,
-                    2999,
-                  )
-                  : 2999;
-          final data3 = await supabase
-              .from('products')
-              .select()
-              .eq('shop_id', shopId)
-              .order('name', ascending: true)
-              .range(2000, thirdEnd);
-          await mainLocalLog(
-            'Items 3 gotten: ${data3.length}',
-          );
-          productListMain.addAll(
-            (data3 as List)
-                .map(
-                  (stuff) =>
-                      TempProductClass.fromJson(stuff),
-                )
-                .toList(),
-          );
-          productListMain.sort(
-            (a, b) => a.name.toLowerCase().compareTo(
-              b.name.toLowerCase(),
-            ),
-          );
-          await mainLocalLog(
-            'Product List 3 Set: ${productListMain.length}',
-          );
-        }
+      // If syncData() ran concurrently while we were fetching, do not
+      // overwrite local Hive with a stale snapshot.
+      if (isSyncing) {
+        productListMain = ProductsFunc().getProducts();
         notifyListeners();
+        return productListMain;
       }
-      notifyListeners();
+
       if (returnShopProvider()
               .userShop()
               ?.manageInventoryStorage ==
@@ -2973,6 +2943,14 @@ class DataProvider extends ChangeNotifier {
           )) {
         returnItemHistoryProvider().getItemHistories();
       }
+
+      if (isSyncing) {
+        productListMain = ProductsFunc().getProducts();
+        notifyListeners();
+        return productListMain;
+      }
+
+      productListMain = fetchedList;
 
       final deletedUuids =
           DeletedProductsFunc()
@@ -3190,96 +3168,8 @@ class DataProvider extends ChangeNotifier {
   Future<List<TempProductClass>> getProductsForOtherShops(
     int shopId,
   ) async {
-    List<TempProductClass> tempProducts = [];
-    final firstEnd =
-        allowedRangeItems != null
-            ? (allowedRangeItems! - 1).clamp(0, 999)
-            : 999;
-    final data = await supabase
-        .from('products')
-        .select()
-        .eq('shop_id', shopId)
-        .order('name', ascending: true)
-        .range(0, firstEnd);
-
-    await mainLocalLog('Items gotten: ${data.length}');
-
-    tempProducts =
-        (data as List)
-            .map((json) => TempProductClass.fromJson(json))
-            .toList();
-    tempProducts.sort(
-      (a, b) => a.name.toLowerCase().compareTo(
-        b.name.toLowerCase(),
-      ),
-    );
-    await mainLocalLog(
-      'Product List Set: ${tempProducts.length}',
-    );
-    if (data.length >= 1000 &&
-        (allowedRangeItems == null ||
-            allowedRangeItems! > 1000)) {
-      final secondEnd =
-          allowedRangeItems != null
-              ? (allowedRangeItems! - 1).clamp(1000, 1999)
-              : 1999;
-      final data2 = await supabase
-          .from('products')
-          .select()
-          .eq('shop_id', shopId)
-          .order('name', ascending: true)
-          .range(1000, secondEnd);
-      await mainLocalLog('Items 2 gotten: ${data2.length}');
-      tempProducts.addAll(
-        (data2 as List)
-            .map(
-              (stuff) => TempProductClass.fromJson(stuff),
-            )
-            .toList(),
-      );
-      tempProducts.sort(
-        (a, b) => a.name.toLowerCase().compareTo(
-          b.name.toLowerCase(),
-        ),
-      );
-      await mainLocalLog(
-        'Product List 2 Set: ${tempProducts.length}',
-      );
-
-      if (tempProducts.length >= 2000 &&
-          (allowedRangeItems == null ||
-              allowedRangeItems! > 2000)) {
-        final thirdEnd =
-            allowedRangeItems != null
-                ? (allowedRangeItems! - 1).clamp(2000, 2999)
-                : 2999;
-        final data3 = await supabase
-            .from('products')
-            .select()
-            .eq('shop_id', shopId)
-            .order('name', ascending: true)
-            .range(2000, thirdEnd);
-        await mainLocalLog(
-          'Items 3 gotten: ${data3.length}',
-        );
-        tempProducts.addAll(
-          (data3 as List)
-              .map(
-                (stuff) => TempProductClass.fromJson(stuff),
-              )
-              .toList(),
-        );
-        tempProducts.sort(
-          (a, b) => a.name.toLowerCase().compareTo(
-            b.name.toLowerCase(),
-          ),
-        );
-        await mainLocalLog(
-          'Product List 3 Set: ${tempProducts.length}',
-        );
-      }
-      notifyListeners();
-    }
+    final tempProducts = await _fetchPaginatedProductsForShop(shopId);
+    await mainLocalLog('Items gotten: ${tempProducts.length}');
     return tempProducts;
   }
 
@@ -3326,10 +3216,13 @@ class DataProvider extends ChangeNotifier {
                   ),
                 );
           } else {
+            final preserveIncludeQty =
+                (containsCreated.first.includeQuantity ?? true) ||
+                includeQuantity;
             await CreatedProductFunc().updateProduct(
               CreatedProducts(
                 product: product,
-                includeQuantity: includeQuantity,
+                includeQuantity: preserveIncludeQty,
               ),
             );
           }
@@ -4797,6 +4690,8 @@ class DataProvider extends ChangeNotifier {
           newProduct.pricesList = tempPrices;
           newProduct.departmentName = null;
           newProduct.departmentUuid = null;
+          newProduct.departmentUuids = [];
+          newProduct.updatedAt = DateTime.now();
           newProduct.category = null;
           newProduct.categoryUuid = null;
           newProduct.categories = [];
@@ -4804,11 +4699,21 @@ class DataProvider extends ChangeNotifier {
           newProduct.totalQttyInStorage = 0;
           newProduct.totalQttyInStorageDouble = 0.0;
 
-          await supabase
-              .from('products')
-              .insert(
-                newProduct.toJson(isIncludeQuantity: true),
-              );
+          if (await connectivity.isOnline()) {
+            await supabase
+                .from('products')
+                .upsert(
+                  newProduct.toJson(isIncludeQuantity: true),
+                  onConflict: 'uuid',
+                );
+          } else {
+            await CreatedProductFunc().createProduct(
+              CreatedProducts(
+                product: newProduct,
+                includeQuantity: true,
+              ),
+            );
+          }
         }
       }
       await getProductsOffline(shopId());
@@ -4874,6 +4779,7 @@ class DataProvider extends ChangeNotifier {
             globalDepartmentProductId: deptClusterId,
             globalProductId: uuidGen(),
           )
+            ..departmentUuids = [depart.uuid]
             ..imageUrl = null
             ..imageUrls = const [];
 
@@ -4910,7 +4816,7 @@ class DataProvider extends ChangeNotifier {
             title: 'Item Created',
             quantityChange: 0,
             desc:
-                'Item Created From Duplicate; Item Name: ${pr.name} | Department Name: ${pr.departmentName ?? 'Not Set'}',
+                'Item Created From Duplicate; Item Name: ${pr.name} | Department Name: ${depart.name}',
             isIncreased: false,
             departmentUuid: depart.uuid,
             departmentName: depart.name,

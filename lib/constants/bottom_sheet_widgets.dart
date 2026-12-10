@@ -2606,9 +2606,14 @@ void selectProductSales({
     if (cartItem.setCustomPrice) {
       priceController.text =
           cartItem.customPrice.toString();
-      returnSalesProvider().toggleSetCustomPrice();
+      if (!returnSalesProvider().isSetCustomPrice()) {
+        returnSalesProvider().toggleSetCustomPrice();
+      }
     } else {
       priceController.text = "";
+      if (returnSalesProvider().isSetCustomPrice()) {
+        returnSalesProvider().toggleSetCustomPrice();
+      }
     }
 
     returnSalesProvider().toggleSetTotalPrice(
@@ -3327,21 +3332,26 @@ void selectProductSales({
                                   );
                                   return;
                                 }
-                                if (getPrimaryUnitQuantityMultiplied(
-                                      newQuantity:
-                                          (double.tryParse(
-                                                quantityController
-                                                    .text
-                                                    .replaceAll(
-                                                      ',',
-                                                      '',
-                                                    ),
-                                              ) ??
-                                              0),
-                                    ) >
-                                    (cartItemTemp.item
-                                            .getActualQuantity() ??
-                                        0)) {
+                                if (cartItemTemp.item.isManaged &&
+                                    !returnSalesProvider()
+                                        .isStockFreeCartType(
+                                          currentCart().cartItemTypeIndex,
+                                        ) &&
+                                    getPrimaryUnitQuantityMultiplied(
+                                          newQuantity:
+                                              (double.tryParse(
+                                                    quantityController
+                                                        .text
+                                                        .replaceAll(
+                                                          ',',
+                                                          '',
+                                                        ),
+                                                  ) ??
+                                                  0),
+                                        ) >
+                                        (cartItemTemp.item
+                                                .getActualQuantity() ??
+                                            0)) {
                                   quantityController.text =
                                       '0';
                                   qqty = 0;
@@ -4065,15 +4075,34 @@ void selectProductSales({
                                               authorized:
                                                   Authorizations()
                                                       .sellBelowLowestSellingPrice,
-                                            ) &
-                                            (getCurrentSellingPrice() >
-                                                (double.tryParse(
-                                                      priceController.text.replaceAll(
-                                                        ',',
-                                                        '',
-                                                      ),
-                                                    ) ??
-                                                    0))) {
+                                            ) &&
+                                            (() {
+                                              final enteredPrice =
+                                                  double.tryParse(
+                                                    priceController.text
+                                                        .replaceAll(',', ''),
+                                                  ) ??
+                                                  0;
+                                              final perUnitEntered =
+                                                  returnSalesProvider()
+                                                              .setTotalPrice &&
+                                                          qqty > 0
+                                                      ? enteredPrice / qqty
+                                                      : enteredPrice;
+                                              final minUnitPrice =
+                                                  (is2DItem && !isAreaUnit)
+                                                      ? getPrimaryPrice()
+                                                              .priceValue *
+                                                          getPrimaryUnit()
+                                                              .conversion *
+                                                          ((resolvedWidth() ??
+                                                                  0) *
+                                                              (resolvedHeight() ??
+                                                                  0))
+                                                      : getCurrentSellingPrice();
+                                              return minUnitPrice >
+                                                  perUnitEntered + 1e-6;
+                                            })()) {
                                       showDialog(
                                         context: context,
                                         builder: (
@@ -4227,7 +4256,19 @@ void selectProductSales({
 
                                         if (isEdit) {
                                           Future<void>
-                                          saveEditedCartItem() async {
+                                          saveEditedCartItem({
+                                            String? voidReason,
+                                          }) async {
+                                            final proceedDraft = await returnSalesProvider()
+                                                .confirmDraftStockOrExpiryWarning(
+                                              context,
+                                              newCartItem: cartItem,
+                                              quantityToAdd: billedQuantity(),
+                                              isEdit: true,
+                                            );
+                                            if (!proceedDraft || !context.mounted) {
+                                              return;
+                                            }
                                             final success = await returnSalesProvider().editCartItemQuantity(
                                               setTotalPrice:
                                                   returnSalesProvider()
@@ -4254,6 +4295,7 @@ void selectProductSales({
                                                   priceController
                                                       .text
                                                       .isNotEmpty,
+                                              voidReason: voidReason,
                                             );
                                             if (context
                                                 .mounted) {
@@ -4288,16 +4330,18 @@ void selectProductSales({
                                               existingQtty >
                                                   getQtty()) {
                                             var res =
-                                                await pinCodeAction(
+                                                await pinCodeActionWithComment(
                                                   context:
                                                       context,
                                                   isMain:
                                                       false,
                                                 );
-                                            if (res) {
+                                            if (res.verified) {
                                               cartItem.useGroupQuantity =
                                                   true;
-                                              await saveEditedCartItem();
+                                              await saveEditedCartItem(
+                                                voidReason: res.comment,
+                                              );
                                             }
                                           } else {
                                             cartItem.useGroupQuantity =

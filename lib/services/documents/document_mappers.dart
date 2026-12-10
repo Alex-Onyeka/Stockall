@@ -213,7 +213,15 @@ SalesDocument receiptDocument({
       vat: cartVat(
         subtotal: subtotal,
         lineDiscounts: records.map((r) => r.discountedAmount),
+        docDiscount: discount.$1,
         rate: receipt.vat,
+      ),
+      serviceChargeRate: receipt.serviceCharge,
+      serviceCharge: cartVat(
+        subtotal: subtotal,
+        lineDiscounts: records.map((r) => r.discountedAmount),
+        docDiscount: discount.$1,
+        rate: receipt.serviceCharge,
       ),
       total: receipt.getTotalRevenue(),
       receiptBalance: receipt.balance,
@@ -455,6 +463,7 @@ SalesDocument invoiceDocument({
       vat: cartVat(
         subtotal: subtotal,
         lineDiscounts: records.map((r) => r.discountedAmount),
+        docDiscount: discount.$1,
         rate: invoice.vat,
       ),
       total: total,
@@ -532,6 +541,7 @@ SalesDocument orderDocument({
       vat: cartVat(
         subtotal: subtotal,
         lineDiscounts: orderItems.map((i) => i.discountedAmount),
+        docDiscount: discount.$1,
         rate: order.vat,
       ),
       total: total,
@@ -765,19 +775,23 @@ DocLine purchaseDocLine(TempItemPurchaseRecord item) {
   );
 }
 
-// VAT as the cart charged it (SalesProvider.calcVatAmount): rate x
-// (each line's value - its own discount), summed. That is rate x
-// (subtotal - the lines' own discounts). The lines' own discounts are
-// taken off even when a document discount replaced them on the total,
-// as the cart does.
+// VAT as charged by SalesProvider.calcVatAmount / TempInvoice.getVATInvoice:
+// rate x (subtotal - effective discount), clamped to >= 0.
+// When a document-level discount is present it replaces item discounts;
+// otherwise item-level discounts are subtracted.
 double cartVat({
   required double subtotal,
   required Iterable<double?> lineDiscounts,
+  double docDiscount = 0,
   required double? rate,
 }) {
-  if (rate == null) return 0;
-  final own = _sum(lineDiscounts.map((d) => d ?? 0));
-  return (subtotal - own) * rate / 100;
+  if (rate == null || rate <= 0) return 0;
+  final effectiveDiscount =
+      docDiscount > 0.0005
+          ? docDiscount
+          : _sum(lineDiscounts.map((d) => d ?? 0));
+  final taxableBase = math.max(0.0, subtotal - effectiveDiscount);
+  return taxableBase * rate / 100;
 }
 
 DocPaymentStatus docPaymentStatus({
@@ -846,9 +860,13 @@ double? _discountRate({
   required double? rate,
   required double subtotal,
 }) {
-  if (fixed != null) return (fixed, 'Discount');
-  if (rate != null) {
-    return (subtotal * rate / 100, 'Discount (${fmt.rate(rate)})');
+  if (subtotal <= 0) return (0, 'Discount');
+  if (fixed != null && fixed > 0) {
+    return (math.min(fixed, subtotal), 'Discount');
+  }
+  if (rate != null && rate > 0) {
+    final pct = rate.clamp(0.0, 100.0);
+    return (subtotal * pct / 100, 'Discount (${fmt.rate(pct)})');
   }
   return (0, 'Discount');
 }

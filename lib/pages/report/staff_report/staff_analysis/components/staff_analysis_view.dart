@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
@@ -49,6 +51,7 @@ class _StaffAnalysisViewState extends State<StaffAnalysisView> {
   String? _error;
 
   StaffReportBase? _base;
+  BusinessSession? _selectedSession;
   StaffAnalysis? _analysis;
   String _signature = '';
 
@@ -104,15 +107,28 @@ class _StaffAnalysisViewState extends State<StaffAnalysisView> {
   void _rebuildAnalysis() {
     final base = _base;
     if (base == null) return;
+    final effectiveBase =
+        _selectedSession == null
+            ? base
+            : StaffReportBase.build(
+              source: _env.source().filterBySession(_selectedSession!),
+              access: _access,
+            );
     _analysis = StaffAnalysis.build(
       staffKey: widget.staffKey,
-      slice: StaffReportSlice.of(base, _period),
+      slice: StaffReportSlice.of(
+        effectiveBase,
+        _selectedSession != null
+            ? const ReceiptsReportPeriod.allTime()
+            : _period,
+      ),
     );
   }
 
   void _setPeriod(ReceiptsReportPeriod p) {
     setState(() {
       _period = p;
+      _selectedSession = null;
       try {
         _rebuildAnalysis();
         _error = null;
@@ -326,6 +342,16 @@ class _StaffAnalysisViewState extends State<StaffAnalysisView> {
                   period: _period,
                   enabled: _access.canPickDate,
                   onChanged: _setPeriod,
+                ),
+                SessionFilterButton(
+                  selectedSession: _selectedSession,
+                  initialDate: _period.start,
+                  onChanged: (s) {
+                    setState(() {
+                      _selectedSession = s;
+                      _rebuildAnalysis();
+                    });
+                  },
                 ),
                 ReportExportButton(
                   showRollWidthEntries: false,

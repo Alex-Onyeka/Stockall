@@ -14,11 +14,9 @@ class ToggleBulkSale extends StatelessWidget {
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
     return Visibility(
-      visible:
-          authorization(
-            authorized: Authorizations().toggleBulkSale,
-          ) &&
-          !isStoreKeeper(),
+      visible: authorization(
+        authorized: Authorizations().toggleBulkSale,
+      ),
       child: SubWrapper(
         isVisible:
             !SalesAuthAction().allowBulkSaleAction(

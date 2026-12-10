@@ -266,6 +266,15 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
 
   // Checks shared by both steps; null when checkout can go ahead.
   String? _blocked() {
+    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
+    final roomBlocked = newOrderBlockedReason(
+      holdsRoom: booking.holdsRoom,
+      isCancelled: booking.isCancelled,
+      isEnded: booking.holdsRoom && !booking.end.isAfter(DateTime.now()),
+      isRoomRestricted: room?.ordersRestricted == true,
+      restrictedReason: room?.restrictedReason,
+    );
+    if (roomBlocked != null) return roomBlocked;
     final sales = returnSalesProvider();
     final type = sales.currentCart().cartItemTypeIndex ?? 1;
     return bookingOrderTypeBlockedReason(

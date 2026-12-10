@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
 
 part 'temp_shop_class.g.dart';
@@ -209,11 +210,61 @@ class TempShopClass {
   @HiveField(63)
   bool? useItemImages;
 
-  // Field 62 is accessPinExpiresAt; field 65 is manageServices.
+  // Field 62 is accessPinExpiresAt; field 79 is manageServices.
   @HiveField(64)
   bool? manageHotel;
 
   @HiveField(65)
+  String? bookingStartTimeString;
+
+  @HiveField(66)
+  String? bookingEndTimeString;
+
+  // Minutes after check-out before room switches from Cleaning to Ready.
+  // Null means manual; new/unset shops default to 15 in DB migration.
+  @HiveField(67)
+  int? roomCleaningMinutes;
+
+  @HiveField(68)
+  bool? enableBusinessSessions;
+
+  /// 'manual', 'autoImmediate', or 'autoScheduled'
+  @HiveField(69)
+  String? businessOpenRule;
+
+  /// 'manual' or 'autoScheduled'
+  @HiveField(70)
+  String? businessCloseRule;
+
+  /// HH:mm string when businessOpenRule == 'autoScheduled'
+  @HiveField(71)
+  String? autoOpenTimeString;
+
+  /// HH:mm string when businessCloseRule == 'autoScheduled'
+  @HiveField(72)
+  String? autoCloseTimeString;
+
+  /// Record type keys controlled by business sessions (null = all controlled).
+  @HiveField(73)
+  List<String>? sessionControlledRecords;
+
+  @HiveField(74)
+  bool? useServiceCharge;
+
+  @HiveField(75)
+  double? serviceChargePercent;
+
+  /// Optional per-department open/close schedule overrides keyed by deptUuid.
+  @HiveField(76)
+  Map<String, dynamic>? departmentSessionSchedules;
+
+  @HiveField(77)
+  bool? manageOnlineCart;
+
+  @HiveField(78)
+  bool? allowCloseWithOpenCarts;
+
+  @HiveField(79)
   bool? manageServices;
 
   TempShopClass({
@@ -282,8 +333,111 @@ class TempShopClass {
     this.customPaymentMethods,
     this.useItemImages,
     this.manageHotel,
+    this.bookingStartTimeString,
+    this.bookingEndTimeString,
+    this.roomCleaningMinutes = 15,
+    this.enableBusinessSessions,
+    this.businessOpenRule,
+    this.businessCloseRule,
+    this.autoOpenTimeString,
+    this.autoCloseTimeString,
+    this.sessionControlledRecords,
+    this.useServiceCharge,
+    this.serviceChargePercent,
+    this.departmentSessionSchedules,
+    this.manageOnlineCart,
+    this.allowCloseWithOpenCarts,
     this.manageServices,
   });
+
+  double get effectiveServiceChargePercent =>
+      (useServiceCharge == true && (serviceChargePercent ?? 0) > 0)
+          ? serviceChargePercent!
+          : 0.0;
+
+  bool get isBusinessSessionsEnabled => enableBusinessSessions ?? false;
+
+  String get effectiveBusinessOpenRule => businessOpenRule ?? 'manual';
+
+  String get effectiveBusinessCloseRule => businessCloseRule ?? 'manual';
+
+  DepartmentSessionSchedule? scheduleForDepartment(String? deptUuid) {
+    if (deptUuid == null ||
+        deptUuid.trim().isEmpty ||
+        departmentSessionSchedules == null) {
+      return null;
+    }
+    final raw = departmentSessionSchedules![deptUuid];
+    if (raw is Map) {
+      return DepartmentSessionSchedule.fromJson(
+        Map<String, dynamic>.from(raw),
+      );
+    }
+    return null;
+  }
+
+  String effectiveOpenRuleFor(String? deptUuid) =>
+      scheduleForDepartment(deptUuid)?.openRule ?? effectiveBusinessOpenRule;
+
+  String effectiveCloseRuleFor(String? deptUuid) =>
+      scheduleForDepartment(deptUuid)?.closeRule ?? effectiveBusinessCloseRule;
+
+  String? effectiveAutoOpenTimeFor(String? deptUuid) {
+    final override = scheduleForDepartment(deptUuid);
+    if (override == null) return autoOpenTimeString;
+    if (override.autoOpenTimeString != null &&
+        override.autoOpenTimeString!.trim().isNotEmpty) {
+      return override.autoOpenTimeString;
+    }
+    if (override.openRule != null && override.openRule != 'autoScheduled') {
+      return null;
+    }
+    return autoOpenTimeString;
+  }
+
+  String? effectiveAutoCloseTimeFor(String? deptUuid) {
+    final override = scheduleForDepartment(deptUuid);
+    if (override == null) return autoCloseTimeString;
+    if (override.autoCloseTimeString != null &&
+        override.autoCloseTimeString!.trim().isNotEmpty) {
+      return override.autoCloseTimeString;
+    }
+    if (override.closeRule != null && override.closeRule != 'autoScheduled') {
+      return null;
+    }
+    return autoCloseTimeString;
+  }
+
+  bool isRecordTypeControlled(String recordType) {
+    if (!isBusinessSessionsEnabled) return false;
+    if (sessionControlledRecords == null ||
+        BusinessSessionRecordTypes.isLegacyAllSelected(
+          sessionControlledRecords,
+        )) {
+      return true;
+    }
+    return sessionControlledRecords!.contains(recordType);
+  }
+
+  static TimeOfDay? _parseTimeString(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    final parts = raw.trim().split(':');
+    if (parts.length < 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) {
+      return null;
+    }
+    return TimeOfDay(hour: h, minute: m);
+  }
+
+  TimeOfDay get effectiveBookingStartTime =>
+      _parseTimeString(bookingStartTimeString) ??
+      const TimeOfDay(hour: 12, minute: 0);
+
+  TimeOfDay get effectiveBookingEndTime =>
+      _parseTimeString(bookingEndTimeString) ??
+      const TimeOfDay(hour: 12, minute: 0);
 
   factory TempShopClass.fromJson(
     Map<String, dynamic> json,
@@ -391,6 +545,33 @@ class TempShopClass {
               : null,
       useItemImages: json['use_item_images'] as bool? ?? false,
       manageHotel: json['manage_hotel'] as bool?,
+      bookingStartTimeString: json['booking_start_time'] as String?,
+      bookingEndTimeString: json['booking_end_time'] as String?,
+      roomCleaningMinutes:
+          json.containsKey('room_cleaning_minutes')
+              ? (json['room_cleaning_minutes'] as num?)?.toInt()
+              : 15,
+      enableBusinessSessions: json['enable_business_sessions'] as bool?,
+      businessOpenRule: json['business_open_rule'] as String?,
+      businessCloseRule: json['business_close_rule'] as String?,
+      autoOpenTimeString: json['auto_open_time'] as String?,
+      autoCloseTimeString: json['auto_close_time'] as String?,
+      sessionControlledRecords:
+          json['session_controlled_records'] != null
+              ? List<String>.from(json['session_controlled_records'] as List)
+              : null,
+      useServiceCharge: json['use_service_charge'] as bool?,
+      serviceChargePercent:
+          (json['service_charge_percent'] as num?)?.toDouble(),
+      departmentSessionSchedules:
+          json['department_session_schedules'] is Map
+              ? Map<String, dynamic>.from(
+                json['department_session_schedules'] as Map,
+              )
+              : null,
+      manageOnlineCart: json['manage_online_cart'] as bool?,
+      allowCloseWithOpenCarts:
+          json['allow_close_with_open_carts'] as bool?,
       manageServices: json['manage_services'] as bool?,
     );
   }
@@ -471,6 +652,36 @@ class TempShopClass {
       // Only when set, so shop updates keep working on a database
       // that doesn't have the manage_hotel column yet.
       if (manageHotel != null) 'manage_hotel': manageHotel,
+      if (bookingStartTimeString != null)
+        'booking_start_time': bookingStartTimeString,
+      if (bookingEndTimeString != null)
+        'booking_end_time': bookingEndTimeString,
+      if (roomCleaningMinutes != 15)
+        'room_cleaning_minutes': roomCleaningMinutes,
+      if (enableBusinessSessions != null) ...{
+        'enable_business_sessions': enableBusinessSessions,
+        'auto_open_time': autoOpenTimeString,
+        'auto_close_time': autoCloseTimeString,
+        'department_session_schedules': departmentSessionSchedules,
+      } else ...{
+        if (autoOpenTimeString != null) 'auto_open_time': autoOpenTimeString,
+        if (autoCloseTimeString != null) 'auto_close_time': autoCloseTimeString,
+        if (departmentSessionSchedules != null)
+          'department_session_schedules': departmentSessionSchedules,
+      },
+      if (businessOpenRule != null)
+        'business_open_rule': businessOpenRule,
+      if (businessCloseRule != null)
+        'business_close_rule': businessCloseRule,
+      if (sessionControlledRecords != null)
+        'session_controlled_records': sessionControlledRecords,
+      if (useServiceCharge != null)
+        'use_service_charge': useServiceCharge,
+      if (serviceChargePercent != null)
+        'service_charge_percent': serviceChargePercent,
+      if (manageOnlineCart != null) 'manage_online_cart': manageOnlineCart,
+      if (allowCloseWithOpenCarts != null)
+        'allow_close_with_open_carts': allowCloseWithOpenCarts,
       if (manageServices != null)
         'manage_services': manageServices,
     };
@@ -540,6 +751,23 @@ class TempShopClass {
     List<PaymentMethod>? customPaymentMethods,
     bool? useItemImages,
     bool? manageHotel,
+    String? bookingStartTimeString,
+    String? bookingEndTimeString,
+    int? roomCleaningMinutes,
+    bool? enableBusinessSessions,
+    String? businessOpenRule,
+    String? businessCloseRule,
+    String? autoOpenTimeString,
+    bool clearAutoOpenTime = false,
+    String? autoCloseTimeString,
+    bool clearAutoCloseTime = false,
+    List<String>? sessionControlledRecords,
+    bool? useServiceCharge,
+    double? serviceChargePercent,
+    Map<String, dynamic>? departmentSessionSchedules,
+    bool clearDepartmentSessionSchedules = false,
+    bool? manageOnlineCart,
+    bool? allowCloseWithOpenCarts,
     bool? manageServices,
   }) {
     return TempShopClass(
@@ -628,6 +856,35 @@ class TempShopClass {
           customPaymentMethods ?? this.customPaymentMethods,
       useItemImages: useItemImages ?? this.useItemImages,
       manageHotel: manageHotel ?? this.manageHotel,
+      bookingStartTimeString:
+          bookingStartTimeString ?? this.bookingStartTimeString,
+      bookingEndTimeString: bookingEndTimeString ?? this.bookingEndTimeString,
+      roomCleaningMinutes: roomCleaningMinutes ?? this.roomCleaningMinutes,
+      enableBusinessSessions:
+          enableBusinessSessions ?? this.enableBusinessSessions,
+      businessOpenRule: businessOpenRule ?? this.businessOpenRule,
+      businessCloseRule: businessCloseRule ?? this.businessCloseRule,
+      autoOpenTimeString:
+          clearAutoOpenTime
+              ? null
+              : (autoOpenTimeString ?? this.autoOpenTimeString),
+      autoCloseTimeString:
+          clearAutoCloseTime
+              ? null
+              : (autoCloseTimeString ?? this.autoCloseTimeString),
+      sessionControlledRecords:
+          sessionControlledRecords ?? this.sessionControlledRecords,
+      useServiceCharge: useServiceCharge ?? this.useServiceCharge,
+      serviceChargePercent:
+          serviceChargePercent ?? this.serviceChargePercent,
+      departmentSessionSchedules:
+          clearDepartmentSessionSchedules
+              ? null
+              : (departmentSessionSchedules ??
+                  this.departmentSessionSchedules),
+      manageOnlineCart: manageOnlineCart ?? this.manageOnlineCart,
+      allowCloseWithOpenCarts:
+          allowCloseWithOpenCarts ?? this.allowCloseWithOpenCarts,
       manageServices:
           manageServices ?? this.manageServices,
     );

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/main.dart';
@@ -52,6 +55,7 @@ class _StockHistoryViewState extends State<StockHistoryView> {
   bool _showFilters = false;
   bool _toolbarOpen = false;
   late ReceiptsReportPeriod _period;
+  BusinessSession? _selectedSession;
   bool _loading = true;
   String? _error;
 
@@ -122,9 +126,24 @@ class _StockHistoryViewState extends State<StockHistoryView> {
   }
 
   void _recompute() {
+    final baseForQuery =
+        _selectedSession == null
+            ? _baseRows
+            : _baseRows
+                .where(
+                  (r) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: null,
+                    recordCreatedAt: r.entry.createdAt,
+                  ),
+                )
+                .toList();
     _sorted = ProductionHistoryQuery.filterAndSort(
-      rows: _baseRows,
-      period: _period,
+      rows: baseForQuery,
+      period:
+          _selectedSession != null
+              ? const ReceiptsReportPeriod.allTime()
+              : _period,
       filters: _filters,
       sortField: _state.sortField,
       ascending: _state.ascending,
@@ -333,11 +352,22 @@ class _StockHistoryViewState extends State<StockHistoryView> {
             period: _period,
             enabled: _env.canPickDate(),
             onChanged: (p) {
-              _apply(() => _period = p);
+              _apply(() {
+                _period = p;
+                _selectedSession = null;
+              });
               if (!p.isAllTime) {
                 _load(refreshFromStore: false);
               }
             },
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 6.0),
+            child: SessionFilterButton(
+              selectedSession: _selectedSession,
+              initialDate: _period.start,
+              onChanged: (s) => _apply(() => _selectedSession = s),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.only(left: 6.0, right: 5),

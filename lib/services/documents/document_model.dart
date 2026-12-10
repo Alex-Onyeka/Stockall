@@ -103,6 +103,9 @@ class DocTotals {
   final double? vatRate;
   final double vat;
 
+  final double? serviceChargeRate;
+  final double serviceCharge;
+
   // Purchases: difference between the saved total and the lines.
   final double? adjustment;
 
@@ -122,6 +125,8 @@ class DocTotals {
     required this.discountLabel,
     required this.vatRate,
     required this.vat,
+    this.serviceChargeRate,
+    this.serviceCharge = 0,
     required this.total,
     this.adjustment,
     this.paid,

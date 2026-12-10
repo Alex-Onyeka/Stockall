@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/classes/temp_customer_account_receipts/customer_account_receipts.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
@@ -1392,6 +1394,13 @@ Future<void> topUpAction({
   bool? popSecondContext,
 }) async {
   if (moneyTextField.text.isNotEmpty) {
+    final isOpen = await ensureBusinessOpenForRecord(
+      context,
+      recordType: BusinessSessionRecordTypes.customerAccountReceipts,
+      departmentUuid: currentDepartment()?.uuid,
+      departmentName: currentDepartment()?.name,
+    );
+    if (!isOpen || !context.mounted) return;
     await showDialog(
       context: context,
       builder: (confirmContext) {
@@ -1445,14 +1454,21 @@ Future<void> topUpAction({
   }
 }
 
-void debitAction({
+Future<void> debitAction({
   required BuildContext context,
   required ThemeProvider theme,
   required TextEditingController moneyTextField,
   TextEditingController? commentTextField,
   required TempCustomersClass customer,
-}) {
+}) async {
   if (moneyTextField.text.isNotEmpty) {
+    final isOpen = await ensureBusinessOpenForRecord(
+      context,
+      recordType: BusinessSessionRecordTypes.customerAccountReceipts,
+      departmentUuid: currentDepartment()?.uuid,
+      departmentName: currentDepartment()?.name,
+    );
+    if (!isOpen || !context.mounted) return;
     showDialog(
       context: context,
       builder: (confirmContext) {
@@ -1495,13 +1511,20 @@ void debitAction({
   }
 }
 
-void redeemRewardAction({
+Future<void> redeemRewardAction({
   required BuildContext context,
   required ThemeProvider theme,
   required TempCustomersClass customer,
-}) {
+}) async {
   if (customer.cashReward != null &&
       customer.cashReward != 0) {
+    final isOpen = await ensureBusinessOpenForRecord(
+      context,
+      recordType: BusinessSessionRecordTypes.customerAccountReceipts,
+      departmentUuid: currentDepartment()?.uuid,
+      departmentName: currentDepartment()?.name,
+    );
+    if (!isOpen || !context.mounted) return;
     showDialog(
       context: context,
       builder: (dialogContext) {

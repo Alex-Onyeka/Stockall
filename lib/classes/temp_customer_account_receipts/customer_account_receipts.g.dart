@@ -34,13 +34,14 @@ class CustomerAccountReceiptsAdapter
       title: fields[14] as String?,
       isBalance: fields[15] as bool?,
       receiptUuid: fields[16] as String?,
+      sessionUuid: fields[17] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, CustomerAccountReceipts obj) {
     writer
-      ..writeByte(16)
+      ..writeByte(17)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -72,7 +73,9 @@ class CustomerAccountReceiptsAdapter
       ..writeByte(15)
       ..write(obj.isBalance)
       ..writeByte(16)
-      ..write(obj.receiptUuid);
+      ..write(obj.receiptUuid)
+      ..writeByte(17)
+      ..write(obj.sessionUuid);
   }
 
   @override

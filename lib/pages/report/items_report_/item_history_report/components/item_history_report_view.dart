@@ -1,7 +1,10 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/temp_item_history/item_history.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/classes/temp_item_history/item_history_event_class.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
@@ -79,6 +82,7 @@ class _ItemHistoryReportViewState
   String? _error;
 
   List<ItemHistory> _baseRecords = [];
+  BusinessSession? _selectedSession;
   ItemHistoryReportPageResult? _result;
 
   /// The full filtered and sorted list (every page), for the export.
@@ -408,8 +412,20 @@ class _ItemHistoryReportViewState
   }
 
   void _recompute() {
+    final sessionRecords =
+        _selectedSession == null
+            ? _baseRecords
+            : _baseRecords
+                .where(
+                  (r) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: null,
+                    recordCreatedAt: r.createdAt?.toLocal(),
+                  ),
+                )
+                .toList();
     final sorted = ItemHistoryReportQuery.filterAndSort(
-      rows: _baseRecords,
+      rows: sessionRecords,
       filters: _filters,
       sortField: _sortField,
       ascending: _ascending,
@@ -896,6 +912,21 @@ class _ItemHistoryReportViewState
             label: 'Date: $_dateLabel',
             highlighted: _filters.dateRange != null,
             onTap: _pickRange,
+          ),
+          Padding(
+            padding: const EdgeInsets.only(right: 5.0),
+            child: SessionFilterButton(
+              selectedSession: _selectedSession,
+              initialDate: _filters.dateRange?.start,
+              onChanged: (s) {
+                setState(() {
+                  _selectedSession = s;
+                  if (s != null) _filters.dateRange = null;
+                  _page = 1;
+                  _recompute();
+                });
+              },
+            ),
           ),
           if (_filters.dateRange != null)
             Padding(

@@ -84,6 +84,7 @@ List<SubplanClass> subPlans = [
       useCustomPrints: true,
       useItemImages: true,
       maxItemImages: 4,
+      manageOnlineCart: true,
     ),
     multipleStoresAuth: MultipleStoresAuth(
       createMultipleStores: true,
@@ -175,6 +176,7 @@ List<SubplanClass> subPlans = [
       useCustomPrints: true,
       useItemImages: true,
       maxItemImages: 3,
+      manageOnlineCart: true,
     ),
     multipleStoresAuth: MultipleStoresAuth(
       createMultipleStores: true,
@@ -267,6 +269,7 @@ List<SubplanClass> subPlans = [
       useCustomPrints: true,
       useItemImages: true,
       maxItemImages: 1,
+      manageOnlineCart: true,
     ),
     multipleStoresAuth: MultipleStoresAuth(
       createMultipleStores: true,

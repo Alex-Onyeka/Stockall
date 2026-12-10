@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
 import 'package:stockall/classes/temp_expenses/temp_expenses_class.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
@@ -57,8 +59,8 @@ class StaffReportAccess {
   /// tile.
   final bool showPurchases;
 
-  /// Expenses column, KPIs, section and "See all": the Expenses
-  /// page's own gate, `!isStoreKeeper()`.
+  /// Expenses column, KPIs, section and "See all":
+  /// `Authorizations().viewExpenses` or `Authorizations().addExpense`.
   final bool showExpenses;
 
   /// `Authorizations().viewDate`.
@@ -194,6 +196,70 @@ class StaffReportSource {
     this.pendingDeletedPurchaseUuids = const {},
     this.shopId,
   });
+
+  StaffReportSource filterBySession(BusinessSession session) {
+    return StaffReportSource(
+      staff: staff,
+      owner: owner,
+      currentUser: currentUser,
+      receipts:
+          receipts
+              .where(
+                (r) => sessionMatchesRecord(
+                  session: session,
+                  recordSessionUuid: r.sessionUuid,
+                  recordCreatedAt: r.createdAt.toLocal(),
+                ),
+              )
+              .toList(),
+      productSales: productSales,
+      invoices:
+          invoices
+              .where(
+                (i) => sessionMatchesRecord(
+                  session: session,
+                  recordSessionUuid: i.sessionUuid,
+                  recordCreatedAt: i.createdAt.toLocal(),
+                ),
+              )
+              .toList(),
+      orders:
+          orders
+              .where(
+                (o) => sessionMatchesRecord(
+                  session: session,
+                  recordSessionUuid: o.sessionUuid,
+                  recordCreatedAt: o.createdAt.toLocal(),
+                ),
+              )
+              .toList(),
+      purchases:
+          purchases
+              .where(
+                (p) => sessionMatchesRecord(
+                  session: session,
+                  recordSessionUuid: p.sessionUuid,
+                  recordCreatedAt: p.createdAt.toLocal(),
+                ),
+              )
+              .toList(),
+      expenses:
+          expenses
+              .where(
+                (e) => sessionMatchesRecord(
+                  session: session,
+                  recordSessionUuid: e.sessionUuid,
+                  recordCreatedAt: e.createdDate?.toLocal(),
+                ),
+              )
+              .toList(),
+      customers: customers,
+      purchaseLegacyLines: purchaseLegacyLines,
+      supplierNames: supplierNames,
+      pendingDeletedPurchaseUuids: pendingDeletedPurchaseUuids,
+      shopId: shopId,
+    );
+  }
 }
 
 /// One expense, as the staff report and the Staff Expenses table

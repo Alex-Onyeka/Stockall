@@ -61,6 +61,9 @@ class TempInventoryUpdateClass {
   @HiveField(18)
   String? itemTwoUuid;
 
+  @HiveField(19)
+  String? sessionUuid;
+
   TempInventoryUpdateClass({
     this.uuid,
     this.createdAt,
@@ -81,6 +84,7 @@ class TempInventoryUpdateClass {
     this.itemTwoNewValue,
     this.itemTwoOldValue,
     required this.itemTwoUuid,
+    this.sessionUuid,
   });
 
   factory TempInventoryUpdateClass.fromJson(
@@ -115,6 +119,7 @@ class TempInventoryUpdateClass {
       itemTwoOldValue:
           json['item_two_old_value'] as String?,
       itemTwoUuid: json['product_uuid'] as String?,
+      sessionUuid: json['session_uuid'] as String?,
     );
   }
 
@@ -139,6 +144,7 @@ class TempInventoryUpdateClass {
       'item_two_old_value': itemTwoOldValue,
       'item_two_new_value': itemTwoNewValue,
       'product_uuid': itemTwoUuid,
+      if (sessionUuid != null) 'session_uuid': sessionUuid,
     };
   }
 }

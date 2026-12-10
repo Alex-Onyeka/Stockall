@@ -51,6 +51,9 @@ class CustomerAccountReceipts {
   @HiveField(16)
   String? receiptUuid;
 
+  @HiveField(17)
+  String? sessionUuid;
+
   CustomerAccountReceipts({
     this.uuid,
     this.createdAt,
@@ -68,6 +71,7 @@ class CustomerAccountReceipts {
     this.title,
     required this.isBalance,
     required this.receiptUuid,
+    this.sessionUuid,
   });
 
   /// FROM JSON
@@ -97,6 +101,7 @@ class CustomerAccountReceipts {
       title: json['title'] as String?,
       isBalance: json['is_balance'] as bool,
       receiptUuid: json['receipt_uuid'] as String?,
+      sessionUuid: json['session_uuid'] as String?,
     );
   }
 
@@ -119,6 +124,7 @@ class CustomerAccountReceipts {
       'title': title,
       'is_balance': isBalance,
       'receipt_uuid': receiptUuid,
+      if (sessionUuid != null) 'session_uuid': sessionUuid,
     };
   }
 
@@ -140,6 +146,7 @@ class CustomerAccountReceipts {
     String? title,
     bool? isBalance,
     String? receiptUuid,
+    String? sessionUuid,
   }) {
     return CustomerAccountReceipts(
       uuid: uuid ?? this.uuid,
@@ -158,6 +165,7 @@ class CustomerAccountReceipts {
       title: title ?? this.title,
       isBalance: isBalance ?? this.isBalance,
       receiptUuid: receiptUuid ?? this.receiptUuid,
+      sessionUuid: sessionUuid ?? this.sessionUuid,
     );
   }
 }

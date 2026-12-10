@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/classes/temp_customer_account_receipts/customer_account_receipts.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
@@ -146,6 +148,54 @@ class CustomerReportSource {
     this.ledger = const [],
     this.shopId,
   });
+
+  CustomerReportSource filterBySession(BusinessSession session) {
+    return CustomerReportSource(
+      customers: customers,
+      receipts:
+          receipts
+              .where(
+                (r) => sessionMatchesRecord(
+                  session: session,
+                  recordSessionUuid: r.sessionUuid,
+                  recordCreatedAt: r.createdAt.toLocal(),
+                ),
+              )
+              .toList(),
+      productSales: productSales,
+      invoices:
+          invoices
+              .where(
+                (i) => sessionMatchesRecord(
+                  session: session,
+                  recordSessionUuid: i.sessionUuid,
+                  recordCreatedAt: i.createdAt.toLocal(),
+                ),
+              )
+              .toList(),
+      orders:
+          orders
+              .where(
+                (o) => sessionMatchesRecord(
+                  session: session,
+                  recordSessionUuid: o.sessionUuid,
+                  recordCreatedAt: o.createdAt.toLocal(),
+                ),
+              )
+              .toList(),
+      ledger:
+          ledger
+              .where(
+                (l) => sessionMatchesRecord(
+                  session: session,
+                  recordSessionUuid: l.sessionUuid,
+                  recordCreatedAt: l.createdAt?.toLocal(),
+                ),
+              )
+              .toList(),
+      shopId: shopId,
+    );
+  }
 }
 
 /// Which side of the customer account a ledger entry is on.

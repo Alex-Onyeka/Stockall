@@ -14,11 +14,9 @@ class ToggleTrackCart extends StatelessWidget {
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
     return Visibility(
-      visible:
-          authorization(
-            authorized: Authorizations().toggleTrackCart,
-          ) &&
-          !isStoreKeeper(),
+      visible: authorization(
+        authorized: Authorizations().toggleTrackCart,
+      ),
       child: SubWrapper(
         isVisible:
             !GeneralSettingsAuthAction().trackCart(

@@ -56,6 +56,9 @@ class TempPurchase extends HiveObject {
   @HiveField(14)
   String? trackingNumber;
 
+  @HiveField(15)
+  String? sessionUuid;
+
   TempPurchase({
     required this.createdAt,
     required this.shopId,
@@ -72,6 +75,7 @@ class TempPurchase extends HiveObject {
     required this.updatedAt,
     this.items,
     this.trackingNumber,
+    this.sessionUuid,
   });
 
   factory TempPurchase.fromJson(Map<String, dynamic> json) {
@@ -110,6 +114,7 @@ class TempPurchase extends HiveObject {
         json['items'],
       ),
       trackingNumber: json['tracking_number'] as String?,
+      sessionUuid: json['session_uuid'] as String?,
     );
   }
 
@@ -131,6 +136,7 @@ class TempPurchase extends HiveObject {
           purchasePayments.map((e) => e.toJson()).toList(),
       'updated_at': updatedAt?.toUtc().toIso8601String(),
       'tracking_number': trackingNumber,
+      if (sessionUuid != null) 'session_uuid': sessionUuid,
       // Left out when empty so an upsert never clears stored items.
       if (items?.isNotEmpty == true)
         'items': TempItemPurchaseRecord.itemsToJson(items!),
@@ -153,6 +159,7 @@ class TempPurchase extends HiveObject {
     DateTime? updatedAt,
     List<TempItemPurchaseRecord>? items,
     String? trackingNumber,
+    String? sessionUuid,
   }) {
     return TempPurchase(
       createdAt: createdAt ?? this.createdAt,
@@ -179,6 +186,7 @@ class TempPurchase extends HiveObject {
               ? [...this.items!]
               : null,
       trackingNumber: trackingNumber ?? this.trackingNumber,
+      sessionUuid: sessionUuid ?? this.sessionUuid,
     );
   }
 

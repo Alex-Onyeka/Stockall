@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
@@ -51,6 +53,7 @@ class _CustomerAnalysisViewState extends State<CustomerAnalysisView> {
   String? _error;
 
   CustomerReportBase? _base;
+  BusinessSession? _selectedSession;
   CustomerAnalysis? _analysis;
   String _signature = '';
 
@@ -113,15 +116,28 @@ class _CustomerAnalysisViewState extends State<CustomerAnalysisView> {
   void _rebuildAnalysis() {
     final base = _base;
     if (base == null) return;
+    final effectiveBase =
+        _selectedSession == null
+            ? base
+            : CustomerReportBase.build(
+              source: _env.source().filterBySession(_selectedSession!),
+              access: _access,
+            );
     _analysis = CustomerAnalysis.build(
       customer: _customer,
-      slice: CustomerReportSlice.of(base, _period),
+      slice: CustomerReportSlice.of(
+        effectiveBase,
+        _selectedSession != null
+            ? const ReceiptsReportPeriod.allTime()
+            : _period,
+      ),
     );
   }
 
   void _setPeriod(ReceiptsReportPeriod p) {
     setState(() {
       _period = p;
+      _selectedSession = null;
       try {
         _rebuildAnalysis();
         _error = null;
@@ -290,6 +306,16 @@ class _CustomerAnalysisViewState extends State<CustomerAnalysisView> {
                   period: _period,
                   enabled: _access.canPickDate,
                   onChanged: _setPeriod,
+                ),
+                SessionFilterButton(
+                  selectedSession: _selectedSession,
+                  initialDate: _period.start,
+                  onChanged: (s) {
+                    setState(() {
+                      _selectedSession = s;
+                      _rebuildAnalysis();
+                    });
+                  },
                 ),
                 ReportExportButton(
                   showRollWidthEntries: false,

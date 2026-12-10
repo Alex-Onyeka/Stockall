@@ -56,7 +56,6 @@ class UseScreenKeyboard extends StatelessWidget {
                   authorized:
                       Authorizations().toggleOnScreenKeyboard,
                 ) &&
-                !isStoreKeeper() &&
                 platforms(context) == TargetPlatform.windows;
 
     return Visibility(

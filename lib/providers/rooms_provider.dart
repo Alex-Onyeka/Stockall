@@ -85,7 +85,25 @@ class RoomsProvider extends ChangeNotifier {
     roomsMain.clear();
     _statusTimer?.cancel();
     _statusTimer = null;
+    for (final timer in _cleaningTimers.values) {
+      timer.cancel();
+    }
+    _cleaningTimers.clear();
     notifyListeners();
+  }
+
+  final Map<String, Timer> _cleaningTimers = {};
+
+  void scheduleCleaningToReady(RoomClass room, Duration delay) {
+    _cleaningTimers[room.uuid]?.cancel();
+    _cleaningTimers[room.uuid] = Timer(delay, () async {
+      _cleaningTimers.remove(room.uuid);
+      final latest = roomByUuid(room.uuid);
+      if (latest == null) return;
+      if (latest.housekeeping == RoomHousekeepingStatus.cleaning) {
+        await setHousekeepingStatus(latest, RoomHousekeepingStatus.clean);
+      }
+    });
   }
 
   //
@@ -259,12 +277,33 @@ class RoomsProvider extends ChangeNotifier {
     return updateRoom(updated);
   }
 
+  Future<int> setRoomOrderRestriction(
+    RoomClass room, {
+    required bool ordersRestricted,
+    String? reason,
+  }) {
+    final updated = room.copyWith(ordersRestricted: ordersRestricted);
+    final trimmed = reason?.trim();
+    updated.restrictedReason =
+        !ordersRestricted || trimmed == null || trimmed.isEmpty
+            ? null
+            : trimmed;
+    return updateRoom(updated);
+  }
+
   // Room Details: Booked / Available for rooms Stockall doesn't manage.
   Future<int> setRoomManualBooked(RoomClass room, bool booked) {
     return updateRoom(room.copyWith(manualBooked: booked));
   }
 
-  Future<int> setHousekeepingStatus(RoomClass room, int status) async {
+  Future<int> setHousekeepingStatus(
+    RoomClass room,
+    int status, {
+    bool cancelAutoReady = true,
+  }) async {
+    if (cancelAutoReady) {
+      _cleaningTimers.remove(room.uuid)?.cancel();
+    }
     final updated = room.copyWith(housekeepingStatus: status);
     await RoomsFunc().put(updated);
     await getRoomsOffline();

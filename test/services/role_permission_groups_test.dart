@@ -1,6 +1,9 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 import 'package:stockall/constants/functions.dart';
-import 'package:stockall/pages/employees/customize_role/components/role_permission_groups.dart';
+import 'package:stockall/pages/employees/customize_role/components/grouped_permissions_list.dart';
+import 'package:stockall/providers/theme_provider.dart';
 
 // The Customize Staff Role page's permission list: Services permissions
 // in their own group, only when Services is on.
@@ -137,5 +140,78 @@ void main() {
     );
     expect(groups.general, isEmpty);
     expect(groups.services.length, 4);
+  });
+
+  // The page passes general + services to GroupedPermissionsList.
+  List<String> listed({required bool servicesOn}) {
+    final groups = groupRolePermissions(
+      catalogue: catalogue,
+      query: '',
+      servicesOn: servicesOn,
+    );
+    return [...groups.general, ...groups.services];
+  }
+
+  Future<void> pumpList(WidgetTester tester, List<String> permissions) {
+    return tester.pumpWidget(
+      ChangeNotifierProvider<ThemeProvider>(
+        create: (_) => ThemeProvider(),
+        child: MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: GroupedPermissionsList(
+                shrinkWrap: true,
+                physics: const NeverScrollableScrollPhysics(),
+                permissions: permissions,
+                selectedPermissions: const [],
+                onToggle: (_) {},
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  testWidgets('With Services on, the grouped list shows all four in a '
+      'Services group and nothing else in it', (tester) async {
+    await pumpList(tester, listed(servicesOn: true));
+
+    expect(find.text('SERVICES'), findsOneWidget);
+    // The group's card: the nearest Column around its heading.
+    final servicesGroup =
+        find
+            .ancestor(
+              of: find.text('SERVICES'),
+              matching: find.byType(Column),
+            )
+            .first;
+    for (final p in servicesPermissions()) {
+      expect(find.text(p), findsOneWidget, reason: p);
+      expect(
+        find.descendant(of: servicesGroup, matching: find.text(p)),
+        findsOneWidget,
+        reason: p,
+      );
+    }
+    for (final p in ['Add Items', 'Delete Items', 'Make Sale', 'Update Items']) {
+      expect(find.text(p), findsOneWidget, reason: p);
+      expect(
+        find.descendant(of: servicesGroup, matching: find.text(p)),
+        findsNothing,
+        reason: p,
+      );
+    }
+  });
+
+  testWidgets('With Services off, the grouped list has no Services group '
+      'and no Services permission', (tester) async {
+    await pumpList(tester, listed(servicesOn: false));
+
+    expect(find.text('SERVICES'), findsNothing);
+    for (final p in servicesPermissions()) {
+      expect(find.text(p), findsNothing, reason: p);
+    }
+    expect(find.text('Make Sale'), findsOneWidget);
   });
 }

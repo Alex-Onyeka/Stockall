@@ -150,6 +150,9 @@ class BookingRecord extends HiveObject {
   @HiveField(32)
   DateTime? checkedInAt;
 
+  @HiveField(33)
+  String? sessionUuid;
+
   BookingRecord({
     required this.uuid,
     required this.shopId,
@@ -184,6 +187,7 @@ class BookingRecord extends HiveObject {
     this.discountType,
     this.roomServices,
     this.checkedInAt,
+    this.sessionUuid,
   });
 
   double get paid => amountPaid ?? 0;
@@ -262,6 +266,7 @@ class BookingRecord extends HiveObject {
           json['room_services'] == null
               ? null
               : BookingRoomService.listFromJson(json['room_services']),
+      sessionUuid: json['session_uuid'] as String?,
     );
   }
 
@@ -302,6 +307,7 @@ class BookingRecord extends HiveObject {
       // don't depend on the room_services column.
       if (roomServices != null)
         'room_services': roomServices!.map((e) => e.toJson()).toList(),
+      if (sessionUuid != null) 'session_uuid': sessionUuid,
     };
   }
 
@@ -334,6 +340,7 @@ class BookingRecord extends HiveObject {
     int? discountType,
     List<BookingRoomService>? roomServices,
     DateTime? checkedInAt,
+    String? sessionUuid,
     // Removes the customer (both fields), which the ?? fallbacks can't.
     bool clearCustomer = false,
   }) {
@@ -371,6 +378,7 @@ class BookingRecord extends HiveObject {
       discountType: discountType ?? this.discountType,
       roomServices: roomServices ?? this.roomServices,
       checkedInAt: checkedInAt ?? this.checkedInAt,
+      sessionUuid: sessionUuid ?? this.sessionUuid,
     );
   }
 }

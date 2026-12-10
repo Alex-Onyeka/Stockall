@@ -267,15 +267,22 @@ Future<dynamic> mainDatePicker({
               themeProvider: theme,
               action: () {
                 Navigator.of(dateContext).pop();
-                myDatePickerAction(theme, context).then((
-                  value,
-                ) {
-                  value != null
-                      ? singleDate != null
-                          ? singleDate(value)
-                          : {}
-                      : {};
-                });
+                if (rangeDate == null) {
+                  myDatePickerAction(theme, context).then((
+                    value,
+                  ) {
+                    if (value != null) {
+                      singleDate?.call(value);
+                    }
+                  });
+                } else {
+                  _showSingleDayWithTimeDialog(
+                    context: context,
+                    theme: theme,
+                    singleDate: singleDate,
+                    rangeDate: rangeDate,
+                  );
+                }
               },
               text: 'Select Single Day',
             ),
@@ -285,213 +292,441 @@ Future<dynamic> mainDatePicker({
               text: 'Select Range',
               action: () {
                 Navigator.of(dateContext).pop();
-                showDialog(
+                _showRangeWithTimeDialog(
                   context: context,
-                  builder: (rangeDialog) {
-                    DateTime? firstDate;
-                    DateTime? lastDate;
-                    return StatefulBuilder(
-                      builder: (context, setState) {
-                        return DialogTemplate(
-                          theme: theme,
-                          actionButtonText: 'Confirm',
-                          message:
-                              'Select Beginning and end date of Range.',
-                          title: 'Select Range',
-                          action: () {
-                            if (firstDate != null) {
-                              rangeDate != null
-                                  ? rangeDate(
-                                    firstDate,
-                                    lastDate?.add(
-                                      Duration(
-                                        hours: 23,
-                                        minutes: 59,
-                                        seconds: 59,
-                                      ),
-                                    ),
-                                  )
-                                  : {};
-                              Navigator.of(
-                                rangeDialog,
-                              ).pop();
-                            }
-                          },
-                          topRightWidget: IconButton(
-                            mouseCursor:
-                                SystemMouseCursors.click,
-                            onPressed: () {
-                              Navigator.of(
-                                rangeDialog,
-                              ).pop();
-                            },
-                            icon: Icon(
-                              size: 20,
-                              Icons.clear,
-                            ),
-                          ),
-                          widget: Padding(
-                            padding: const EdgeInsets.only(
-                              top: 15.0,
-                            ),
-                            child: Row(
-                              spacing: 10,
-                              mainAxisSize:
-                                  MainAxisSize.min,
-                              mainAxisAlignment:
-                                  MainAxisAlignment.center,
-                              children: [
-                                Expanded(
-                                  child: Material(
-                                    color:
-                                        Colors.transparent,
-                                    child: InkWell(
-                                      mouseCursor:
-                                          SystemMouseCursors
-                                              .click,
-                                      borderRadius:
-                                          BorderRadius.circular(
-                                            5,
-                                          ),
-                                      onTap: () {
-                                        myDatePickerAction(
-                                          theme,
-                                          context,
-                                        ).then((value) {
-                                          setState(() {
-                                            firstDate =
-                                                value;
-                                          });
-                                        });
-                                      },
-                                      child: Container(
-                                        height: 45,
-                                        alignment:
-                                            Alignment
-                                                .center,
-                                        padding:
-                                            const EdgeInsets.symmetric(
-                                              horizontal:
-                                                  10,
-                                            ),
-                                        decoration: BoxDecoration(
-                                          borderRadius:
-                                              BorderRadius.circular(
-                                                5,
-                                              ),
-                                          border: Border.all(
-                                            color:
-                                                Colors
-                                                    .grey
-                                                    .shade300,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          textAlign:
-                                              TextAlign
-                                                  .center,
-                                          style: TextStyle(
-                                            fontSize:
-                                                theme
-                                                    .mobileTexts
-                                                    .b2
-                                                    .fontSize,
-                                            fontWeight:
-                                                FontWeight
-                                                    .bold,
-                                          ),
-                                          firstDate != null
-                                              ? formatDateTime(
-                                                firstDate!,
-                                              )
-                                              : 'Start',
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: Material(
-                                    color:
-                                        Colors.transparent,
-                                    child: InkWell(
-                                      mouseCursor:
-                                          SystemMouseCursors
-                                              .click,
-                                      borderRadius:
-                                          BorderRadius.circular(
-                                            5,
-                                          ),
-                                      onTap: () {
-                                        myDatePickerAction(
-                                          theme,
-                                          context,
-                                        ).then((value) {
-                                          setState(() {
-                                            lastDate =
-                                                value;
-                                          });
-                                        });
-                                      },
-                                      child: Container(
-                                        height: 45,
-                                        alignment:
-                                            Alignment
-                                                .center,
-                                        padding:
-                                            const EdgeInsets.symmetric(
-                                              horizontal:
-                                                  10,
-                                            ),
-                                        decoration: BoxDecoration(
-                                          borderRadius:
-                                              BorderRadius.circular(
-                                                5,
-                                              ),
-                                          border: Border.all(
-                                            color:
-                                                Colors
-                                                    .grey
-                                                    .shade300,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          textAlign:
-                                              TextAlign
-                                                  .center,
-                                          style: TextStyle(
-                                            fontSize:
-                                                theme
-                                                    .mobileTexts
-                                                    .b2
-                                                    .fontSize,
-                                            fontWeight:
-                                                FontWeight
-                                                    .bold,
-                                          ),
-                                          lastDate != null
-                                              ? formatDateTime(
-                                                lastDate!,
-                                              )
-                                              : 'End',
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      },
-                    );
-                  },
+                  theme: theme,
+                  rangeDate: rangeDate,
                 );
               },
             ),
             SizedBox(height: 30),
           ],
         ),
+      );
+    },
+  );
+}
+
+Widget _datePickerBox({
+  required ThemeProvider theme,
+  required String label,
+  required VoidCallback onTap,
+  VoidCallback? onClear,
+  bool isPlaceholder = false,
+}) {
+  return Material(
+    color: Colors.transparent,
+    child: InkWell(
+      mouseCursor: SystemMouseCursors.click,
+      borderRadius: BorderRadius.circular(5),
+      onTap: onTap,
+      child: Container(
+        height: 45,
+        alignment: Alignment.center,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(5),
+          border: Border.all(color: Colors.grey.shade300),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                textAlign: TextAlign.center,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: theme.mobileTexts.b3.fontSize,
+                  fontWeight: FontWeight.bold,
+                  color:
+                      isPlaceholder
+                          ? Colors.grey.shade600
+                          : null,
+                ),
+              ),
+            ),
+            if (onClear != null)
+              GestureDetector(
+                onTap: onClear,
+                child: Icon(
+                  Icons.close,
+                  size: 16,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+void _showSingleDayWithTimeDialog({
+  required BuildContext context,
+  required ThemeProvider theme,
+  Function(DateTime? date)? singleDate,
+  required Function(DateTime? firstDate, DateTime? lastDate)
+  rangeDate,
+}) {
+  final now = DateTime.now();
+  DateTime selectedDate = DateTime(now.year, now.month, now.day);
+  TimeOfDay? startTime;
+  TimeOfDay? endTime;
+  String? errorText;
+
+  showDialog(
+    context: context,
+    builder: (dialogContext) {
+      return StatefulBuilder(
+        builder: (context, setState) {
+          return DialogTemplate(
+            theme: theme,
+            actionButtonText: 'Confirm',
+            title: 'Select Day & Time',
+            message:
+                'Pick a day. Leave times empty for the whole day, or set a start/end time.',
+            topRightWidget: IconButton(
+              mouseCursor: SystemMouseCursors.click,
+              onPressed: () => Navigator.of(dialogContext).pop(),
+              icon: const Icon(size: 20, Icons.clear),
+            ),
+            action: () {
+              if (startTime == null && endTime == null) {
+                singleDate?.call(selectedDate);
+                Navigator.of(dialogContext).pop();
+                return;
+              }
+              final start = withExactFilterTime(
+                selectedDate,
+                startTime ?? const TimeOfDay(hour: 0, minute: 0),
+              );
+              final end = withExactFilterTime(
+                selectedDate,
+                endTime ?? const TimeOfDay(hour: 23, minute: 59),
+              );
+              if (end.isBefore(start)) {
+                setState(() {
+                  errorText =
+                      'End time cannot be earlier than start time.';
+                });
+                return;
+              }
+              rangeDate(start, end);
+              Navigator.of(dialogContext).pop();
+            },
+            widget: Padding(
+              padding: const EdgeInsets.only(top: 15.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 10,
+                children: [
+                  _datePickerBox(
+                    theme: theme,
+                    label: formatDateTime(selectedDate),
+                    onTap: () {
+                      myDatePickerAction(theme, context).then((
+                        value,
+                      ) {
+                        if (value != null) {
+                          setState(() {
+                            selectedDate = value;
+                            errorText = null;
+                          });
+                        }
+                      });
+                    },
+                  ),
+                  Row(
+                    spacing: 10,
+                    children: [
+                      Expanded(
+                        child: _datePickerBox(
+                          theme: theme,
+                          label:
+                              startTime != null
+                                  ? formatTimeOfDay(startTime!)
+                                  : 'From Time',
+                          isPlaceholder: startTime == null,
+                          onClear:
+                              startTime == null
+                                  ? null
+                                  : () => setState(() {
+                                    startTime = null;
+                                    errorText = null;
+                                  }),
+                          onTap: () {
+                            myTimePickerAction(
+                              theme,
+                              context,
+                              initialTime: startTime,
+                            ).then((value) {
+                              if (value != null) {
+                                setState(() {
+                                  startTime = value;
+                                  errorText = null;
+                                });
+                              }
+                            });
+                          },
+                        ),
+                      ),
+                      Expanded(
+                        child: _datePickerBox(
+                          theme: theme,
+                          label:
+                              endTime != null
+                                  ? formatTimeOfDay(endTime!)
+                                  : 'To Time',
+                          isPlaceholder: endTime == null,
+                          onClear:
+                              endTime == null
+                                  ? null
+                                  : () => setState(() {
+                                    endTime = null;
+                                    errorText = null;
+                                  }),
+                          onTap: () {
+                            myTimePickerAction(
+                              theme,
+                              context,
+                              initialTime: endTime,
+                            ).then((value) {
+                              if (value != null) {
+                                setState(() {
+                                  endTime = value;
+                                  errorText = null;
+                                });
+                              }
+                            });
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (errorText != null)
+                    Text(
+                      errorText!,
+                      style: TextStyle(
+                        color: Colors.red.shade700,
+                        fontSize: theme.mobileTexts.b4.fontSize,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      );
+    },
+  );
+}
+
+void _showRangeWithTimeDialog({
+  required BuildContext context,
+  required ThemeProvider theme,
+  Function(DateTime? firstDate, DateTime? lastDate)? rangeDate,
+}) {
+  DateTime? firstDate;
+  DateTime? lastDate;
+  TimeOfDay? startTime;
+  TimeOfDay? endTime;
+  String? errorText;
+
+  showDialog(
+    context: context,
+    builder: (rangeDialog) {
+      return StatefulBuilder(
+        builder: (context, setState) {
+          return DialogTemplate(
+            theme: theme,
+            actionButtonText: 'Confirm',
+            message:
+                'Select start and end dates, and optionally specific times.',
+            title: 'Select Range',
+            action: () {
+              if (firstDate == null) return;
+              final effectiveEnd = lastDate ?? firstDate!;
+              if (startTime == null && endTime == null) {
+                rangeDate?.call(
+                  firstDate,
+                  effectiveEnd.add(
+                    const Duration(
+                      hours: 23,
+                      minutes: 59,
+                      seconds: 59,
+                    ),
+                  ),
+                );
+                Navigator.of(rangeDialog).pop();
+                return;
+              }
+              final start =
+                  startTime != null
+                      ? withExactFilterTime(firstDate!, startTime!)
+                      : fourAm(firstDate!);
+              final end =
+                  endTime != null
+                      ? withExactFilterTime(effectiveEnd, endTime!)
+                      : effectiveEnd.add(
+                        const Duration(
+                          hours: 23,
+                          minutes: 59,
+                          seconds: 59,
+                        ),
+                      );
+              if (end.isBefore(start)) {
+                setState(() {
+                  errorText =
+                      'End date/time cannot be earlier than start date/time.';
+                });
+                return;
+              }
+              rangeDate?.call(start, end);
+              Navigator.of(rangeDialog).pop();
+            },
+            topRightWidget: IconButton(
+              mouseCursor: SystemMouseCursors.click,
+              onPressed: () => Navigator.of(rangeDialog).pop(),
+              icon: const Icon(size: 20, Icons.clear),
+            ),
+            widget: Padding(
+              padding: const EdgeInsets.only(top: 15.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 10,
+                children: [
+                  Row(
+                    spacing: 10,
+                    children: [
+                      Expanded(
+                        child: _datePickerBox(
+                          theme: theme,
+                          label:
+                              firstDate != null
+                                  ? formatDateTime(firstDate!)
+                                  : 'Start Date',
+                          isPlaceholder: firstDate == null,
+                          onTap: () {
+                            myDatePickerAction(
+                              theme,
+                              context,
+                            ).then((value) {
+                              if (value != null) {
+                                setState(() {
+                                  firstDate = value;
+                                  errorText = null;
+                                });
+                              }
+                            });
+                          },
+                        ),
+                      ),
+                      Expanded(
+                        child: _datePickerBox(
+                          theme: theme,
+                          label:
+                              lastDate != null
+                                  ? formatDateTime(lastDate!)
+                                  : 'End Date',
+                          isPlaceholder: lastDate == null,
+                          onTap: () {
+                            myDatePickerAction(
+                              theme,
+                              context,
+                            ).then((value) {
+                              if (value != null) {
+                                setState(() {
+                                  lastDate = value;
+                                  errorText = null;
+                                });
+                              }
+                            });
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    spacing: 10,
+                    children: [
+                      Expanded(
+                        child: _datePickerBox(
+                          theme: theme,
+                          label:
+                              startTime != null
+                                  ? formatTimeOfDay(startTime!)
+                                  : 'Start Time',
+                          isPlaceholder: startTime == null,
+                          onClear:
+                              startTime == null
+                                  ? null
+                                  : () => setState(() {
+                                    startTime = null;
+                                    errorText = null;
+                                  }),
+                          onTap: () {
+                            myTimePickerAction(
+                              theme,
+                              context,
+                              initialTime: startTime,
+                            ).then((value) {
+                              if (value != null) {
+                                setState(() {
+                                  startTime = value;
+                                  errorText = null;
+                                });
+                              }
+                            });
+                          },
+                        ),
+                      ),
+                      Expanded(
+                        child: _datePickerBox(
+                          theme: theme,
+                          label:
+                              endTime != null
+                                  ? formatTimeOfDay(endTime!)
+                                  : 'End Time',
+                          isPlaceholder: endTime == null,
+                          onClear:
+                              endTime == null
+                                  ? null
+                                  : () => setState(() {
+                                    endTime = null;
+                                    errorText = null;
+                                  }),
+                          onTap: () {
+                            myTimePickerAction(
+                              theme,
+                              context,
+                              initialTime: endTime,
+                            ).then((value) {
+                              if (value != null) {
+                                setState(() {
+                                  endTime = value;
+                                  errorText = null;
+                                });
+                              }
+                            });
+                          },
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (errorText != null)
+                    Text(
+                      errorText!,
+                      style: TextStyle(
+                        color: Colors.red.shade700,
+                        fontSize: theme.mobileTexts.b4.fontSize,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
       );
     },
   );

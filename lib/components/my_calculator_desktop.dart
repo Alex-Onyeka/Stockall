@@ -101,15 +101,27 @@ class _MyCalculatorDesktopState
                       mainAxisAlignment:
                           MainAxisAlignment.spaceBetween,
                       children: [
-                        Opacity(
-                          opacity: 0,
-                          child: IconButton(
-                            mouseCursor:
-                                SystemMouseCursors.click,
-                            onPressed: () {},
-                            icon: Icon(Icons.clear),
-                          ),
-                        ),
+                        Navigator.of(context).canPop()
+                            ? IconButton(
+                              mouseCursor:
+                                  SystemMouseCursors.click,
+                              onPressed: () {
+                                Navigator.of(context).pop();
+                              },
+                              icon: const Icon(
+                                Icons.arrow_back_ios_new_rounded,
+                                size: 18,
+                              ),
+                            )
+                            : Opacity(
+                              opacity: 0,
+                              child: IconButton(
+                                mouseCursor:
+                                    SystemMouseCursors.click,
+                                onPressed: () {},
+                                icon: Icon(Icons.clear),
+                              ),
+                            ),
                         Text(
                           style: TextStyle(
                             fontWeight: FontWeight.bold,

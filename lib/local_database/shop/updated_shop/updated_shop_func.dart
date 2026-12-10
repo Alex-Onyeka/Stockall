@@ -1,5 +1,6 @@
 import 'package:hive/hive.dart';
 import 'package:stockall/classes/temp_shop/unsynced/updated_shop.dart';
+import 'package:stockall/local_database/hive_box_helper.dart';
 import 'package:stockall/main.dart';
 
 class UpdatedShopFunc {
@@ -24,20 +25,13 @@ class UpdatedShopFunc {
       );
     }
 
-    // Open the box only if it isn’t already open
-    if (!Hive.isBoxOpen(updatedShopBoxName)) {
-      _updatedShopBox = await Hive.openBox<UpdatedShop>(
-        updatedShopBoxName,
-      );
-      await mainLocalLog('Updated Shop Box opened ✅');
-    } else {
-      _updatedShopBox = Hive.box<UpdatedShop>(
-        updatedShopBoxName,
-      );
-      await mainLocalLog(
-        'Updated Shop Box already open, reused ✅',
-      );
-    }
+    // Reuses the box if it is already open. A box that cannot be read
+    // (e.g. shops saved by an adapter with a wrong field count) is wiped
+    // and reopened empty.
+    _updatedShopBox = await openBoxSafely<UpdatedShop>(
+      updatedShopBoxName,
+    );
+    await mainLocalLog('Updated Shop Box opened ✅');
   }
 
   /// Safe getter for the box

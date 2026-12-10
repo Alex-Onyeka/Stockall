@@ -36,6 +36,14 @@ import 'package:flutter/services.dart'
 import 'dart:io';
 import 'package:file_saver/file_saver.dart';
 
+bool isWaitressRole([String? role]) {
+  final r =
+      role ?? returnUserProviderSingle().currentUserMain?.role;
+  if (r == null) return false;
+  final normalized = r.trim().toLowerCase();
+  return normalized == 'waitress' || normalized == 'waiter';
+}
+
 Future<void> copyToClipboard({
   required BuildContext context,
   required String text,
@@ -193,6 +201,14 @@ class Authorizations {
   String viewDate = 'View Date';
   String switchStores = 'Switch Stores';
   String manageShop = 'Manage Shop';
+  String managePaymentMethods = 'Manage Payment Methods';
+  String setBusinessHeadquarters = 'Set Business Head Quarter';
+  String manageSubscription = 'Manage Subscription';
+  String setClosingSalesTime = 'Set Closing Sales Time';
+  String toggleUseItemImages = 'Toggle Use Item Images';
+  String manageBusinessSessionSettings = 'Manage Business Session Settings';
+  String openCloseBusiness = 'Open and Close Business';
+  String manageServiceCharge = 'Manage Service Charge';
   String createShop = 'Create Shop';
   String viewAllShops = 'View All Shops';
   String deleteShop = 'Delete Shop';
@@ -215,11 +231,18 @@ class Authorizations {
   String togglePrintSalesDocket =
       'Toggle Print Sales Docket';
   String viewAllDepartments = 'View All Departments';
+  String toggleManageDepartments = 'Toggle Manage Departments';
+  String manageDepartmentsDashboard = 'Manage Departments Dashboard';
+  String createDepartments = 'Create Departments';
+  String updateDepartments = 'Update Departments';
+  String deleteDepartments = 'Delete Departments';
   String updateItemQuantity = 'Update Item Quantity';
   String viewItemQuantity = 'View Item Quantity';
   String setCustomReceiptCreatedDate =
       'Set Custom Receipt Created Date';
   String toggleTrackCart = 'Toggle Track Cart';
+  String toggleManageOnlineCart = 'Toggle Manage Online Cart';
+  String viewAllOnlineCarts = 'View All Online Carts';
   String manageAccessPin = 'Manage Access Pin';
   String generateAccessPin = 'Generate Access Pin';
   String bypassPinRestriction = 'Bypass Pin Restriction';
@@ -302,6 +325,20 @@ class Authorizations {
   String printBookingDetails = 'Print Booking Details';
   String viewHotelReport = 'View Hotel Report';
   String toggleManageHotel = 'Toggle Manage Hotel';
+  String restrictRoomOrders = 'Restrict Room Orders';
+  String manageRoomSettings = 'Manage Room Settings';
+
+  // Storekeeping & Granular Operation Permissions
+  String viewStorageItems = 'View Storage Items';
+  String viewStorageFinance = 'View Storage Finance';
+  String switchStorageDepartment = 'Switch Storage Department';
+  String viewSuppliers = 'View Suppliers';
+  String viewCustomers = 'View Customers';
+  String viewSales = 'View Sales';
+  String viewExpenses = 'View Expenses';
+  String viewInvoices = 'View Invoices';
+  String viewOrders = 'View Orders';
+  String viewReports = 'View Reports';
 
   // Services Permissions
   String addServices = 'Add Services';
@@ -310,8 +347,8 @@ class Authorizations {
   String updateServiceStatus = 'Update Service Status';
 }
 
-/// The Services permissions, in the order the Customize Staff Role page
-/// lists them under "Services".
+/// The Services permissions. The Customize Staff Role page lists them
+/// under "Services" (see GroupedPermissionsList).
 List<String> servicesPermissions() {
   final auth = Authorizations();
   return [
@@ -329,6 +366,9 @@ bool authorization({required String authorized}) {
     return false;
   }
 }
+
+bool canRestrictRoomOrders() =>
+    authorization(authorized: Authorizations().restrictRoomOrders);
 
 final List<CurrencyClass> currencies = [
   CurrencyClass(

@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -60,6 +63,7 @@ class _PurchaseItemAnalysisViewState
 
   late final PurchaseReportEnv _env;
   late ReceiptsReportPeriod _period;
+  BusinessSession? _selectedSession;
   final PurchaseItemFilters _filters =
       PurchaseItemFilters();
   bool _showFilters = false;
@@ -148,9 +152,25 @@ class _PurchaseItemAnalysisViewState
   }
 
   void _recompute() {
+    final baseForQuery =
+        _selectedSession == null
+            ? _allRows
+            : _allRows
+                .where(
+                  (r) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: r.parent.purchase.sessionUuid,
+                    recordCreatedAt: r.parent.purchase.createdAt.toLocal(),
+                  ),
+                )
+                .toList();
+    final effectivePeriod =
+        _selectedSession != null
+            ? const ReceiptsReportPeriod.allTime()
+            : _period;
     _periodRows = PurchaseItemFilterBuilder.inPeriod(
-      _allRows,
-      _period,
+      baseForQuery,
+      effectivePeriod,
     );
     _itemOpts = PurchaseItemFilterBuilder.items(
       _periodRows,
@@ -166,8 +186,8 @@ class _PurchaseItemAnalysisViewState
     );
 
     _result = PurchaseItemAnalysisBuilder.build(
-      allRows: _allRows,
-      period: _period,
+      allRows: baseForQuery,
+      period: effectivePeriod,
       departmentsEnabled: _departmentsEnabled,
       filters: _filters,
     );
@@ -514,11 +534,19 @@ class _PurchaseItemAnalysisViewState
           period: _period,
           enabled: _env.canPickDate(),
           onChanged: (p) {
-            _apply(() => _period = p);
+            _apply(() {
+              _period = p;
+              _selectedSession = null;
+            });
             if (!p.isAllTime) {
               _load(refreshFromStore: false);
             }
           },
+        ),
+        SessionFilterButton(
+          selectedSession: _selectedSession,
+          initialDate: _period.start,
+          onChanged: (s) => _apply(() => _selectedSession = s),
         ),
         ReportPill(
           theme: theme,

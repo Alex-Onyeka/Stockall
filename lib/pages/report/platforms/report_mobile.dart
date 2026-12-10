@@ -21,6 +21,7 @@ import 'package:stockall/pages/report/production_report/class/production_report_
 import 'package:stockall/pages/report/production_report/production_report_page.dart';
 import 'package:stockall/pages/report/purchase_report/purchase_report_page.dart';
 import 'package:stockall/pages/report/sales_report_/sales_report/sales_report_page.dart';
+import 'package:stockall/pages/report/sales_report_/session_reports_page.dart';
 import 'package:stockall/pages/report/staff_report/staff_report_table/staff_report_table_page.dart';
 import 'package:stockall/pages/report/storage_items_report_/storage_report/storage_report_page.dart';
 import 'package:stockall/pages/report/supplier_report/supplier_report_table/supplier_report_table_page.dart';
@@ -65,12 +66,9 @@ class ReportMobile extends StatelessWidget {
                     Column(
                       children: [
                         Visibility(
-                          visible:
-                              !isStoreKeeper() &&
-                              authorization(
-                                authorized:
-                                    Authorizations().viewGeneralReport,
-                              ),
+                          visible: authorization(
+                            authorized: Authorizations().viewGeneralReport,
+                          ),
                           child: ReportListTile(
                             isActive: true,
                             theme: theme,
@@ -87,6 +85,37 @@ class ReportMobile extends StatelessWidget {
                             subText:
                                 'See revenue, costs and profit for any period',
                             title: 'General Report',
+                          ),
+                        ),
+                        Visibility(
+                          visible:
+                              (returnShopProvider()
+                                      .userShop()
+                                      ?.isBusinessSessionsEnabled ==
+                                  true) &&
+                              (authorization(
+                                    authorized:
+                                        Authorizations().viewGeneralReport,
+                                  ) ||
+                                  authorization(
+                                    authorized:
+                                        Authorizations().viewReceiptSalesReport,
+                                  )),
+                          child: ReportListTile(
+                            isActive: true,
+                            theme: theme,
+                            action: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder:
+                                      (context) => const SessionReportsPage(),
+                                ),
+                              );
+                            },
+                            subText:
+                                'View compiled sales, records & session analysis per period',
+                            title: 'Business Sessions Report',
                           ),
                         ),
                         Visibility(
@@ -186,7 +215,6 @@ class ReportMobile extends StatelessWidget {
                         ),
                         Visibility(
                           visible:
-                              !isStoreKeeper() &&
                               (authorization(
                                     authorized:
                                         Authorizations().viewReceiptSalesReport,
@@ -212,12 +240,10 @@ class ReportMobile extends StatelessWidget {
                           ),
                         ),
                         Visibility(
-                          visible:
-                              !isStoreKeeper() &&
-                              authorization(
-                                authorized:
-                                    Authorizations().viewInvoiceSalesReport,
-                              ),
+                          visible: authorization(
+                            authorized:
+                                Authorizations().viewInvoiceSalesReport,
+                          ),
                           child: ReportListTile(
                             isActive: true,
                             theme: theme,
@@ -238,7 +264,6 @@ class ReportMobile extends StatelessWidget {
                         ),
                         Visibility(
                           visible:
-                              !isStoreKeeper() &&
                               authorization(
                                 authorized:
                                     Authorizations().viewInvoiceSalesReport,
@@ -262,11 +287,9 @@ class ReportMobile extends StatelessWidget {
                           ),
                         ),
                         Visibility(
-                          visible:
-                              !isStoreKeeper() &&
-                              authorization(
-                                authorized: Authorizations().managePurchases,
-                              ),
+                          visible: authorization(
+                            authorized: Authorizations().managePurchases,
+                          ),
                           child: ReportListTile(
                             isActive: true,
                             theme: theme,
@@ -285,13 +308,9 @@ class ReportMobile extends StatelessWidget {
                           ),
                         ),
                         Visibility(
-                          visible:
-                              !isStoreKeeper() &&
-                              authorization(
-                                authorized:
-                                    Authorizations()
-                                        .managePurchases,
-                              ),
+                          visible: authorization(
+                            authorized: Authorizations().managePurchases,
+                          ),
                           child: ReportListTile(
                             isActive: true,
                             theme: theme,
@@ -311,7 +330,14 @@ class ReportMobile extends StatelessWidget {
                           ),
                         ),
                         Visibility(
-                          visible: !isStoreKeeper(),
+                          visible:
+                              authorization(
+                                authorized: Authorizations().viewCustomers,
+                              ) ||
+                              authorization(
+                                authorized:
+                                    Authorizations().viewCustomersAccount,
+                              ),
                           child: ReportListTile(
                             isActive: true,
                             theme: theme,
@@ -331,7 +357,13 @@ class ReportMobile extends StatelessWidget {
                           ),
                         ),
                         Visibility(
-                          visible: !isStoreKeeper(),
+                          visible:
+                              authorization(
+                                authorized: Authorizations().employeePage,
+                              ) ||
+                              authorization(
+                                authorized: Authorizations().viewGeneralReport,
+                              ),
                           child: ReportListTile(
                             isActive: true,
                             theme: theme,
@@ -352,7 +384,9 @@ class ReportMobile extends StatelessWidget {
                         ),
                         Visibility(
                           visible:
-                              !isStoreKeeper() &&
+                              authorization(
+                                authorized: Authorizations().viewExpenses,
+                              ) &&
                               ReportAuthAction().viewExpensesReportAction(
                                 context: context,
                               ),
@@ -375,7 +409,9 @@ class ReportMobile extends StatelessWidget {
                         ),
                         SubWrapper(
                           mainWidget: Visibility(
-                            visible: !isStoreKeeper(),
+                            visible: authorization(
+                              authorized: Authorizations().viewGeneralReport,
+                            ),
                             child: ReportListTile(
                               isActive: true,
                               theme: theme,
@@ -401,7 +437,9 @@ class ReportMobile extends StatelessWidget {
                           isVisible: !ReportAuthAction().viewEventsLogAction(),
                         ),
                         Visibility(
-                          visible: !isStoreKeeper(),
+                          visible: authorization(
+                            authorized: Authorizations().viewGeneralReport,
+                          ),
                           child: ReportListTile(
                             isActive: true,
                             theme: theme,

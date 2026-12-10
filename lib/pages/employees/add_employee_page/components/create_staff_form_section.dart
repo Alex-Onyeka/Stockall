@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:stockall/classes/temp_permission/temp_permission_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
+import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/buttons/main_button_transparent.dart';
@@ -354,74 +355,77 @@ Future<void> submitCreateStaffWithPin({
                   bool copied = false;
                   return StatefulBuilder(
                     builder: (ctx, setDialogState) {
-                      return AlertDialog(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(10),
+                      return DialogTemplate(
+                        theme: theme,
+                        title: 'Staff Account Created',
+                        message:
+                            'Send these login details to $name. They can log in from any device using "PIN Login".',
+                        showBottomActionButtons: false,
+                        action: () {},
+                        topRightWidget: IconButton(
+                          mouseCursor: SystemMouseCursors.click,
+                          onPressed: () => Navigator.of(credDialogCtx).pop(),
+                          icon: const Icon(Icons.clear, size: 20),
                         ),
-                        title: const Text(
-                          'Staff Account Created',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        content: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Send these login details to $name. They can log in from any device using "PIN Login".',
-                            ),
-                            const SizedBox(height: 15),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: Colors.grey.shade100,
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: Colors.grey.shade300),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                spacing: 6,
-                                children: [
-                                  SelectableText(
-                                    'Username: $username',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
-                                    ),
+                        widget: Padding(
+                          padding: const EdgeInsets.only(top: 12.0),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            spacing: 10,
+                            children: [
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: Colors.grey.shade100,
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(
+                                    color: Colors.grey.shade300,
                                   ),
-                                  SelectableText(
-                                    'PIN: $pin',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 14,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  spacing: 6,
+                                  children: [
+                                    SelectableText(
+                                      'Username: $username',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14,
+                                      ),
                                     ),
-                                  ),
-                                ],
+                                    SelectableText(
+                                      'PIN: $pin',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                              MainButtonTransparent(
+                                themeProvider: theme,
+                                constraints: const BoxConstraints(),
+                                text: copied ? 'Copied!' : 'Copy Details',
+                                action: () async {
+                                  await Clipboard.setData(
+                                    ClipboardData(text: credentialsText),
+                                  );
+                                  setDialogState(() => copied = true);
+                                },
+                              ),
+                              MainButtonP(
+                                themeProvider: theme,
+                                text: 'Done',
+                                action: () {
+                                  Navigator.of(credDialogCtx).pop();
+                                },
+                              ),
+                            ],
+                          ),
                         ),
-                        actions: [
-                          MainButtonTransparent(
-                            themeProvider: theme,
-                            constraints: const BoxConstraints(),
-                            text: copied ? 'Copied!' : 'Copy Details',
-                            action: () async {
-                              await Clipboard.setData(
-                                ClipboardData(text: credentialsText),
-                              );
-                              setDialogState(() => copied = true);
-                            },
-                          ),
-                          const SizedBox(height: 8),
-                          MainButtonP(
-                            themeProvider: theme,
-                            text: 'Done',
-                            action: () {
-                              Navigator.of(credDialogCtx).pop();
-                            },
-                          ),
-                        ],
                       );
                     },
                   );

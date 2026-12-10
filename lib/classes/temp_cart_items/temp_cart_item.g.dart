@@ -43,6 +43,7 @@ class TempCartItemAdapter extends TypeAdapter<TempCartItem> {
       isPercentageWastage: fields[23] as bool?,
       wastageAmount: fields[24] as double?,
       wastageUnitUuid: fields[25] as String?,
+      voidReason: fields[26] as String?,
       serviceUuid: fields[27] as String?,
     );
   }
@@ -50,7 +51,7 @@ class TempCartItemAdapter extends TypeAdapter<TempCartItem> {
   @override
   void write(BinaryWriter writer, TempCartItem obj) {
     writer
-      ..writeByte(27)
+      ..writeByte(28)
       ..writeByte(0)
       ..write(obj.item)
       ..writeByte(1)
@@ -103,6 +104,8 @@ class TempCartItemAdapter extends TypeAdapter<TempCartItem> {
       ..write(obj.wastageAmount)
       ..writeByte(25)
       ..write(obj.wastageUnitUuid)
+      ..writeByte(26)
+      ..write(obj.voidReason)
       ..writeByte(27)
       ..write(obj.serviceUuid);
   }

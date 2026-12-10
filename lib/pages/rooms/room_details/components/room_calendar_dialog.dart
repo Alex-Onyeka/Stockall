@@ -174,6 +174,15 @@ class _RoomCalendarDialogState extends State<RoomCalendarDialog> {
     );
   }
 
+  bool _isPastBooked(RoomDayInfo info) {
+    if (info.status != RoomStatus.booked) return false;
+    final now = DateTime.now();
+    if (info.day.isBefore(roomDayStart(now))) return true;
+    return !info.manualBooked &&
+        info.bookings.isNotEmpty &&
+        info.bookings.every((b) => !b.holdsRoom || !b.end.isAfter(now));
+  }
+
   Widget _dayCell(
     ThemeProvider theme,
     RoomDayInfo info, {
@@ -181,7 +190,8 @@ class _RoomCalendarDialogState extends State<RoomCalendarDialog> {
     required bool isSelected,
     required bool isToday,
   }) {
-    final colors = RoomDayColors.of(info.status);
+    final isPast = _isPastBooked(info);
+    final colors = RoomDayColors.of(info.status, isPast: isPast);
     final details = roomDayDetailLines(info, context);
     final tooltip = [
       '${formatDateWithDay(info.day)}: ${roomStatusLabel(info.status)}',
@@ -222,8 +232,8 @@ class _RoomCalendarDialogState extends State<RoomCalendarDialog> {
   }
 
   Widget _legend(ThemeProvider theme) {
-    Widget item(RoomStatus status) {
-      final colors = RoomDayColors.of(status);
+    Widget item(RoomStatus status, {bool isPast = false, String? label}) {
+      final colors = RoomDayColors.of(status, isPast: isPast);
       return Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 5,
@@ -238,7 +248,7 @@ class _RoomCalendarDialogState extends State<RoomCalendarDialog> {
             ),
           ),
           Text(
-            roomStatusLabel(status),
+            label ?? roomStatusLabel(status),
             style: TextStyle(fontSize: theme.mobileTexts.b4.fontSize),
           ),
         ],
@@ -251,6 +261,7 @@ class _RoomCalendarDialogState extends State<RoomCalendarDialog> {
         runSpacing: 5,
         children: [
           item(RoomStatus.booked),
+          item(RoomStatus.booked, isPast: true, label: 'Past Booked'),
           item(RoomStatus.available),
           item(RoomStatus.unavailable),
         ],
@@ -260,7 +271,7 @@ class _RoomCalendarDialogState extends State<RoomCalendarDialog> {
 
   Widget _dayDetails(ThemeProvider theme, RoomDayInfo info) {
     final lines = roomDayDetailLines(info, context);
-    final colors = RoomDayColors.of(info.status);
+    final colors = RoomDayColors.of(info.status, isPast: _isPastBooked(info));
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
@@ -326,9 +337,16 @@ class RoomDayColors {
 
   const RoomDayColors(this.fill, this.border, this.text);
 
-  static RoomDayColors of(RoomStatus status) {
+  static RoomDayColors of(RoomStatus status, {bool isPast = false}) {
     switch (status) {
       case RoomStatus.booked:
+        if (isPast) {
+          return RoomDayColors(
+            Colors.green.shade600.withValues(alpha: 0.2),
+            Colors.green.shade300,
+            Colors.green.shade900,
+          );
+        }
         return RoomDayColors(
           Colors.green.shade600,
           Colors.green.shade600,

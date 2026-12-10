@@ -1,4 +1,5 @@
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/temp_drafts/draft_items.dart';
 
 part 'drafts.g.dart';
@@ -59,6 +60,12 @@ class Drafts extends HiveObject {
   @HiveField(17)
   List<DraftItems> draftItems;
 
+  @HiveField(18)
+  List<PaymentEntry>? payments;
+
+  @HiveField(19)
+  String? sessionUuid;
+
   Drafts({
     required this.uuid,
     required this.createdAt,
@@ -78,6 +85,8 @@ class Drafts extends HiveObject {
     required this.fixedDiscount,
     required this.total,
     required this.draftItems,
+    this.payments,
+    this.sessionUuid,
   });
 
   factory Drafts.fromJson(Map<String, dynamic> json) {
@@ -115,6 +124,17 @@ class Drafts extends HiveObject {
                 ),
               )
               .toList(),
+      payments:
+          json['payments'] is List
+              ? (json['payments'] as List<dynamic>)
+                  .map(
+                    (e) => PaymentEntry.fromJson(
+                      e as Map<String, dynamic>,
+                    ),
+                  )
+                  .toList()
+              : null,
+      sessionUuid: json['session_uuid'] as String?,
     );
   }
 
@@ -138,6 +158,9 @@ class Drafts extends HiveObject {
       'fixed_discount': fixedDiscount,
       'total': total,
       'items': draftItems.map((e) => e.toJson()).toList(),
+      if (payments != null && payments!.isNotEmpty)
+        'payments': payments!.map((e) => e.toJson()).toList(),
+      if (sessionUuid != null) 'session_uuid': sessionUuid,
     };
   }
 
@@ -160,6 +183,8 @@ class Drafts extends HiveObject {
     double? fixedDiscount,
     double? total,
     List<DraftItems>? draftItems,
+    List<PaymentEntry>? payments,
+    String? sessionUuid,
   }) {
     return Drafts(
       uuid: uuid ?? this.uuid,
@@ -181,6 +206,8 @@ class Drafts extends HiveObject {
       fixedDiscount: fixedDiscount ?? this.fixedDiscount,
       total: total ?? this.total,
       draftItems: draftItems ?? this.draftItems,
+      payments: payments ?? this.payments,
+      sessionUuid: sessionUuid ?? this.sessionUuid,
     );
   }
 

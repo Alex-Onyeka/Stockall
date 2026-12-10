@@ -59,9 +59,7 @@ class PurchaseReportDesktop extends StatelessWidget {
                       Column(
                         children: [
                           Visibility(
-                            visible:
-                                !isStoreKeeper() &&
-                                authorization(
+                            visible: authorization(
                                   authorized:
                                       Authorizations()
                                           .managePurchases,
@@ -85,9 +83,7 @@ class PurchaseReportDesktop extends StatelessWidget {
                             ),
                           ),
                           Visibility(
-                            visible:
-                                !isStoreKeeper() &&
-                                authorization(
+                            visible: authorization(
                                   authorized:
                                       Authorizations()
                                           .managePurchases,
@@ -112,9 +108,7 @@ class PurchaseReportDesktop extends StatelessWidget {
                             ),
                           ),
                           Visibility(
-                            visible:
-                                !isStoreKeeper() &&
-                                authorization(
+                            visible: authorization(
                                   authorized:
                                       Authorizations()
                                           .managePurchases,
@@ -138,9 +132,7 @@ class PurchaseReportDesktop extends StatelessWidget {
                             ),
                           ),
                           Visibility(
-                            visible:
-                                !isStoreKeeper() &&
-                                authorization(
+                            visible: authorization(
                                   authorized:
                                       Authorizations()
                                           .managePurchases,

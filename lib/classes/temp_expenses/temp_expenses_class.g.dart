@@ -41,13 +41,14 @@ class TempExpensesClassAdapter extends TypeAdapter<TempExpensesClass> {
       paymentChannel: fields[21] as String?,
       paymentEntries: (fields[22] as List?)?.cast<PaymentEntry>(),
       subExpenses: (fields[23] as List?)?.cast<SubExpense>(),
+      sessionUuid: fields[24] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempExpensesClass obj) {
     writer
-      ..writeByte(24)
+      ..writeByte(25)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -95,7 +96,9 @@ class TempExpensesClassAdapter extends TypeAdapter<TempExpensesClass> {
       ..writeByte(22)
       ..write(obj.paymentEntries)
       ..writeByte(23)
-      ..write(obj.subExpenses);
+      ..write(obj.subExpenses)
+      ..writeByte(24)
+      ..write(obj.sessionUuid);
   }
 
   @override

@@ -12,6 +12,7 @@ class GeneralTextField extends StatefulWidget {
   final TextEditingController controller;
   final Function(String)? onChanged;
   final int lines;
+  final int? minLines;
   final bool? isEnabled;
   final ThemeProvider theme;
   final String? initialValue;
@@ -25,6 +26,7 @@ class GeneralTextField extends StatefulWidget {
     required this.hint,
     required this.controller,
     required this.lines,
+    this.minLines,
     required this.theme,
     this.onChanged,
     this.isEmail,
@@ -86,6 +88,7 @@ class _GeneralTextFieldState
           ),
           onChanged: widget.onChanged,
           maxLines: widget.lines,
+          minLines: widget.minLines,
           keyboardType:
               widget.isEmail == null
                   ? TextInputType.text

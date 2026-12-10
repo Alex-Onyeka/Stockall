@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/classes/temp_purchase/temp_purchase.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/constants/app_bar.dart';
@@ -82,6 +85,7 @@ class _PurchaseItemReportViewState
   late final PurchaseReportEnv _env;
   late PurchaseItemFilters _filters;
   late ReceiptsReportPeriod _period;
+  BusinessSession? _selectedSession;
   PurchaseItemSortField _sortField =
       PurchaseItemSortField.createdAt;
   bool _ascending = false;
@@ -204,9 +208,23 @@ class _PurchaseItemReportViewState
   }
 
   void _recompute() {
+    final baseForQuery =
+        _selectedSession == null
+            ? _allRows
+            : _allRows
+                .where(
+                  (r) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: r.parent.purchase.sessionUuid,
+                    recordCreatedAt: r.parent.purchase.createdAt.toLocal(),
+                  ),
+                )
+                .toList();
     _inPeriod = PurchaseItemFilterBuilder.inPeriod(
-      _allRows,
-      _period,
+      baseForQuery,
+      _selectedSession != null
+          ? const ReceiptsReportPeriod.allTime()
+          : _period,
     );
     _itemOpts = PurchaseItemFilterBuilder.items(_inPeriod);
     _supplierOpts = PurchaseItemFilterBuilder.suppliers(
@@ -598,11 +616,22 @@ class _PurchaseItemReportViewState
             period: _period,
             enabled: _env.canPickDate(),
             onChanged: (p) {
-              _apply(() => _period = p);
+              _apply(() {
+                _period = p;
+                _selectedSession = null;
+              });
               if (!p.isAllTime) {
                 _load(refreshFromStore: false);
               }
             },
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 6),
+            child: SessionFilterButton(
+              selectedSession: _selectedSession,
+              initialDate: _period.start,
+              onChanged: (s) => _apply(() => _selectedSession = s),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.only(

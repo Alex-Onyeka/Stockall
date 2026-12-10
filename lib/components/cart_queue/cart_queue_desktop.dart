@@ -270,13 +270,13 @@ class _CartQueueDesktopState
                                                         .userShop()
                                                         ?.trackCart ==
                                                     true) {
-                                                  var res = await pinCodeAction(
+                                                  var res = await pinCodeActionWithComment(
                                                     isMain:
                                                         true,
                                                     context:
                                                         context,
                                                   );
-                                                  if (res &&
+                                                  if (res.verified &&
                                                       context
                                                           .mounted) {
                                                     await returnSalesProvider().deleteCart(

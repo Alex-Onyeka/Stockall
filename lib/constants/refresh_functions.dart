@@ -641,6 +641,16 @@ class RefreshFunctions {
       );
     }
     await utilityConstantProvider.getUtilityConstants();
+    await returnPermissionProvider().getPermissions(
+      forceRefresh: true,
+    );
+    final activeShopId = shopProvider.userShop()?.shopId;
+    if (activeShopId != null) {
+      await returnBusinessSessionProviderSingle().loadSessions(
+        activeShopId,
+        forceRefresh: true,
+      );
+    }
 
     var subs = await loadSubscription();
     await mainLocalLog(
@@ -738,6 +748,12 @@ class RefreshFunctions {
       await _safeStep(
         'getUtilityConstants',
         () => utilityConstantProvider.getUtilityConstants(),
+      );
+    }
+    if (returnPermissionProvider().permissionsCache.isEmpty) {
+      await _safeStep(
+        'getPermissions',
+        () => returnPermissionProvider().getPermissions(),
       );
     }
     if (shopProvider.userShop()?.manageDepartments ==
@@ -870,6 +886,151 @@ class RefreshFunctions {
         _isRefreshingDashboard = false;
         dataProvider.toggleRefreshing(false);
       }
+    }
+  }
+
+  static bool _isRefreshingWaitressCart = false;
+
+  /// Essential startup / manual refresh for Waitress landing on MakeSalesPage:
+  /// fetches shop, user, permissions, subscription, sessions, departments,
+  /// hotel rooms/active bookings (if enabled), products, drafts, templates,
+  /// and online carts—skipping heavy report-only queries (expenses/invoices).
+  Future<void> refreshWaitressCartStartup(
+    BuildContext context, {
+    bool isManualRefresh = false,
+  }) async {
+    if (isSyncing() || _isRefreshingWaitressCart) return;
+    final safeContext = context;
+    if (!safeContext.mounted) return;
+    _isRefreshingWaitressCart = true;
+    dataProvider.toggleRefreshing(true);
+
+    try {
+      final shopList =
+          (!isManualRefresh && shopProvider.userShops.isNotEmpty)
+              ? shopProvider.userShops
+              : await getUserShop(forceRefresh: isManualRefresh);
+      if (shopList.isEmpty) return;
+
+      final isOnline = returnConnectivityProvider().isConnected;
+      if (isManualRefresh && isSynced() == 0 && safeContext.mounted && isOnline) {
+        final proceed = await showDialog<bool>(
+          context: safeContext,
+          builder: (confirmDialog) {
+            return ConfirmationAlert(
+              theme: returnTheme(safeContext, listen: false),
+              message:
+                  'You have unsynced Records, are you sure you want to proceed?',
+              title: 'Unsynced Records Detected',
+              action: () {
+                Navigator.of(confirmDialog).pop(true);
+              },
+            );
+          },
+        );
+        if (proceed != true) return;
+        if (safeContext.mounted) {
+          await returnData().syncData(context: safeContext);
+        }
+      }
+
+      if (!isOnline && !isManualRefresh) {
+        await _safeStep('loadDashboardDataOffline', loadDashboardDataOffline);
+      }
+
+      if (safeContext.mounted) {
+        await _safeStep(
+          'fetchCurrentUser',
+          () => returnUserProviderSingle().fetchCurrentUser(
+            safeContext,
+            forceRefresh: isManualRefresh,
+          ),
+        );
+      }
+      await _safeStep(
+        'getUtilityConstants',
+        () => utilityConstantProvider.getUtilityConstants(),
+      );
+      await _safeStep(
+        'getPermissions',
+        () => returnPermissionProvider().getPermissions(
+          forceRefresh: isManualRefresh,
+        ),
+      );
+
+      final activeShopId = shopProvider.userShop()?.shopId;
+      if (activeShopId != null) {
+        await _safeStep(
+          'loadSessions',
+          () => returnBusinessSessionProviderSingle().loadSessions(
+            activeShopId,
+            forceRefresh: isManualRefresh,
+          ),
+        );
+      }
+
+      SubscriptionClass? subs = SubscriptionProvider().subscription;
+      if (isManualRefresh || subs == null) {
+        await _safeStep('loadSubscription', () async {
+          subs = await loadSubscription();
+        });
+      }
+      if (safeContext.mounted) {
+        dataProvider.setAllowedRange(plan: subs?.plan);
+      }
+
+      if (shopProvider.userShop()?.manageDepartments == true) {
+        await _safeStep(
+          'getDepartments',
+          () => returnDepartmentProvider().getDepartments(),
+        );
+      }
+      if (shopProvider.isHotelOn()) {
+        await _safeStep('getHotelData', getHotelData);
+      }
+      await _safeStep('getProducts', () => getProducts());
+      await _safeStep(
+        'getMainReceipts',
+        () => getMainReceipts(forceRefresh: isManualRefresh),
+      );
+      if (activeShopId != null) {
+        await _safeStep(
+          'getCategories',
+          () => returnCategoriesProvider().getCategories(activeShopId),
+        );
+      }
+      await _safeStep('getCustomers', () => getCustomers());
+      if (shopProvider.userShop()?.bulkSale == true) {
+        await _safeStep(
+          'getSubStaffs',
+          () => returnSubStaffProvider().getSubStaffs(),
+        );
+      }
+      await _safeStep('getDrafts', () => getDrafts());
+      await _safeStep('getDocumentTemplates', getDocumentTemplates);
+      if (activeShopId != null &&
+          safeContext.mounted &&
+          returnOnlineCartsProvider(
+            safeContext,
+            listen: false,
+          ).isFeatureEnabled) {
+        await _safeStep(
+          'fetchOnlineCarts',
+          () => returnOnlineCartsProvider(
+            safeContext,
+            listen: false,
+          ).fetchOnlineCarts(activeShopId),
+        );
+      }
+    } catch (e, s) {
+      await mainLocalLog(
+        '❌ refreshWaitressCartStartup error: $e',
+        error: e,
+        stackTrace: s,
+      );
+    } finally {
+      _isRefreshingWaitressCart = false;
+      dataProvider.toggleRefreshing(false);
     }
   }
 

@@ -6,7 +6,7 @@ import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 
 part 'temp_service.g.dart';
 
-@HiveType(typeId: 192)
+@HiveType(typeId: 194)
 class ServiceModel extends HiveObject {
   @HiveField(0)
   String uuid;

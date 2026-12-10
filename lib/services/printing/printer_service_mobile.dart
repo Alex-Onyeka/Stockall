@@ -838,23 +838,47 @@ Uint8List generateStyledReceipt({
       isR: true,
     ),
   );
-  if (receipt.fixedDiscount != null ||
-      receipt.generalDiscount != null) {
+  if ((receipt.fixedDiscount != null || receipt.generalDiscount != null) &&
+      discount > 0.0005) {
+    final pctStr =
+        receipt.generalDiscount != null
+            ? (receipt.generalDiscount! ==
+                    receipt.generalDiscount!.truncateToDouble()
+                ? receipt.generalDiscount!.toInt().toString()
+                : receipt.generalDiscount!.toString())
+            : null;
     builder.addLeftRight(
-      receipt.generalDiscount != null
-          ? "Discount: [${receipt.generalDiscount}%]"
-          : 'Discount:',
+      pctStr != null ? "Discount [$pctStr%]:" : 'Discount:',
       formatMoneyMid(
         amount: discount,
         context: context,
         isR: true,
       ),
     );
+  } else {
+    final itemDiscounts = records.fold<double>(
+      0.0,
+      (sum, r) => sum + (r.discountedAmount ?? 0),
+    );
+    if (itemDiscounts > 0.0005) {
+      builder.addLeftRight(
+        'Item Discounts:',
+        formatMoneyMid(
+          amount: itemDiscounts,
+          context: context,
+          isR: true,
+        ),
+      );
+    }
   }
 
-  if (receipt.vat != null) {
+  if ((receipt.vat ?? 0) > 0) {
+    final vatRateStr =
+        receipt.vat! == receipt.vat!.truncateToDouble()
+            ? receipt.vat!.toInt().toString()
+            : receipt.vat!.toString();
     builder.addLeftRight(
-      "VAT: [${receipt.vat ?? 0}%]",
+      "VAT [$vatRateStr%]:",
       formatMoneyMid(
         amount: returnReceiptProvider(
           context,
@@ -866,11 +890,18 @@ Uint8List generateStyledReceipt({
     );
   }
 
-  if (receipt.balance != null) {
+  if ((receipt.serviceCharge ?? 0) > 0) {
+    final scRateStr =
+        receipt.serviceCharge! == receipt.serviceCharge!.truncateToDouble()
+            ? receipt.serviceCharge!.toInt().toString()
+            : receipt.serviceCharge!.toString();
     builder.addLeftRight(
-      "Balance:",
+      "Service Charge [$scRateStr%]:",
       formatMoneyMid(
-        amount: (receipt.balance ?? 0),
+        amount: returnReceiptProvider(
+          context,
+          listen: false,
+        ).getServiceChargeForReceipt(receipt),
         context: context,
         isR: true,
       ),
@@ -886,6 +917,17 @@ Uint8List generateStyledReceipt({
     ),
     bold: true,
   );
+
+  if (receipt.balance != null) {
+    builder.addLeftRight(
+      "Balance:",
+      formatMoneyMid(
+        amount: (receipt.balance ?? 0),
+        context: context,
+        isR: true,
+      ),
+    );
+  }
 
   builder.addBlank();
 
@@ -1330,23 +1372,47 @@ Uint8List generateStyledInvoice({
       isR: true,
     ),
   );
-  if (invoice.fixedDiscount != null ||
-      invoice.generalDiscount != null) {
+  if ((invoice.fixedDiscount != null || invoice.generalDiscount != null) &&
+      discount > 0.0005) {
+    final pctStr =
+        invoice.generalDiscount != null
+            ? (invoice.generalDiscount! ==
+                    invoice.generalDiscount!.truncateToDouble()
+                ? invoice.generalDiscount!.toInt().toString()
+                : invoice.generalDiscount!.toString())
+            : null;
     builder.addLeftRight(
-      invoice.generalDiscount != null
-          ? "Discount: [${invoice.generalDiscount}%]"
-          : 'Discount:',
+      pctStr != null ? "Discount [$pctStr%]:" : 'Discount:',
       formatMoneyMid(
         amount: discount,
         context: context,
         isR: true,
       ),
     );
+  } else {
+    final itemDiscounts = records.fold<double>(
+      0.0,
+      (sum, r) => sum + (r.discountedAmount ?? 0),
+    );
+    if (itemDiscounts > 0.0005) {
+      builder.addLeftRight(
+        'Item Discounts:',
+        formatMoneyMid(
+          amount: itemDiscounts,
+          context: context,
+          isR: true,
+        ),
+      );
+    }
   }
 
-  if (invoice.vat != null) {
+  if ((invoice.vat ?? 0) > 0) {
+    final vatRateStr =
+        invoice.vat! == invoice.vat!.truncateToDouble()
+            ? invoice.vat!.toInt().toString()
+            : invoice.vat!.toString();
     builder.addLeftRight(
-      "VAT: [${invoice.vat ?? 0}%]",
+      "VAT [$vatRateStr%]:",
       formatMoneyMid(
         amount: invoice.getVATInvoice(),
         context: context,
@@ -1354,6 +1420,15 @@ Uint8List generateStyledInvoice({
       ),
     );
   }
+  builder.addLeftRight(
+    'TOTAL:',
+    formatMoneyMid(
+      amount: total,
+      context: context,
+      isR: true,
+    ),
+    bold: true,
+  );
   builder.addLeftRight(
     "Paid:",
     formatMoneyMid(
@@ -1370,16 +1445,6 @@ Uint8List generateStyledInvoice({
       context: context,
       isR: true,
     ),
-  );
-
-  builder.addLeftRight(
-    'TOTAL:',
-    formatMoneyMid(
-      amount: total,
-      context: context,
-      isR: true,
-    ),
-    bold: true,
   );
 
   builder.addBlank();

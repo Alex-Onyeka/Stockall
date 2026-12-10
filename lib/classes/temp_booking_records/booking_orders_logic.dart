@@ -218,12 +218,22 @@ String bookingOrderStatusText(
 }
 
 // Why New Order can't be used on a booking, or null: only while it holds
-// the room and has not ended (not cancelled, checked out, or ended).
+// the room, has not ended (not cancelled, checked out, or ended), and the
+// room is not restricted from making orders.
 String? newOrderBlockedReason({
   required bool holdsRoom,
   required bool isCancelled,
   bool isEnded = false,
+  bool isRoomRestricted = false,
+  String? restrictedReason,
 }) {
+  if (isRoomRestricted && holdsRoom && !isEnded) {
+    final why = restrictedReason?.trim();
+    if (why != null && why.isNotEmpty) {
+      return 'This room is restricted from making orders ($why).';
+    }
+    return 'This room is restricted from making orders.';
+  }
   if (holdsRoom && !isEnded) return null;
   if (isCancelled) {
     return 'This booking is cancelled, so it can\'t take new orders.';

@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
+import 'package:stockall/components/online_carts/online_carts_dialog.dart';
 import 'package:stockall/components/pin_code_widget/my_pin_code_widget.dart';
 import 'package:stockall/components/text_fields/general_textfield_only.dart';
 import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/constants/subscription/subscription_func.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/providers/online_carts_provider.dart';
 
 class CartQueueMobile extends StatefulWidget {
   final bool isFirst;
@@ -301,13 +303,13 @@ class _CartQueueMobileState extends State<CartQueueMobile> {
                                                       .isNotEmpty) {
                                                     if (returnShopProvider().userShop()?.trackCart ==
                                                         true) {
-                                                      var res = await pinCodeAction(
+                                                      var res = await pinCodeActionWithComment(
                                                         isMain:
                                                             true,
                                                         context:
                                                             context,
                                                       );
-                                                      if (res &&
+                                                      if (res.verified &&
                                                           context.mounted) {
                                                         await returnSalesProvider().deleteCart(
                                                           cartId:
@@ -449,6 +451,10 @@ class _CartQueueMobileState extends State<CartQueueMobile> {
               ),
             ),
           ),
+          if (OnlineCartsProvider().isFeatureEnabled) ...[
+            const SizedBox(width: 6),
+            const OnlineCartsIndicatorButton(compact: true),
+          ],
         ],
       ),
     );

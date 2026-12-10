@@ -52,11 +52,9 @@ class ToggleManageServices extends StatelessWidget {
     final theme = returnTheme(context);
     final shopProvider = returnShopProvider(context: context);
     return Visibility(
-      visible:
-          authorization(
-            authorized: Authorizations().manageShop,
-          ) &&
-          !isStoreKeeper(),
+      visible: authorization(
+        authorized: Authorizations().manageShop,
+      ),
       child: SubWrapper(
         isVisible:
             !GeneralSettingsAuthAction().manageServices(

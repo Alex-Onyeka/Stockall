@@ -384,7 +384,10 @@ class _IndividualDepartmentListWidgetState
                               ? 10
                               : 5,
                       children: [
-                        Material(
+                        if (authorization(
+                          authorized: Authorizations().deleteDepartments,
+                        ))
+                          Material(
                           color: Colors.transparent,
                           child: Ink(
                             decoration: BoxDecoration(
@@ -500,8 +503,11 @@ class _IndividualDepartmentListWidgetState
                             ),
                           ),
                         ),
-                        Material(
-                          color: Colors.transparent,
+                        if (authorization(
+                          authorized: Authorizations().updateDepartments,
+                        ))
+                          Material(
+                            color: Colors.transparent,
                           child: Ink(
                             decoration: BoxDecoration(
                               borderRadius:
@@ -960,8 +966,11 @@ class _IndividualDepartmentListWidgetState
                             ),
                           ),
                         ),
-                        Material(
-                          color: Colors.transparent,
+                        if (authorization(
+                          authorized: Authorizations().updateDepartments,
+                        ))
+                          Material(
+                            color: Colors.transparent,
                           child: Ink(
                             decoration: BoxDecoration(
                               borderRadius:

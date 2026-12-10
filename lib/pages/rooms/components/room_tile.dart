@@ -7,8 +7,7 @@ import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
-// A room in the Rooms list, laid out like ProductTileMain: select dot,
-// icon, name and categories, main price (with discount) and status chip.
+/// Polished hospitality card representing a room in the Rooms list.
 class RoomTile extends StatelessWidget {
   final RoomClass room;
   final RoomStatus status;
@@ -36,187 +35,298 @@ class RoomTile extends StatelessWidget {
             .map((uuid) => provider.categoryByUuid(uuid)?.name)
             .whereType<String>()
             .toList();
-    return names.isEmpty ? 'No Category' : names.join('  |  ');
+    return names.isEmpty ? 'Uncategorized' : names.join(' · ');
+  }
+
+  Color _statusAccentColor() {
+    switch (status) {
+      case RoomStatus.booked:
+        return Colors.green.shade600;
+      case RoomStatus.available:
+        return theme.lightModeColor.prColor300;
+      case RoomStatus.unavailable:
+        return Colors.grey.shade400;
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final price = mainRoomPrice(room);
     final hasDiscount = price != null && (room.discount ?? 0) > 0;
+    final primary = theme.lightModeColor.prColor300;
+    final activeBorder = theme.lightModeColor.prColor250;
+    final accentColor = _statusAccentColor();
+
     return Padding(
-      padding: const EdgeInsets.all(5.0),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(5),
-          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          color:
+              isSelected
+                  ? activeBorder.withValues(alpha: 0.06)
+                  : Colors.white,
+          border: Border.all(
+            color: isSelected ? activeBorder : Colors.grey.shade200,
+            width: isSelected ? 1.5 : 1,
+          ),
           boxShadow: [
             BoxShadow(
-              color: const Color.fromARGB(24, 158, 158, 158),
-              blurRadius: 5,
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
             ),
           ],
         ),
         child: Material(
-          borderRadius: BorderRadius.circular(5),
-          color: Colors.white,
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
           child: InkWell(
             mouseCursor: SystemMouseCursors.click,
-            borderRadius: BorderRadius.circular(5),
+            borderRadius: BorderRadius.circular(12),
             onTap: action,
             onLongPress: longPress,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 8,
-              ),
+            child: IntrinsicHeight(
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (isSelectMode) ...[
-                    Container(
-                      padding: const EdgeInsets.all(1),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.grey.shade600),
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.all(5),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color:
-                              isSelected
-                                  ? theme.lightModeColor.prColor250
-                                  : Colors.transparent,
-                        ),
+                  Container(
+                    width: 4,
+                    decoration: BoxDecoration(
+                      color: accentColor,
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(12),
+                        bottomLeft: Radius.circular(12),
                       ),
                     ),
-                    const SizedBox(width: 10),
-                  ],
-                  if (room.effectiveImageUrls.isNotEmpty)
-                    ItemImageWidget(
-                      itemUuid: room.uuid,
-                      imageUrl: room.effectiveImageUrls.first,
-                      allImageUrls: room.effectiveImageUrls,
-                      itemName: room.name,
-                      width: 45,
-                      height: 50,
-                      borderRadius: 5,
-                      fallbackIcon: Icons.hotel_rounded,
-                      iconSize: 18,
-                    )
-                  else
-                    Container(
-                      height: 50,
-                      width: 30,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(5),
-                        color: Colors.grey.shade200,
-                      ),
-                      child: const Icon(Icons.hotel_rounded, size: 18),
-                    ),
-                  const SizedBox(width: 10),
+                  ),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    room.name,
-                                    style: TextStyle(
-                                      fontSize:
-                                          theme.mobileTexts.b2.fontSize,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  Text(
-                                    _categoriesText(context),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize:
-                                          theme.mobileTexts.b4.fontSize,
-                                      fontWeight: FontWeight.w600,
-                                      color:
-                                          theme.lightModeColor.secColor200,
-                                    ),
-                                  ),
-                                ],
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                      child: Row(
+                        children: [
+                          if (isSelectMode) ...[
+                            Container(
+                              width: 20,
+                              height: 20,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color:
+                                    isSelected
+                                        ? activeBorder
+                                        : Colors.transparent,
+                                border: Border.all(
+                                  color:
+                                      isSelected
+                                          ? activeBorder
+                                          : Colors.grey.shade500,
+                                  width: 1.5,
+                                ),
                               ),
+                              child:
+                                  isSelected
+                                      ? const Icon(
+                                        Icons.check,
+                                        size: 13,
+                                        color: Colors.white,
+                                      )
+                                      : null,
                             ),
-                            if (!isSelectMode)
-                              Icon(
-                                Icons.arrow_forward_ios_rounded,
-                                size: 18,
-                                color: Colors.grey.shade400,
-                              ),
+                            const SizedBox(width: 10),
                           ],
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment.spaceBetween,
-                          children: [
-                            Flexible(
-                              child: _PriceText(
-                                room: room,
-                                theme: theme,
-                                hasDiscount: hasDiscount,
+                          if (room.effectiveImageUrls.isNotEmpty)
+                            ItemImageWidget(
+                              itemUuid: room.uuid,
+                              imageUrl: room.effectiveImageUrls.first,
+                              allImageUrls: room.effectiveImageUrls,
+                              itemName: room.name,
+                              width: 60,
+                              height: 60,
+                              borderRadius: 10,
+                              fallbackIcon: Icons.hotel_rounded,
+                              iconSize: 24,
+                            )
+                          else
+                            Container(
+                              height: 60,
+                              width: 60,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(10),
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    primary.withValues(alpha: 0.12),
+                                    primary.withValues(alpha: 0.04),
+                                  ],
+                                ),
+                                border: Border.all(
+                                  color: primary.withValues(alpha: 0.16),
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.king_bed_rounded,
+                                size: 26,
+                                color: primary,
                               ),
                             ),
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              spacing: 6,
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                if (room.housekeeping !=
-                                    RoomHousekeepingStatus.clean)
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color:
-                                          room.housekeeping ==
-                                                  RoomHousekeepingStatus.dirty
-                                              ? Colors.orange.shade50
-                                              : Colors.blue.shade50,
-                                      border: Border.all(
-                                        color:
-                                            room.housekeeping ==
-                                                    RoomHousekeepingStatus.dirty
-                                                ? Colors.orange.shade400
-                                                : Colors.blue.shade300,
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            room.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize:
+                                                  theme
+                                                      .mobileTexts
+                                                      .b2
+                                                      .fontSize,
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.black87,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Row(
+                                            children: [
+                                              Icon(
+                                                Icons.label_outline_rounded,
+                                                size: 12,
+                                                color:
+                                                    theme
+                                                        .lightModeColor
+                                                        .secColor200,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Expanded(
+                                                child: Text(
+                                                  _categoriesText(context),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize:
+                                                        theme
+                                                            .mobileTexts
+                                                            .b4
+                                                            .fontSize,
+                                                    fontWeight: FontWeight.w500,
+                                                    color:
+                                                        theme
+                                                            .lightModeColor
+                                                            .secColor200,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
                                       ),
-                                      borderRadius: BorderRadius.circular(20),
                                     ),
-                                    child: Text(
-                                      RoomHousekeepingStatus.label(
-                                        room.housekeeping,
+                                    const SizedBox(width: 8),
+                                    RoomStatusChip(
+                                      status: status,
+                                      theme: theme,
+                                    ),
+                                    if (!isSelectMode) ...[
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        Icons.chevron_right_rounded,
+                                        size: 20,
+                                        color: Colors.grey.shade400,
                                       ),
-                                      style: TextStyle(
-                                        fontSize:
-                                            theme.mobileTexts.b4.fontSize,
-                                        fontWeight: FontWeight.bold,
-                                        color:
-                                            room.housekeeping ==
-                                                    RoomHousekeepingStatus.dirty
-                                                ? Colors.orange.shade900
-                                                : Colors.blue.shade800,
+                                    ],
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Divider(
+                                  height: 1,
+                                  thickness: 0.7,
+                                  color: Colors.grey.shade200,
+                                ),
+                                const SizedBox(height: 7),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Flexible(
+                                      child: _PriceText(
+                                        room: room,
+                                        theme: theme,
+                                        hasDiscount: hasDiscount,
                                       ),
                                     ),
-                                  ),
-                                RoomStatusChip(status: status, theme: theme),
+                                    const SizedBox(width: 8),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      children: [
+                                        if (hasDiscount)
+                                          _MiniBadge(
+                                            label:
+                                                '-${formatLargeNumberDouble(room.discount ?? 0)}%',
+                                            background: Colors.teal.shade50,
+                                            borderColor: Colors.teal.shade200,
+                                            textColor: Colors.teal.shade800,
+                                          ),
+                                        if (room.ordersRestricted)
+                                          _MiniBadge(
+                                            icon: Icons.block_rounded,
+                                            label: 'Restricted',
+                                            background: Colors.red.shade50,
+                                            borderColor: Colors.red.shade200,
+                                            textColor: Colors.red.shade800,
+                                          ),
+                                        if (room.housekeeping !=
+                                            RoomHousekeepingStatus.clean)
+                                          _MiniBadge(
+                                            icon:
+                                                Icons
+                                                    .cleaning_services_outlined,
+                                            label:
+                                                RoomHousekeepingStatus.label(
+                                                  room.housekeeping,
+                                                ),
+                                            background:
+                                                room.housekeeping ==
+                                                        RoomHousekeepingStatus
+                                                            .dirty
+                                                    ? Colors.orange.shade50
+                                                    : Colors.blue.shade50,
+                                            borderColor:
+                                                room.housekeeping ==
+                                                        RoomHousekeepingStatus
+                                                            .dirty
+                                                    ? Colors.orange.shade300
+                                                    : Colors.blue.shade200,
+                                            textColor:
+                                                room.housekeeping ==
+                                                        RoomHousekeepingStatus
+                                                            .dirty
+                                                    ? Colors.orange.shade900
+                                                    : Colors.blue.shade800,
+                                          ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ],
                             ),
-                          ],
-                        ),
-                      ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -224,6 +334,52 @@ class RoomTile extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _MiniBadge extends StatelessWidget {
+  final IconData? icon;
+  final String label;
+  final Color background;
+  final Color borderColor;
+  final Color textColor;
+
+  const _MiniBadge({
+    this.icon,
+    required this.label,
+    required this.background,
+    required this.borderColor,
+    required this.textColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = returnTheme(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+      decoration: BoxDecoration(
+        color: background,
+        border: Border.all(color: borderColor),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 11, color: textColor),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: theme.mobileTexts.b5.fontSize,
+              fontWeight: FontWeight.bold,
+              color: textColor,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -249,7 +405,10 @@ class _PriceText extends StatelessWidget {
       color: theme.lightModeColor.prColor300,
     );
     if (price == null) {
-      return Text('No Price Set', style: style);
+      return Text(
+        'No Price Set',
+        style: style.copyWith(color: Colors.grey.shade600),
+      );
     }
     final full = price.priceValue;
     final discounted = full - full * ((room.discount ?? 0) / 100);
@@ -263,12 +422,14 @@ class _PriceText extends StatelessWidget {
             ),
           ),
           if (hasDiscount) ...[
-            const TextSpan(text: ' / '),
+            const TextSpan(text: '  '),
             TextSpan(
               text: formatMoneyMid(amount: full, context: context),
-              style: const TextStyle(
+              style: TextStyle(
+                fontSize: theme.mobileTexts.b4.fontSize,
+                fontWeight: FontWeight.normal,
                 decoration: TextDecoration.lineThrough,
-                color: Colors.grey,
+                color: Colors.grey.shade500,
               ),
             ),
           ],
@@ -306,38 +467,56 @@ class RoomStatusChip extends StatelessWidget {
     late final Color fill;
     late final Color border;
     late final Color text;
+    late final Color dot;
     late final String label;
     switch (status) {
       case RoomStatus.booked:
         fill = Colors.green.shade600;
         border = Colors.green.shade600;
         text = Colors.white;
+        dot = Colors.white;
         label = 'Booked';
       case RoomStatus.available:
         fill = Colors.white;
-        border = Colors.grey.shade700;
+        border = Colors.grey.shade400;
         text = Colors.grey.shade800;
+        dot = theme.lightModeColor.prColor300;
         label = 'Available';
       case RoomStatus.unavailable:
-        fill = Colors.grey.shade300;
-        border = Colors.grey.shade500;
-        text = Colors.grey.shade800;
+        fill = Colors.grey.shade200;
+        border = Colors.grey.shade400;
+        text = Colors.grey.shade700;
+        dot = Colors.grey.shade600;
         label = 'Unavailable';
     }
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3.5),
       decoration: BoxDecoration(
         color: fill,
         border: Border.all(color: border),
         borderRadius: BorderRadius.circular(20),
       ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: theme.mobileTexts.b4.fontSize,
-          fontWeight: FontWeight.bold,
-          color: text,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: dot,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: theme.mobileTexts.b4.fontSize,
+              fontWeight: FontWeight.bold,
+              color: text,
+            ),
+          ),
+        ],
       ),
     );
   }

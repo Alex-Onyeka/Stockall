@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/checkout_response.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_booking_records/booking_room_service.dart';
+import 'package:stockall/classes/temp_rooms/room_class.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
@@ -153,6 +156,15 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
               await showPrinterSettingsDialog(context);
               return;
             }
+            if (value == 'restrict_room') {
+              final booking = returnBookingRecordsProvider().bookingByUuid(
+                bookingUuid,
+              );
+              if (booking == null) return;
+              final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
+              if (room != null) await toggleRoomRestriction(theme, room);
+              return;
+            }
             final provider = returnBookingRecordsProvider();
             final booking = provider.bookingByUuid(bookingUuid);
             if (booking == null) return;
@@ -231,6 +243,46 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
                     ),
                   ),
                 ],
+                if (canRestrictRoomOrders())
+                  () {
+                    final booking = returnBookingRecordsProvider()
+                        .bookingByUuid(bookingUuid);
+                    final room =
+                        booking == null
+                            ? null
+                            : returnRoomsProvider().roomByUuid(
+                              booking.roomUuid,
+                            );
+                    final restricted = room?.ordersRestricted == true;
+                    return PopupMenuItem<String>(
+                      value: 'restrict_room',
+                      enabled: room != null,
+                      child: Row(
+                        spacing: 10,
+                        children: [
+                          Icon(
+                            restricted
+                                ? Icons.lock_open_rounded
+                                : Icons.block_rounded,
+                            size: 18,
+                            color:
+                                restricted
+                                    ? Colors.green.shade700
+                                    : Colors.red.shade700,
+                          ),
+                          Text(
+                            restricted
+                                ? 'Allow Room Orders'
+                                : 'Restrict Room Orders',
+                            style: TextStyle(
+                              fontSize: theme.mobileTexts.b3.fontSize,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }(),
                 PopupMenuItem<String>(
                   value: 'settings',
                   child: Row(
@@ -258,13 +310,49 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
+  Future<void> toggleRoomRestriction(
+    ThemeProvider theme,
+    RoomClass room,
+  ) async {
+    if (!canRestrictRoomOrders()) return;
+    final choice = await promptRoomOrderRestriction(
+      context: context,
+      theme: theme,
+      room: room,
+    );
+    if (choice == null || !mounted) return;
+    _setBusy(true);
+    final res = await returnRoomsProvider().setRoomOrderRestriction(
+      room,
+      ordersRestricted: choice.ordersRestricted,
+      reason: choice.reason,
+    );
+    _setBusy(false);
+    if (res != 1) {
+      _info(
+        theme,
+        'An Error Occurred',
+        'The room could not be updated. Please try again.',
+      );
+      return;
+    }
+    _snack(
+      choice.ordersRestricted
+          ? '${room.name} restricted from orders and services.'
+          : '${room.name} can take orders and services again.',
+    );
+  }
+
   // New Order: the cart dialog; what it saves shows under Orders.
   Future<void> newOrder(BookingRecord booking) async {
     final now = DateTime.now();
+    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
     final blocked = newOrderBlockedReason(
       holdsRoom: booking.holdsRoom,
       isCancelled: booking.isCancelled,
       isEnded: booking.holdsRoom && !booking.end.isAfter(now),
+      isRoomRestricted: room?.ordersRestricted == true,
+      restrictedReason: room?.restrictedReason,
     );
     if (blocked != null) {
       _info(returnTheme(context, listen: false), 'Not Allowed', blocked);
@@ -352,6 +440,18 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
   }
 
   Future<void> addPayment(BookingRecord booking) async {
+    final deptUuid =
+        returnShopProvider().userShop()?.manageDepartments == true
+            ? (booking.departmentUuid ?? currentDepartment()?.uuid)
+            : null;
+    final sessionOpen = await ensureBusinessOpenForRecord(
+      context,
+      recordType: BusinessSessionRecordTypes.receipts,
+      departmentUuid: deptUuid,
+      departmentName: currentDepartment()?.name,
+    );
+    if (!sessionOpen || !mounted) return;
+
     final saved = await showAddBookingPaymentDialog(
       context: context,
       booking: booking,
@@ -365,6 +465,18 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
   }
 
   Future<void> refundOverpayment(BookingRecord booking) async {
+    final deptUuid =
+        returnShopProvider().userShop()?.manageDepartments == true
+            ? (booking.departmentUuid ?? currentDepartment()?.uuid)
+            : null;
+    final sessionOpen = await ensureBusinessOpenForRecord(
+      context,
+      recordType: BusinessSessionRecordTypes.receipts,
+      departmentUuid: deptUuid,
+      departmentName: currentDepartment()?.name,
+    );
+    if (!sessionOpen || !mounted) return;
+
     final receipt = await showRefundOverpaymentDialog(
       context: context,
       booking: booking,
@@ -520,7 +632,12 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     BookingRecord booking, {
     BookingRoomService? editing,
   }) async {
-    final blocked = roomServiceBlockedReason(booking);
+    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
+    final blocked = roomServiceBlockedReason(
+      booking,
+      isRoomRestricted: room?.ordersRestricted == true,
+      restrictedReason: room?.restrictedReason,
+    );
     if (blocked != null) {
       _info(theme, 'Not Allowed', blocked);
       return;
@@ -549,7 +666,12 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     BookingRecord booking,
     BookingRoomService record,
   ) {
-    final blocked = roomServiceBlockedReason(booking);
+    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
+    final blocked = roomServiceBlockedReason(
+      booking,
+      isRoomRestricted: room?.ordersRestricted == true,
+      restrictedReason: room?.restrictedReason,
+    );
     if (blocked != null) {
       _info(theme, 'Not Allowed', blocked);
       return;
@@ -584,7 +706,12 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     BookingRecord booking, {
     BookingRoomService? editing,
   }) async {
-    final blocked = roomServiceBlockedReason(booking);
+    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
+    final blocked = roomServiceBlockedReason(
+      booking,
+      isRoomRestricted: room?.ordersRestricted == true,
+      restrictedReason: room?.restrictedReason,
+    );
     if (blocked != null) {
       _info(theme, 'Not Allowed', blocked);
       return;
@@ -623,7 +750,12 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     BookingRecord booking,
     BookingRoomService record,
   ) {
-    final blocked = roomServiceBlockedReason(booking);
+    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
+    final blocked = roomServiceBlockedReason(
+      booking,
+      isRoomRestricted: room?.ordersRestricted == true,
+      restrictedReason: room?.restrictedReason,
+    );
     if (blocked != null) {
       _info(theme, 'Not Allowed', blocked);
       return;
@@ -901,6 +1033,10 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             _header(theme, booking, now),
+            if (room?.ordersRestricted == true) ...[
+              const SizedBox(height: 12),
+              _restrictedBanner(theme, room!),
+            ],
             if (roomImages.isNotEmpty) ...[
               const SizedBox(height: 15),
               _roomPicturesSection(
@@ -969,60 +1105,191 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
+  Color _headerAccentColor(BookingState state) {
+    switch (state) {
+      case BookingState.active:
+        return Colors.green.shade600;
+      case BookingState.reserved:
+        return Colors.indigo.shade400;
+      case BookingState.upcoming:
+        return Colors.blue.shade500;
+      case BookingState.ended:
+        return Colors.orange.shade500;
+      case BookingState.checkedOut:
+      case BookingState.noShow:
+        return Colors.grey.shade400;
+      case BookingState.cancelled:
+        return Colors.red.shade400;
+    }
+  }
+
   Widget _header(ThemeProvider theme, BookingRecord booking, DateTime now) {
+    final state = bookingStateOf(booking, now);
+    final accent = _headerAccentColor(state);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
-        color: Colors.grey.shade100,
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade200),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 3),
+          ),
+        ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 6,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 8,
-            children: [
-              Expanded(
-                child: Text(
-                  booking.roomName,
-                  style: TextStyle(
-                    fontSize: theme.mobileTexts.h4.fontSize,
-                    fontWeight: FontWeight.bold,
-                  ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              width: 4.5,
+              decoration: BoxDecoration(
+                color: accent,
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(14),
+                  bottomLeft: Radius.circular(14),
                 ),
               ),
-              BookingChip.state(bookingStateOf(booking, now), theme),
-            ],
-          ),
-          _customerLine(theme, booking),
-          Text(
-            bookingDatesText(booking),
-            style: TextStyle(
-              fontSize: theme.mobileTexts.b3.fontSize,
-              color: theme.lightModeColor.secColor200,
-              fontWeight: FontWeight.w600,
             ),
-          ),
-          Text(
-            '${BookingType.label(booking.bookingType)}  |  ${billedTimeText(bookingPriceOf(booking), booking.bookingType)}',
-            style: TextStyle(
-              fontSize: theme.mobileTexts.b4.fontSize,
-              color: Colors.grey.shade700,
-            ),
-          ),
-          if (booking.isCancelled)
-            Text(
-              'Cancelled${booking.cancelledAt == null ? '' : ' on ${formatDateWithTime(booking.cancelledAt!)}'}${booking.cancelReason?.trim().isNotEmpty == true ? ': ${booking.cancelReason!.trim()}' : ''}',
-              style: TextStyle(
-                fontSize: theme.mobileTexts.b3.fontSize,
-                color: Colors.red.shade800,
-                fontWeight: FontWeight.w600,
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(11),
+                            gradient: LinearGradient(
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                              colors: [
+                                accent.withValues(alpha: 0.16),
+                                accent.withValues(alpha: 0.06),
+                              ],
+                            ),
+                            border: Border.all(
+                              color: accent.withValues(alpha: 0.22),
+                            ),
+                          ),
+                          child: Icon(
+                            Icons.king_bed_rounded,
+                            size: 22,
+                            color: accent,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                booking.roomName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: theme.mobileTexts.h4.fontSize,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black87,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${BookingType.label(booking.bookingType)}  •  ${billedTimeText(bookingPriceOf(booking), booking.bookingType)}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: theme.mobileTexts.b4.fontSize,
+                                  fontWeight: FontWeight.w500,
+                                  color: Colors.grey.shade600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        BookingChip.state(state, theme),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Divider(
+                      height: 1,
+                      thickness: 0.7,
+                      color: Colors.grey.shade200,
+                    ),
+                    const SizedBox(height: 10),
+                    _customerLine(theme, booking),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.calendar_today_outlined,
+                          size: 14,
+                          color: theme.lightModeColor.secColor200,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            bookingDatesText(booking),
+                            style: TextStyle(
+                              fontSize: theme.mobileTexts.b3.fontSize,
+                              color: theme.lightModeColor.secColor200,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (booking.isCancelled) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.red.shade50,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: Colors.red.shade200),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.cancel_outlined,
+                              size: 16,
+                              color: Colors.red.shade700,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Cancelled${booking.cancelledAt == null ? '' : ' on ${formatDateWithTime(booking.cancelledAt!)}'}${booking.cancelReason?.trim().isNotEmpty == true ? ': ${booking.cancelReason!.trim()}' : ''}',
+                                style: TextStyle(
+                                  fontSize: theme.mobileTexts.b4.fontSize,
+                                  color: Colors.red.shade800,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
               ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1036,35 +1303,58 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     final hasCustomer =
         booking.customerUuid != null || booking.customerName != null;
     return Row(
-      spacing: 4,
       children: [
+        Icon(
+          Icons.person_outline_rounded,
+          size: 16,
+          color:
+              hasCustomer
+                  ? theme.lightModeColor.prColor300
+                  : Colors.grey.shade500,
+        ),
+        const SizedBox(width: 8),
         Flexible(
           child: Text(
             bookingCustomerText(booking),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
               fontSize: theme.mobileTexts.b2.fontSize,
               fontWeight: FontWeight.w600,
-              color: hasCustomer ? null : Colors.grey.shade600,
+              color: hasCustomer ? Colors.black87 : Colors.grey.shade600,
             ),
           ),
         ),
-        if (canChange && hasCustomer)
+        if (canChange && hasCustomer) ...[
+          const SizedBox(width: 4),
           IconButton(
             tooltip: 'Remove Customer',
             mouseCursor: SystemMouseCursors.click,
             visualDensity: VisualDensity.compact,
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
             onPressed: isBusy ? null : () => removeCustomer(theme, booking),
-            icon: Icon(Icons.clear, size: 18, color: Colors.red.shade600),
+            icon: Icon(Icons.close_rounded, size: 16, color: Colors.red.shade600),
           ),
-        if (canChange && !hasCustomer)
+        ],
+        if (canChange && !hasCustomer) ...[
+          const SizedBox(width: 8),
           TextButton.icon(
+            style: TextButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            ),
             onPressed: isBusy ? null : () => addCustomer(theme, booking),
-            icon: const Icon(Icons.person_add_alt_1_outlined, size: 18),
+            icon: const Icon(Icons.person_add_alt_1_outlined, size: 16),
             label: Text(
               'Add Customer',
-              style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+              style: TextStyle(
+                fontSize: theme.mobileTexts.b4.fontSize,
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
+        ],
       ],
     );
   }
@@ -1141,47 +1431,78 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
           onTap: () => rebookBooking(booking),
         ),
     ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: 10,
-      children: [
-        if (canPay &&
-            authorization(
-              authorized: Authorizations().manageBookingPayments,
-            ))
-          MainButtonP(
-            themeProvider: theme,
-            text: 'Add Payment',
-            action: () => addPayment(booking),
-          ),
-        if (refundable > bookingMoneyTolerance &&
-            authorization(
-              authorized: Authorizations().manageBookingPayments,
-            ))
-          _outlinedButton(
-            theme,
-            text:
-                'Refund Overpayment (${formatMoneyMid(amount: refundable, context: context)})',
-            icon: Icons.undo_rounded,
-            color: Colors.purple.shade700,
-            onTap: () => refundOverpayment(booking),
-          ),
-        if (buttons.isNotEmpty)
-          Row(
-            spacing: 10,
-            children: [for (final b in buttons) Expanded(child: b)],
-          ),
-        if (booking.holdsRoom &&
-            booking.end.isAfter(now) &&
-            !canCheckOut(booking, now))
-          Text(
-            'Check out is available once the booking has started.',
-            style: TextStyle(
-              fontSize: theme.mobileTexts.b4.fontSize,
-              color: Colors.grey.shade600,
+    final hasPrimaryPay =
+        canPay &&
+        authorization(authorized: Authorizations().manageBookingPayments);
+    final hasRefund =
+        refundable > bookingMoneyTolerance &&
+        authorization(authorized: Authorizations().manageBookingPayments);
+    final showCheckOutHint =
+        booking.holdsRoom &&
+        booking.end.isAfter(now) &&
+        !canCheckOut(booking, now);
+
+    if (!hasPrimaryPay &&
+        !hasRefund &&
+        buttons.isEmpty &&
+        !showCheckOutHint) {
+      return const SizedBox.shrink();
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          if (hasPrimaryPay)
+            MainButtonP(
+              themeProvider: theme,
+              text: 'Add Payment',
+              action: () => addPayment(booking),
             ),
-          ),
-      ],
+          if (hasRefund)
+            _outlinedButton(
+              theme,
+              text:
+                  'Refund Overpayment (${formatMoneyMid(amount: refundable, context: context)})',
+              icon: Icons.undo_rounded,
+              color: Colors.purple.shade700,
+              onTap: () => refundOverpayment(booking),
+            ),
+          if (buttons.isNotEmpty)
+            Row(
+              spacing: 10,
+              children: [for (final b in buttons) Expanded(child: b)],
+            ),
+          if (showCheckOutHint)
+            Row(
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  size: 14,
+                  color: Colors.grey.shade600,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Check out is available once the booking has started.',
+                    style: TextStyle(
+                      fontSize: theme.mobileTexts.b4.fontSize,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
     );
   }
 
@@ -1447,18 +1768,80 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
   // Sales, invoices and orders made from this booking, newest first.
   // New Order while the booking holds the room (upcoming included), for
   // staff who can make sales.
+  Widget _restrictedBanner(ThemeProvider theme, RoomClass room) {
+    final reason = room.restrictedReason?.trim();
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.red.shade50,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.red.shade300),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 10,
+        children: [
+          Icon(Icons.block_rounded, size: 20, color: Colors.red.shade700),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 4,
+              children: [
+                Text(
+                  'Room Orders Restricted',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b2.fontSize,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.red.shade900,
+                  ),
+                ),
+                Text(
+                  reason != null && reason.isNotEmpty
+                      ? 'No order, extra service, or room service can be entered ($reason).'
+                      : 'No order, extra service, or room service can be entered for this room.',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b4.fontSize,
+                    color: Colors.red.shade800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (canRestrictRoomOrders())
+            TextButton(
+              onPressed: isBusy ? null : () => toggleRoomRestriction(theme, room),
+              child: Text(
+                'Allow',
+                style: TextStyle(
+                  fontSize: theme.mobileTexts.b3.fontSize,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.red.shade900,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _ordersSection(ThemeProvider theme, BookingRecord booking) {
     final entries = returnBookingRecordsProvider().ordersForBooking(
       booking.uuid,
     );
+    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
     final canOrder =
         newOrderBlockedReason(
               holdsRoom: booking.holdsRoom,
               isCancelled: booking.isCancelled,
               isEnded: booking.holdsRoom && !booking.end.isAfter(DateTime.now()),
+              isRoomRestricted: room?.ordersRestricted == true,
+              restrictedReason: room?.restrictedReason,
             ) ==
             null &&
-        authorization(authorized: Authorizations().makeSale);
+        (authorization(authorized: Authorizations().makeSale) ||
+            authorization(authorized: Authorizations().manageOrders) ||
+            authorization(authorized: Authorizations().addOrders));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1516,8 +1899,14 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
 
   Widget _extraServicesSection(ThemeProvider theme, BookingRecord booking) {
     final records = extraServicesNewestFirst(booking);
+    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
     final canChange =
-        roomServiceBlockedReason(booking) == null &&
+        roomServiceBlockedReason(
+              booking,
+              isRoomRestricted: room?.ordersRestricted == true,
+              restrictedReason: room?.restrictedReason,
+            ) ==
+            null &&
         authorization(authorized: Authorizations().manageBookingExtraServices);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1635,8 +2024,14 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
   // booking.
   Widget _roomServiceSection(ThemeProvider theme, BookingRecord booking) {
     final records = roomServicesNewestFirst(booking);
+    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
     final canChange =
-        roomServiceBlockedReason(booking) == null &&
+        roomServiceBlockedReason(
+              booking,
+              isRoomRestricted: room?.ordersRestricted == true,
+              restrictedReason: room?.restrictedReason,
+            ) ==
+            null &&
         authorization(authorized: Authorizations().manageBookingRoomServices);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

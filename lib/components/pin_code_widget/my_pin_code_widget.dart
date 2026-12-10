@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
+import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/components/text_fields/pin_code.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
@@ -9,7 +10,12 @@ import 'package:stockall/pages/dashboard/employee_auth_page/emp_auth.dart';
 
 class MyPinCodeWidget extends StatefulWidget {
   final bool isMain;
-  const MyPinCodeWidget({super.key, required this.isMain});
+  final bool showCommentField;
+  const MyPinCodeWidget({
+    super.key,
+    required this.isMain,
+    this.showCommentField = false,
+  });
 
   @override
   State<MyPinCodeWidget> createState() =>
@@ -19,6 +25,27 @@ class MyPinCodeWidget extends StatefulWidget {
 class _MyPinCodeWidgetState extends State<MyPinCodeWidget> {
   TextEditingController pinController =
       TextEditingController();
+  TextEditingController commentController =
+      TextEditingController();
+
+  @override
+  void dispose() {
+    pinController.dispose();
+    commentController.dispose();
+    super.dispose();
+  }
+
+  void _popVerified() {
+    if (widget.showCommentField) {
+      final trimmed = commentController.text.trim();
+      Navigator.of(context).pop((
+        verified: true,
+        comment: trimmed.isEmpty ? null : trimmed,
+      ));
+    } else {
+      Navigator.of(context).pop(true);
+    }
+  }
 
   void addDigit(String digit) {
     if (pinController.text.length < 4) {
@@ -79,14 +106,16 @@ class _MyPinCodeWidgetState extends State<MyPinCodeWidget> {
             screenWidth(context) < mobileScreenSmall
                 ? 10
                 : 20,
-        vertical: 20,
+        vertical: 12,
       ),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Column(
-            children: [
-              SizedBox(height: 20),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Column(
+              children: [
+                SizedBox(height: 8),
               Text(
                 style: TextStyle(
                   fontSize: theme.mobileTexts.h2.fontSize,
@@ -131,7 +160,7 @@ class _MyPinCodeWidgetState extends State<MyPinCodeWidget> {
                     final enteredPin = pinController.text;
                     if (!requiresAdminPin &&
                         enteredPin == currentUser().pin) {
-                      Navigator.of(context).pop(true);
+                      _popVerified();
                       return;
                     }
 
@@ -146,7 +175,7 @@ class _MyPinCodeWidgetState extends State<MyPinCodeWidget> {
 
                     if (matchesAccessPin) {
                       if (shop.isAccessPinValid) {
-                        Navigator.of(context).pop(true);
+                        _popVerified();
                         return;
                       } else {
                         showDialog(
@@ -190,6 +219,18 @@ class _MyPinCodeWidgetState extends State<MyPinCodeWidget> {
                   },
                   // text: pin1Controller.text,
                 ),
+                if (widget.showCommentField) ...[
+                  const SizedBox(height: 12),
+                  GeneralTextField(
+                    title: 'Comment',
+                    hint: 'Enter Comment (Optional)',
+                    controller: commentController,
+                    lines: 2,
+                    minLines: 2,
+                    theme: theme,
+                    autoFocus: false,
+                  ),
+                ],
                 SizedBox(height: 15),
                 Container(
                   padding: EdgeInsets.all(10),
@@ -303,12 +344,13 @@ class _MyPinCodeWidgetState extends State<MyPinCodeWidget> {
                     ],
                   ),
                 ),
-                SizedBox(height: 15),
+                SizedBox(height: 10),
               ],
             ),
           ),
-          SizedBox(height: 10),
-        ],
+          SizedBox(height: 4),
+          ],
+        ),
       ),
     );
   }
@@ -336,4 +378,30 @@ Future<bool> pinCodeAction({
   );
   // tempRes = res;
   return res ?? false;
+}
+
+Future<({bool verified, String? comment})> pinCodeActionWithComment({
+  required BuildContext context,
+  required bool isMain,
+  bool showCommentField = true,
+}) async {
+  var theme = returnTheme(context, listen: false);
+  final res = await showDialog<({bool verified, String? comment})>(
+    context: context,
+    builder: (customContext) {
+      return DialogTemplate(
+        theme: theme,
+        message: 'message',
+        title: 'title',
+        action: () {},
+        showBottomActionButtons: false,
+        showTopSection: false,
+        widget: MyPinCodeWidget(
+          isMain: isMain,
+          showCommentField: showCommentField,
+        ),
+      );
+    },
+  );
+  return res ?? (verified: false, comment: null);
 }

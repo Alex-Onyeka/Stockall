@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
 import 'package:stockall/components/major/empty_widget_display.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/authentication/auth_screens/auth_screens_page.dart';
 import 'package:stockall/pages/authentication/base_page/base_page.dart';
@@ -13,6 +14,7 @@ import 'package:stockall/pages/products/products_page.dart';
 import 'package:stockall/pages/products/storage_page/storage_page.dart';
 import 'package:stockall/pages/profile/edit/edit.dart';
 import 'package:stockall/pages/rooms/rooms_page.dart';
+import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
 import 'package:stockall/pages/sales/sales_page/sales_page.dart';
 import 'package:stockall/pages/shop_setup/banner_screen/shop_banner_screen.dart';
 import 'package:stockall/providers/nav_provider.dart';
@@ -93,6 +95,43 @@ class _HomeState extends State<Home> {
         returnNavProvider(context, listen: false).verify();
       }
     });
+  }
+
+  Widget _buildVerifiedHomePage(
+    BuildContext context,
+    int currentPage,
+  ) {
+    if (isWaitressRole()) {
+      return const MakeSalesPage(isMain: true);
+    }
+    switch (currentPage) {
+      case 0:
+        return Dashboard(
+          shopId: shop(context)?.shopId!,
+        );
+      case 1:
+        return const ProductsPage();
+      case 2:
+        return const SalesPage();
+      case 11:
+        return const StoragePage(
+          isMainTab: true,
+        );
+      case roomsNavIndex
+          when returnShopProvider(context: context).isHotelOn():
+        return const RoomsPage(isMainTab: true);
+      case bookingsNavIndex
+          when returnShopProvider(context: context).isHotelOn():
+        return const BookingsPage(
+          isMainTab: true,
+        );
+      default:
+        return isWaitressRole()
+            ? const MakeSalesPage(isMain: true)
+            : Dashboard(
+              shopId: shop(context)?.shopId!,
+            );
+    }
   }
 
   @override
@@ -218,32 +257,10 @@ class _HomeState extends State<Home> {
                         if (!returnNavProvider(
                           context,
                         ).isNotVerified) {
-                          switch (navProv.currentPage) {
-                            case 0:
-                              return Dashboard(
-                                shopId:
-                                    shop(context)?.shopId!,
-                              );
-                            case 1:
-                              return const ProductsPage();
-                            case 2:
-                              return const SalesPage();
-                            case 11:
-                              return const StoragePage(
-                                isMainTab: true,
-                              );
-                            case roomsNavIndex when returnShopProvider(context: context).isHotelOn():
-                              return const RoomsPage(isMainTab: true);
-                            case bookingsNavIndex when returnShopProvider(context: context).isHotelOn():
-                              return const BookingsPage(
-                                isMainTab: true,
-                              );
-                            default:
-                              return Dashboard(
-                                shopId:
-                                    shop(context)?.shopId!,
-                              );
-                          }
+                          return _buildVerifiedHomePage(
+                            context,
+                            navProv.currentPage,
+                          );
                         } else {
                           return EmpAuth(
                             action: () {
@@ -269,28 +286,10 @@ class _HomeState extends State<Home> {
                 if (!returnNavProvider(
                   context,
                 ).isNotVerified) {
-                  switch (navProv.currentPage) {
-                    case 0:
-                      return Dashboard(
-                        shopId: shop(context)?.shopId!,
-                      );
-                    case 1:
-                      return const ProductsPage();
-                    case 2:
-                      return const SalesPage();
-                    case 11:
-                      return const StoragePage(
-                        isMainTab: true,
-                      );
-                    case roomsNavIndex when returnShopProvider(context: context).isHotelOn():
-                      return const RoomsPage(isMainTab: true);
-                    case bookingsNavIndex when returnShopProvider(context: context).isHotelOn():
-                      return const BookingsPage(isMainTab: true);
-                    default:
-                      return Dashboard(
-                        shopId: shop(context)?.shopId!,
-                      );
-                  }
+                  return _buildVerifiedHomePage(
+                    context,
+                    navProv.currentPage,
+                  );
                 } else {
                   return EmpAuth(
                     action: () {

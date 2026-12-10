@@ -14,12 +14,10 @@ class ManageInventoryToggleSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
     return Visibility(
-      visible:
-          authorization(
-            authorized:
-                Authorizations().manageInventoryStorage,
-          ) &&
-          !isStoreKeeper(),
+      visible: authorization(
+        authorized:
+            Authorizations().manageInventoryStorage,
+      ),
       child: SubWrapper(
         isVisible:
             !ItemsAuthAction().manageInventoryStorageAction(

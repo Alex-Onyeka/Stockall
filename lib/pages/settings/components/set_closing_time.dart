@@ -22,11 +22,9 @@ class _SetClosingTimeState extends State<SetClosingTime> {
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
     return Visibility(
-      visible:
-          authorization(
-            authorized: Authorizations().manageShop,
-          ) &&
-          !isStoreKeeper(),
+      visible: authorization(
+        authorized: Authorizations().setClosingSalesTime,
+      ),
       child: SubWrapper(
         isVisible:
             !GeneralSettingsAuthAction()

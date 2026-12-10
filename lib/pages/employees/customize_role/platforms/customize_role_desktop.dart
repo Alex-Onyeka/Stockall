@@ -6,7 +6,7 @@ import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/major/desktop_center_container.dart';
 import 'package:stockall/components/text_fields/general_textfield_only.dart';
 import 'package:stockall/main.dart';
-import 'package:stockall/pages/employees/customize_role/components/role_permission_groups.dart';
+import 'package:stockall/pages/employees/customize_role/components/grouped_permissions_list.dart';
 
 class CustomizeRoleDesktop extends StatefulWidget {
   final TempUserClass user;
@@ -124,6 +124,7 @@ class _CustomizeRoleDesktopState
                               Column(
                                 spacing: 8,
                                 children: [
+                                  SizedBox(height: 10),
                                   Builder(
                                     builder: (context) {
                                       if (isSearch) {
@@ -163,7 +164,7 @@ class _CustomizeRoleDesktopState
                                             fontWeight:
                                                 theme
                                                     .mobileTexts
-                                                    .h3
+                                                    .h4
                                                     .fontWeightBold,
                                           ),
                                           'Customize Staff Role',
@@ -175,7 +176,7 @@ class _CustomizeRoleDesktopState
                                     style:
                                         theme
                                             .mobileTexts
-                                            .b1
+                                            .b3
                                             .textStyleNormal,
                                     "Select Roles to add or remove from Staff Access.",
                                   ),
@@ -222,7 +223,7 @@ class _CustomizeRoleDesktopState
                               ),
                             ],
                           ),
-                          SizedBox(height: 30),
+                          SizedBox(height: 10),
                           Builder(
                             builder: (context) {
                               final groups = groupRolePermissions(
@@ -242,13 +243,9 @@ class _CustomizeRoleDesktopState
                                     returnShopProvider()
                                         .isServicesOn(),
                               );
-                              // null marks the "Services" heading.
-                              final List<String?> permissionS = [
+                              final List<String> permissionS = [
                                 ...groups.general,
-                                if (groups.services.isNotEmpty) ...[
-                                  null,
-                                  ...groups.services,
-                                ],
+                                ...groups.services,
                               ];
                               if (isLoading) {
                                 return Center(
@@ -271,104 +268,30 @@ class _CustomizeRoleDesktopState
                                       const EdgeInsets.symmetric(
                                         horizontal: 20.0,
                                       ),
-                                  child: Column(
-                                    // spacing: 10,
-                                    children:
-                                        permissionS
-                                            .map(
-                                              (
-                                                permit,
-                                              ) => permit == null
-                                                  ? PermissionGroupHeading(
-                                                    title: 'Services',
-                                                    theme: theme,
-                                                  )
-                                                  : InkWell(
-                                                mouseCursor:
-                                                    SystemMouseCursors
-                                                        .click,
-                                                onTap: () {
-                                                  setState(() {
-                                                    if (tempAccess.contains(
-                                                      permit,
-                                                    )) {
-                                                      tempAccess.remove(
-                                                        permit,
-                                                      );
-                                                    } else {
-                                                      tempAccess.add(
-                                                        permit,
-                                                      );
-                                                    }
-                                                  });
-                                                },
-                                                child: Padding(
-                                                  padding: const EdgeInsets.symmetric(
-                                                    vertical:
-                                                        8.0,
-                                                    horizontal:
-                                                        10,
-                                                  ),
-                                                  child: Row(
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment.spaceBetween,
-                                                    spacing:
-                                                        10,
-                                                    children: [
-                                                      Text(
-                                                        style: TextStyle(
-                                                          fontSize:
-                                                              theme.mobileTexts.b3.fontSize,
-                                                          fontWeight:
-                                                              FontWeight.bold,
-                                                        ),
-                                                        permit,
-                                                      ),
-                                                      Container(
-                                                        padding: EdgeInsets.all(
-                                                          1,
-                                                        ),
-                                                        decoration: BoxDecoration(
-                                                          borderRadius: BorderRadius.circular(
-                                                            2,
-                                                          ),
-                                                          border: Border.all(
-                                                            color:
-                                                                tempAccess.contains(
-                                                                      permit,
-                                                                    )
-                                                                    ? theme.lightModeColor.prColor250
-                                                                    : Colors.grey,
-                                                          ),
-                                                          color:
-                                                              tempAccess.contains(
-                                                                    permit,
-                                                                  )
-                                                                  ? theme.lightModeColor.prColor250
-                                                                  : Colors.transparent,
-                                                        ),
-                                                        child: Opacity(
-                                                          opacity:
-                                                              tempAccess.contains(
-                                                                    permit,
-                                                                  )
-                                                                  ? 1
-                                                                  : 0,
-                                                          child: Icon(
-                                                            size:
-                                                                12,
-                                                            color:
-                                                                Colors.white,
-                                                            Icons.check,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ),
-                                            )
-                                            .toList(),
+                                  child: GroupedPermissionsList(
+                                    shrinkWrap: true,
+                                    physics:
+                                        const NeverScrollableScrollPhysics(),
+                                    permissions:
+                                        permissionS,
+                                    selectedPermissions:
+                                        tempAccess,
+                                    onToggle: (permit) {
+                                      setState(() {
+                                        if (tempAccess
+                                            .contains(
+                                              permit,
+                                            )) {
+                                          tempAccess.remove(
+                                            permit,
+                                          );
+                                        } else {
+                                          tempAccess.add(
+                                            permit,
+                                          );
+                                        }
+                                      });
+                                    },
                                   ),
                                 );
                               }
@@ -425,12 +348,14 @@ class _CustomizeRoleDesktopState
                                   if (context.mounted) {
                                     showDialog(
                                       context: context,
-                                      builder: (_) => InfoAlert(
-                                        theme: theme,
-                                        title: 'Update Failed',
-                                        message:
-                                            'Could not update staff access. Please check your internet connection and try again.',
-                                      ),
+                                      builder:
+                                          (_) => InfoAlert(
+                                            theme: theme,
+                                            title:
+                                                'Update Failed',
+                                            message:
+                                                'Could not update staff access. Please check your internet connection and try again.',
+                                          ),
                                     );
                                   }
                                 }

@@ -55,9 +55,7 @@ class InvoiceCreditReportMobile extends StatelessWidget {
                     Column(
                       children: [
                         Visibility(
-                          visible:
-                              !isStoreKeeper() &&
-                              authorization(
+                          visible: authorization(
                                 authorized:
                                     Authorizations()
                                         .viewInvoiceSalesReport,
@@ -81,9 +79,7 @@ class InvoiceCreditReportMobile extends StatelessWidget {
                           ),
                         ),
                         Visibility(
-                          visible:
-                              !isStoreKeeper() &&
-                              authorization(
+                          visible: authorization(
                                 authorized:
                                     Authorizations()
                                         .viewInvoiceSalesReport,

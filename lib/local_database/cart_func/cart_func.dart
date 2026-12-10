@@ -6,6 +6,7 @@ import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/classes/temp_main_cart/temp_main_cart.dart';
 import 'package:stockall/local_database/hive_box_helper.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/providers/online_carts_provider.dart';
 
 class CartFunc {
   static final CartFunc instance = CartFunc._internal();
@@ -73,6 +74,22 @@ class CartFunc {
   Future<int> updateMainCart(TempMainCart mainCart) async {
     try {
       await cartBox.put(mainCart.mainCartId, mainCart);
+      if (mainCart.bookingUuid == null &&
+          !OnlineCartsProvider.suppressSync) {
+        final online = OnlineCartsProvider();
+        if (online.isFeatureEnabled) {
+          final currentDept = returnDepartmentProvider().currentDepartment();
+          for (final cart in mainCart.cartQueue) {
+            if (cart.getCartItemsAll().isNotEmpty &&
+                cart.departmentUuid == null &&
+                currentDept != null) {
+              cart.departmentUuid = currentDept.uuid;
+              cart.departmentName = currentDept.name;
+            }
+            online.scheduleCartSync(cart);
+          }
+        }
+      }
       await mainLocalLog('Offline MainCart Updated');
       return 1;
     } catch (e) {

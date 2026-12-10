@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:stockall/classes/temp_product_class/unsynced/quantity_update/quantity_update.dart';
 import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/local_database/products/unsync_funcs/created_products/created_product_func.dart';
 import 'package:stockall/local_database/products/unsync_funcs/quantity_update/quantity_update_func.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/providers/connectivity_provider.dart';
@@ -46,8 +47,24 @@ class QuantityUpdateProvider with ChangeNotifier {
     try {
       bool isOnline = await ConnectivityProvider().isOnline();
       if (QuantityUpdateFunc().getQuantitiesUpdate().isNotEmpty && isOnline) {
+        final pendingCreatedUuids =
+            CreatedProductFunc()
+                .getProducts()
+                .map((c) => c.product.uuid)
+                .whereType<String>()
+                .toSet();
+        final readyUpdates =
+            QuantityUpdateFunc()
+                .getQuantitiesUpdate()
+                .where(
+                  (item) =>
+                      item.isStorage ||
+                      !pendingCreatedUuids.contains(item.productUuid),
+                )
+                .toList();
+        if (readyUpdates.isEmpty) return;
         final tempQuantityUpdates =
-            QuantityUpdateFunc().getQuantitiesUpdate().toList().map((item) {
+            readyUpdates.map((item) {
               return {
                 'hiveUuid': item.uuid,
                 "itemUuid": item.productUuid,

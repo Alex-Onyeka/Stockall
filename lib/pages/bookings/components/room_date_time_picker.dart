@@ -28,6 +28,7 @@ Future<DateTime?> showRoomDateTimePicker({
   DateTime? notBefore,
   DateTime? minDay,
   String? ignoreBookingUuid,
+  TimeOfDay? defaultTime,
 }) {
   return showDialog<DateTime>(
     context: context,
@@ -39,6 +40,7 @@ Future<DateTime?> showRoomDateTimePicker({
           notBefore: notBefore,
           minDay: minDay,
           ignoreBookingUuid: ignoreBookingUuid,
+          defaultTime: defaultTime,
         ),
   );
 }
@@ -50,6 +52,7 @@ class _RoomDateTimeDialog extends StatefulWidget {
   final DateTime? notBefore;
   final DateTime? minDay;
   final String? ignoreBookingUuid;
+  final TimeOfDay? defaultTime;
 
   const _RoomDateTimeDialog({
     required this.room,
@@ -58,6 +61,7 @@ class _RoomDateTimeDialog extends StatefulWidget {
     this.notBefore,
     this.minDay,
     this.ignoreBookingUuid,
+    this.defaultTime,
   });
 
   @override
@@ -96,10 +100,13 @@ class _RoomDateTimeDialogState extends State<_RoomDateTimeDialog> {
 
   void _pickDay(DateTime day) {
     // Picking a day sets the default time; it can be changed after.
+    final dt = widget.defaultTime;
     setState(() {
       picked = defaultBookingMoment(
         day: _local(day),
         notBefore: widget.notBefore,
+        defaultHour: dt?.hour ?? 12,
+        defaultMinute: dt?.minute ?? 0,
       );
       error = null;
     });

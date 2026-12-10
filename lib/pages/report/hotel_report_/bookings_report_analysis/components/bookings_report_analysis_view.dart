@@ -1,5 +1,8 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -32,6 +35,7 @@ class _BookingsReportAnalysisViewState
   String? _error;
   RoomAnalysisPeriod _period = RoomAnalysisPeriod.thisMonth;
   DateTimeRange? _customRange;
+  BusinessSession? _selectedSession;
   BookingPerformanceMetric _metric = BookingPerformanceMetric.totalAmount;
   int _distribTabIndex = 0; // 0: Room, 1: Customer, 2: Booking Type, 3: Staff
 
@@ -95,7 +99,7 @@ class _BookingsReportAnalysisViewState
         attendantNames: _attendantNames,
         departmentNames: _departmentNames,
         now: DateTime.now(),
-        range: _resolvedRange,
+        range: _selectedSession != null ? null : _resolvedRange,
       );
     } catch (e) {
       _error = e.toString();
@@ -174,17 +178,31 @@ class _BookingsReportAnalysisViewState
     );
   }
 
+  List<BookingsReportRow> get _effectiveRows {
+    if (_selectedSession == null) return _rows;
+    return _rows
+        .where(
+          (r) => sessionMatchesRecord(
+            session: _selectedSession!,
+            recordSessionUuid: r.booking.sessionUuid,
+            recordCreatedAt: r.booking.createdAt.toLocal(),
+          ),
+        )
+        .toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
-    final totals = BookingsReportBuilder.computeTotals(_rows);
+    final effective = _effectiveRows;
+    final totals = BookingsReportBuilder.computeTotals(effective);
     final statusBreakdown = BookingsReportAnalysisBuilder.summarizeBy(
-      _rows,
+      effective,
       BookingsGroupBy.status,
       BookingPerformanceMetric.bookingCount,
     );
     final distribution = BookingsReportAnalysisBuilder.summarizeBy(
-      _rows,
+      effective,
       _distribGroupBy,
       _metric,
     );
@@ -260,7 +278,10 @@ class _BookingsReportAnalysisViewState
               _pickCustomRange(theme);
               return;
             }
-            setState(() => _period = p);
+            setState(() {
+              _period = p;
+              _selectedSession = null;
+            });
             _load(refresh: false);
           },
           itemBuilder:
@@ -294,6 +315,14 @@ class _BookingsReportAnalysisViewState
             label: _rangeLabel,
             highlighted: true,
           ),
+        ),
+        SessionFilterButton(
+          selectedSession: _selectedSession,
+          initialDate: _customRange?.start,
+          onChanged: (s) {
+            setState(() => _selectedSession = s);
+            _load(refresh: false);
+          },
         ),
         ReportExportButton(
           showRollWidthEntries: false,

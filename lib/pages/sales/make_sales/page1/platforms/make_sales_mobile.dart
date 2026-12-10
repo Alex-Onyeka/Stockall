@@ -26,8 +26,10 @@ import 'package:stockall/constants/subscription/subscription_func.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/add_product_one/add_product.dart';
 import 'package:stockall/pages/products/compnents/cart_item_main.dart';
+import 'package:stockall/pages/sales/make_sales/page1/platforms/components/project_display_widget.dart';
 import 'package:stockall/pages/sales/make_sales/page1/platforms/components/sub_staff_selection_widget.dart';
 import 'package:stockall/pages/sales/make_sales/page2/make_sales_two.dart';
+import 'package:stockall/pages/sales/total_sales/total_sales_page.dart';
 import 'package:stockall/components/drafts/drafts_list_sheet.dart';
 import 'package:stockall/pages/sales/make_sales/page1/platforms/components/cart_sections.dart';
 import 'package:stockall/pages/services/sell_service/service_sale_dialog.dart';
@@ -789,13 +791,12 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                               );
                                               closeAction();
                                             } else {
-                                              var res = await pinCodeAction(
-                                                isMain:
-                                                    false,
-                                                context:
-                                                    context,
-                                              );
-                                              if (res) {
+                                              var res =
+                                                  await pinCodeActionWithComment(
+                                                    isMain: false,
+                                                    context: context,
+                                                  );
+                                              if (res.verified) {
                                                 cartItem
                                                     .customPrice = double.tryParse(
                                                   sellingPriceC
@@ -833,24 +834,23 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                     returnSalesProvider()
                                                         .addToStock;
 
-                                                returnSalesProvider().addItemToCart(
-                                                  // isEdit:
-                                                  //     false,
-                                                  context:
-                                                      context,
-                                                  newItem:
-                                                      cartItem,
-                                                  isCustomEdit:
-                                                      returnData()
-                                                          .productList()
-                                                          .where(
-                                                            (
-                                                              product,
-                                                            ) =>
-                                                                product.uuid ==
-                                                                cartItem.item.uuid,
-                                                          )
-                                                          .isEmpty,
+                                                editCartItem.item.name =
+                                                    cartItem.item.name;
+                                                editCartItem.item.costPrice =
+                                                    cartItem.item.costPrice;
+                                                editCartItem.addToStock =
+                                                    cartItem.addToStock;
+                                                await returnSalesProvider()
+                                                    .editCartItemQuantity(
+                                                  cartItem: editCartItem,
+                                                  number: cartItem.quantity,
+                                                  customPrice:
+                                                      cartItem.customPrice,
+                                                  setTotalPrice:
+                                                      cartItem.setTotalPrice,
+                                                  setCustomPrice:
+                                                      cartItem.setCustomPrice,
+                                                  voidReason: res.comment,
                                                 );
                                                 closeAction();
                                               }
@@ -892,23 +892,22 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                 returnSalesProvider()
                                                     .addToStock;
 
-                                            returnSalesProvider().addItemToCart(
-                                              // isEdit: false,
-                                              context:
-                                                  context,
-                                              newItem:
-                                                  cartItem,
-                                              isCustomEdit:
-                                                  returnData()
-                                                      .productList()
-                                                      .where(
-                                                        (
-                                                          product,
-                                                        ) =>
-                                                            product.uuid ==
-                                                            cartItem.item.uuid,
-                                                      )
-                                                      .isEmpty,
+                                            editCartItem.item.name =
+                                                cartItem.item.name;
+                                            editCartItem.item.costPrice =
+                                                cartItem.item.costPrice;
+                                            editCartItem.addToStock =
+                                                cartItem.addToStock;
+                                            await returnSalesProvider()
+                                                .editCartItemQuantity(
+                                              cartItem: editCartItem,
+                                              number: cartItem.quantity,
+                                              customPrice:
+                                                  cartItem.customPrice,
+                                              setTotalPrice:
+                                                  cartItem.setTotalPrice,
+                                              setCustomPrice:
+                                                  cartItem.setCustomPrice,
                                             );
                                             closeAction();
                                           }
@@ -979,9 +978,27 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
               FocusManager.instance.primaryFocus?.unfocus(),
 
       child: PopScope(
-        canPop: false,
+        canPop:
+            widget.isMain != true &&
+            !returnSalesProviderContext(
+              context,
+            ).currentCart().isReceiptEdit,
+        onPopInvokedWithResult: (didPop, result) {
+          if (didPop) return;
+          if (returnSalesProvider()
+              .currentCart()
+              .isReceiptEdit) {
+            returnSalesProvider().cancelReceiptEdit(context);
+          }
+        },
         child: Scaffold(
           appBar: appBar(
+            turnOff:
+                isWaitressRole() &&
+                widget.isMain == true &&
+                !returnSalesProvider()
+                    .currentCart()
+                    .isReceiptEdit,
             backAction:
                 returnSalesProvider()
                         .currentCart()
@@ -995,11 +1012,14 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
             context: context,
             title:
                 currentCart(context: context).getEditText(),
-            widget: Visibility(
-              visible:
-                  returnSalesProviderContext(
-                    context,
-                  ).currentCart().cartItems.isNotEmpty,
+            widget: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Visibility(
+                  visible:
+                      returnSalesProviderContext(
+                        context,
+                      ).currentCart().cartItems.isNotEmpty,
               child: InkWell(
                 mouseCursor: SystemMouseCursors.click,
                 onTap: () {
@@ -1020,11 +1040,12 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                     .userShop()
                                     ?.trackCart ==
                                 true) {
-                              var res = await pinCodeAction(
-                                isMain: true,
-                                context: context,
-                              );
-                              if (res) {
+                              var res =
+                                  await pinCodeActionWithComment(
+                                    isMain: true,
+                                    context: context,
+                                  );
+                              if (res.verified) {
                                 returnSalesProvider()
                                     .clearCart();
                                 Navigator.of(context).pop();
@@ -1081,6 +1102,64 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                   ),
                 ),
               ),
+                ),
+                if (isWaitressRole())
+                  Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: InkWell(
+                      mouseCursor: SystemMouseCursors.click,
+                      borderRadius: BorderRadius.circular(8),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const TotalSalesPage(
+                              turnOff: true,
+                              isMainTab: true,
+                            ),
+                          ),
+                        );
+                      },
+                      child: Container(
+                        height: 35,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.lightModeColor.prColor300
+                              .withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: theme.lightModeColor.prColor300
+                                .withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 5,
+                          children: [
+                            Icon(
+                              Icons.receipt_long_rounded,
+                              size: 16,
+                              color:
+                                  theme.lightModeColor.prColor300,
+                            ),
+                            Text(
+                              'View Records',
+                              style: TextStyle(
+                                fontSize:
+                                    theme.mobileTexts.b4.fontSize,
+                                fontWeight: FontWeight.bold,
+                                color:
+                                    theme.lightModeColor.prColor300,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
           body: SafeArea(
@@ -1092,7 +1171,23 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                       returnSalesProviderContext(
                         context,
                       ).currentCart().cartItems.isEmpty) {
-                    if (!authorization(
+                    return Column(
+                      children: [
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            12,
+                            6,
+                            12,
+                            0,
+                          ),
+                          child: ProjectDisplayWidget(
+                            showProjectButton: false,
+                          ),
+                        ),
+                        Expanded(
+                          child: Builder(
+                            builder: (context) {
+                              if (!authorization(
                       authorized:
                           Authorizations().addProduct,
                     )) {
@@ -1561,6 +1656,11 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                         ],
                       );
                     }
+                            },
+                          ),
+                        ),
+                      ],
+                    );
                   } else {
                     return Stack(
                       children: [
@@ -1825,13 +1925,13 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                                     action: () async {
                                                                       if (returnShopProvider().userShop()?.trackCart ==
                                                                           true) {
-                                                                        var res = await pinCodeAction(
+                                                                        var res = await pinCodeActionWithComment(
                                                                           isMain:
                                                                               false,
                                                                           context:
                                                                               context,
                                                                         );
-                                                                        if (res &&
+                                                                        if (res.verified &&
                                                                             context.mounted) {
                                                                           Navigator.of(
                                                                             confirmContext,
@@ -1839,6 +1939,7 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                                           returnSalesProvider().removeItemFromCart(
                                                                             item,
                                                                             context,
+                                                                            voidReason: res.comment,
                                                                           );
                                                                         }
                                                                       } else {
@@ -1960,13 +2061,13 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                                             action: () async {
                                                                               if (returnShopProvider().userShop()?.trackCart ==
                                                                                   true) {
-                                                                                var res = await pinCodeAction(
+                                                                                var res = await pinCodeActionWithComment(
                                                                                   isMain:
                                                                                       false,
                                                                                   context:
                                                                                       context,
                                                                                 );
-                                                                                if (res &&
+                                                                                if (res.verified &&
                                                                                     context.mounted) {
                                                                                   Navigator.of(
                                                                                     confirmContext,
@@ -1974,6 +2075,7 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                                                   returnSalesProvider().removeItemFromCart(
                                                                                     item,
                                                                                     context,
+                                                                                    voidReason: res.comment,
                                                                                   );
                                                                                 }
                                                                               } else {
@@ -2234,6 +2336,13 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                           ),
                                           SizedBox(
                                             height: 3,
+                                          ),
+                                          const Align(
+                                            alignment:
+                                                Alignment.centerRight,
+                                            child: ProjectDisplayWidget(
+                                              showProjectButton: false,
+                                            ),
                                           ),
                                           Row(
                                             spacing: 5,
@@ -2669,6 +2778,66 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                 ],
                                               ),
                                             ],
+                                          ),
+                                          Visibility(
+                                            visible:
+                                                returnShopProvider(
+                                                  context: context,
+                                                ).getServiceChargePercent() >
+                                                0,
+                                            child: Padding(
+                                              padding: const EdgeInsets.only(
+                                                top: 4,
+                                              ),
+                                              child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment
+                                                        .spaceBetween,
+                                                children: [
+                                                  Row(
+                                                    children: [
+                                                      Text(
+                                                        style: TextStyle(
+                                                          fontSize:
+                                                              theme
+                                                                  .mobileTexts
+                                                                  .b4
+                                                                  .fontSize,
+                                                        ),
+                                                        'Service Charge',
+                                                      ),
+                                                      Text(
+                                                        style: TextStyle(
+                                                          fontSize:
+                                                              theme
+                                                                  .mobileTexts
+                                                                  .b4
+                                                                  .fontSize,
+                                                          fontWeight:
+                                                              FontWeight.bold,
+                                                        ),
+                                                        ' (${returnShopProvider(context: context).getServiceChargePercent()}%)',
+                                                      ),
+                                                    ],
+                                                  ),
+                                                  Text(
+                                                    style: TextStyle(
+                                                      fontSize:
+                                                          theme
+                                                              .mobileTexts
+                                                              .b4
+                                                              .fontSize,
+                                                    ),
+                                                    formatMoney(
+                                                      returnSalesProviderContext(
+                                                        context,
+                                                      ).calcServiceChargeAmount(),
+                                                      context,
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
                                           ),
                                           SizedBox(
                                             height: 0,

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/temp_item_history/item_history.dart';
 import 'package:stockall/classes/temp_item_history/item_history_event_class.dart';
 import 'package:stockall/classes/temp_item_purchase_record/temp_item_purchase_record.dart';
@@ -116,6 +117,11 @@ class PurchaseProvider extends ChangeNotifier {
     TempPurchase purchase,
   ) async {
     await mainLocalLog('Inner Purchase Creation Started');
+    purchase.sessionUuid ??= returnBusinessSessionProviderSingle()
+        .activeSessionUuidForNewRecord(
+          BusinessSessionRecordTypes.purchases,
+          purchase.departmentUuid,
+        );
     if (purchase.uuid != null) {
       _reversedPurchaseIds.remove(purchase.uuid!);
     }

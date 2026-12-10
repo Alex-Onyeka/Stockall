@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
@@ -115,6 +116,11 @@ class BookingRecordsProvider extends ChangeNotifier {
   }) async {
     try {
       booking.updatedAt = DateTime.now();
+      booking.sessionUuid ??= returnBusinessSessionProviderSingle()
+          .activeSessionUuidForNewRecord(
+            BusinessSessionRecordTypes.bookings,
+            booking.departmentUuid,
+          );
       await BookingRecordsFunc().put(booking);
       await CreatedBookingRecordsFunc().put(
         CreatedBookingRecord(booking: booking),
@@ -134,6 +140,11 @@ class BookingRecordsProvider extends ChangeNotifier {
   }) async {
     try {
       booking.updatedAt = DateTime.now();
+      booking.sessionUuid ??= returnBusinessSessionProviderSingle()
+          .activeSessionUuidForNewRecord(
+            BusinessSessionRecordTypes.bookings,
+            booking.departmentUuid,
+          );
       await BookingRecordsFunc().put(booking);
       if (CreatedBookingRecordsFunc().contains(booking.uuid)) {
         await CreatedBookingRecordsFunc().put(
@@ -491,10 +502,24 @@ class BookingRecordsProvider extends ChangeNotifier {
     }
     final room = _roomOf(updated);
     if (room != null) {
-      await returnRoomsProvider().setHousekeepingStatus(
-        room,
-        RoomHousekeepingStatus.dirty,
-      );
+      final cleaningMinutes =
+          returnShopProvider().userShop()?.roomCleaningMinutes;
+      if (cleaningMinutes != null && cleaningMinutes > 0) {
+        await returnRoomsProvider().setHousekeepingStatus(
+          room,
+          RoomHousekeepingStatus.cleaning,
+          cancelAutoReady: false,
+        );
+        returnRoomsProvider().scheduleCleaningToReady(
+          room,
+          Duration(minutes: cleaningMinutes),
+        );
+      } else {
+        await returnRoomsProvider().setHousekeepingStatus(
+          room,
+          RoomHousekeepingStatus.dirty,
+        );
+      }
     }
     return BookingResult.ok(booking: updated);
   }
@@ -1115,7 +1140,12 @@ class BookingRecordsProvider extends ChangeNotifier {
     if (booking == null) {
       return BookingResult.error('This booking no longer exists.');
     }
-    final blocked = roomServiceBlockedReason(booking);
+    final room = RoomsProvider().roomByUuid(booking.roomUuid);
+    final blocked = roomServiceBlockedReason(
+      booking,
+      isRoomRestricted: room?.ordersRestricted == true,
+      restrictedReason: room?.restrictedReason,
+    );
     if (blocked != null) return BookingResult.error(blocked);
     final updated = booking.copyWith(
       roomServices: withRoomService(booking.getRoomServices(), record),
@@ -1136,7 +1166,12 @@ class BookingRecordsProvider extends ChangeNotifier {
     if (booking == null) {
       return BookingResult.error('This booking no longer exists.');
     }
-    final blocked = roomServiceBlockedReason(booking);
+    final room = RoomsProvider().roomByUuid(booking.roomUuid);
+    final blocked = roomServiceBlockedReason(
+      booking,
+      isRoomRestricted: room?.ordersRestricted == true,
+      restrictedReason: room?.restrictedReason,
+    );
     if (blocked != null) return BookingResult.error(blocked);
     final removed =
         booking
@@ -1742,14 +1777,12 @@ class BookingRecordsProvider extends ChangeNotifier {
       final fetched = <BookingRecord>[];
       const pageSize = 1000;
       var from = 0;
-      final nowUtc = DateTime.now().toUtc().toIso8601String();
       while (true) {
         final data = await supabase
             .from(tableName)
             .select()
             .eq('shop_id', shopId())
             .inFilter('status', [BookingStatus.active, BookingStatus.reserved])
-            .gt('booking_end', nowUtc)
             .order('booking_start', ascending: false)
             .range(from, from + pageSize - 1);
         fetched.addAll(

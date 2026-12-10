@@ -41,13 +41,14 @@ class ItemHistoryAdapter extends TypeAdapter<ItemHistory> {
       supplierUuid: fields[21] as String?,
       supplierName: fields[22] as String?,
       trackingNumber: fields[23] as String?,
+      sessionUuid: fields[24] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, ItemHistory obj) {
     writer
-      ..writeByte(24)
+      ..writeByte(25)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -95,7 +96,9 @@ class ItemHistoryAdapter extends TypeAdapter<ItemHistory> {
       ..writeByte(22)
       ..write(obj.supplierName)
       ..writeByte(23)
-      ..write(obj.trackingNumber);
+      ..write(obj.trackingNumber)
+      ..writeByte(24)
+      ..write(obj.sessionUuid);
   }
 
   @override

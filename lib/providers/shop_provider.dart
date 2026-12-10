@@ -36,6 +36,7 @@ import 'package:stockall/local_database/main_database.dart';
 import 'package:stockall/local_database/barcode_printer_func/custom_label_printer_func.dart';
 import 'package:stockall/local_database/barcode_printer_func/price_and_barcode_local_func.dart';
 import 'package:stockall/local_database/barcode_printer_func/price_tag_printer_func.dart';
+import 'package:stockall/providers/online_carts_provider.dart';
 import 'package:stockall/local_database/on_screen_keyboard_pin/on_screen_keyboard_pin_func.dart';
 import 'package:stockall/local_database/receipt_printer_func/receipt_printer_func.dart';
 import 'package:stockall/local_database/shop/shop_func.dart';
@@ -360,6 +361,13 @@ class ShopProvider extends ChangeNotifier {
         await ShopFunc().insertShops(shops);
 
         setShops(shops);
+        if (userShop()?.shopId != null) {
+          unawaited(
+            returnBusinessSessionProviderSingle().loadSessions(
+              userShop()!.shopId!,
+            ),
+          );
+        }
         _lastShopsFetchedAt = DateTime.now();
         notifyListeners();
 
@@ -391,6 +399,13 @@ class ShopProvider extends ChangeNotifier {
         });
 
         setShops(shops);
+        if (userShop()?.shopId != null) {
+          unawaited(
+            returnBusinessSessionProviderSingle().loadSessions(
+              userShop()!.shopId!,
+            ),
+          );
+        }
         shopOwnerUser =
             ShopOwnerFunc().getShopOwnerUser()?.shopOwner;
       }
@@ -941,6 +956,7 @@ class ShopProvider extends ChangeNotifier {
       context,
       listen: false,
     ).clearReceipts();
+    returnBusinessSessionProviderSingle().clearSessions();
     returnReceiptProvider(
       context,
       listen: false,
@@ -955,7 +971,16 @@ class ShopProvider extends ChangeNotifier {
     returnRoomCategoriesProvider().clearCategories();
     returnRoomsProvider().clearRooms();
     returnBookingRecordsProvider().clearBookings();
-    await returnSalesProvider().clearCart();
+    if (OnlineCartsProvider().isFeatureEnabled) {
+      await OnlineCartsProvider().syncPendingCarts();
+    }
+    OnlineCartsProvider.suppressSync = true;
+    try {
+      await returnSalesProvider().clearCart();
+    } finally {
+      OnlineCartsProvider.suppressSync = false;
+    }
+    await OnlineCartsProvider().clearAll();
     clearImage();
     if (includeAuthAndShop) {
       returnShopProvider().clearShop();
@@ -1017,6 +1042,73 @@ class ShopProvider extends ChangeNotifier {
     if (userShop()?.applyVAT == true) {
       return vat;
     } else {
+      return 0;
+    }
+  }
+
+  double getServiceChargePercent() {
+    return userShop()?.effectiveServiceChargePercent ?? 0.0;
+  }
+
+  bool isServiceChargeLoading = false;
+
+  Future<int> updateServiceCharge({
+    required bool useServiceCharge,
+    double? serviceChargePercent,
+  }) async {
+    final current = userShop();
+    if (current == null || current.shopId == null) return 0;
+
+    isServiceChargeLoading = true;
+    notifyListeners();
+
+    final pct =
+        serviceChargePercent ?? current.serviceChargePercent ?? 0.0;
+
+    try {
+      final isOnline = await connectivity.isOnline();
+      if (isOnline) {
+        final Map<String, dynamic>? res =
+            await supabase
+                .from('shops')
+                .update({
+                  'use_service_charge': useServiceCharge,
+                  'service_charge_percent': pct,
+                })
+                .eq('shop_id', current.shopId!)
+                .select()
+                .maybeSingle();
+        if (res != null) {
+          await _applyUpdatedShopResponse(res);
+          isServiceChargeLoading = false;
+          notifyListeners();
+          return 1;
+        }
+      }
+
+      final updated = current.copyWith(
+        updatedAt: DateTime.now(),
+        useServiceCharge: useServiceCharge,
+        serviceChargePercent: pct,
+      );
+      final idx = userShops.indexWhere((s) => s.shopId == updated.shopId);
+      if (idx != -1) {
+        userShops[idx] = updated;
+      }
+      await ShopFunc().updateShop(updated);
+      await UpdatedShopFunc().createUpdatedShop(UpdatedShop(shop: updated));
+      setShops(userShops);
+      isServiceChargeLoading = false;
+      notifyListeners();
+      return 1;
+    } catch (e, s) {
+      await mainLocalLog(
+        '❌ Failed to update service charge: $e',
+        error: e,
+        stackTrace: s,
+      );
+      isServiceChargeLoading = false;
+      notifyListeners();
       return 0;
     }
   }
@@ -1434,6 +1526,52 @@ class ShopProvider extends ChangeNotifier {
   // }
 
   bool isTrackCartLoading = false;
+  bool isManageOnlineCartLoading = false;
+
+  Future<int> toggleManageOnlineCart() async {
+    final current = userShop();
+    if (current == null || current.shopId == null) return 0;
+    final nextVal = !(current.manageOnlineCart ?? false);
+    final isOnline = await connectivity.isOnline();
+    isManageOnlineCartLoading = true;
+    notifyListeners();
+    try {
+      if (isOnline) {
+        final Map<String, dynamic>? res =
+            await supabase
+                .from('shops')
+                .update({'manage_online_cart': nextVal})
+                .eq('shop_id', current.shopId!)
+                .select()
+                .maybeSingle();
+        if (res == null) {
+          await mainLocalLog('Manage Online Cart Update Failed');
+          isManageOnlineCartLoading = false;
+          notifyListeners();
+          return 0;
+        }
+        await _applyUpdatedShopResponse(res);
+        isManageOnlineCartLoading = false;
+        notifyListeners();
+        return 1;
+      } else {
+        current.updatedAt = DateTime.now();
+        current.manageOnlineCart = nextVal;
+        await ShopFunc().updateShop(current);
+        await UpdatedShopFunc().createUpdatedShop(UpdatedShop(shop: current));
+        isManageOnlineCartLoading = false;
+        notifyListeners();
+        return 1;
+      }
+    } catch (e) {
+      await mainLocalLog(
+        '❌ Failed to Update Manage Online Cart: ${e.toString()}',
+      );
+      isManageOnlineCartLoading = false;
+      notifyListeners();
+      return 0;
+    }
+  }
 
   Future<int> toggleTrackCart() async {
     bool isOnline = await connectivity.isOnline();
@@ -1955,6 +2093,56 @@ class ShopProvider extends ChangeNotifier {
 
   bool manageHotelLoading = false;
 
+  bool roomSettingsLoading = false;
+
+  Future<int> updateRoomSettings({
+    String? bookingStartTimeString,
+    String? bookingEndTimeString,
+    required int? roomCleaningMinutes,
+  }) async {
+    final shop = userShop();
+    if (shop == null || shop.shopId == null) return 0;
+    final isOnline = await connectivity.isOnline();
+    roomSettingsLoading = true;
+    notifyListeners();
+    try {
+      if (isOnline) {
+        final res =
+            await supabase
+                .from('shops')
+                .update({
+                  'booking_start_time': bookingStartTimeString,
+                  'booking_end_time': bookingEndTimeString,
+                  'room_cleaning_minutes': roomCleaningMinutes,
+                })
+                .eq('shop_id', shop.shopId!)
+                .select()
+                .maybeSingle();
+        if (res == null) {
+          roomSettingsLoading = false;
+          notifyListeners();
+          return 0;
+        }
+        await _applyUpdatedShopResponse(res);
+      } else {
+        shop.updatedAt = DateTime.now();
+        shop.bookingStartTimeString = bookingStartTimeString;
+        shop.bookingEndTimeString = bookingEndTimeString;
+        shop.roomCleaningMinutes = roomCleaningMinutes;
+        await ShopFunc().updateShop(shop);
+        await UpdatedShopFunc().createUpdatedShop(UpdatedShop(shop: shop));
+      }
+      roomSettingsLoading = false;
+      notifyListeners();
+      return 1;
+    } catch (e) {
+      await mainLocalLog('Failed to update room settings: $e');
+      roomSettingsLoading = false;
+      notifyListeners();
+      return 0;
+    }
+  }
+
   Future<int> toggleManageHotel() async {
     final turnOn = !(userShop()?.manageHotel ?? false);
     bool isOnline = await connectivity.isOnline();
@@ -2309,6 +2497,116 @@ class ShopProvider extends ChangeNotifier {
         "❌ Failed to Update Close Sale: ${e.toString()}",
       );
       isSetCloseSaleTimeLoading = false;
+      notifyListeners();
+      return 0;
+    }
+  }
+
+  bool isBusinessSessionSettingsLoading = false;
+
+  Future<int> updateBusinessSessionSettings({
+    bool? enableBusinessSessions,
+    String? businessOpenRule,
+    String? businessCloseRule,
+    String? autoOpenTimeString,
+    String? autoCloseTimeString,
+    bool clearAutoOpenTime = false,
+    bool clearAutoCloseTime = false,
+    List<String>? sessionControlledRecords,
+    Map<String, dynamic>? departmentSessionSchedules,
+    bool updateDepartmentSchedules = false,
+    bool? allowCloseWithOpenCarts,
+  }) async {
+    final current = userShop();
+    if (current == null || current.shopId == null) return 0;
+
+    isBusinessSessionSettingsLoading = true;
+    notifyListeners();
+
+    final newEnabled =
+        enableBusinessSessions ?? current.enableBusinessSessions ?? false;
+    final newOpenRule =
+        businessOpenRule ?? current.businessOpenRule ?? 'manual';
+    final newCloseRule =
+        businessCloseRule ?? current.businessCloseRule ?? 'manual';
+    final newAutoOpen =
+        clearAutoOpenTime
+            ? null
+            : (autoOpenTimeString ?? current.autoOpenTimeString);
+    final newAutoClose =
+        clearAutoCloseTime
+            ? null
+            : (autoCloseTimeString ?? current.autoCloseTimeString);
+    final newControlled =
+        sessionControlledRecords ?? current.sessionControlledRecords;
+    final newDeptSchedules =
+        updateDepartmentSchedules
+            ? departmentSessionSchedules
+            : current.departmentSessionSchedules;
+    final newAllowCloseWithOpenCarts =
+        allowCloseWithOpenCarts ?? current.allowCloseWithOpenCarts ?? false;
+
+    try {
+      final isOnline = await connectivity.isOnline();
+      if (isOnline) {
+        final Map<String, dynamic>? res =
+            await supabase
+                .from('shops')
+                .update({
+                  'enable_business_sessions': newEnabled,
+                  'business_open_rule': newOpenRule,
+                  'business_close_rule': newCloseRule,
+                  'auto_open_time': newAutoOpen,
+                  'auto_close_time': newAutoClose,
+                  'session_controlled_records': newControlled,
+                  if (updateDepartmentSchedules)
+                    'department_session_schedules': newDeptSchedules,
+                  'allow_close_with_open_carts': newAllowCloseWithOpenCarts,
+                })
+                .eq('shop_id', current.shopId!)
+                .select()
+                .maybeSingle();
+        if (res != null) {
+          await _applyUpdatedShopResponse(res);
+          isBusinessSessionSettingsLoading = false;
+          notifyListeners();
+          return 1;
+        }
+      }
+
+      // Offline or fallback: update locally & queue UpdatedShop
+      final updated = current.copyWith(
+        updatedAt: DateTime.now(),
+        enableBusinessSessions: newEnabled,
+        businessOpenRule: newOpenRule,
+        businessCloseRule: newCloseRule,
+        autoOpenTimeString: newAutoOpen,
+        clearAutoOpenTime: clearAutoOpenTime,
+        autoCloseTimeString: newAutoClose,
+        clearAutoCloseTime: clearAutoCloseTime,
+        sessionControlledRecords: newControlled,
+        departmentSessionSchedules: newDeptSchedules,
+        clearDepartmentSessionSchedules:
+            updateDepartmentSchedules && newDeptSchedules == null,
+        allowCloseWithOpenCarts: newAllowCloseWithOpenCarts,
+      );
+      final idx = userShops.indexWhere((s) => s.shopId == updated.shopId);
+      if (idx != -1) {
+        userShops[idx] = updated;
+      }
+      await ShopFunc().updateShop(updated);
+      await UpdatedShopFunc().createUpdatedShop(UpdatedShop(shop: updated));
+      setShops(userShops);
+      isBusinessSessionSettingsLoading = false;
+      notifyListeners();
+      return 1;
+    } catch (e, s) {
+      await mainLocalLog(
+        '❌ Failed to update business session settings: $e',
+        error: e,
+        stackTrace: s,
+      );
+      isBusinessSessionSettingsLoading = false;
       notifyListeners();
       return 0;
     }

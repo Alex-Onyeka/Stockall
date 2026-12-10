@@ -57,9 +57,7 @@ class SalesReportMobile extends StatelessWidget {
                     Column(
                       children: [
                         Visibility(
-                          visible:
-                              !isStoreKeeper() &&
-                              authorization(
+                          visible: authorization(
                                 authorized:
                                     Authorizations()
                                         .viewReceiptSalesReport,
@@ -83,9 +81,7 @@ class SalesReportMobile extends StatelessWidget {
                           ),
                         ),
                         Visibility(
-                          visible:
-                              !isStoreKeeper() &&
-                              authorization(
+                          visible: authorization(
                                 authorized:
                                     Authorizations()
                                         .viewReceiptSalesReport,
@@ -109,9 +105,7 @@ class SalesReportMobile extends StatelessWidget {
                           ),
                         ),
                         Visibility(
-                          visible:
-                              !isStoreKeeper() &&
-                              authorization(
+                          visible: authorization(
                                 authorized:
                                     Authorizations()
                                         .viewItemSalesReport,
@@ -135,9 +129,7 @@ class SalesReportMobile extends StatelessWidget {
                           ),
                         ),
                         Visibility(
-                          visible:
-                              !isStoreKeeper() &&
-                              authorization(
+                          visible: authorization(
                                 authorized:
                                     Authorizations()
                                         .viewItemSalesReport,

@@ -25,6 +25,7 @@ import 'package:stockall/pages/dashboard/components/main_bottom_nav.dart';
 import 'package:stockall/pages/dashboard/components/main_info_tab.dart';
 import 'package:stockall/pages/dashboard/components/store_keeper_department_switch_widget.dart';
 import 'package:stockall/pages/dashboard/components/top_nav_bar.dart';
+import 'package:stockall/pages/dashboard/components/dashboard_business_session_card.dart';
 import 'package:stockall/pages/dashboard/components/total_sales_banner.dart';
 import 'package:stockall/pages/employees/employee_list/employee_list_page.dart';
 import 'package:stockall/pages/expenses/expenses_page.dart';
@@ -244,8 +245,15 @@ class _DashboardMobileState extends State<DashboardMobile> {
                           child: ListView(
                             children: [
                               SizedBox(height: 10),
+                              const DashboardBusinessSessionCard(),
                               Visibility(
-                                visible: !isStoreKeeper(),
+                                visible:
+                                    authorization(
+                                      authorized: Authorizations().viewSales,
+                                    ) ||
+                                    authorization(
+                                      authorized: Authorizations().makeSale,
+                                    ),
                                 child: DashboardTotalSalesBanner(
                                   userValue:
                                       returnReceiptProvider(
@@ -336,7 +344,18 @@ class _DashboardMobileState extends State<DashboardMobile> {
                                   ),
                                   Visibility(
                                     visible:
-                                        isStoreKeeper(),
+                                        authorization(
+                                          authorized:
+                                              Authorizations().viewStorageItems,
+                                        ) &&
+                                        !(authorization(
+                                              authorized:
+                                                  Authorizations().viewSales,
+                                            ) ||
+                                            authorization(
+                                              authorized:
+                                                  Authorizations().makeSale,
+                                            )),
                                     child: Expanded(
                                       child: MainInfoTab(
                                         iconColor:
@@ -367,7 +386,13 @@ class _DashboardMobileState extends State<DashboardMobile> {
                                   ),
                                   Visibility(
                                     visible:
-                                        !isStoreKeeper(),
+                                        authorization(
+                                          authorized:
+                                              Authorizations().viewSales,
+                                        ) ||
+                                        authorization(
+                                          authorized: Authorizations().makeSale,
+                                        ),
                                     child: Expanded(
                                       child: Row(
                                         children: [
@@ -397,7 +422,16 @@ class _DashboardMobileState extends State<DashboardMobile> {
                                                       context,
                                                     ) >
                                                     mobileScreenSmall &&
-                                                !isStoreKeeper(),
+                                                (authorization(
+                                                      authorized:
+                                                          Authorizations()
+                                                              .viewInvoices,
+                                                    ) ||
+                                                    authorization(
+                                                      authorized:
+                                                          Authorizations()
+                                                              .updateInvoice,
+                                                    )),
                                             child: SizedBox(
                                               width: 10,
                                             ),
@@ -412,7 +446,15 @@ class _DashboardMobileState extends State<DashboardMobile> {
                                               context,
                                             ) >
                                             mobileScreenSmall &&
-                                        !isStoreKeeper(),
+                                        (authorization(
+                                              authorized:
+                                                  Authorizations().viewInvoices,
+                                            ) ||
+                                            authorization(
+                                              authorized:
+                                                  Authorizations()
+                                                      .updateInvoice,
+                                            )),
                                     child: Expanded(
                                       child: SubWrapper(
                                         isVisible:
@@ -461,7 +503,17 @@ class _DashboardMobileState extends State<DashboardMobile> {
                                 ],
                               ),
                               Visibility(
-                                visible: isStoreKeeper(),
+                                visible:
+                                    authorization(
+                                      authorized: Authorizations().viewReports,
+                                    ) &&
+                                    !(authorization(
+                                          authorized:
+                                              Authorizations().viewSales,
+                                        ) ||
+                                        authorization(
+                                          authorized: Authorizations().makeSale,
+                                        )),
                                 child: Padding(
                                   padding:
                                       const EdgeInsets.only(
@@ -496,7 +548,13 @@ class _DashboardMobileState extends State<DashboardMobile> {
                               ),
                               SizedBox(height: 20),
                               Visibility(
-                                visible: !isStoreKeeper(),
+                                visible:
+                                    authorization(
+                                      authorized: Authorizations().viewSales,
+                                    ) ||
+                                    authorization(
+                                      authorized: Authorizations().makeSale,
+                                    ),
                                 child: Column(
                                   children: [
                                     Row(

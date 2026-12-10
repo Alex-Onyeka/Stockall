@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
@@ -43,6 +46,7 @@ class _ProductionSummaryViewState
     extends State<ProductionSummaryView> {
   late final ProductionRecordsEnv _env;
   late ReceiptsReportPeriod _period;
+  BusinessSession? _selectedSession;
   ProductionBreakdownTab _tab =
       ProductionBreakdownTab.outputItems;
 
@@ -108,14 +112,29 @@ class _ProductionSummaryViewState
   }
 
   void _rebuild() {
-    final rows = ProductionRecordRowBuilder.buildAll(
+    final allRows = ProductionRecordRowBuilder.buildAll(
       records: _env.records(),
       manageProductionItems: _env.manageProductionItems(),
       pendingDeletedUuids: _env.pendingDeletedUuids(),
     );
+    final rows =
+        _selectedSession == null
+            ? allRows
+            : allRows
+                .where(
+                  (r) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: r.record.sessionUuid,
+                    recordCreatedAt: r.createdAt,
+                  ),
+                )
+                .toList();
     _result = ProductionSummaryBuilder.build(
       rows: rows,
-      period: _period,
+      period:
+          _selectedSession != null
+              ? const ReceiptsReportPeriod.allTime()
+              : _period,
       departmentsEnabled: _departmentsEnabled,
       canSeeCost: _canSeeCost,
       canSeeQuantity: _canSeeQuantity,
@@ -126,6 +145,7 @@ class _ProductionSummaryViewState
   void _setPeriod(ReceiptsReportPeriod p) {
     setState(() {
       _period = p;
+      _selectedSession = null;
       try {
         _rebuild();
         _error = null;
@@ -435,6 +455,16 @@ class _ProductionSummaryViewState
                   period: _period,
                   enabled: _env.canPickDate(),
                   onChanged: _setPeriod,
+                ),
+                SessionFilterButton(
+                  selectedSession: _selectedSession,
+                  initialDate: _period.start,
+                  onChanged: (s) {
+                    setState(() {
+                      _selectedSession = s;
+                      _rebuild();
+                    });
+                  },
                 ),
                 ReportExportButton(
                   showRollWidthEntries: false,

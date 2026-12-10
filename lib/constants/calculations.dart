@@ -58,14 +58,53 @@ DateTime resolveBusinessDate(
   return now;
 }
 
+/// Marks a [DateTime] as carrying an explicit user-selected filter time
+/// (rather than a whole-day date that should snap to shop closing time).
+bool hasExactFilterTime(DateTime date) =>
+    date.millisecond == 0 && date.microsecond == 777;
+
+DateTime withExactFilterTime(DateTime date, TimeOfDay time) => DateTime(
+  date.year,
+  date.month,
+  date.day,
+  time.hour,
+  time.minute,
+  0,
+  0,
+  777,
+);
+
+DateTime _stripExactMarker(DateTime date, bool useUtc) {
+  final local =
+      date.isUtc
+          ? DateTime.utc(
+            date.year,
+            date.month,
+            date.day,
+            date.hour,
+            date.minute,
+          )
+          : DateTime(
+            date.year,
+            date.month,
+            date.day,
+            date.hour,
+            date.minute,
+          );
+  return useUtc ? local.toUtc() : local.toLocal();
+}
+
 DateTime fourAm(
   DateTime date, {
   bool? isUtc,
   TimeOfDay? customClosingTime,
 }) {
-  final cTime = _getShopClosingTime(customClosingTime);
-
   final useUtc = isUtc ?? date.isUtc;
+  if (hasExactFilterTime(date)) {
+    return _stripExactMarker(date, useUtc);
+  }
+
+  final cTime = _getShopClosingTime(customClosingTime);
 
   if (useUtc) {
     return DateTime.utc(
@@ -91,6 +130,10 @@ DateTime fourAmNextDay(
   bool? isUtc,
   TimeOfDay? customClosingTime,
 }) {
+  if (hasExactFilterTime(date)) {
+    final useUtc = isUtc ?? date.isUtc;
+    return _stripExactMarker(date, useUtc).add(const Duration(minutes: 1));
+  }
   return fourAm(
     date,
     isUtc: isUtc,

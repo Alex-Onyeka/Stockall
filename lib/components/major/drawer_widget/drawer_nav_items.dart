@@ -221,7 +221,9 @@ class DrawerNavItems extends StatelessWidget {
           ),
         ),
         Visibility(
-          visible: !isStoreKeeper(),
+          visible:
+              authorization(authorized: Authorizations().viewSales) ||
+              authorization(authorized: Authorizations().makeSale),
           child: buildTile(
             itemIndex: 2,
             height: 16,
@@ -231,7 +233,9 @@ class DrawerNavItems extends StatelessWidget {
           ),
         ),
         Visibility(
-          visible: !isStoreKeeper(),
+          visible:
+              authorization(authorized: Authorizations().viewCustomers) ||
+              authorization(authorized: Authorizations().addCustomer),
           child: buildTile(
             itemIndex: 3,
             height: 14,
@@ -245,7 +249,9 @@ class DrawerNavItems extends StatelessWidget {
           ),
         ),
         Visibility(
-          visible: !isStoreKeeper(),
+          visible:
+              authorization(authorized: Authorizations().viewSuppliers) ||
+              authorization(authorized: Authorizations().addSupplier),
           child: buildTile(
             itemIndex: 4,
             height: 14,
@@ -259,12 +265,9 @@ class DrawerNavItems extends StatelessWidget {
           ),
         ),
         Visibility(
-          visible:
-              !isStoreKeeper() &&
-              authorization(
-                authorized:
-                    Authorizations().managePurchases,
-              ),
+          visible: authorization(
+            authorized: Authorizations().managePurchases,
+          ),
           child: buildTile(
             itemIndex: 5,
             height: 14,
@@ -278,7 +281,9 @@ class DrawerNavItems extends StatelessWidget {
           ),
         ),
         Visibility(
-          visible: !isStoreKeeper(),
+          visible:
+              authorization(authorized: Authorizations().viewExpenses) ||
+              authorization(authorized: Authorizations().addExpense),
           child: buildTile(
             itemIndex: 6,
             height: 14,
@@ -295,7 +300,9 @@ class DrawerNavItems extends StatelessWidget {
           ),
         ),
         Visibility(
-          visible: !isStoreKeeper(),
+          visible:
+              authorization(authorized: Authorizations().viewInvoices) ||
+              authorization(authorized: Authorizations().updateInvoice),
           child: buildTile(
             itemIndex: 7,
             height: isMobile ? 16 : 14,
@@ -388,7 +395,9 @@ class DrawerNavItems extends StatelessWidget {
           ),
         ),
         Visibility(
-          visible: !isStoreKeeper(),
+          visible: authorization(
+            authorized: Authorizations().notificationsPage,
+          ),
           child: _buildNotificationsTile(
             context: context,
             isCompactTablet: isCompactTablet,

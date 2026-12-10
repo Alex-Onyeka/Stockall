@@ -116,6 +116,9 @@ class TempCart extends HiveObject {
   @HiveField(33)
   String? bookingUuid;
 
+  @HiveField(34)
+  List<PaymentEntry>? draftPayments;
+
   TempCart({
     required this.cartItems,
     this.isInvoice = false,
@@ -151,7 +154,13 @@ class TempCart extends HiveObject {
     this.selectedBankName,
     this.selectedBank,
     this.bookingUuid,
+    this.draftPayments,
   });
+
+  double get totalDraftPayments => (draftPayments ?? []).fold<double>(
+    0.0,
+    (sum, entry) => sum + entry.amount,
+  );
 
   List<TempCartItem> getCartItemsAll() {
     return cartItems.toList();
@@ -311,5 +320,137 @@ class TempCart extends HiveObject {
     } else {
       return getGeneralSalesType();
     }
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'is_invoice': isInvoice,
+      'selected_customer': selectedCustomer,
+      'selected_customer_name': selectedCustomerName,
+      'payment_method': paymentMethod,
+      'discount': discount,
+      'is_receipt_edit': isReceiptEdit,
+      'receipt_uuid_edit': receiptUuidEdit,
+      'invoice_uuid_edit': invoiceUuidEdit,
+      'created_date': createdDate?.toIso8601String(),
+      'set_custom_price': setCustomPrice,
+      'fixed_discount': fixedDiscount,
+      'is_setting_discount_open': isSettingDiscountOpen,
+      'cart_name': cartName,
+      'sub_staff_uuid': subStaffUuid,
+      'staff_name': staffName,
+      'staff_id': staffId,
+      'department_uuid': departmentUuid,
+      'department_name': departmentName,
+      'custom_date': customDate?.toIso8601String(),
+      'has_printed_docket': hasPrintedDocket,
+      'sub_staff_name': subStaffName,
+      'time_of_day':
+          timeOfDay != null
+              ? {'hour': timeOfDay!.hour, 'minute': timeOfDay!.minute}
+              : null,
+      'comment': comment,
+      'cart_item_type_index': cartItemTypeIndex,
+      'order_uuid_edit': orderUuidEdit,
+      'order_uuid': orderUuid,
+      'draft_uuid': draftUuid,
+      'selected_bank_name': selectedBankName,
+      'selected_bank': selectedBank?.toJson(),
+      'booking_uuid': bookingUuid,
+      'cart_items': cartItems.map((e) => e.toJson()).toList(),
+      'temp_cart_items': tempCartItems?.map((e) => e.toJson()).toList(),
+      'split_payments': splitPayments?.map((e) => e.toJson()).toList(),
+      'draft_payments': draftPayments?.map((e) => e.toJson()).toList(),
+    };
+  }
+
+  factory TempCart.fromJson(Map<String, dynamic> json) {
+    TimeOfDay? tod;
+    if (json['time_of_day'] is Map) {
+      final m = Map<String, dynamic>.from(json['time_of_day'] as Map);
+      final h = (m['hour'] as num?)?.toInt();
+      final min = (m['minute'] as num?)?.toInt();
+      if (h != null && min != null) {
+        tod = TimeOfDay(hour: h, minute: min);
+      }
+    }
+    return TempCart(
+      id: json['id'] as String?,
+      isInvoice: json['is_invoice'] as bool? ?? false,
+      selectedCustomer: json['selected_customer'] as String?,
+      selectedCustomerName: json['selected_customer_name'] as String?,
+      paymentMethod: (json['payment_method'] as num?)?.toInt() ?? 0,
+      discount: (json['discount'] as num?)?.toDouble(),
+      isReceiptEdit: json['is_receipt_edit'] as bool? ?? false,
+      receiptUuidEdit: json['receipt_uuid_edit'] as String?,
+      invoiceUuidEdit: json['invoice_uuid_edit'] as String?,
+      createdDate:
+          json['created_date'] != null
+              ? DateTime.tryParse(json['created_date'] as String)
+              : null,
+      setCustomPrice: json['set_custom_price'] as bool? ?? false,
+      fixedDiscount: (json['fixed_discount'] as num?)?.toDouble(),
+      isSettingDiscountOpen:
+          json['is_setting_discount_open'] as bool? ?? false,
+      cartName: json['cart_name'] as String?,
+      subStaffUuid: json['sub_staff_uuid'] as String?,
+      staffName: json['staff_name'] as String?,
+      staffId: json['staff_id'] as String?,
+      departmentUuid: json['department_uuid'] as String?,
+      departmentName: json['department_name'] as String?,
+      customDate:
+          json['custom_date'] != null
+              ? DateTime.tryParse(json['custom_date'] as String)
+              : null,
+      hasPrintedDocket: json['has_printed_docket'] as bool?,
+      subStaffName: json['sub_staff_name'] as String?,
+      timeOfDay: tod,
+      comment: json['comment'] as String?,
+      cartItemTypeIndex: (json['cart_item_type_index'] as num?)?.toInt(),
+      orderUuidEdit: json['order_uuid_edit'] as String?,
+      orderUuid: json['order_uuid'] as String?,
+      draftUuid: json['draft_uuid'] as String?,
+      selectedBankName: json['selected_bank_name'] as String?,
+      selectedBank:
+          json['selected_bank'] is Map
+              ? PaymentMethod.fromJson(
+                Map<String, dynamic>.from(json['selected_bank'] as Map),
+              )
+              : null,
+      bookingUuid: json['booking_uuid'] as String?,
+      cartItems:
+          (json['cart_items'] as List? ?? [])
+              .map(
+                (e) => TempCartItem.fromJson(
+                  Map<String, dynamic>.from(e as Map),
+                ),
+              )
+              .toList(),
+      tempCartItems:
+          (json['temp_cart_items'] as List?)
+              ?.map(
+                (e) => TempCartItem.fromJson(
+                  Map<String, dynamic>.from(e as Map),
+                ),
+              )
+              .toList(),
+      splitPayments:
+          (json['split_payments'] as List?)
+              ?.map(
+                (e) => PaymentEntry.fromJson(
+                  Map<String, dynamic>.from(e as Map),
+                ),
+              )
+              .toList(),
+      draftPayments:
+          (json['draft_payments'] as List?)
+              ?.map(
+                (e) => PaymentEntry.fromJson(
+                  Map<String, dynamic>.from(e as Map),
+                ),
+              )
+              .toList(),
+    );
   }
 }

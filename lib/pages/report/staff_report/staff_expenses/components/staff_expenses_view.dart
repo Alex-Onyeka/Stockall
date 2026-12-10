@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -88,6 +90,7 @@ class _StaffExpensesViewState extends State<StaffExpensesView> {
   String? _error;
 
   StaffReportBase? _base;
+  BusinessSession? _selectedSession;
   StaffReportRow? _staff;
   StaffExpensesPage? _result;
   String _signature = '';
@@ -168,10 +171,20 @@ class _StaffExpensesViewState extends State<StaffExpensesView> {
   void _recompute() {
     final base = _base;
     if (base == null) return;
+    final effectiveBase =
+        _selectedSession == null
+            ? base
+            : StaffReportBase.build(
+              source: _env.source().filterBySession(_selectedSession!),
+              access: _access,
+            );
     _sortedRows = StaffExpensesTable.filterAndSort(
-      base: base,
+      base: effectiveBase,
       staffKey: widget.staffKey,
-      period: _period,
+      period:
+          _selectedSession != null
+              ? const ReceiptsReportPeriod.allTime()
+              : _period,
       filters: _filters,
       sortField: _sortField,
       ascending: _ascending,
@@ -248,6 +261,7 @@ class _StaffExpensesViewState extends State<StaffExpensesView> {
   void _setPeriod(ReceiptsReportPeriod p) {
     _apply(() {
       _period = p;
+      _selectedSession = null;
       _rebuildStaff();
     });
     if (!p.isAllTime) {
@@ -536,11 +550,27 @@ class _StaffExpensesViewState extends State<StaffExpensesView> {
           // than the page.
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: ReceiptsReportPeriodButton(
-              theme: theme,
-              period: _period,
-              enabled: _access.canPickDate,
-              onChanged: _setPeriod,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ReceiptsReportPeriodButton(
+                  theme: theme,
+                  period: _period,
+                  enabled: _access.canPickDate,
+                  onChanged: _setPeriod,
+                ),
+                const SizedBox(width: 6),
+                SessionFilterButton(
+                  selectedSession: _selectedSession,
+                  initialDate: _period.start,
+                  onChanged: (s) {
+                    _apply(() {
+                      _selectedSession = s;
+                      _rebuildStaff();
+                    });
+                  },
+                ),
+              ],
             ),
           ),
           Padding(

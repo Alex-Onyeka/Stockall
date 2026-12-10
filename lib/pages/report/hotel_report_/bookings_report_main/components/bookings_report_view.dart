@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -66,6 +69,7 @@ class _BookingsReportViewState extends State<BookingsReportView> {
   bool _showFilters = false;
   bool _isAllTime = true;
   DateTimeRange? _range;
+  BusinessSession? _selectedSession;
   bool _loading = true;
   String? _error;
 
@@ -153,13 +157,25 @@ class _BookingsReportViewState extends State<BookingsReportView> {
     if (mounted) setState(() => _loading = false);
   }
 
-  List<BookingsReportRow> get _filteredRows =>
-      BookingsReportBuilder.applyFiltersAndSort(
-        rows: _baseRows,
-        filters: _filters,
-        sortField: _sortField,
-        ascending: _ascending,
-      );
+  List<BookingsReportRow> get _filteredRows {
+    final sessionRows = _selectedSession == null
+        ? _baseRows
+        : _baseRows
+            .where(
+              (r) => sessionMatchesRecord(
+                session: _selectedSession!,
+                recordSessionUuid: r.booking.sessionUuid,
+                recordCreatedAt: r.booking.createdAt,
+              ),
+            )
+            .toList();
+    return BookingsReportBuilder.applyFiltersAndSort(
+      rows: sessionRows,
+      filters: _filters,
+      sortField: _sortField,
+      ascending: _ascending,
+    );
+  }
 
   ReportExportSpec _exportSpec(List<BookingsReportRow> rows) {
     return bookingsReportExportSpec(
@@ -184,6 +200,7 @@ class _BookingsReportViewState extends State<BookingsReportView> {
         setState(() {
           _isAllTime = false;
           _range = DateTimeRange(start: date, end: date);
+          _selectedSession = null;
           _page = 1;
         });
         _load(refresh: false);
@@ -193,6 +210,7 @@ class _BookingsReportViewState extends State<BookingsReportView> {
         setState(() {
           _isAllTime = false;
           _range = DateTimeRange(start: start, end: end);
+          _selectedSession = null;
           _page = 1;
         });
         _load(refresh: false);
@@ -223,6 +241,7 @@ class _BookingsReportViewState extends State<BookingsReportView> {
       _filters.reset();
       _isAllTime = true;
       _range = null;
+      _selectedSession = null;
       _page = 1;
     });
     _load(refresh: false);
@@ -367,6 +386,27 @@ class _BookingsReportViewState extends State<BookingsReportView> {
           label: _rangeLabel,
           highlighted: !_isAllTime,
           onTap: () => _pickDateRange(theme),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 6.0),
+          child: SessionFilterButton(
+            selectedSession: _selectedSession,
+            initialDate: _range?.start,
+            onChanged: (s) {
+              final needReload = s != null && !_isAllTime;
+              setState(() {
+                _selectedSession = s;
+                if (s != null) {
+                  _isAllTime = true;
+                  _range = null;
+                }
+                _page = 1;
+              });
+              if (needReload) {
+                _load(refresh: false);
+              }
+            },
+          ),
         ),
         Padding(
           padding: const EdgeInsets.only(left: 6.0, right: 5),

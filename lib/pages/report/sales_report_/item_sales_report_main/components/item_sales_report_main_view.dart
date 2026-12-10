@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/checkout_response.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/constants/app_bar.dart';
@@ -120,6 +123,7 @@ class _ItemSalesReportMainViewState
   String? _error;
 
   List<ItemSalesRow> _baseRows = [];
+  BusinessSession? _selectedSession;
   ItemSalesPage? _result;
 
   /// Every filtered, sorted line and every sorted group (all pages),
@@ -304,9 +308,24 @@ class _ItemSalesReportMainViewState
       _groupSortField = ItemSalesSortField.revenue;
       _groupAscending = false;
     }
+    final baseForQuery =
+        _selectedSession == null
+            ? _baseRows
+            : _baseRows
+                .where(
+                  (r) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: r.parent.receipt.sessionUuid,
+                    recordCreatedAt: r.parent.receipt.createdAt.toLocal(),
+                  ),
+                )
+                .toList();
     final sorted = ItemSalesQuery.filterAndSort(
-      rows: _baseRows,
-      period: _period,
+      rows: baseForQuery,
+      period:
+          _selectedSession != null
+              ? const ReceiptsReportPeriod.allTime()
+              : _period,
       filters: _filters,
       sortField: _sortField,
       ascending: _ascending,
@@ -523,7 +542,10 @@ class _ItemSalesReportMainViewState
   }
 
   void _setPeriod(ReceiptsReportPeriod p) {
-    _apply(() => _period = p);
+    _apply(() {
+      _period = p;
+      _selectedSession = null;
+    });
     if (!p.isAllTime) {
       _load(refreshFromStore: false);
     }
@@ -885,6 +907,14 @@ class _ItemSalesReportMainViewState
             period: _period,
             enabled: _canPickDate,
             onChanged: _setPeriod,
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 6.0),
+            child: SessionFilterButton(
+              selectedSession: _selectedSession,
+              initialDate: _period.start,
+              onChanged: (s) => _apply(() => _selectedSession = s),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.only(
@@ -1503,15 +1533,39 @@ class _ItemSalesReportMainViewState
         case ItemSalesColumn.voidStatus:
           return _Col(
             column: c,
-            width: 90,
+            width: 150,
             cell:
                 (r) =>
                     r.isVoid
-                        ? _badge(
-                          'VOID',
-                          theme
-                              .lightModeColor
-                              .errorColor200,
+                        ? Tooltip(
+                          message:
+                              (r.voidReason ?? '').isNotEmpty
+                                  ? 'Reason: ${r.voidReason}'
+                                  : 'VOID',
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _badge(
+                                'VOID',
+                                theme.lightModeColor.errorColor200,
+                              ),
+                              if ((r.voidReason ?? '').isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    r.voidReason!,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize:
+                                          theme.mobileTexts.b4.fontSize,
+                                      color: Colors.grey.shade700,
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         )
                         : _txt(theme, 'No'),
           );

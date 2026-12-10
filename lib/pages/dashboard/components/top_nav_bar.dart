@@ -384,7 +384,11 @@ class _TopNavBarState extends State<TopNavBar> {
               Visibility(
                 visible:
                     screenWidth(context) <= mobileScreen &&
-                    isStoreKeeper(),
+                    authorization(
+                      authorized: Authorizations().switchStorageDepartment,
+                    ) &&
+                    !(authorization(authorized: Authorizations().viewSales) ||
+                        authorization(authorized: Authorizations().makeSale)),
                 child: Material(
                   color: Colors.transparent,
                   child: Ink(

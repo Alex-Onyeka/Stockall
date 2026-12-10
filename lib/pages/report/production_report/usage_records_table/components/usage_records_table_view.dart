@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/temp_production_folder/temp_production_materials_usage/production_materials_usage.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/classes/temp_production_folder/temp_productions/production_record.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
@@ -397,6 +400,7 @@ class _UsageRecordsTableViewState
   bool _toolbarIsOpen = false;
 
   late ReceiptsReportPeriod _period;
+  BusinessSession? _selectedSession;
 
   bool _loading = true;
   String? _error;
@@ -506,9 +510,23 @@ class _UsageRecordsTableViewState
   }
 
   void _recompute() {
+    final sessionRows = _selectedSession == null
+        ? _baseRows
+        : _baseRows
+            .where(
+              (r) => sessionMatchesRecord(
+                session: _selectedSession!,
+                recordSessionUuid: r.usage.sessionUuid,
+                recordCreatedAt: r.createdAt,
+              ),
+            )
+            .toList();
+    final effectivePeriod = _selectedSession != null
+        ? const ReceiptsReportPeriod.allTime()
+        : _period;
     final sorted = UsageRecordsQuery.filterAndSort(
-      rows: _baseRows,
-      period: _period,
+      rows: sessionRows,
+      period: effectivePeriod,
       filters: _filters,
       sortField: _state.sortField,
       ascending: _state.ascending,
@@ -640,7 +658,10 @@ class _UsageRecordsTableViewState
   }
 
   void _setPeriod(ReceiptsReportPeriod p) {
-    _apply(() => _period = p);
+    _apply(() {
+      _period = p;
+      _selectedSession = null;
+    });
     if (!p.isAllTime) {
       _load(refreshFromStore: false);
     }
@@ -1002,6 +1023,14 @@ class _UsageRecordsTableViewState
             period: _period,
             enabled: _env.canPickDate(),
             onChanged: _setPeriod,
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 6.0),
+            child: SessionFilterButton(
+              selectedSession: _selectedSession,
+              initialDate: _period.isAllTime ? null : _period.start,
+              onChanged: (s) => _apply(() => _selectedSession = s),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.only(

@@ -130,6 +130,18 @@ class TempMainReceipt extends HiveObject {
   @HiveField(38)
   DateTime? bookingEnd;
 
+  @HiveField(39)
+  String? sessionUuid;
+
+  @HiveField(40)
+  double? serviceCharge;
+
+  @HiveField(41)
+  String? checkoutStaffUuid;
+
+  @HiveField(42)
+  String? checkoutStaffName;
+
   TempMainReceipt({
     this.id,
     this.barcode,
@@ -170,6 +182,10 @@ class TempMainReceipt extends HiveObject {
     this.roomName,
     this.bookingStart,
     this.bookingEnd,
+    this.sessionUuid,
+    this.serviceCharge,
+    this.checkoutStaffUuid,
+    this.checkoutStaffName,
   });
 
   factory TempMainReceipt.fromJson(
@@ -244,6 +260,10 @@ class TempMainReceipt extends HiveObject {
           json['booking_end'] != null
               ? DateTime.parse(json['booking_end']).toLocal()
               : null,
+      sessionUuid: json['session_uuid'] as String?,
+      serviceCharge: (json['service_charge'] as num?)?.toDouble(),
+      checkoutStaffUuid: json['checkout_staff_uuid'] as String?,
+      checkoutStaffName: json['checkout_staff_name'] as String?,
     );
   }
 
@@ -297,6 +317,10 @@ class TempMainReceipt extends HiveObject {
             bookingStart!.toUtc().toIso8601String(),
       if (bookingEnd != null)
         'booking_end': bookingEnd!.toUtc().toIso8601String(),
+      if (sessionUuid != null) 'session_uuid': sessionUuid,
+      if (serviceCharge != null) 'service_charge': serviceCharge,
+      if (checkoutStaffUuid != null) 'checkout_staff_uuid': checkoutStaffUuid,
+      if (checkoutStaffName != null) 'checkout_staff_name': checkoutStaffName,
     };
   }
 
@@ -340,6 +364,8 @@ class TempMainReceipt extends HiveObject {
     String? roomName,
     DateTime? bookingStart,
     DateTime? bookingEnd,
+    String? sessionUuid,
+    double? serviceCharge,
   }) {
     return TempMainReceipt(
       id: id ?? this.id,
@@ -384,6 +410,8 @@ class TempMainReceipt extends HiveObject {
       roomName: roomName ?? this.roomName,
       bookingStart: bookingStart ?? this.bookingStart,
       bookingEnd: bookingEnd ?? this.bookingEnd,
+      sessionUuid: sessionUuid ?? this.sessionUuid,
+      serviceCharge: serviceCharge ?? this.serviceCharge,
     );
   }
 

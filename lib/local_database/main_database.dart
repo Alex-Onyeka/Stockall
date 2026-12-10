@@ -8,6 +8,7 @@ import 'package:stockall/local_database/app_version/app_version_func.dart';
 import 'package:stockall/local_database/barcode_printer_func/barcode_printer_local_func.dart';
 import 'package:stockall/local_database/barcode_printer_func/price_and_barcode_local_func.dart';
 import 'package:stockall/local_database/barcode_printer_func/price_tag_printer_func.dart';
+import 'package:stockall/local_database/business_session/business_session_func.dart';
 import 'package:stockall/local_database/cart_func/cart_func.dart';
 import 'package:stockall/local_database/category/category_func.dart';
 import 'package:stockall/local_database/continuous_print_docket/continuous_print_docket_func.dart';
@@ -112,6 +113,10 @@ class MainDatabase extends ChangeNotifier {
       await _safeInit('AppLogsFunc', () => AppLogsFunc().init());
       await _safeInit('UserFunc', () => UserFunc().init());
       await _safeInit('ShopFunc', () => ShopFunc().init());
+      await _safeInit(
+        'BusinessSessionFunc',
+        () => BusinessSessionFunc().init(),
+      );
       await _safeInit(
         'PermissionFunc',
         () => PermissionFunc().init(),
@@ -498,6 +503,10 @@ class MainDatabase extends ChangeNotifier {
       'BookingRecordsFunc',
       () => BookingRecordsFunc().clear(),
     );
+    await _safeClear(
+      'BusinessSessionFunc',
+      () => BusinessSessionFunc().clear(),
+    );
     if (includeAuthAndShop) {
       await _safeClear('ShopFunc', () => ShopFunc().clearShop());
       await _safeClear('ShopOwnerFunc', () => ShopOwnerFunc().clearShopOwner());
@@ -507,6 +516,8 @@ class MainDatabase extends ChangeNotifier {
 }
 
 // 160-164 are used by feat/lan-sync; hotel uses 170-188; document
-// templates use 189-190; 191 is reserved for feat/group-sales
-// (GroupProductItem); Services use 192-193.
-int highestHiveClassIndex = 193;
+// templates use 189-190; 191 is BusinessSession and 192 is
+// UnsyncedBusinessSession; Services use 193-194. feat/group-sales
+// reserved 191 for GroupProductItem, so it must renumber
+// GroupProductItem when it merges.
+int highestHiveClassIndex = 194;

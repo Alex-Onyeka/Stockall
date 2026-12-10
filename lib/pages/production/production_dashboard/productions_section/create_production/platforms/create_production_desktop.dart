@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/classes/temp_production_folder/temp_productions_cart/productions_cart.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
@@ -21,12 +23,24 @@ class CreateProductionDesktop extends StatefulWidget {
 class _CreateProductionDesktopState extends State<CreateProductionDesktop> {
   bool isLoading = false;
   bool showSuccess = false;
-  void createProductionRecord() {
+  Future<void> createProductionRecord() async {
     var theme = returnTheme(context, listen: false);
     if (returnProductionsActionProvider()
             .getProductionsCart()
             ?.productionsCartItem !=
         null) {
+      if (returnProductionsActionProvider()
+              .getProductionsCart()
+              ?.isEdit !=
+          true) {
+        final isOpen = await ensureBusinessOpenForRecord(
+          context,
+          recordType: BusinessSessionRecordTypes.productions,
+          departmentUuid: currentDepartment()?.uuid,
+          departmentName: currentDepartment()?.name,
+        );
+        if (!isOpen || !mounted) return;
+      }
       showDialog(
         context: context,
         builder: (confirmContext) {

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/checkout_response.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/classes/temp_expenses/temp_expenses_class.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
@@ -183,7 +185,9 @@ class StaffReportEnv {
         showPurchases: authorization(
           authorized: Authorizations().managePurchases,
         ),
-        showExpenses: !isStoreKeeper(),
+        showExpenses:
+            authorization(authorized: Authorizations().viewExpenses) ||
+            authorization(authorized: Authorizations().addExpense),
         canPickDate: authorization(authorized: Authorizations().viewDate),
       );
     }
@@ -578,6 +582,7 @@ class _StaffReportTableViewState extends State<StaffReportTableView> {
   String? _error;
 
   StaffReportBase? _base;
+  BusinessSession? _selectedSession;
   List<StaffReportRow> _rows = [];
   StaffReportPage? _result;
   String _signature = '';
@@ -651,7 +656,21 @@ class _StaffReportTableViewState extends State<StaffReportTableView> {
   void _rebuildRows() {
     final base = _base;
     if (base == null) return;
-    _rows = StaffReportRowBuilder.buildAll(StaffReportSlice.of(base, _period));
+    final effectiveBase =
+        _selectedSession == null
+            ? base
+            : StaffReportBase.build(
+              source: _env.source().filterBySession(_selectedSession!),
+              access: _access,
+            );
+    _rows = StaffReportRowBuilder.buildAll(
+      StaffReportSlice.of(
+        effectiveBase,
+        _selectedSession != null
+            ? const ReceiptsReportPeriod.allTime()
+            : _period,
+      ),
+    );
     _roleOptions = StaffReportOptions.roles(_rows);
   }
 
@@ -729,6 +748,7 @@ class _StaffReportTableViewState extends State<StaffReportTableView> {
   void _setPeriod(ReceiptsReportPeriod p) {
     _apply(() {
       _period = p;
+      _selectedSession = null;
       _rebuildRows();
     });
     if (!p.isAllTime) {
@@ -978,11 +998,27 @@ class _StaffReportTableViewState extends State<StaffReportTableView> {
           // than the page.
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: ReceiptsReportPeriodButton(
-              theme: theme,
-              period: _period,
-              enabled: _access.canPickDate,
-              onChanged: _setPeriod,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ReceiptsReportPeriodButton(
+                  theme: theme,
+                  period: _period,
+                  enabled: _access.canPickDate,
+                  onChanged: _setPeriod,
+                ),
+                const SizedBox(width: 6),
+                SessionFilterButton(
+                  selectedSession: _selectedSession,
+                  initialDate: _period.start,
+                  onChanged: (s) {
+                    _apply(() {
+                      _selectedSession = s;
+                      _rebuildRows();
+                    });
+                  },
+                ),
+              ],
             ),
           ),
           Padding(

@@ -14,13 +14,10 @@ class ToggleManageCustomerAccount extends StatelessWidget {
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
     return Visibility(
-      visible:
-          authorization(
-            authorized:
-                Authorizations()
-                    .toggleManageCustomersAccount,
-          ) &&
-          !isStoreKeeper(),
+      visible: authorization(
+        authorized:
+            Authorizations().toggleManageCustomersAccount,
+      ),
       child: SubWrapper(
         isVisible:
             !GeneralSettingsAuthAction()

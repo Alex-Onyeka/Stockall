@@ -26,6 +26,7 @@ import 'package:stockall/pages/report/production_report/class/production_report_
 import 'package:stockall/pages/report/production_report/production_report_page.dart';
 import 'package:stockall/pages/report/purchase_report/purchase_report_page.dart';
 import 'package:stockall/pages/report/sales_report_/sales_report/sales_report_page.dart';
+import 'package:stockall/pages/report/sales_report_/session_reports_page.dart';
 import 'package:stockall/pages/report/staff_report/staff_report_table/staff_report_table_page.dart';
 import 'package:stockall/pages/report/storage_items_report_/storage_report/storage_report_page.dart';
 import 'package:stockall/pages/report/supplier_report/supplier_report_table/supplier_report_table_page.dart';
@@ -186,13 +187,11 @@ class _ReportDesktopState extends State<ReportDesktop> {
                                   Column(
                                     children: [
                                       Visibility(
-                                        visible:
-                                            !isStoreKeeper() &&
-                                            authorization(
-                                              authorized:
-                                                  Authorizations()
-                                                      .viewGeneralReport,
-                                            ),
+                                        visible: authorization(
+                                          authorized:
+                                              Authorizations()
+                                                  .viewGeneralReport,
+                                        ),
                                         child: ReportListTile(
                                           isActive: true,
                                           theme: theme,
@@ -212,6 +211,40 @@ class _ReportDesktopState extends State<ReportDesktop> {
                                               'See revenue, costs and profit for any period',
                                           title:
                                               'General Report',
+                                        ),
+                                      ),
+                                      Visibility(
+                                        visible:
+                                            (returnShopProvider()
+                                                    .userShop()
+                                                    ?.isBusinessSessionsEnabled ==
+                                                true) &&
+                                            (authorization(
+                                                  authorized:
+                                                      Authorizations()
+                                                          .viewGeneralReport,
+                                                ) ||
+                                                authorization(
+                                                  authorized:
+                                                      Authorizations()
+                                                          .viewReceiptSalesReport,
+                                                )),
+                                        child: ReportListTile(
+                                          isActive: true,
+                                          theme: theme,
+                                          action: () {
+                                            Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder:
+                                                    (context) =>
+                                                        const SessionReportsPage(),
+                                              ),
+                                            );
+                                          },
+                                          subText:
+                                              'View compiled sales, records & session analysis per period',
+                                          title: 'Business Sessions Report',
                                         ),
                                       ),
                                       Visibility(
@@ -342,17 +375,21 @@ class _ReportDesktopState extends State<ReportDesktop> {
                                       ),
                                       Visibility(
                                         visible:
-                                            !isStoreKeeper() &&
-                                            (authorization(
-                                                  authorized:
-                                                      Authorizations()
-                                                          .viewReceiptSalesReport,
-                                                ) ||
-                                                authorization(
-                                                  authorized:
-                                                      Authorizations()
-                                                          .viewItemSalesReport,
-                                                )),
+                                            authorization(
+                                              authorized:
+                                                  Authorizations()
+                                                      .viewReceiptSalesReport,
+                                            ) ||
+                                            authorization(
+                                              authorized:
+                                                  Authorizations()
+                                                      .viewSales,
+                                            ) ||
+                                            authorization(
+                                              authorized:
+                                                  Authorizations()
+                                                      .viewItemSalesReport,
+                                            ),
                                         child: ReportListTile(
                                           isActive: true,
                                           theme: theme,
@@ -375,13 +412,11 @@ class _ReportDesktopState extends State<ReportDesktop> {
                                         ),
                                       ),
                                       Visibility(
-                                        visible:
-                                            !isStoreKeeper() &&
-                                            authorization(
-                                              authorized:
-                                                  Authorizations()
-                                                      .viewInvoiceSalesReport,
-                                            ),
+                                        visible: authorization(
+                                          authorized:
+                                              Authorizations()
+                                                  .viewInvoiceSalesReport,
+                                        ),
                                         child: ReportListTile(
                                           isActive: true,
                                           theme: theme,
@@ -405,7 +440,6 @@ class _ReportDesktopState extends State<ReportDesktop> {
                                       ),
                                       Visibility(
                                         visible:
-                                            !isStoreKeeper() &&
                                             authorization(
                                               authorized:
                                                   Authorizations()
@@ -438,13 +472,10 @@ class _ReportDesktopState extends State<ReportDesktop> {
                                         ),
                                       ),
                                       Visibility(
-                                        visible:
-                                            !isStoreKeeper() &&
-                                            authorization(
-                                              authorized:
-                                                  Authorizations()
-                                                      .managePurchases,
-                                            ),
+                                        visible: authorization(
+                                          authorized:
+                                              Authorizations().managePurchases,
+                                        ),
                                         child: ReportListTile(
                                           isActive: true,
                                           theme: theme,
@@ -467,13 +498,10 @@ class _ReportDesktopState extends State<ReportDesktop> {
                                         ),
                                       ),
                                       Visibility(
-                                        visible:
-                                            !isStoreKeeper() &&
-                                            authorization(
-                                              authorized:
-                                                  Authorizations()
-                                                      .managePurchases,
-                                            ),
+                                        visible: authorization(
+                                          authorized:
+                                              Authorizations().managePurchases,
+                                        ),
                                         child: ReportListTile(
                                           isActive: true,
                                           theme: theme,
@@ -497,7 +525,15 @@ class _ReportDesktopState extends State<ReportDesktop> {
                                       ),
                                       Visibility(
                                         visible:
-                                            !isStoreKeeper(),
+                                            authorization(
+                                              authorized:
+                                                  Authorizations().viewCustomers,
+                                            ) ||
+                                            authorization(
+                                              authorized:
+                                                  Authorizations()
+                                                      .viewCustomersAccount,
+                                            ),
                                         child: ReportListTile(
                                           isActive: true,
                                           theme: theme,
@@ -521,7 +557,15 @@ class _ReportDesktopState extends State<ReportDesktop> {
                                       ),
                                       Visibility(
                                         visible:
-                                            !isStoreKeeper(),
+                                            authorization(
+                                              authorized:
+                                                  Authorizations().employeePage,
+                                            ) ||
+                                            authorization(
+                                              authorized:
+                                                  Authorizations()
+                                                      .viewGeneralReport,
+                                            ),
                                         child: ReportListTile(
                                           isActive: true,
                                           theme: theme,
@@ -545,7 +589,10 @@ class _ReportDesktopState extends State<ReportDesktop> {
                                       ),
                                       Visibility(
                                         visible:
-                                            !isStoreKeeper() &&
+                                            authorization(
+                                              authorized:
+                                                  Authorizations().viewExpenses,
+                                            ) &&
                                             ReportAuthAction()
                                                 .viewExpensesReportAction(
                                                   context:
@@ -574,8 +621,11 @@ class _ReportDesktopState extends State<ReportDesktop> {
                                       ),
                                       SubWrapper(
                                         mainWidget: Visibility(
-                                          visible:
-                                              !isStoreKeeper(),
+                                          visible: authorization(
+                                            authorized:
+                                                Authorizations()
+                                                    .viewGeneralReport,
+                                          ),
                                           child: ReportListTile(
                                             isActive: true,
                                             theme: theme,
@@ -608,8 +658,11 @@ class _ReportDesktopState extends State<ReportDesktop> {
                                                 .viewEventsLogAction(),
                                       ),
                                       Visibility(
-                                        visible:
-                                            !isStoreKeeper(),
+                                        visible: authorization(
+                                          authorized:
+                                              Authorizations()
+                                                  .viewGeneralReport,
+                                        ),
                                         child: ReportListTile(
                                           isActive: true,
                                           theme: theme,

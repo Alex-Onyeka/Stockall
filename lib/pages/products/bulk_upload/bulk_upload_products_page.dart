@@ -10,8 +10,10 @@ import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
+import 'package:stockall/components/major/desktop_center_container.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/constants/subscription/subscription_func.dart';
@@ -394,26 +396,32 @@ class _BulkUploadProductsPageState
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
     final validation = result;
+    final isDesktop = screenWidth(context) > mobileScreen;
 
-    return Scaffold(
-      appBar: appBar(
-        context: context,
-        title: 'Bulk Upload Products',
+    final bodyContent = ListView(
+      padding: EdgeInsets.symmetric(
+        horizontal: isDesktop ? 24 : 16,
+        vertical: isDesktop ? 14 : 16,
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 700),
-          child: ListView(
-            padding: const EdgeInsets.all(15),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.grey.shade200),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 '1. Download the template',
                 style: TextStyle(
-                  fontSize: theme.mobileTexts.h4.fontSize,
+                  fontSize: theme.mobileTexts.b2.fontSize,
                   fontWeight: FontWeight.bold,
                 ),
               ),
-              const SizedBox(height: 5),
+              const SizedBox(height: 6),
               Text(
                 'Fill in one product per row. Only the name is required. '
                 'Blank quantity and prices count as 0, and a blank low_qtty is 10. '
@@ -421,35 +429,60 @@ class _BulkUploadProductsPageState
                 'Choose the Simple template for the essential fields, or the Full template to also set item settings. '
                 'In the Full template, Yes/No columns use 1 = Yes, 0 = No.',
                 style: TextStyle(
-                  fontSize: theme.mobileTexts.b1.fontSize,
+                  fontSize: theme.mobileTexts.b4.fontSize,
+                  color: Colors.grey.shade700,
+                  height: 1.4,
                 ),
               ),
-              const SizedBox(height: 10),
+              const SizedBox(height: 12),
               Wrap(
                 spacing: 10,
                 runSpacing: 10,
                 children: [
                   OutlinedButton.icon(
-                    onPressed:
-                        () => _downloadTemplate(csv: false),
-                    icon: const Icon(Icons.download),
-                    label: const Text('Excel (.xlsx)'),
+                    onPressed: () => _downloadTemplate(csv: false),
+                    icon: const Icon(Icons.download, size: 17),
+                    label: Text(
+                      'Excel (.xlsx)',
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b4.fontSize,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                   OutlinedButton.icon(
-                    onPressed:
-                        () => _downloadTemplate(csv: true),
-                    icon: const Icon(Icons.download),
-                    label: const Text('CSV (.csv)'),
+                    onPressed: () => _downloadTemplate(csv: true),
+                    icon: const Icon(Icons.download, size: 17),
+                    label: Text(
+                      'CSV (.csv)',
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b4.fontSize,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ),
                 ],
               ),
               const SizedBox(height: 10),
               _ColumnGuide(rows: _fullGuide()),
-              const SizedBox(height: 25),
+            ],
+          ),
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.grey.shade200),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Text(
                 '2. Upload your file',
                 style: TextStyle(
-                  fontSize: theme.mobileTexts.h4.fontSize,
+                  fontSize: theme.mobileTexts.b2.fontSize,
                   fontWeight: FontWeight.bold,
                 ),
               ),
@@ -465,28 +498,91 @@ class _BulkUploadProductsPageState
               if (isBusy)
                 const Padding(
                   padding: EdgeInsets.only(top: 15),
-                  child: Center(
-                    child: CircularProgressIndicator(),
-                  ),
+                  child: Center(child: CircularProgressIndicator()),
                 ),
               if (importedCount != null)
                 Padding(
-                  padding: const EdgeInsets.only(top: 20),
+                  padding: const EdgeInsets.only(top: 16),
                   child: Text(
                     '$importedCount products added successfully. They will sync automatically.',
                     style: TextStyle(
                       color: Colors.green.shade700,
                       fontWeight: FontWeight.bold,
-                      fontSize:
-                          theme.mobileTexts.b1.fontSize,
+                      fontSize: theme.mobileTexts.b3.fontSize,
                     ),
                   ),
                 ),
-              if (validation != null)
-                ..._buildPreview(theme, validation),
+              if (validation != null) ..._buildPreview(theme, validation),
             ],
           ),
         ),
+      ],
+    );
+
+    if (!isDesktop) {
+      return Scaffold(
+        backgroundColor: Colors.white,
+        appBar: appBar(
+          context: context,
+          title: 'Bulk Upload Products',
+        ),
+        body: bodyContent,
+      );
+    }
+
+    return DesktopCenterContainer(
+      mainWidget: Column(
+        children: [
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  mouseCursor: SystemMouseCursors.click,
+                  onTap: () => Navigator.of(context).pop(),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 6,
+                      horizontal: 15,
+                    ),
+                    child: const Icon(
+                      color: Colors.grey,
+                      size: 20,
+                      Icons.arrow_back_ios_new_rounded,
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  spacing: 4,
+                  children: [
+                    Text(
+                      'Bulk Upload Products',
+                      style: TextStyle(
+                        color: theme.lightModeColor.shadesColorBlack,
+                        fontSize: theme.mobileTexts.h4.fontSize,
+                        fontWeight: theme.mobileTexts.h3.fontWeightBold,
+                      ),
+                    ),
+                    Text(
+                      'Download a template, fill in your items, and import.',
+                      style: theme.mobileTexts.b4.textStyleNormal.copyWith(
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 50),
+            ],
+          ),
+          const SizedBox(height: 10),
+          const Divider(height: 1),
+          Expanded(child: bodyContent),
+        ],
       ),
     );
   }
@@ -656,47 +752,54 @@ class _ColumnGuide extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ExpansionTile(
-      tilePadding: EdgeInsets.zero,
-      childrenPadding: const EdgeInsets.only(bottom: 10),
-      expandedCrossAxisAlignment: CrossAxisAlignment.start,
-      title: const Text(
-        'Column guide',
-        style: TextStyle(fontWeight: FontWeight.bold),
-      ),
-      subtitle: const Text(
-        'Yes/No columns: 1 = Yes, 0 = No.',
-        style: TextStyle(fontSize: 12),
-      ),
-      children: [
-        // The first row is the table header.
-        for (final row in rows.skip(1))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${row[0]}'
-                  '${row[1] == 'Yes' ? ' (required)' : ''}'
-                  '${BulkProductValidator.fullOnlyHeaders.contains(row[0]) ? '  •  Full template only' : ''}',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                Text(row[2]),
-                if (row[3].isNotEmpty)
+    return Material(
+      color: Colors.transparent,
+      child: ExpansionTile(
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(bottom: 10),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        title: const Text(
+          'Column guide',
+          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+        ),
+        subtitle: const Text(
+          'Yes/No columns: 1 = Yes, 0 = No.',
+          style: TextStyle(fontSize: 12),
+        ),
+        children: [
+          // The first row is the table header.
+          for (final row in rows.skip(1))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    'Example: ${row[3]}',
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey.shade700,
+                    '${row[0]}'
+                    '${row[1] == 'Yes' ? ' (required)' : ''}'
+                    '${BulkProductValidator.fullOnlyHeaders.contains(row[0]) ? '  •  Full template only' : ''}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
                     ),
                   ),
-              ],
+                  Text(
+                    row[2],
+                    style: const TextStyle(fontSize: 12),
+                  ),
+                  if (row[3].isNotEmpty)
+                    Text(
+                      'Example: ${row[3]}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade700,
+                      ),
+                    ),
+                ],
+              ),
             ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

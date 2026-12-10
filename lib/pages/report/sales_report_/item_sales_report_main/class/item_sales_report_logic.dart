@@ -292,6 +292,7 @@ class ItemSalesRow {
   final bool? wholesale;
   final bool? managed;
   final bool isVoid;
+  final String? voidReason;
 
   /// A service line (cost per unit, no product or stock).
   final bool isService;
@@ -338,6 +339,7 @@ class ItemSalesRow {
     required this.wholesale,
     required this.managed,
     required this.isVoid,
+    this.voidReason,
     required this.wastage,
     required this.wastageSetting,
     required this.revenue,
@@ -587,6 +589,7 @@ class ItemSalesRowBuilder {
       wholesale: line.useWholeSalePrice,
       managed: line.isProductManaged,
       isVoid: line.isVoid == true,
+      voidReason: line.voidReason,
       wastage: wastageValue,
       wastageSetting: wastageSetting(line),
       revenue: line.revenue,

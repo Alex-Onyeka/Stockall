@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
-import 'package:stockall/components/text_fields/edit_cart_text_field.dart';
-import 'package:stockall/constants/bottom_sheet_widgets.dart';
-import 'package:stockall/main.dart';
+import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 class DocketListTileWidget extends StatefulWidget {
@@ -11,11 +10,15 @@ class DocketListTileWidget extends StatefulWidget {
     required this.list,
     required this.theme,
     required this.item,
+    this.selectAllVersion = 0,
+    this.onSelectionChanged,
   });
 
   final List<TempCartItem> list;
   final ThemeProvider theme;
   final TempCartItem item;
+  final int selectAllVersion;
+  final VoidCallback? onSelectionChanged;
 
   @override
   State<DocketListTileWidget> createState() =>
@@ -24,229 +27,347 @@ class DocketListTileWidget extends StatefulWidget {
 
 class _DocketListTileWidgetState
     extends State<DocketListTileWidget> {
-  TempCartItem? newItem;
-  TextEditingController controller =
+  late TempCartItem newItem;
+  final TextEditingController controller =
       TextEditingController();
+
+  int _findSelectedIndex() {
+    return widget.list.indexWhere(
+      (e) =>
+          e.uuid == widget.item.uuid &&
+          e.itemUuid == widget.item.itemUuid,
+    );
+  }
+
+  bool get _isSelected => _findSelectedIndex() != -1;
+
+  void _syncSelectedItem() {
+    final idx = _findSelectedIndex();
+    if (idx != -1) {
+      widget.list[idx] = newItem;
+    } else {
+      widget.list.add(newItem);
+    }
+  }
+
+  void _removeSelectedItem() {
+    widget.list.removeWhere(
+      (e) =>
+          e.uuid == widget.item.uuid &&
+          e.itemUuid == widget.item.itemUuid,
+    );
+  }
+
+  String _formatQty(double q) {
+    return q == q.roundToDouble()
+        ? q.toInt().toString()
+        : formatLargeNumberDouble(q);
+  }
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      setState(() {
-        newItem = widget.item.copyWith();
-        controller.text = widget.item.quantity.toString();
-      });
-    });
+    newItem = widget.item.copyWith();
+    controller.text = _formatQty(widget.item.quantity);
+  }
+
+  @override
+  void didUpdateWidget(
+    covariant DocketListTileWidget oldWidget,
+  ) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selectAllVersion !=
+        oldWidget.selectAllVersion) {
+      newItem = widget.item.copyWith();
+      controller.text = _formatQty(widget.item.quantity);
+      if (_isSelected) {
+        _syncSelectedItem();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    controller.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        mouseCursor: SystemMouseCursors.click,
-        onTap: () {
-          setState(() {
-            if (widget.list.contains(newItem)) {
-              widget.list.remove(newItem);
-            } else {
-              widget.list.add(newItem!);
-              if (controller.text.isEmpty) {
-                newItem?.quantity++;
-                controller.text =
-                    (newItem?.quantity ?? 0).toString();
+    final selected = _isSelected;
+    final prColor = widget.theme.lightModeColor.prColor300;
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      decoration: BoxDecoration(
+        color:
+            selected
+                ? prColor.withValues(alpha: 0.06)
+                : Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+          color:
+              selected
+                  ? prColor.withValues(alpha: 0.45)
+                  : Colors.grey.shade200,
+          width: selected ? 1.2 : 1,
+        ),
+      ),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          borderRadius: BorderRadius.circular(10),
+          onTap: () {
+            setState(() {
+              if (selected) {
+                _removeSelectedItem();
+              } else {
+                if (newItem.quantity <= 0) {
+                  newItem.quantity = widget.item.quantity;
+                  controller.text = _formatQty(
+                    newItem.quantity,
+                  );
+                }
+                _syncSelectedItem();
               }
-            }
-          });
-        },
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            vertical: 7.0,
-            horizontal: 12,
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            mainAxisAlignment:
-                MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  style: TextStyle(
-                    fontSize:
-                        widget
-                            .theme
-                            .mobileTexts
-                            .b3
-                            .fontSize,
-                    fontWeight: FontWeight.bold,
-                  ),
-                  newItem?.getItem()?.name ?? 'Name',
+            });
+            widget.onSelectionChanged?.call();
+          },
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              vertical: 10.0,
+              horizontal: 12,
+            ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              spacing: 10,
+              children: [
+                Icon(
+                  selected
+                      ? Icons.check_circle_rounded
+                      : Icons
+                          .radio_button_unchecked_rounded,
+                  size: 20,
+                  color:
+                      selected
+                          ? prColor
+                          : Colors.grey.shade400,
                 ),
-              ),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                spacing: 6,
-                children: [
-                  Ink(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(
-                        3,
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment:
+                        CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 2,
+                    children: [
+                      Text(
+                        newItem.getItem()?.name ?? 'Name',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize:
+                              widget
+                                  .theme
+                                  .mobileTexts
+                                  .b3
+                                  .fontSize,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.grey.shade900,
+                        ),
                       ),
+                      Text(
+                        'In cart: ${_formatQty(widget.item.quantity)}',
+                        style: TextStyle(
+                          fontSize:
+                              widget
+                                  .theme
+                                  .mobileTexts
+                                  .b4
+                                  .fontSize,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
                       color: Colors.grey.shade200,
                     ),
-                    child: InkWell(
-                      mouseCursor: SystemMouseCursors.click,
-                      borderRadius: BorderRadius.circular(
-                        3,
-                      ),
-                      onTap: () {
-                        setState(() {
-                          if ((newItem?.quantity ?? 0) >
-                              0) {
-                            newItem?.quantity--;
-                            controller.text =
-                                (newItem?.quantity ?? 0)
-                                    .toString();
-                          }
-                          if ((newItem?.quantity ?? 0) ==
-                              0) {
-                            widget.list.remove(newItem);
-                          }
-                          controller.text =
-                              (newItem?.quantity ?? 0)
-                                  .toString();
-                        });
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 7.0,
-                          horizontal: 8,
-                        ),
-                        child: Icon(
-                          size: 14,
-                          Icons.arrow_back_ios_new_rounded,
-                        ),
-                      ),
-                    ),
                   ),
-                  SizedBox(
-                    height: 40,
-                    width: 100,
-                    child: EditCartTextField(
-                      title: '',
-                      hint: '0',
-                      showTitle: false,
-                      onTap: () {
-                        showOnScreenKeyboard();
-                      },
-                      onChanged: (value) {
-                        if (widget.item.quantity >
-                            (double.tryParse(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 4,
+                    children: [
+                      InkWell(
+                        mouseCursor:
+                            SystemMouseCursors.click,
+                        borderRadius: BorderRadius.circular(
+                          6,
+                        ),
+                        onTap: () {
+                          setState(() {
+                            if (newItem.quantity > 0) {
+                              newItem.quantity--;
+                            }
+                            if (newItem.quantity <= 0) {
+                              newItem.quantity = 0;
+                              _removeSelectedItem();
+                            } else {
+                              _syncSelectedItem();
+                            }
+                            controller.text = _formatQty(
+                              newItem.quantity,
+                            );
+                          });
+                          widget.onSelectionChanged?.call();
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade100,
+                            borderRadius:
+                                BorderRadius.circular(6),
+                          ),
+                          child: Icon(
+                            Icons.remove_rounded,
+                            size: 14,
+                            color: Colors.grey.shade700,
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        // height: 34,
+                        width: 68,
+                        child: TextField(
+                          controller: controller,
+                          textAlign: TextAlign.center,
+                          keyboardType:
+                              const TextInputType.numberWithOptions(
+                                decimal: true,
+                              ),
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(
+                              RegExp(r'^\d*\.?\d*'),
+                            ),
+                          ],
+                          style: TextStyle(
+                            fontSize:
+                                widget
+                                    .theme
+                                    .mobileTexts
+                                    .b3
+                                    .fontSize,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey.shade900,
+                          ),
+                          decoration: InputDecoration(
+                            hintText: '0',
+                            isDense: true,
+                            contentPadding:
+                                const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 8,
+                                ),
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder:
+                                OutlineInputBorder(
+                                  borderRadius:
+                                      BorderRadius.circular(
+                                        6,
+                                      ),
+                                  borderSide: BorderSide(
+                                    color: prColor,
+                                    width: 1,
+                                  ),
+                                ),
+                          ),
+                          onChanged: (value) {
+                            final parsed =
+                                double.tryParse(
                                   value.replaceAll(',', ''),
                                 ) ??
-                                0)) {
-                          setState(() {
-                            newItem?.quantity =
-                                double.tryParse(
-                                  controller.text
-                                      .replaceAll(',', ''),
-                                ) ??
                                 0;
-                          });
-                        } else {
+                            setState(() {
+                              if (parsed <= 0) {
+                                newItem.quantity = 0;
+                                _removeSelectedItem();
+                              } else if (widget
+                                      .item
+                                      .quantity >
+                                  parsed) {
+                                newItem.quantity = parsed;
+                                _syncSelectedItem();
+                              } else {
+                                newItem.quantity =
+                                    widget.item.quantity;
+                                controller
+                                    .text = _formatQty(
+                                  newItem.quantity,
+                                );
+                                controller.selection =
+                                    TextSelection.fromPosition(
+                                      TextPosition(
+                                        offset:
+                                            controller
+                                                .text
+                                                .length,
+                                      ),
+                                    );
+                                _syncSelectedItem();
+                              }
+                            });
+                            widget.onSelectionChanged
+                                ?.call();
+                          },
+                        ),
+                      ),
+                      InkWell(
+                        mouseCursor:
+                            SystemMouseCursors.click,
+                        borderRadius: BorderRadius.circular(
+                          6,
+                        ),
+                        onTap: () {
                           setState(() {
-                            newItem?.quantity =
-                                widget.item.quantity;
-                            controller.text =
-                                (newItem?.quantity ?? 0)
-                                    .toString();
-                          });
-                        }
-                        setState(() {
-                          if (!widget.list.contains(
-                            newItem,
-                          )) {
-                            widget.list.add(newItem!);
-                          }
-                        });
-                      },
-                      controller: controller,
-                      theme: returnTheme(context),
-                    ),
-                  ),
-                  Ink(
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(
-                        3,
-                      ),
-                      color: Colors.grey.shade200,
-                    ),
-                    child: InkWell(
-                      mouseCursor: SystemMouseCursors.click,
-                      borderRadius: BorderRadius.circular(
-                        3,
-                      ),
-                      onTap: () {
-                        // await mainLocalLog(widget.item.quantity);
-                        setState(() {
-                          if (widget.item.quantity >
-                              (newItem?.quantity ?? 0)) {
-                            newItem?.quantity++;
-                            if (!widget.list.contains(
-                              newItem,
-                            )) {
-                              widget.list.add(newItem!);
+                            if (widget.item.quantity >
+                                newItem.quantity) {
+                              newItem.quantity++;
+                              _syncSelectedItem();
+                              controller.text = _formatQty(
+                                newItem.quantity,
+                              );
                             }
-                            controller.text =
-                                (newItem?.quantity ?? 0)
-                                    .toString();
-                          }
-                        });
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 7.0,
-                          horizontal: 8,
-                        ),
-                        child: Icon(
-                          size: 14,
-                          Icons.arrow_forward_ios_rounded,
+                          });
+                          widget.onSelectionChanged?.call();
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.all(6),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade100,
+                            borderRadius:
+                                BorderRadius.circular(6),
+                          ),
+                          child: Icon(
+                            Icons.add_rounded,
+                            size: 14,
+                            color: Colors.grey.shade700,
+                          ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
-              Expanded(
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Container(
-                      padding: EdgeInsets.all(2),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: Colors.grey,
-                        ),
-                      ),
-                      child: Container(
-                        padding: EdgeInsets.all(5),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color:
-                              widget.list.contains(newItem)
-                                  ? widget
-                                      .theme
-                                      .lightModeColor
-                                      .prColor250
-                                  : Colors.transparent,
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

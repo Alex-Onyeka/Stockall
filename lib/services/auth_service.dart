@@ -6,15 +6,18 @@ import 'package:stockall/classes/temp_logged_in_user/logged_in_user.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
 import 'package:stockall/local_database/logged_in_user/logged_in_user_func.dart';
 import 'package:stockall/local_database/shop_current/current_shop_func.dart';
 import 'package:stockall/local_database/users/user_func.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/authentication/auth_screens/auth_screens_page.dart';
+import 'package:stockall/pages/authentication/login/login_page.dart';
 import 'package:stockall/pages/bookings/booking_details/booking_details_page.dart';
 import 'package:stockall/providers/connectivity_provider.dart';
 import 'package:stockall/providers/nav_provider.dart';
+import 'package:stockall/providers/online_carts_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class AuthResult {
@@ -749,7 +752,8 @@ class AuthService extends ChangeNotifier {
         );
         return 0;
       } else if (!returnSalesProvider().isEmptyCart() &&
-          !allowLogout) {
+          !allowLogout &&
+          !OnlineCartsProvider().isFeatureEnabled) {
         final sales = returnSalesProvider();
         final blocking = sales.firstNonEmptyCart()!;
         final cartNumber =
@@ -843,6 +847,7 @@ class AuthService extends ChangeNotifier {
         );
         return 0;
       } else {
+        final bool wasWaitress = isWaitressRole();
         final rootNav = Navigator.of(
           context,
           rootNavigator: true,
@@ -854,9 +859,11 @@ class AuthService extends ChangeNotifier {
         );
         nav.navigateAuth(1);
         nav.navigate(0);
+        nav.resetSessionValidation();
 
-        // Navigate to AuthLanding before clearing shop/user providers so Home
-        // never rebuilds ShopBannerScreen while logout cleanup runs.
+        // Navigate to AuthLanding with LoginPage on top before clearing
+        // shop/user providers so Home never rebuilds ShopBannerScreen while
+        // logout cleanup runs, and Back from LoginPage reveals AuthLanding.
         rootNav.pushAndRemoveUntil(
           MaterialPageRoute(
             builder: (context) {
@@ -864,6 +871,16 @@ class AuthService extends ChangeNotifier {
             },
           ),
           (_) => false,
+        );
+        rootNav.push(
+          MaterialPageRoute(
+            builder: (context) {
+              return LoginPage(
+                useDemoLogin: false,
+                initialIsPinLogin: wasWaitress,
+              );
+            },
+          ),
         );
 
         await returnShopProvider().clearAll(

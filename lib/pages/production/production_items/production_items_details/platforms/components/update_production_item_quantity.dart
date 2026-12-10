@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/classes/temp_production_folder/temp_production_item_history/production_item_history.dart';
 import 'package:stockall/classes/temp_production_folder/temp_production_item_history/production_item_history_event_class.dart';
 import 'package:stockall/classes/temp_production_folder/temp_production_items/production_item.dart';
@@ -14,7 +16,14 @@ import 'package:stockall/pages/products/product_details/platforms/components/uni
 Future<Object?> updateProductionItemQuantity(
   BuildContext context,
   ProductionItem productionItem,
-) {
+) async {
+  final isOpen = await ensureBusinessOpenForRecord(
+    context,
+    recordType: BusinessSessionRecordTypes.productionItemQuantityUpdates,
+    departmentUuid: currentDepartment()?.uuid,
+    departmentName: currentDepartment()?.name,
+  );
+  if (!isOpen || !context.mounted) return null;
   return showGeneralDialog(
     context: context,
     pageBuilder: (context, animation, secondaryAnimation) {

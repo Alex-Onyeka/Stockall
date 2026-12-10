@@ -1,5 +1,6 @@
 import 'package:data_table_2/data_table_2.dart';
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/checkout_response.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/temp_customer_account_receipts/customer_account_receipts.dart';
@@ -11,6 +12,7 @@ import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/functions.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/constants/generate_barcode.dart';
 import 'package:stockall/local_database/customer_account_receipts/customer_account_receipts_func.dart';
 import 'package:stockall/local_database/main_receipt/main_receipt_func.dart';
@@ -129,6 +131,11 @@ class ReceiptsProvider extends ChangeNotifier {
   ) async {
     try {
       await mainLocalLog('Inner Receipt Creation Started');
+      receipt.sessionUuid ??= returnBusinessSessionProviderSingle()
+          .activeSessionUuidForNewRecord(
+            BusinessSessionRecordTypes.receipts,
+            receipt.departmentUuidNew,
+          );
       var barcode = returnOnlyDigits(uuidGen());
       receipt.barcode = barcode;
       await MainReceiptFunc().createReceipt(receipt);
@@ -712,11 +719,36 @@ class ReceiptsProvider extends ChangeNotifier {
   }
 
   DateTime? dateSet;
+  BusinessSession? sessionFilter;
+
+  void setSessionFilter(BusinessSession? session) {
+    sessionFilter = session;
+    if (session != null) {
+      dateSet = null;
+      rangeStartDate = null;
+      rangeEndDate = null;
+      final sid = returnShopProvider().userShop()?.shopId;
+      if (sid != null) {
+        loadReceipts(
+          sid,
+          startDate: session.openedAt,
+          endDate: session.closedAt ?? DateTime.now(),
+        );
+      }
+    }
+    notifyListeners();
+  }
+
+  void clearSessionFilter() {
+    sessionFilter = null;
+    notifyListeners();
+  }
 
   void clearDate() {
     dateSet = null;
     rangeStartDate = null;
     rangeEndDate = null;
+    sessionFilter = null;
     notifyListeners();
   }
 
@@ -725,6 +757,7 @@ class ReceiptsProvider extends ChangeNotifier {
       dateSet = date;
       rangeStartDate = null;
       rangeEndDate = null;
+      sessionFilter = null;
       mainLocalLog('Date set: $date');
       final sid = returnShopProvider().userShop()?.shopId;
       if (sid != null &&
@@ -744,6 +777,7 @@ class ReceiptsProvider extends ChangeNotifier {
   void setRange(DateTime rangeStart, DateTime endOfrange) {
     rangeStartDate = rangeStart;
     rangeEndDate = endOfrange;
+    sessionFilter = null;
     mainLocalLog(
       'Date Range set: Start: $rangeStart End: $endOfrange ',
     );
@@ -1388,10 +1422,79 @@ class ReceiptsProvider extends ChangeNotifier {
 
   List<TempMainReceipt>
   returnReceiptsBasedOnPaymentMethod() {
-    if (returnShopProvider()
-            .userShop()
-            ?.manageDepartments ==
-        true) {
+    final sessionProvider = returnBusinessSessionProviderSingle();
+    final manageDepts =
+        returnShopProvider().userShop()?.manageDepartments == true;
+
+    if (sessionFilter != null) {
+      final baseList = manageDepts ? departmentReceipts() : receipts;
+      final canViewAll =
+          manageDepts ||
+          authorization(
+            authorized: Authorizations().viewAllTransactionRecords,
+          );
+      return baseList.where((receipt) {
+        if (!canViewAll && receipt.staffId != currentUser().userId) {
+          return false;
+        }
+        return sessionMatchesRecord(
+          session: sessionFilter!,
+          recordSessionUuid: receipt.sessionUuid,
+          recordCreatedAt: receipt.createdAt.toLocal(),
+        );
+      }).toList();
+    }
+
+    if (dateSet == null &&
+        rangeStartDate == null &&
+        sessionProvider.isRecordTypeControlled(
+          BusinessSessionRecordTypes.receipts,
+        )) {
+      String? activeDeptUuid;
+      if (manageDepts) {
+        try {
+          activeDeptUuid =
+              returnDepartmentProvider().currentDepartment()?.uuid;
+        } catch (_) {}
+      }
+      final canViewAllDepts =
+          manageDepts &&
+          activeDeptUuid == null &&
+          authorization(authorized: Authorizations().viewAllDepartments);
+      final singleSession =
+          canViewAllDepts
+              ? null
+              : sessionProvider.effectiveSessionForDashboard(activeDeptUuid);
+      if (!canViewAllDepts && singleSession == null) {
+        return [];
+      }
+      final baseList = manageDepts ? departmentReceipts() : receipts;
+      final canViewAll =
+          manageDepts ||
+          authorization(
+            authorized: Authorizations().viewAllTransactionRecords,
+          );
+      return baseList.where((receipt) {
+        if (!canViewAll && receipt.staffId != currentUser().userId) {
+          return false;
+        }
+        final targetSession =
+            canViewAllDepts
+                ? sessionProvider.effectiveSessionForDashboard(
+                  receipt.departmentUuidNew ??
+                      receipt.departmentUuid?.toString(),
+                )
+                : singleSession;
+        if (targetSession == null) return false;
+        return sessionMatchesRecord(
+          session: targetSession,
+          recordSessionUuid: receipt.sessionUuid,
+          recordCreatedAt: receipt.createdAt.toLocal(),
+        );
+      }).toList();
+    }
+
+    if (manageDepts) {
       if (rangeStartDate != null) {
         return departmentReceipts().where((receipt) {
           final created = receipt.createdAt.toLocal();
@@ -1412,13 +1515,11 @@ class ReceiptsProvider extends ChangeNotifier {
 
         return departmentReceipts()
             .where(
-              (receipt) =>
-                  !receipt.createdAt.isBefore(
-                    fourAm(currentDate),
-                  ) &&
-                  receipt.createdAt.isBefore(
-                    fourAmNextDay(currentDate),
-                  ),
+              (receipt) {
+                final created = receipt.createdAt.toLocal();
+                return !created.isBefore(fourAm(currentDate)) &&
+                    created.isBefore(fourAmNextDay(currentDate));
+              },
             )
             .toList();
       }
@@ -1465,26 +1566,22 @@ class ReceiptsProvider extends ChangeNotifier {
         )) {
           return receipts
               .where(
-                (receipt) =>
-                    !receipt.createdAt.isBefore(
-                      fourAm(currentDate),
-                    ) &&
-                    !receipt.createdAt.isAfter(
-                      fourAmNextDay(currentDate),
-                    ),
+                (receipt) {
+                  final created = receipt.createdAt.toLocal();
+                  return !created.isBefore(fourAm(currentDate)) &&
+                      created.isBefore(fourAmNextDay(currentDate));
+                },
               )
               .toList();
         } else {
           return receipts
               .where(
-                (receipt) =>
-                    !receipt.createdAt.isBefore(
-                      fourAm(currentDate),
-                    ) &&
-                    !receipt.createdAt.isAfter(
-                      fourAmNextDay(currentDate),
-                    ) &&
-                    receipt.staffId == currentUser().userId,
+                (receipt) {
+                  final created = receipt.createdAt.toLocal();
+                  return !created.isBefore(fourAm(currentDate)) &&
+                      created.isBefore(fourAmNextDay(currentDate)) &&
+                      receipt.staffId == currentUser().userId;
+                },
               )
               .toList();
         }
@@ -1942,23 +2039,50 @@ class ReceiptsProvider extends ChangeNotifier {
   }
 
   double getVATForReceipt(TempMainReceipt receipt) {
-    var vat =
-        ((receipt.originalCost ?? 0) *
-            ((receipt.vat ?? 0) / 100));
-    return vat;
+    final rate = receipt.vat ?? 0;
+    if (rate <= 0) return 0.0;
+    final subtotal = receipt.originalCost ?? 0;
+    double discount = getDiscountAmountForReceipt(receipt);
+    if (discount <= 0) {
+      discount = receipt.getItems().fold<double>(
+        0.0,
+        (sum, item) => sum + (item.discountedAmount ?? 0),
+      );
+    }
+    final taxableBase = (subtotal - discount).clamp(0.0, double.infinity);
+    return taxableBase * (rate / 100.0);
+  }
+
+  double getServiceChargeForReceipt(TempMainReceipt receipt) {
+    final rate = receipt.serviceCharge ?? 0;
+    if (rate <= 0) return 0.0;
+    final subtotal = receipt.originalCost ?? 0;
+    double discount = getDiscountAmountForReceipt(receipt);
+    if (discount <= 0) {
+      discount = receipt.getItems().fold<double>(
+        0.0,
+        (sum, item) => sum + (item.discountedAmount ?? 0),
+      );
+    }
+    final taxableBase = (subtotal - discount).clamp(0.0, double.infinity);
+    return taxableBase * (rate / 100.0);
   }
 
   double getDiscountAmountForReceipt(
     TempMainReceipt receipt,
   ) {
+    final sub = getOriginalCostReceipt(receipt);
+    if (sub <= 0) return 0;
+    double raw;
     if (receipt.fixedDiscount != null) {
-      return (receipt.fixedDiscount ?? 0);
+      raw = receipt.fixedDiscount ?? 0;
     } else if (receipt.generalDiscount != null) {
-      return (getOriginalCostReceipt(receipt) *
-          ((receipt.generalDiscount ?? 0) / 100));
+      final pct = (receipt.generalDiscount ?? 0).clamp(0.0, 100.0);
+      raw = sub * (pct / 100);
     } else {
-      return 0;
+      raw = 0;
     }
+    return raw.clamp(0.0, sub);
   }
 
   double getOriginalCostReceipt(TempMainReceipt receipt) {

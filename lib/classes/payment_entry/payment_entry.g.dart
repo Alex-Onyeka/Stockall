@@ -19,17 +19,20 @@ class PaymentEntryAdapter extends TypeAdapter<PaymentEntry> {
     return PaymentEntry(
       method: fields[0] as String,
       amount: fields[1] as double,
+      createdAt: fields[2] as DateTime?,
     );
   }
 
   @override
   void write(BinaryWriter writer, PaymentEntry obj) {
     writer
-      ..writeByte(2)
+      ..writeByte(3)
       ..writeByte(0)
       ..write(obj.method)
       ..writeByte(1)
-      ..write(obj.amount);
+      ..write(obj.amount)
+      ..writeByte(2)
+      ..write(obj.createdAt);
   }
 
   @override

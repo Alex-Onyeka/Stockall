@@ -52,6 +52,12 @@ class NavProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void resetSessionValidation() {
+    isNotVerified = true;
+    _lastValidatedAt = null;
+    notifyListeners();
+  }
+
   bool isLoadingMain = true;
   DateTime? _lastValidatedAt;
 

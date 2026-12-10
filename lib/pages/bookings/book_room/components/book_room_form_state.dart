@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
@@ -246,6 +248,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
   Future<void> _pickStart(ThemeProvider theme, RoomClass room) async {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
+    final shop = returnShopProvider().userShop();
     final picked = await showRoomDateTimePicker(
       context: context,
       room: room,
@@ -253,6 +256,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
       initial: start,
       minDay: isEditing ? null : today,
       ignoreBookingUuid: editingBooking?.uuid,
+      defaultTime: shop?.effectiveBookingStartTime,
     );
     if (picked == null || !mounted) return;
     setState(() {
@@ -268,6 +272,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
       _info(theme, 'Choose the Start First', 'Pick when the booking starts.');
       return;
     }
+    final shop = returnShopProvider().userShop();
     final picked = await showRoomDateTimePicker(
       context: context,
       room: room,
@@ -275,6 +280,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
       initial: end,
       notBefore: s,
       ignoreBookingUuid: editingBooking?.uuid,
+      defaultTime: shop?.effectiveBookingEndTime,
     );
     if (picked == null || !mounted) return;
     setState(() => end = picked);
@@ -417,6 +423,29 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
           _info(theme, 'Check the Payment', payError);
           return;
         }
+      }
+    }
+
+    if (!isEditing) {
+      final deptUuid =
+          returnShopProvider().userShop()?.manageDepartments == true
+              ? currentDepartment()?.uuid
+              : null;
+      final isOpen = await ensureBusinessOpenForRecord(
+        context,
+        recordType: BusinessSessionRecordTypes.bookings,
+        departmentUuid: deptUuid,
+        departmentName: currentDepartment()?.name,
+      );
+      if (!isOpen || !mounted) return;
+      if (payAmount > 0) {
+        final receiptOpen = await ensureBusinessOpenForRecord(
+          context,
+          recordType: BusinessSessionRecordTypes.receipts,
+          departmentUuid: deptUuid,
+          departmentName: currentDepartment()?.name,
+        );
+        if (!receiptOpen || !mounted) return;
       }
     }
 

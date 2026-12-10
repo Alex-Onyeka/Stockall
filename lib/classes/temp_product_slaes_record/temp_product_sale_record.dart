@@ -150,7 +150,8 @@ class TempProductSaleRecord {
   @HiveField(45)
   double? dimensionUnitConversion;
 
-  // Field 46 is reserved for group sales.
+  @HiveField(46)
+  String? voidReason;
 
   // The service this line sold, or null for an item line.
   @HiveField(47)
@@ -207,6 +208,7 @@ class TempProductSaleRecord {
     this.wastageUnitUuid,
     this.dimensionUnit,
     this.dimensionUnitConversion,
+    this.voidReason,
     this.serviceUuid,
     this.serviceStatus,
   });
@@ -289,6 +291,7 @@ class TempProductSaleRecord {
       dimensionUnitConversion:
           (json['dimension_unit_conversion'] as num?)
               ?.toDouble(),
+      voidReason: json['void_reason'] as String?,
       serviceUuid: json['service_uuid'] as String?,
       serviceStatus: json['service_status'] as String?,
     );
@@ -346,6 +349,8 @@ class TempProductSaleRecord {
       'wastage_unit_uuid': wastageUnitUuid,
       'dimension_unit': dimensionUnit,
       'dimension_unit_conversion': dimensionUnitConversion,
+      if (voidReason != null && voidReason!.isNotEmpty)
+        'void_reason': voidReason,
       'service_uuid': serviceUuid,
       'service_status': serviceStatus,
     };

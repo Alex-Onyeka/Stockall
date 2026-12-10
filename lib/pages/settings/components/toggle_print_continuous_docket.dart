@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/major/drawer_widget/platforms/my_drawer_widget_desktop.dart';
 import 'package:stockall/components/toggle_button/my_toggle_button.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/constants/subscription/subscription_func.dart';
 import 'package:stockall/main.dart';
@@ -14,7 +15,9 @@ class TogglePrintContinuousDocket extends StatelessWidget {
     var theme = returnTheme(context);
     return Visibility(
       visible:
-          !isStoreKeeper() &&
+          authorization(
+            authorized: Authorizations().togglePrintSalesDocket,
+          ) &&
           returnShopProvider(
                 context: context,
               ).userShop()?.printSalesDocket ==

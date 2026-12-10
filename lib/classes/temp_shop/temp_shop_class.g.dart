@@ -99,14 +99,32 @@ class TempShopClassAdapter
               .toList(),
       useItemImages: fields[63] as bool?,
       manageHotel: fields[64] as bool?,
-      manageServices: fields[65] as bool?,
+      bookingStartTimeString: fields[65] as String?,
+      bookingEndTimeString: fields[66] as String?,
+      roomCleaningMinutes:
+          fields.containsKey(67) ? (fields[67] as num?)?.toInt() : 15,
+      enableBusinessSessions: fields[68] as bool?,
+      businessOpenRule: fields[69] as String?,
+      businessCloseRule: fields[70] as String?,
+      autoOpenTimeString: fields[71] as String?,
+      autoCloseTimeString: fields[72] as String?,
+      sessionControlledRecords: (fields[73] as List?)?.cast<String>(),
+      useServiceCharge: fields[74] as bool?,
+      serviceChargePercent: (fields[75] as num?)?.toDouble(),
+      departmentSessionSchedules:
+          (fields[76] as Map?)?.map(
+            (k, v) => MapEntry(k.toString(), v),
+          ),
+      manageOnlineCart: fields[77] as bool?,
+      allowCloseWithOpenCarts: fields[78] as bool?,
+      manageServices: fields[79] as bool?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempShopClass obj) {
     writer
-      ..writeByte(63)
+      ..writeByte(77)
       ..writeByte(0)
       ..write(obj.shopId)
       ..writeByte(1)
@@ -217,7 +235,7 @@ class TempShopClassAdapter
       ..write(obj.manageProductionsStorage)
       ..writeByte(57)
       ..write(obj.manageProductionItems)
-      ..writeByte(59)
+      ..writeByte(58)
       ..write(obj.manageCustomerReward)
       ..writeByte(59)
       ..write(obj.customerPercentageReward)
@@ -232,6 +250,34 @@ class TempShopClassAdapter
       ..writeByte(64)
       ..write(obj.manageHotel)
       ..writeByte(65)
+      ..write(obj.bookingStartTimeString)
+      ..writeByte(66)
+      ..write(obj.bookingEndTimeString)
+      ..writeByte(67)
+      ..write(obj.roomCleaningMinutes)
+      ..writeByte(68)
+      ..write(obj.enableBusinessSessions)
+      ..writeByte(69)
+      ..write(obj.businessOpenRule)
+      ..writeByte(70)
+      ..write(obj.businessCloseRule)
+      ..writeByte(71)
+      ..write(obj.autoOpenTimeString)
+      ..writeByte(72)
+      ..write(obj.autoCloseTimeString)
+      ..writeByte(73)
+      ..write(obj.sessionControlledRecords)
+      ..writeByte(74)
+      ..write(obj.useServiceCharge)
+      ..writeByte(75)
+      ..write(obj.serviceChargePercent)
+      ..writeByte(76)
+      ..write(obj.departmentSessionSchedules)
+      ..writeByte(77)
+      ..write(obj.manageOnlineCart)
+      ..writeByte(78)
+      ..write(obj.allowCloseWithOpenCarts)
+      ..writeByte(79)
       ..write(obj.manageServices);
   }
 

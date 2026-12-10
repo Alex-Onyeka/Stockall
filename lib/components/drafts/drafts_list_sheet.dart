@@ -20,8 +20,9 @@ Future<void> saveDraftAction(BuildContext context) async {
         title: 'Save Draft',
         action: () async {
           Navigator.of(firstConctext).pop();
-          final saved =
-              await returnSalesProvider().saveDraft();
+          final saved = await returnSalesProvider().saveDraft(
+            context: context.mounted ? context : null,
+          );
           if (!context.mounted) return;
           if (saved) {
             ScaffoldMessenger.of(context)
@@ -352,16 +353,44 @@ class DraftListTile extends StatelessWidget {
                         ),
                       ],
                     ),
-                    Text(
-                      style: TextStyle(
-                        fontSize:
-                            theme.mobileTexts.b3.fontSize,
-                        fontWeight: FontWeight.bold,
-                      ),
-                      formatMoneyMid(
-                        amount: draft.total ?? 0,
-                        context: context,
-                      ),
+                    Row(
+                      children: [
+                        Text(
+                          style: TextStyle(
+                            fontSize:
+                                theme.mobileTexts.b3.fontSize,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          formatMoneyMid(
+                            amount: draft.total ?? 0,
+                            context: context,
+                          ),
+                        ),
+                        if ((draft.payments ?? []).isNotEmpty) ...[
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.green.shade50,
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(
+                                color: Colors.green.shade300,
+                              ),
+                            ),
+                            child: Text(
+                              'Paid: ${formatMoneyMid(amount: (draft.payments ?? []).fold<double>(0, (s, p) => s + p.amount), context: context)}',
+                              style: TextStyle(
+                                fontSize: theme.mobileTexts.b4.fontSize,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.green.shade800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ),

@@ -10,6 +10,7 @@ import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/date_picker_function.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/subscription/general_settings_auth.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/departments/components/dashboard_total_widget_dept.dart';
@@ -270,7 +271,11 @@ class _DepartmentsDashboardDesktopState
                                             .center,
                                     spacing: 10,
                                     children: [
-                                      QuickActionButtonsDept(
+                                      if (authorization(
+                                        authorized:
+                                            Authorizations().createDepartments,
+                                      ))
+                                        QuickActionButtonsDept(
                                         icon: Icons.add,
                                         action: () {
                                           GeneralSettingsAuthAction().numberOfDepartmentsAction(
@@ -505,7 +510,11 @@ class _DepartmentsDashboardDesktopState
                                   ),
                                   Row(
                                     children: [
-                                      QuickActionButtonsDept(
+                                      if (authorization(
+                                        authorized:
+                                            Authorizations().createDepartments,
+                                      ))
+                                        QuickActionButtonsDept(
                                         icon:
                                             Icons
                                                 .checklist_rounded,

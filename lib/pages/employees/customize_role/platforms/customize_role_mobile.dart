@@ -6,7 +6,7 @@ import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/text_fields/general_textfield_only.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/main.dart';
-import 'package:stockall/pages/employees/customize_role/components/role_permission_groups.dart';
+import 'package:stockall/pages/employees/customize_role/components/grouped_permissions_list.dart';
 
 class CustomizeRoleMobile extends StatefulWidget {
   final TempUserClass user;
@@ -179,122 +179,27 @@ class _CustomizeRoleMobileState
                                   returnShopProvider()
                                       .isServicesOn(),
                             );
-                            // null marks the "Services" heading.
-                            final List<String?> permissionS = [
+                            final List<String> permissionS = [
                               ...groups.general,
-                              if (groups.services.isNotEmpty) ...[
-                                null,
-                                ...groups.services,
-                              ],
+                              ...groups.services,
                             ];
                             return Padding(
                               padding:
                                   const EdgeInsets.symmetric(
                                     horizontal: 10.0,
                                   ),
-                              child: ListView(
-                                children:
-                                    permissionS
-                                        .map(
-                                          (
-                                            permit,
-                                          ) => permit == null
-                                              ? PermissionGroupHeading(
-                                                title: 'Services',
-                                                theme: theme,
-                                              )
-                                              : InkWell(
-                                            mouseCursor:
-                                                SystemMouseCursors
-                                                    .click,
-                                            onTap: () {
-                                              setState(() {
-                                                if (tempAccess
-                                                    .contains(
-                                                      permit,
-                                                    )) {
-                                                  tempAccess
-                                                      .remove(
-                                                        permit,
-                                                      );
-                                                } else {
-                                                  tempAccess
-                                                      .add(
-                                                        permit,
-                                                      );
-                                                }
-                                              });
-                                            },
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    vertical:
-                                                        8.0,
-                                                    horizontal:
-                                                        10,
-                                                  ),
-                                              child: Row(
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment
-                                                        .spaceBetween,
-                                                spacing: 10,
-                                                children: [
-                                                  Text(
-                                                    style: TextStyle(
-                                                      fontSize:
-                                                          theme.mobileTexts.b3.fontSize,
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                    ),
-                                                    permit,
-                                                  ),
-                                                  Container(
-                                                    padding:
-                                                        EdgeInsets.all(
-                                                          1,
-                                                        ),
-                                                    decoration: BoxDecoration(
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            2,
-                                                          ),
-                                                      border: Border.all(
-                                                        color:
-                                                            tempAccess.contains(
-                                                                  permit,
-                                                                )
-                                                                ? theme.lightModeColor.prColor250
-                                                                : Colors.grey,
-                                                      ),
-                                                      color:
-                                                          tempAccess.contains(
-                                                                permit,
-                                                              )
-                                                              ? theme.lightModeColor.prColor250
-                                                              : Colors.transparent,
-                                                    ),
-                                                    child: Opacity(
-                                                      opacity:
-                                                          tempAccess.contains(
-                                                                permit,
-                                                              )
-                                                              ? 1
-                                                              : 0,
-                                                      child: Icon(
-                                                        size:
-                                                            12,
-                                                        color:
-                                                            Colors.white,
-                                                        Icons.check,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        )
-                                        .toList(),
+                              child: GroupedPermissionsList(
+                                permissions: permissionS,
+                                selectedPermissions: tempAccess,
+                                onToggle: (permit) {
+                                  setState(() {
+                                    if (tempAccess.contains(permit)) {
+                                      tempAccess.remove(permit);
+                                    } else {
+                                      tempAccess.add(permit);
+                                    }
+                                  });
+                                },
                               ),
                             );
                           }

@@ -1,6 +1,9 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/classes/temp_storage_item_history/storage_item_history.dart';
 import 'package:stockall/classes/temp_storage_product/temp_storage_products.dart';
 import 'package:stockall/constants/app_bar.dart';
@@ -45,6 +48,7 @@ class _StorageItemHistorySummaryViewState
 
   StorageHistoryPeriod _period = StorageHistoryPeriod.today;
   DateTimeRange? _customRange;
+  BusinessSession? _selectedSession;
 
   final StorageHistorySummaryFilters _filters =
       StorageHistorySummaryFilters();
@@ -160,24 +164,39 @@ class _StorageItemHistorySummaryViewState
 
   void _recompute() {
     final now = resolveBusinessDate(DateTime.now());
+    final sessionHistories =
+        _selectedSession == null
+            ? _histories
+            : _histories
+                .where(
+                  (h) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: null,
+                    recordCreatedAt: h.createdAt?.toLocal(),
+                  ),
+                )
+                .toList();
+    final effectivePeriod =
+        _selectedSession != null ? StorageHistoryPeriod.allTime : _period;
+    final effectiveRange = _selectedSession != null ? null : _customRange;
     final res =
         StorageHistorySummaryBuilder.buildSummaryAndRows(
           storageProducts: _storageProducts,
           salesProducts: _salesProducts,
-          histories: _histories,
-          period: _period,
+          histories: sessionHistories,
+          period: effectivePeriod,
           businessNow: now,
-          customRange: _customRange,
+          customRange: effectiveRange,
         );
     _stats = res.stats;
     _allRows = res.rows;
     _breakdowns =
         StorageHistorySummaryBuilder.buildBreakdowns(
           storageProducts: _storageProducts,
-          histories: _histories,
-          period: _period,
+          histories: sessionHistories,
+          period: effectivePeriod,
           businessNow: now,
-          customRange: _customRange,
+          customRange: effectiveRange,
         );
     _page = 1;
     _applyFilterAndSort();
@@ -243,6 +262,7 @@ class _StorageItemHistorySummaryViewState
     setState(() {
       _period = p;
       _customRange = range;
+      _selectedSession = null;
       _recompute();
     });
     if (p != StorageHistoryPeriod.allTime) {
@@ -531,6 +551,17 @@ class _StorageItemHistorySummaryViewState
                 }
               },
             ),
+          ),
+          const SizedBox(width: 6),
+          SessionFilterButton(
+            selectedSession: _selectedSession,
+            initialDate: _customRange?.start,
+            onChanged: (s) {
+              setState(() {
+                _selectedSession = s;
+                _recompute();
+              });
+            },
           ),
           if (_period == StorageHistoryPeriod.custom &&
               _customRange != null) ...[

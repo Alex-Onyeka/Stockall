@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/checkout_response.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
@@ -2405,6 +2407,24 @@ void makePartPaymentAction({
                           t.minute,
                         ).toUtc();
                       }
+
+                      final deptUuid =
+                          returnShopProvider()
+                                      .userShop()
+                                      ?.manageDepartments ==
+                                  true
+                              ? (invoice.departmentUuid?.toString() ??
+                                  currentDepartment()?.uuid)
+                              : null;
+                      final sessionOpen = await ensureBusinessOpenForRecord(
+                        context,
+                        recordType: BusinessSessionRecordTypes.receipts,
+                        departmentUuid: deptUuid,
+                        departmentName:
+                            invoice.departmentName ??
+                            currentDepartment()?.name,
+                      );
+                      if (!sessionOpen || !context.mounted) return;
 
                       var res =
                           await returnInvoicesProvider()

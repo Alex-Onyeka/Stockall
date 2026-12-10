@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
@@ -50,6 +53,7 @@ class _SupplierAnalysisViewState
     extends State<SupplierAnalysisView> {
   late final SupplierReportEnv _env;
   late ReceiptsReportPeriod _period;
+  BusinessSession? _selectedSession;
 
   bool _loading = true;
   String? _error;
@@ -103,18 +107,34 @@ class _SupplierAnalysisViewState
   }
 
   void _rebuild() {
+    final allPurchases = PurchaseReportRowBuilder.buildAll(
+      purchases: _purchaseEnv.purchases(),
+      legacyLines: _purchaseEnv.legacyLines(),
+      supplierNames: _purchaseEnv.supplierNames(),
+      pendingDeletedUuids: _purchaseEnv.pendingDeletedUuids(),
+    );
+    final purchaseRows =
+        _selectedSession == null
+            ? allPurchases
+            : allPurchases
+                .where(
+                  (p) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: p.purchase.sessionUuid,
+                    recordCreatedAt: p.purchase.createdAt.toLocal(),
+                  ),
+                )
+                .toList();
     _result = SupplierAnalysisBuilder.build(
       supplierKey: widget.supplierKey,
-      purchaseRows: PurchaseReportRowBuilder.buildAll(
-        purchases: _purchaseEnv.purchases(),
-        legacyLines: _purchaseEnv.legacyLines(),
-        supplierNames: _purchaseEnv.supplierNames(),
-        pendingDeletedUuids: _purchaseEnv.pendingDeletedUuids(),
-      ),
+      purchaseRows: purchaseRows,
       suppliers: _env.scopedSuppliers(),
       allSuppliers: _env.suppliers(),
       legacyLines: _purchaseEnv.legacyLines(),
-      period: _period,
+      period:
+          _selectedSession != null
+              ? const ReceiptsReportPeriod.allTime()
+              : _period,
       departmentsEnabled: _purchaseEnv.departmentsEnabled(),
     );
     _signature = _env.signature();
@@ -134,7 +154,10 @@ class _SupplierAnalysisViewState
   }
 
   void _setPeriod(ReceiptsReportPeriod p) {
-    _refresh(() => _period = p);
+    _refresh(() {
+      _period = p;
+      _selectedSession = null;
+    });
     if (!p.isAllTime) {
       _load(refreshFromStore: false);
     }
@@ -321,6 +344,11 @@ class _SupplierAnalysisViewState
                   period: _period,
                   enabled: _purchaseEnv.canPickDate(),
                   onChanged: _setPeriod,
+                ),
+                SessionFilterButton(
+                  selectedSession: _selectedSession,
+                  initialDate: _period.start,
+                  onChanged: (s) => _refresh(() => _selectedSession = s),
                 ),
                 ReportExportButton(
                   showRollWidthEntries: false,

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/services/service_cart_mapper.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
@@ -43,6 +45,11 @@ class DraftsProvider extends ChangeNotifier {
   // CREATE a new draft
   Future<Drafts?> createDraft(Drafts draft) async {
     try {
+      draft.sessionUuid ??= returnBusinessSessionProviderSingle()
+          .activeSessionUuidForNewRecord(
+            BusinessSessionRecordTypes.drafts,
+            draft.departmentUuid,
+          );
       await DraftsFunc().createDraft(draft);
       await CreatedDraftsFunc().createDrafts(CreatedDrafts(draft: draft));
       await loadDraftsOffline(shopId());
@@ -436,14 +443,22 @@ class DraftsProvider extends ChangeNotifier {
     required Drafts draft,
     required BuildContext context,
   }) async {
-    var openCarts = returnSalesProvider().currentMainCart().cartQueue.where(
-      (cart) => cart.draftUuid == draft.uuid,
-    );
-
-    if (openCarts.isNotEmpty) {
-      openCarts.first.cartItemTypeIndex = 1;
-      await returnSalesProvider().selectCart(openCarts.first.id!);
-      return;
+    for (final mainCart in returnSalesProvider().mainCartQueue) {
+      final match = mainCart.cartQueue
+          .where((cart) => cart.draftUuid == draft.uuid)
+          .firstOrNull;
+      if (match != null) {
+        if (returnSalesProvider().currentMainCart().mainCartId !=
+                mainCart.mainCartId &&
+            mainCart.mainCartId != null) {
+          await returnSalesProvider().selectMainCart(mainCart.mainCartId!);
+        }
+        match.cartItemTypeIndex = 4;
+        if (match.id != null) {
+          await returnSalesProvider().selectCart(match.id!);
+        }
+        return;
+      }
     }
 
     final cartItems = convertDraftToCartItems(draft: draft);
@@ -463,7 +478,7 @@ class DraftsProvider extends ChangeNotifier {
       fixedDiscount: draft.fixedDiscount,
       createdDate: null,
       cartItems: cartItems,
-      cartItemTypeIndex: 1,
+      cartItemTypeIndex: 4,
       orderUuidEdit: null,
       discount: draft.generalDiscount,
       paymentMethod: 0,
@@ -473,6 +488,16 @@ class DraftsProvider extends ChangeNotifier {
       subStaffUuid: draft.subStaffUuid,
       cartName: draft.cartName,
       draftUuid: draft.uuid,
+      draftPayments:
+          draft.payments
+              ?.map(
+                (p) => PaymentEntry(
+                  method: p.method,
+                  amount: p.amount,
+                  createdAt: p.createdAt,
+                ),
+              )
+              .toList(),
     );
     await returnSalesProvider().addNewCart(context, tempCart);
     // addNewCart is gated by the cart limit and may not add it.

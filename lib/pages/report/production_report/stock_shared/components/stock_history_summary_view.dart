@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/main.dart';
@@ -49,6 +52,7 @@ class _StockHistorySummaryViewState extends State<StockHistorySummaryView> {
 
   bool _toolbarOpen = false;
   late ReceiptsReportPeriod _period;
+  BusinessSession? _selectedSession;
   bool _loading = true;
   String? _error;
 
@@ -107,12 +111,28 @@ class _StockHistorySummaryViewState extends State<StockHistorySummaryView> {
 
   void _rebuildBase() {
     _categoryNames = _env.categoryNames();
+    final allEntries = _env.entries();
+    final entries =
+        _selectedSession == null
+            ? allEntries
+            : allEntries
+                .where(
+                  (e) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: null,
+                    recordCreatedAt: e.createdAt,
+                  ),
+                )
+                .toList();
     _allRows = ProductionHistorySummaryBuilder.build(
       kind: _kind,
       items: _env.items(),
-      entries: _env.entries(),
+      entries: entries,
       categoryNames: _categoryNames,
-      period: _period,
+      period:
+          _selectedSession != null
+              ? const ReceiptsReportPeriod.allTime()
+              : _period,
     );
     _stats = ProductionHistorySummaryStats.fromRows(_allRows);
     _signature = _env.signature();
@@ -332,11 +352,23 @@ class _StockHistorySummaryViewState extends State<StockHistorySummaryView> {
             period: _period,
             enabled: _env.canPickDate(),
             onChanged: (p) {
-              _apply(() => _period = p, rebuild: true);
+              _apply(() {
+                _period = p;
+                _selectedSession = null;
+              }, rebuild: true);
               if (!p.isAllTime) {
                 _load(refreshFromStore: false);
               }
             },
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 6.0),
+            child: SessionFilterButton(
+              selectedSession: _selectedSession,
+              initialDate: _period.start,
+              onChanged:
+                  (s) => _apply(() => _selectedSession = s, rebuild: true),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.only(left: 6.0, right: 5),

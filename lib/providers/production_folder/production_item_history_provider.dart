@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/temp_production_folder/temp_production_item_history/production_item_history.dart';
 import 'package:stockall/classes/temp_production_folder/temp_production_item_history/production_item_history_event_class.dart';
 import 'package:stockall/classes/temp_production_folder/temp_production_item_history/unsynced/created_production_item_history.dart';
@@ -223,6 +224,11 @@ class ProductionItemHistoryProvider with ChangeNotifier {
           returnDepartmentProvider()
               .currentDepartment()
               ?.uuid;
+      productionItemHistory.sessionUuid ??= returnBusinessSessionProviderSingle()
+          .activeSessionUuidForNewRecord(
+            BusinessSessionRecordTypes.productionItemQuantityUpdates,
+            productionItemHistory.departmentUuid,
+          );
       try {
         await ProductionItemHistoriesFunc()
             .createProductionItemHistories(

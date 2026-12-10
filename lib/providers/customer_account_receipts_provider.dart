@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/temp_customer_account_receipts/customer_account_receipts.dart';
 import 'package:stockall/classes/temp_customer_account_receipts/customer_ledger_rules.dart';
 import 'package:stockall/classes/temp_customer_account_receipts/unsynced/customer_account_update/customer_account_update.dart';
@@ -79,19 +80,16 @@ class CustomerAccountReceiptsProvider
   createCustomerAccountReceipts({
     required CustomerAccountReceipts customerAccountReceipt,
   }) async {
-    if ((returnShopProvider()
-                    .userShop()
-                    ?.manageCustomerReward ==
-                true ||
-            returnShopProvider()
-                    .userShop()
-                    ?.manageCustomerAccount ==
-                true) &&
-        GeneralSettingsAuthAction()
-                .manageCustomersAccountAndPoints(
-                  context: null,
-                ) ==
-            true) {
+    final shop = returnShopProvider().userShop();
+    final isAllowed =
+        (customerAccountReceipt.isBalance == true
+            ? shop?.manageCustomerAccount == true
+            : shop?.manageCustomerReward == true) &&
+        GeneralSettingsAuthAction().manageCustomersAccountAndPoints(
+              context: null,
+            ) ==
+            true;
+    if (isAllowed) {
       try {
         await mainLocalLog(
           'Customer Account Receipt/Reward Creation Started',
@@ -108,6 +106,18 @@ class CustomerAccountReceiptsProvider
             currentUser().userId;
         customerAccountReceipt.staffName =
             currentUser().name;
+        String? deptUuid;
+        try {
+          if (returnShopProvider().userShop()?.manageDepartments == true) {
+            deptUuid = returnDepartmentProvider().currentDepartment()?.uuid;
+          }
+        } catch (_) {}
+        customerAccountReceipt.sessionUuid ??=
+            returnBusinessSessionProviderSingle()
+                .activeSessionUuidForNewRecord(
+                  BusinessSessionRecordTypes.customerAccountReceipts,
+                  deptUuid,
+                );
 
         await CustomerAccountReceiptsFunc()
             .createCustomerAccountReceipts(

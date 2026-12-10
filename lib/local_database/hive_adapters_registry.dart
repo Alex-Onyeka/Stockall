@@ -1,4 +1,6 @@
 import 'package:stockall/classes/app_version/app_version.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/classes/business_session/unsynced/unsynced_business_session.dart';
 import 'package:stockall/classes/continuous_print_docket/continuous_print_docket.dart';
 import 'package:stockall/classes/document_templates/document_template.dart';
 import 'package:stockall/classes/document_templates/unsynced/updated_document_template.dart';
@@ -345,6 +347,9 @@ void registerAllHiveAdapters() {
   safeRegisterAdapter(CreatedRoomAttendantAdapter());
   safeRegisterAdapter(UpdatedRoomAttendantAdapter());
   safeRegisterAdapter(DeletedRoomAttendantAdapter());
+  // Business Sessions (typeIds 191-192)
+  safeRegisterAdapter(BusinessSessionAdapter());
+  safeRegisterAdapter(UnsyncedBusinessSessionAdapter());
   safeRegisterAdapter(ManageServicesLocalAdapter());
   safeRegisterAdapter(ServiceModelAdapter());
 }

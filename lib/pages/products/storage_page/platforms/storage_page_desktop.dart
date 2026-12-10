@@ -1516,7 +1516,9 @@ class StorageSummaryWidget extends StatelessWidget {
       child: Column(
         children: [
           Visibility(
-            visible: !isStoreKeeper(),
+            visible: authorization(
+              authorized: Authorizations().viewStorageFinance,
+            ),
             child: Column(
               children: [
                 Container(

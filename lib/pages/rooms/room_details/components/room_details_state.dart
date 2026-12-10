@@ -34,7 +34,8 @@ import 'package:stockall/providers/theme_provider.dart';
 // Body and actions shared by room_details_mobile.dart and
 // room_details_desktop.dart. The room is read from RoomsProvider by uuid
 // on every build, so edits, syncs and status changes show straight away.
-mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
+mixin RoomDetailsState<T extends StatefulWidget>
+    on State<T> {
   String get roomUuid;
 
   bool isBusy = false;
@@ -45,7 +46,9 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final room = returnRoomsProvider().roomByUuid(roomUuid);
+      final room = returnRoomsProvider().roomByUuid(
+        roomUuid,
+      );
       if (room != null) _projectRoomDetails(room);
     });
   }
@@ -58,15 +61,20 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
 
   void _projectRoomDetails(RoomClass room) {
     final images = room.effectiveImageUrls;
-    final categoryNames =
-        (room.categories ?? const [])
-            .map((id) => returnRoomCategoriesProvider().categoryByUuid(id)?.name)
-            .whereType<String>()
-            .join(', ');
+    final categoryNames = (room.categories ?? const [])
+        .map(
+          (id) =>
+              returnRoomCategoriesProvider()
+                  .categoryByUuid(id)
+                  ?.name,
+        )
+        .whereType<String>()
+        .join(', ');
     final mainPrice = mainRoomPrice(room);
     final statusInfo = roomStatusAt(
       room: room,
-      bookings: returnBookingRecordsProvider().bookingsForRoom(room.uuid),
+      bookings: returnBookingRecordsProvider()
+          .bookingsForRoom(room.uuid),
       at: DateTime.now(),
     );
     final statusLabel = switch (statusInfo.status) {
@@ -78,7 +86,10 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
       'mode': 'room_details',
       'window_title': room.name,
       'room_name': room.name,
-      'category': categoryNames.isEmpty ? 'Standard Room' : categoryNames,
+      'category':
+          categoryNames.isEmpty
+              ? 'Standard Room'
+              : categoryNames,
       'rate_text':
           mainPrice != null
               ? '${formatMoneyMid(amount: mainPrice.priceValue, context: context)}${roomPriceSuffix(mainPrice)}'
@@ -92,7 +103,11 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     returnMultiDisplayProvider().showHotelView(payload);
   }
 
-  void _projectRoomGallery(RoomClass room, List<String> images, int index) {
+  void _projectRoomGallery(
+    RoomClass room,
+    List<String> images,
+    int index,
+  ) {
     _lastAltKey = null;
     returnMultiDisplayProvider().showHotelView({
       'mode': 'room_gallery',
@@ -117,15 +132,25 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     returnReceiptProvider(context);
     returnInvoicesProvider(context: context);
     returnOrdersProvider(context: context);
-    return returnRoomsProvider(context: context).roomByUuid(roomUuid);
+    return returnRoomsProvider(
+      context: context,
+    ).roomByUuid(roomUuid);
   }
 
-  void _info(ThemeProvider theme, String title, String message) {
+  void _info(
+    ThemeProvider theme,
+    String title,
+    String message,
+  ) {
     if (!mounted) return;
     showDialog(
       context: context,
       builder:
-          (_) => InfoAlert(theme: theme, title: title, message: message),
+          (_) => InfoAlert(
+            theme: theme,
+            title: title,
+            message: message,
+          ),
     );
   }
 
@@ -137,7 +162,10 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  Future<void> _run(ThemeProvider theme, Future<int> Function() save) async {
+  Future<void> _run(
+    ThemeProvider theme,
+    Future<int> Function() save,
+  ) async {
     _setBusy(true);
     final res = await save();
     _setBusy(false);
@@ -157,7 +185,11 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
 
   void editRoom(RoomClass room) {
     Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => AddRoomPage(room: room)))
+        .push(
+          MaterialPageRoute(
+            builder: (_) => AddRoomPage(room: room),
+          ),
+        )
         .then((_) => _restoreAltRoomDetails());
   }
 
@@ -168,18 +200,24 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
       rooms: [room],
       setBusy: _setBusy,
       onDone: (res) {
-        if (res.deleted.isNotEmpty && mounted) Navigator.of(context).pop();
+        if (res.deleted.isNotEmpty && mounted)
+          Navigator.of(context).pop();
       },
     );
   }
 
   void openCalendar() {
-    showRoomCalendarDialog(context: context, roomUuid: roomUuid);
+    showRoomCalendarDialog(
+      context: context,
+      roomUuid: roomUuid,
+    );
   }
 
   Future<void> bookRoom(RoomClass room) async {
     final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => BookRoomPage(roomUuid: room.uuid)),
+      MaterialPageRoute(
+        builder: (_) => BookRoomPage(roomUuid: room.uuid),
+      ),
     );
     _restoreAltRoomDetails();
     if (saved == true && mounted) {
@@ -189,7 +227,10 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
             '${room.name} booked.',
             style: TextStyle(
               fontSize:
-                  returnTheme(context, listen: false).mobileTexts.b3.fontSize,
+                  returnTheme(
+                    context,
+                    listen: false,
+                  ).mobileTexts.b3.fontSize,
             ),
           ),
         ),
@@ -199,7 +240,10 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
 
   // Available -> Unavailable asks for an optional reason (and warns about
   // active bookings from now on); Unavailable -> Available just confirms.
-  void toggleAvailability(ThemeProvider theme, RoomClass room) {
+  void toggleAvailability(
+    ThemeProvider theme,
+    RoomClass room,
+  ) {
     if (!room.isAvailable) {
       showDialog(
         context: context,
@@ -213,10 +257,11 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
               Navigator.of(confirmContext).pop();
               _run(
                 theme,
-                () => returnRoomsProvider().setRoomAvailability(
-                  room,
-                  isAvailable: true,
-                ),
+                () => returnRoomsProvider()
+                    .setRoomAvailability(
+                      room,
+                      isAvailable: true,
+                    ),
               );
             },
           );
@@ -238,15 +283,15 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
           actionButtonText: 'Make Unavailable',
           topRightWidget: IconButton(
             mouseCursor: SystemMouseCursors.click,
-            onPressed: () => Navigator.of(dialogContext).pop(),
+            onPressed:
+                () => Navigator.of(dialogContext).pop(),
             icon: const Icon(Icons.clear, size: 20),
           ),
           action: () async {
             final covered = activeBookingsInRange(
               room: room,
-              bookings: returnBookingRecordsProvider().bookingsForRoom(
-                room.uuid,
-              ),
+              bookings: returnBookingRecordsProvider()
+                  .bookingsForRoom(room.uuid),
               start: DateTime.now(),
             );
             // One prompt: the bookings warning when bookings are covered,
@@ -269,11 +314,12 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
             Navigator.of(dialogContext).pop();
             _run(
               theme,
-              () => returnRoomsProvider().setRoomAvailability(
-                room,
-                isAvailable: false,
-                reason: reasonController.text,
-              ),
+              () =>
+                  returnRoomsProvider().setRoomAvailability(
+                    room,
+                    isAvailable: false,
+                    reason: reasonController.text,
+                  ),
             );
           },
           widget: Padding(
@@ -291,14 +337,40 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  void toggleManualBooked(ThemeProvider theme, RoomClass room) {
+  Future<void> toggleOrderRestriction(
+    ThemeProvider theme,
+    RoomClass room,
+  ) async {
+    final choice = await promptRoomOrderRestriction(
+      context: context,
+      theme: theme,
+      room: room,
+    );
+    if (choice == null || !mounted) return;
+    await _run(
+      theme,
+      () => returnRoomsProvider().setRoomOrderRestriction(
+        room,
+        ordersRestricted: choice.ordersRestricted,
+        reason: choice.reason,
+      ),
+    );
+  }
+
+  void toggleManualBooked(
+    ThemeProvider theme,
+    RoomClass room,
+  ) {
     final booked = !room.manualBooked;
     showDialog(
       context: context,
       builder: (confirmContext) {
         return ConfirmationAlert(
           theme: theme,
-          title: booked ? 'Mark Room Booked?' : 'Mark Room Available?',
+          title:
+              booked
+                  ? 'Mark Room Booked?'
+                  : 'Mark Room Available?',
           message:
               booked
                   ? '${room.name} will show as Booked until you mark it Available. Are you sure you want to proceed?'
@@ -307,7 +379,8 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
             Navigator.of(confirmContext).pop();
             _run(
               theme,
-              () => returnRoomsProvider().setRoomManualBooked(room, booked),
+              () => returnRoomsProvider()
+                  .setRoomManualBooked(room, booked),
             );
           },
         );
@@ -315,18 +388,26 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  Future<void> addPeriod(ThemeProvider theme, RoomClass room) async {
+  Future<void> addPeriod(
+    ThemeProvider theme,
+    RoomClass room,
+  ) async {
     final period = await showUnavailablePeriodDialog(
       context: context,
       room: room,
     );
     if (period == null || !mounted) return;
     // Re-read: the room may have changed while the dialog was open.
-    final latest = returnRoomsProvider().roomByUuid(room.uuid);
+    final latest = returnRoomsProvider().roomByUuid(
+      room.uuid,
+    );
     if (latest == null) return;
     await _run(
       theme,
-      () => returnRoomsProvider().addUnavailablePeriod(latest, period),
+      () => returnRoomsProvider().addUnavailablePeriod(
+        latest,
+        period,
+      ),
     );
   }
 
@@ -347,10 +428,11 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
             Navigator.of(confirmContext).pop();
             _run(
               theme,
-              () => returnRoomsProvider().removeUnavailablePeriod(
-                room,
-                period.uuid,
-              ),
+              () => returnRoomsProvider()
+                  .removeUnavailablePeriod(
+                    room,
+                    period.uuid,
+                  ),
             );
           },
         );
@@ -359,7 +441,10 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
   }
 
   // Room attendants: picked from the shop's room attendants list.
-  Future<void> assignAttendants(ThemeProvider theme, RoomClass room) async {
+  Future<void> assignAttendants(
+    ThemeProvider theme,
+    RoomClass room,
+  ) async {
     final picked = await showRoomAttendantPicker(
       context: context,
       title: 'Assign Room Attendants',
@@ -435,7 +520,10 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
             Row(
               spacing: 10,
               children: [
-                if (authorization(authorized: Authorizations().createBookings))
+                if (authorization(
+                  authorized:
+                      Authorizations().createBookings,
+                ))
                   Expanded(
                     child: MainButtonP(
                       themeProvider: theme,
@@ -461,6 +549,8 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
             _housekeepingSection(theme, room),
             const SizedBox(height: 25),
             _availabilitySection(theme, room),
+            const SizedBox(height: 25),
+            _orderRestrictionSection(theme, room),
             if (!room.manageAvailability) ...[
               const SizedBox(height: 20),
               _manualSection(theme, room),
@@ -472,29 +562,41 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
             const SizedBox(height: 25),
             _infoSection(theme, room),
             const SizedBox(height: 30),
-            if (authorization(authorized: Authorizations().updateRooms) ||
-                authorization(authorized: Authorizations().deleteRooms))
+            if (authorization(
+                  authorized: Authorizations().updateRooms,
+                ) ||
+                authorization(
+                  authorized: Authorizations().deleteRooms,
+                ))
               Row(
                 spacing: 10,
                 children: [
-                  if (authorization(authorized: Authorizations().updateRooms))
+                  if (authorization(
+                    authorized:
+                        Authorizations().updateRooms,
+                  ))
                     Expanded(
                       child: _outlinedButton(
                         theme,
                         text: 'Edit Room',
                         icon: Icons.edit_outlined,
-                        color: theme.lightModeColor.prColor300,
+                        color:
+                            theme.lightModeColor.prColor300,
                         onTap: () => editRoom(room),
                       ),
                     ),
-                  if (authorization(authorized: Authorizations().deleteRooms))
+                  if (authorization(
+                    authorized:
+                        Authorizations().deleteRooms,
+                  ))
                     Expanded(
                       child: _outlinedButton(
                         theme,
                         text: 'Delete Room',
                         icon: Icons.delete_outline_rounded,
                         color: Colors.red.shade600,
-                        onTap: () => deleteRoom(theme, room),
+                        onTap:
+                            () => deleteRoom(theme, room),
                       ),
                     ),
                 ],
@@ -505,7 +607,12 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
         if (isBusy)
           Positioned.fill(
             child: Container(
-              color: const Color.fromARGB(120, 255, 255, 255),
+              color: const Color.fromARGB(
+                120,
+                255,
+                255,
+                255,
+              ),
               alignment: Alignment.topCenter,
               padding: const EdgeInsets.only(top: 80),
               child: CircularProgressIndicator(
@@ -519,13 +626,18 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
 
   // App bar action: this room's bookings (pushed, filtered to the room).
   Widget viewBookingsAction(ThemeProvider theme) {
-    if (!authorization(authorized: Authorizations().viewBookings)) {
+    if (!authorization(
+      authorized: Authorizations().viewBookings,
+    )) {
       return const SizedBox.shrink();
     }
-    final iconOnly = MediaQuery.of(context).size.width < 400;
+    final iconOnly =
+        MediaQuery.of(context).size.width < 400;
     void open() {
       Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => BookingsPage(roomUuid: roomUuid)),
+        MaterialPageRoute(
+          builder: (_) => BookingsPage(roomUuid: roomUuid),
+        ),
       );
     }
 
@@ -541,10 +653,15 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
               )
               : TextButton.icon(
                 onPressed: open,
-                icon: const Icon(Icons.event_note_rounded, size: 18),
+                icon: const Icon(
+                  Icons.event_note_rounded,
+                  size: 18,
+                ),
                 label: Text(
                   'View Bookings',
-                  style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b3.fontSize,
+                  ),
                 ),
               ),
     );
@@ -552,7 +669,10 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
 
   // Under Book Room / Calendar while a booking holds the room now:
   // customer, dates, amount and balance. Opens Booking Details.
-  Widget _picturesSection(ThemeProvider theme, RoomClass room) {
+  Widget _picturesSection(
+    ThemeProvider theme,
+    RoomClass room,
+  ) {
     final images = room.effectiveImageUrls;
     if (images.isEmpty) return const SizedBox.shrink();
     return Padding(
@@ -567,20 +687,28 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: images.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              separatorBuilder:
+                  (_, __) => const SizedBox(width: 8),
               itemBuilder: (context, i) {
                 return InkWell(
                   borderRadius: BorderRadius.circular(8),
-                  onTap: () => showFullItemImageDialog(
-                    context,
-                    itemName: room.name,
-                    imageUrls: images,
-                    initialIndex: i,
-                    onPageChanged: (idx) => _projectRoomGallery(room, images, idx),
-                    onClose: () {
-                      if (mounted) _projectRoomDetails(room);
-                    },
-                  ),
+                  onTap:
+                      () => showFullItemImageDialog(
+                        context,
+                        itemName: room.name,
+                        imageUrls: images,
+                        initialIndex: i,
+                        onPageChanged:
+                            (idx) => _projectRoomGallery(
+                              room,
+                              images,
+                              idx,
+                            ),
+                        onClose: () {
+                          if (mounted)
+                            _projectRoomDetails(room);
+                        },
+                      ),
                   child: ItemImageWidget(
                     itemUuid: room.uuid,
                     imageUrl: images[i],
@@ -601,17 +729,51 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  Widget _activeBookingCard(ThemeProvider theme, RoomClass room) {
+  Widget _activeBookingCard(
+    ThemeProvider theme,
+    RoomClass room,
+  ) {
     final now = DateTime.now();
     final booking = activeBookingFor(
-      returnBookingRecordsProvider().bookingsForRoom(room.uuid),
+      returnBookingRecordsProvider().bookingsForRoom(
+        room.uuid,
+      ),
       now,
     );
     if (booking == null) return const SizedBox.shrink();
-    String money(double v) => formatMoneyMid(amount: v, context: context);
+    String money(double v) =>
+        formatMoneyMid(amount: v, context: context);
     // The room plus the booking's orders (sales, invoices, orders).
-    final totals = returnBookingRecordsProvider().bookingMoneyFor(booking);
-    final balanceText = bookingOwedText(booking, money, totals: totals);
+    final totals = returnBookingRecordsProvider()
+        .bookingMoneyFor(booking);
+    final balanceText = bookingOwedText(
+      booking,
+      money,
+      totals: totals,
+    );
+    final primary = theme.lightModeColor.prColor300;
+    final bool isSettled =
+        totals.status == BookingPaymentStatus.paid ||
+        totals.status == BookingPaymentStatus.overpaid;
+    final Color statusBg =
+        totals.status == BookingPaymentStatus.overpaid
+            ? Colors.teal.shade50
+            : isSettled
+            ? Colors.green.shade50
+            : Colors.orange.shade50;
+    final Color statusBorder =
+        totals.status == BookingPaymentStatus.overpaid
+            ? Colors.teal.shade200
+            : isSettled
+            ? Colors.green.shade200
+            : Colors.orange.shade300;
+    final Color statusFg =
+        totals.status == BookingPaymentStatus.overpaid
+            ? Colors.teal.shade800
+            : isSettled
+            ? Colors.green.shade800
+            : Colors.orange.shade900;
+
     return Padding(
       padding: const EdgeInsets.only(top: 25),
       child: Column(
@@ -619,68 +781,331 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
         spacing: 10,
         children: [
           _sectionTitle(theme, 'Active Booking'),
-          Material(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(5),
-            child: InkWell(
-              mouseCursor: SystemMouseCursors.click,
-              borderRadius: BorderRadius.circular(5),
-              onTap:
-                  () => Navigator.of(context)
-                      .push(
-                        MaterialPageRoute(
-                          builder:
-                              (_) => BookingDetailsPage(
-                                bookingUuid: booking.uuid,
-                              ),
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: Colors.grey.shade200,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(
+                    alpha: 0.04,
+                  ),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Material(
+              color: Colors.transparent,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                mouseCursor: SystemMouseCursors.click,
+                borderRadius: BorderRadius.circular(12),
+                onTap:
+                    () => Navigator.of(context)
+                        .push(
+                          MaterialPageRoute(
+                            builder:
+                                (_) => BookingDetailsPage(
+                                  bookingUuid: booking.uuid,
+                                ),
+                          ),
+                        )
+                        .then(
+                          (_) => _restoreAltRoomDetails(),
                         ),
-                      )
-                      .then((_) => _restoreAltRoomDetails()),
-              child: _box(
-                child: Padding(
-                  padding: const EdgeInsets.all(12),
+                child: IntrinsicHeight(
                   child: Row(
-                    spacing: 10,
+                    crossAxisAlignment:
+                        CrossAxisAlignment.stretch,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 4,
-                          children: [
-                            Text(
-                              bookingCustomerText(booking),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: theme.mobileTexts.b2.fontSize,
-                                fontWeight: FontWeight.bold,
+                      Container(
+                        width: 4,
+                        decoration: BoxDecoration(
+                          color: Colors.green.shade600,
+                          borderRadius:
+                              const BorderRadius.only(
+                                topLeft: Radius.circular(
+                                  12,
+                                ),
+                                bottomLeft: Radius.circular(
+                                  12,
+                                ),
                               ),
-                            ),
-                            Text(
-                              bookingDatesText(booking),
-                              style: TextStyle(
-                                fontSize: theme.mobileTexts.b4.fontSize,
-                                fontWeight: FontWeight.w600,
-                                color: theme.lightModeColor.secColor200,
-                              ),
-                            ),
-                            Text(
-                              '${money(totals.total)}   $balanceText',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: theme.mobileTexts.b3.fontSize,
-                                fontWeight: FontWeight.bold,
-                                color: theme.lightModeColor.prColor300,
-                              ),
-                            ),
-                          ],
                         ),
                       ),
-                      Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        size: 14,
-                        color: Colors.grey.shade600,
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment:
+                                CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 38,
+                                    height: 38,
+                                    decoration: BoxDecoration(
+                                      color:
+                                          Colors
+                                              .green
+                                              .shade50,
+                                      shape:
+                                          BoxShape.circle,
+                                      border: Border.all(
+                                        color:
+                                            Colors
+                                                .green
+                                                .shade200,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      Icons
+                                          .person_outline_rounded,
+                                      size: 20,
+                                      color:
+                                          Colors
+                                              .green
+                                              .shade700,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment
+                                              .start,
+                                      children: [
+                                        Text(
+                                          bookingCustomerText(
+                                            booking,
+                                          ),
+                                          maxLines: 1,
+                                          overflow:
+                                              TextOverflow
+                                                  .ellipsis,
+                                          style: TextStyle(
+                                            fontSize:
+                                                theme
+                                                    .mobileTexts
+                                                    .b2
+                                                    .fontSize,
+                                            fontWeight:
+                                                FontWeight
+                                                    .bold,
+                                            color:
+                                                Colors
+                                                    .black87,
+                                          ),
+                                        ),
+                                        const SizedBox(
+                                          height: 3,
+                                        ),
+                                        Row(
+                                          children: [
+                                            Icon(
+                                              Icons
+                                                  .calendar_today_outlined,
+                                              size: 12,
+                                              color:
+                                                  theme
+                                                      .lightModeColor
+                                                      .secColor200,
+                                            ),
+                                            const SizedBox(
+                                              width: 5,
+                                            ),
+                                            Expanded(
+                                              child: Text(
+                                                bookingDatesText(
+                                                  booking,
+                                                ),
+                                                maxLines: 1,
+                                                overflow:
+                                                    TextOverflow
+                                                        .ellipsis,
+                                                style: TextStyle(
+                                                  fontSize:
+                                                      theme
+                                                          .mobileTexts
+                                                          .b4
+                                                          .fontSize,
+                                                  fontWeight:
+                                                      FontWeight
+                                                          .w500,
+                                                  color:
+                                                      theme
+                                                          .lightModeColor
+                                                          .secColor200,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding:
+                                        const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          Colors
+                                              .green
+                                              .shade50,
+                                      borderRadius:
+                                          BorderRadius.circular(
+                                            20,
+                                          ),
+                                      border: Border.all(
+                                        color:
+                                            Colors
+                                                .green
+                                                .shade200,
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize:
+                                          MainAxisSize.min,
+                                      children: [
+                                        Container(
+                                          width: 6,
+                                          height: 6,
+                                          decoration: BoxDecoration(
+                                            color:
+                                                Colors
+                                                    .green
+                                                    .shade600,
+                                            shape:
+                                                BoxShape
+                                                    .circle,
+                                          ),
+                                        ),
+                                        const SizedBox(
+                                          width: 4,
+                                        ),
+                                        Text(
+                                          'Active',
+                                          style: TextStyle(
+                                            fontSize:
+                                                theme
+                                                    .mobileTexts
+                                                    .b5
+                                                    .fontSize,
+                                            fontWeight:
+                                                FontWeight
+                                                    .bold,
+                                            color:
+                                                Colors
+                                                    .green
+                                                    .shade800,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons
+                                        .chevron_right_rounded,
+                                    size: 20,
+                                    color:
+                                        Colors
+                                            .grey
+                                            .shade400,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Divider(
+                                height: 1,
+                                thickness: 0.7,
+                                color: Colors.grey.shade200,
+                              ),
+                              const SizedBox(height: 9),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment
+                                        .spaceBetween,
+                                children: [
+                                  Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment
+                                            .start,
+                                    children: [
+                                      Text(
+                                        'Total Booking',
+                                        style: TextStyle(
+                                          fontSize:
+                                              theme
+                                                  .mobileTexts
+                                                  .b5
+                                                  .fontSize,
+                                          color:
+                                              Colors
+                                                  .grey
+                                                  .shade600,
+                                        ),
+                                      ),
+                                      Text(
+                                        money(totals.total),
+                                        style: TextStyle(
+                                          fontSize:
+                                              theme
+                                                  .mobileTexts
+                                                  .b2
+                                                  .fontSize,
+                                          fontWeight:
+                                              FontWeight
+                                                  .bold,
+                                          color: primary,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  Container(
+                                    padding:
+                                        const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 5,
+                                        ),
+                                    decoration: BoxDecoration(
+                                      color: statusBg,
+                                      borderRadius:
+                                          BorderRadius.circular(
+                                            20,
+                                          ),
+                                      border: Border.all(
+                                        color: statusBorder,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      balanceText,
+                                      style: TextStyle(
+                                        fontSize:
+                                            theme
+                                                .mobileTexts
+                                                .b4
+                                                .fontSize,
+                                        fontWeight:
+                                            FontWeight.bold,
+                                        color: statusFg,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
                       ),
                     ],
                   ),
@@ -693,7 +1118,10 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  Widget _housekeepingSection(ThemeProvider theme, RoomClass room) {
+  Widget _housekeepingSection(
+    ThemeProvider theme,
+    RoomClass room,
+  ) {
     final current = room.housekeeping;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -713,17 +1141,32 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
                   RoomHousekeepingStatus.dirty,
                 ])
                   ChoiceChip(
-                    label: Text(RoomHousekeepingStatus.label(status)),
+                    label: Text(
+                      style: TextStyle(
+                        fontSize:
+                            theme.mobileTexts.b4.fontSize,
+                        fontWeight:
+                            current == status
+                                ? FontWeight.bold
+                                : null,
+                      ),
+                      RoomHousekeepingStatus.label(status),
+                    ),
                     selected: current == status,
+                    mouseCursor: SystemMouseCursors.click,
                     onSelected:
                         isBusy ||
                                 !authorization(
                                   authorized:
-                                      Authorizations().updateRoomHousekeeping,
+                                      Authorizations()
+                                          .updateRoomHousekeeping,
                                 )
                             ? null
                             : (_) => returnRoomsProvider()
-                                .setHousekeepingStatus(room, status),
+                                .setHousekeepingStatus(
+                                  room,
+                                  status,
+                                ),
                   ),
               ],
             ),
@@ -733,7 +1176,11 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  Widget _sectionTitle(ThemeProvider theme, String text, {Widget? trailing}) {
+  Widget _sectionTitle(
+    ThemeProvider theme,
+    String text, {
+    Widget? trailing,
+  }) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -762,7 +1209,11 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  Widget _smallText(ThemeProvider theme, String text, {Color? color}) {
+  Widget _smallText(
+    ThemeProvider theme,
+    String text, {
+    Color? color,
+  }) {
     return Text(
       text,
       style: TextStyle(
@@ -777,11 +1228,15 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     final period = status.period;
     switch (status.status) {
       case RoomStatus.booked:
-        if (booking == null) return 'Marked Booked by staff';
+        if (booking == null)
+          return 'Marked Booked by staff';
         return 'Booked until ${formatDateWithTime(booking.end)} (${bookingCustomerText(booking)})';
       case RoomStatus.unavailable:
         final reason = status.reason?.trim();
-        final why = reason == null || reason.isEmpty ? '' : ': $reason';
+        final why =
+            reason == null || reason.isEmpty
+                ? ''
+                : ': $reason';
         if (period?.end != null) {
           return 'Unavailable until ${formatDateWithTime(period!.end!)}$why';
         }
@@ -791,7 +1246,11 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     }
   }
 
-  Widget _header(ThemeProvider theme, RoomClass room, RoomStatusInfo status) {
+  Widget _header(
+    ThemeProvider theme,
+    RoomClass room,
+    RoomStatusInfo status,
+  ) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(15),
@@ -818,21 +1277,51 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
               spacing: 6,
               children: [
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment:
+                      CrossAxisAlignment.start,
                   spacing: 8,
                   children: [
                     Expanded(
                       child: Text(
                         room.name,
                         style: TextStyle(
-                          fontSize: theme.mobileTexts.h4.fontSize,
+                          fontSize:
+                              theme.mobileTexts.h4.fontSize,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                     ),
-                    RoomStatusChip(status: status.status, theme: theme),
+                    RoomStatusChip(
+                      status: status.status,
+                      theme: theme,
+                    ),
                   ],
                 ),
+                if (room.ordersRestricted)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.red.shade50,
+                      border: Border.all(
+                        color: Colors.red.shade300,
+                      ),
+                      borderRadius: BorderRadius.circular(
+                        20,
+                      ),
+                    ),
+                    child: Text(
+                      'Orders Restricted',
+                      style: TextStyle(
+                        fontSize:
+                            theme.mobileTexts.b4.fontSize,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.red.shade800,
+                      ),
+                    ),
+                  ),
                 _smallText(theme, _statusText(status)),
               ],
             ),
@@ -858,25 +1347,30 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
           children: [
             Expanded(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment:
+                    CrossAxisAlignment.start,
                 spacing: 4,
                 children: [
                   Text(
                     title,
                     style: TextStyle(
-                      fontSize: theme.mobileTexts.b2.fontSize,
+                      fontSize:
+                          theme.mobileTexts.b2.fontSize,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                   Text(
                     valueText,
                     style: TextStyle(
-                      fontSize: theme.mobileTexts.b3.fontSize,
+                      fontSize:
+                          theme.mobileTexts.b3.fontSize,
                       fontWeight: FontWeight.w600,
-                      color: theme.lightModeColor.prColor300,
+                      color:
+                          theme.lightModeColor.prColor300,
                     ),
                   ),
-                  for (final line in lines) _smallText(theme, line),
+                  for (final line in lines)
+                    _smallText(theme, line),
                 ],
               ),
             ),
@@ -892,12 +1386,16 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  Widget _availabilitySection(ThemeProvider theme, RoomClass room) {
+  Widget _availabilitySection(
+    ThemeProvider theme,
+    RoomClass room,
+  ) {
     final reason = room.unavailableReason?.trim();
     return _switchRow(
       theme,
       title: 'Room Availability',
-      valueText: room.isAvailable ? 'Available' : 'Unavailable',
+      valueText:
+          room.isAvailable ? 'Available' : 'Unavailable',
       lines: [
         if (!room.isAvailable)
           reason == null || reason.isEmpty
@@ -910,8 +1408,14 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
       value: room.isAvailable,
       onTap: () {
         if (!authorization(
-          authorized: Authorizations().manageRoomAvailability,
+          authorized:
+              Authorizations().manageRoomAvailability,
         )) {
+          _info(
+            theme,
+            'Not Allowed',
+            'You do not have permission to change room availability.',
+          );
           return;
         }
         toggleAvailability(theme, room);
@@ -919,7 +1423,47 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  Widget _manualSection(ThemeProvider theme, RoomClass room) {
+  Widget _orderRestrictionSection(
+    ThemeProvider theme,
+    RoomClass room,
+  ) {
+    final reason = room.restrictedReason?.trim();
+    final allowed = canRestrictRoomOrders();
+    return _switchRow(
+      theme,
+      title: 'Order Restriction',
+      valueText:
+          room.ordersRestricted ? 'Restricted' : 'Allowed',
+      lines: [
+        if (room.ordersRestricted) ...[
+          reason == null || reason.isEmpty
+              ? 'No reason given'
+              : 'Reason: $reason',
+          'No order, extra service, or room service can be entered for this room.',
+        ] else
+          'Turn on to restrict this room from making orders or services.',
+        if (!allowed)
+          'Only the Owner, General Manager, or authorized staff can change this.',
+      ],
+      value: room.ordersRestricted,
+      onTap: () {
+        if (!allowed) {
+          _info(
+            theme,
+            'Not Allowed',
+            'Only the Owner, General Manager, or authorized staff can restrict a room from making orders.',
+          );
+          return;
+        }
+        toggleOrderRestriction(theme, room);
+      },
+    );
+  }
+
+  Widget _manualSection(
+    ThemeProvider theme,
+    RoomClass room,
+  ) {
     return _switchRow(
       theme,
       title: 'Room Status',
@@ -932,7 +1476,8 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
       value: room.manualBooked,
       onTap: () {
         if (!authorization(
-          authorized: Authorizations().manageRoomAvailability,
+          authorized:
+              Authorizations().manageRoomAvailability,
         )) {
           return;
         }
@@ -943,9 +1488,14 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
 
   // Assigned room attendants, in the order they were assigned. An attendant
   // deleted since isn't listed.
-  Widget _attendantsSection(ThemeProvider theme, RoomClass room) {
+  Widget _attendantsSection(
+    ThemeProvider theme,
+    RoomClass room,
+  ) {
     final byUuid = {
-      for (final a in returnRoomAttendantsProvider().attendantsMain) a.uuid: a,
+      for (final a
+          in returnRoomAttendantsProvider().attendantsMain)
+        a.uuid: a,
     };
     final attendants = [
       for (final uuid in room.getAttendantUuids())
@@ -959,15 +1509,25 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
           'Room Attendants',
           trailing:
               authorization(
-                    authorized: Authorizations().assignRoomAttendants,
+                    authorized:
+                        Authorizations()
+                            .assignRoomAttendants,
                   )
                   ? TextButton.icon(
                     onPressed:
-                        isBusy ? null : () => assignAttendants(theme, room),
+                        isBusy
+                            ? null
+                            : () => assignAttendants(
+                              theme,
+                              room,
+                            ),
                     icon: const Icon(Icons.add, size: 18),
                     label: Text(
                       'Assign',
-                      style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+                      style: TextStyle(
+                        fontSize:
+                            theme.mobileTexts.b3.fontSize,
+                      ),
                     ),
                   )
                   : null,
@@ -985,21 +1545,30 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
                     child: Text(
                       'No attendants assigned.',
                       style: TextStyle(
-                        fontSize: theme.mobileTexts.b3.fontSize,
+                        fontSize:
+                            theme.mobileTexts.b3.fontSize,
                         color: Colors.grey.shade600,
                       ),
                     ),
                   )
                   : Column(
                     children: [
-                      for (var i = 0; i < attendants.length; i++) ...[
+                      for (
+                        var i = 0;
+                        i < attendants.length;
+                        i++
+                      ) ...[
                         if (i > 0)
-                          Divider(height: 1, color: Colors.grey.shade300),
+                          Divider(
+                            height: 1,
+                            color: Colors.grey.shade300,
+                          ),
                         ListTile(
                           dense: true,
                           leading: CircleAvatar(
                             radius: 16,
-                            backgroundColor: Colors.grey.shade200,
+                            backgroundColor:
+                                Colors.grey.shade200,
                             child: Icon(
                               Icons.person_outline_rounded,
                               size: 18,
@@ -1011,40 +1580,60 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontSize: theme.mobileTexts.b3.fontSize,
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b3
+                                      .fontSize,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
                           subtitle:
-                              attendants[i].phone?.isNotEmpty == true
+                              attendants[i]
+                                          .phone
+                                          ?.isNotEmpty ==
+                                      true
                                   ? Text(
                                     attendants[i].phone!,
                                     style: TextStyle(
-                                      fontSize: theme.mobileTexts.b4.fontSize,
+                                      fontSize:
+                                          theme
+                                              .mobileTexts
+                                              .b4
+                                              .fontSize,
                                     ),
                                   )
                                   : null,
                           trailing:
                               authorization(
                                     authorized:
-                                        Authorizations().assignRoomAttendants,
+                                        Authorizations()
+                                            .assignRoomAttendants,
                                   )
                                   ? IconButton(
-                                    tooltip: 'Remove Attendant',
-                                    mouseCursor: SystemMouseCursors.click,
+                                    tooltip:
+                                        'Remove Attendant',
+                                    mouseCursor:
+                                        SystemMouseCursors
+                                            .click,
                                     onPressed:
                                         isBusy
                                             ? null
                                             : () => unassignAttendant(
                                               theme,
                                               room,
-                                              attendants[i].name,
-                                              attendants[i].uuid,
+                                              attendants[i]
+                                                  .name,
+                                              attendants[i]
+                                                  .uuid,
                                             ),
                                     icon: Icon(
                                       Icons.clear,
                                       size: 20,
-                                      color: Colors.red.shade600,
+                                      color:
+                                          Colors
+                                              .red
+                                              .shade600,
                                     ),
                                   )
                                   : null,
@@ -1057,7 +1646,10 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  Widget _periodsSection(ThemeProvider theme, RoomClass room) {
+  Widget _periodsSection(
+    ThemeProvider theme,
+    RoomClass room,
+  ) {
     final now = DateTime.now();
     final periods = currentAndUpcomingPeriods(room, now);
     return Column(
@@ -1068,14 +1660,22 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
           'Unavailable Periods',
           trailing:
               authorization(
-                    authorized: Authorizations().manageRoomAvailability,
+                    authorized:
+                        Authorizations()
+                            .manageRoomAvailability,
                   )
                   ? TextButton.icon(
-                    onPressed: isBusy ? null : () => addPeriod(theme, room),
+                    onPressed:
+                        isBusy
+                            ? null
+                            : () => addPeriod(theme, room),
                     icon: const Icon(Icons.add, size: 18),
                     label: Text(
                       'Add Period',
-                      style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+                      style: TextStyle(
+                        fontSize:
+                            theme.mobileTexts.b3.fontSize,
+                      ),
                     ),
                   )
                   : null,
@@ -1093,17 +1693,30 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
                     child: Text(
                       'No current or upcoming periods.',
                       style: TextStyle(
-                        fontSize: theme.mobileTexts.b3.fontSize,
+                        fontSize:
+                            theme.mobileTexts.b3.fontSize,
                         color: Colors.grey.shade600,
                       ),
                     ),
                   )
                   : Column(
                     children: [
-                      for (var i = 0; i < periods.length; i++) ...[
+                      for (
+                        var i = 0;
+                        i < periods.length;
+                        i++
+                      ) ...[
                         if (i > 0)
-                          Divider(height: 1, color: Colors.grey.shade300),
-                        _periodRow(theme, room, periods[i], now),
+                          Divider(
+                            height: 1,
+                            color: Colors.grey.shade300,
+                          ),
+                        _periodRow(
+                          theme,
+                          room,
+                          periods[i],
+                          now,
+                        ),
                       ],
                     ],
                   ),
@@ -1131,15 +1744,26 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
       ),
       subtitle: Text(
         '${isCurrent ? 'Now  |  ' : ''}${reason == null || reason.isEmpty ? 'No reason given' : reason}',
-        style: TextStyle(fontSize: theme.mobileTexts.b4.fontSize),
+        style: TextStyle(
+          fontSize: theme.mobileTexts.b4.fontSize,
+        ),
       ),
       trailing:
-          authorization(authorized: Authorizations().manageRoomAvailability)
+          authorization(
+                authorized:
+                    Authorizations().manageRoomAvailability,
+              )
               ? IconButton(
                 tooltip: 'Remove Period',
                 mouseCursor: SystemMouseCursors.click,
                 onPressed:
-                    isBusy ? null : () => removePeriod(theme, room, period),
+                    isBusy
+                        ? null
+                        : () => removePeriod(
+                          theme,
+                          room,
+                          period,
+                        ),
                 icon: Icon(
                   Icons.delete_outline_rounded,
                   size: 20,
@@ -1150,7 +1774,10 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  Widget _pricesSection(ThemeProvider theme, RoomClass room) {
+  Widget _pricesSection(
+    ThemeProvider theme,
+    RoomClass room,
+  ) {
     final prices = sortRoomPrices(room.getPrices());
     final discount = room.discount ?? 0;
     return Column(
@@ -1171,16 +1798,24 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
                     child: Text(
                       'No prices set. Use Edit Room to add prices.',
                       style: TextStyle(
-                        fontSize: theme.mobileTexts.b3.fontSize,
+                        fontSize:
+                            theme.mobileTexts.b3.fontSize,
                         color: Colors.grey.shade600,
                       ),
                     ),
                   )
                   : Column(
                     children: [
-                      for (var i = 0; i < prices.length; i++) ...[
+                      for (
+                        var i = 0;
+                        i < prices.length;
+                        i++
+                      ) ...[
                         if (i > 0)
-                          Divider(height: 1, color: Colors.grey.shade300),
+                          Divider(
+                            height: 1,
+                            color: Colors.grey.shade300,
+                          ),
                         _priceRow(theme, prices[i]),
                       ],
                     ],
@@ -1190,7 +1825,10 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  Widget _priceRow(ThemeProvider theme, RoomPriceClass price) {
+  Widget _priceRow(
+    ThemeProvider theme,
+    RoomPriceClass price,
+  ) {
     return ListTile(
       dense: true,
       title: Text(
@@ -1206,7 +1844,9 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
           price.isCustom
               ? Text(
                 'Custom price, one amount per booking',
-                style: TextStyle(fontSize: theme.mobileTexts.b4.fontSize),
+                style: TextStyle(
+                  fontSize: theme.mobileTexts.b4.fontSize,
+                ),
               )
               : null,
       trailing: Text(
@@ -1221,13 +1861,20 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
   }
 
   Widget _infoSection(ThemeProvider theme, RoomClass room) {
-    final categoriesProvider = returnRoomCategoriesProvider();
+    final categoriesProvider =
+        returnRoomCategoriesProvider();
     final categoryNames =
         (room.categories ?? [])
-            .map((uuid) => categoriesProvider.categoryByUuid(uuid)?.name)
+            .map(
+              (uuid) =>
+                  categoriesProvider
+                      .categoryByUuid(uuid)
+                      ?.name,
+            )
             .whereType<String>()
             .toList();
-    final departments = returnDepartmentProvider().departments;
+    final departments =
+        returnDepartmentProvider().departments;
     final departmentNames =
         (room.departmentUuids ?? [])
             .map((uuid) {
@@ -1239,19 +1886,44 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
             .whereType<String>()
             .toList();
     final showDepartments =
-        returnShopProvider().userShop()?.manageDepartments == true ||
+        returnShopProvider()
+                .userShop()
+                ?.manageDepartments ==
+            true ||
         departmentNames.isNotEmpty;
     final discount = room.discount ?? 0;
 
     final rows = <(String, String)>[
-      ('Discount', discount > 0 ? '${formatLargeNumberDouble(discount)}%' : 'None'),
-      ('Room Categories', categoryNames.isEmpty ? 'None' : categoryNames.join(', ')),
+      (
+        'Discount',
+        discount > 0
+            ? '${formatLargeNumberDouble(discount)}%'
+            : 'None',
+      ),
+      (
+        'Room Categories',
+        categoryNames.isEmpty
+            ? 'None'
+            : categoryNames.join(', '),
+      ),
       if (showDepartments)
-        ('Departments', departmentNames.isEmpty ? 'None' : departmentNames.join(', ')),
-      ('Stockall Manages Availability', room.manageAvailability ? 'On' : 'Off'),
-      ('Custom Price', room.setCustomPrice ? 'Allowed' : 'Not allowed'),
+        (
+          'Departments',
+          departmentNames.isEmpty
+              ? 'None'
+              : departmentNames.join(', '),
+        ),
+      (
+        'Stockall Manages Availability',
+        room.manageAvailability ? 'On' : 'Off',
+      ),
+      (
+        'Custom Price',
+        room.setCustomPrice ? 'Allowed' : 'Not allowed',
+      ),
       ('Created', formatDateWithTime(room.createdAt)),
-      if (room.staffName != null) ('Created By', room.staffName!),
+      if (room.staffName != null)
+        ('Created By', room.staffName!),
     ];
 
     return Column(
@@ -1263,21 +1935,30 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
           child: Column(
             children: [
               for (var i = 0; i < rows.length; i++) ...[
-                if (i > 0) Divider(height: 1, color: Colors.grey.shade300),
+                if (i > 0)
+                  Divider(
+                    height: 1,
+                    color: Colors.grey.shade300,
+                  ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 15,
                     vertical: 11,
                   ),
                   child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                    crossAxisAlignment:
+                        CrossAxisAlignment.start,
                     spacing: 15,
                     children: [
                       Expanded(
                         child: Text(
                           rows[i].$1,
                           style: TextStyle(
-                            fontSize: theme.mobileTexts.b3.fontSize,
+                            fontSize:
+                                theme
+                                    .mobileTexts
+                                    .b3
+                                    .fontSize,
                             color: Colors.grey.shade700,
                           ),
                         ),
@@ -1287,7 +1968,11 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
                           rows[i].$2,
                           textAlign: TextAlign.end,
                           style: TextStyle(
-                            fontSize: theme.mobileTexts.b3.fontSize,
+                            fontSize:
+                                theme
+                                    .mobileTexts
+                                    .b3
+                                    .fontSize,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -1316,7 +2001,9 @@ mixin RoomDetailsState<T extends StatefulWidget> on State<T> {
         foregroundColor: color,
         side: BorderSide(color: color),
         padding: const EdgeInsets.symmetric(vertical: 14),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(5),
+        ),
       ),
       icon: Icon(icon, size: 18),
       label: Text(

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/temp_expenses/temp_expenses_class.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
@@ -8,11 +10,14 @@ import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/refresh_functions.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/report/components/export/report_export_button.dart';
 import 'package:stockall/pages/report/components/report_trend_chart.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/pages/report/general_report/class/general_report_export_spec.dart';
 import 'package:stockall/pages/report/general_report/class/general_report_logic.dart';
+import 'package:stockall/pages/report/general_report/components/general_report_departments_section.dart';
 import 'package:stockall/pages/report/purchase_report/purchase_report_table/class/purchase_report_table_logic.dart';
 import 'package:stockall/pages/report/purchase_report/purchase_report_table/components/purchase_report_table_view.dart';
 import 'package:stockall/pages/report/purchase_report/purchase_report_table/purchase_report_table_page.dart';
@@ -370,6 +375,7 @@ class GeneralReportEnv {
 class GeneralReportView extends StatefulWidget {
   final bool isDesktop;
   final ReceiptsReportPeriod? initialPeriod;
+  final List<BusinessSession>? closedSessions;
 
   /// Null in the app: [GeneralReportEnv.live] is used.
   final GeneralReportEnv? env;
@@ -378,6 +384,7 @@ class GeneralReportView extends StatefulWidget {
     super.key,
     required this.isDesktop,
     this.initialPeriod,
+    this.closedSessions,
     this.env,
   });
 
@@ -390,6 +397,7 @@ class _GeneralReportViewState
     extends State<GeneralReportView> {
   late final GeneralReportEnv _env;
   late ReceiptsReportPeriod _period;
+  ReceiptsReportPeriod? _periodBeforeSession;
 
   bool _loading = true;
   String? _error;
@@ -397,6 +405,7 @@ class _GeneralReportViewState
   GeneralReportChanges _changes = GeneralReportChanges.none;
   GeneralReportTrend _trend = GeneralReportTrend.empty;
   String _signature = '';
+  BusinessSession? _selectedSession;
 
   static const Color _upColor = Color(0xFF059669);
   static const Color _downColor = Color(0xFFDC2626);
@@ -407,12 +416,24 @@ class _GeneralReportViewState
   void initState() {
     super.initState();
     _env = widget.env ?? GeneralReportEnv.live();
-    // Without View Date the page only shows today.
-    _period =
-        _env.canPickDate()
-            ? widget.initialPeriod ??
-                ReceiptsReportPeriod.today()
-            : ReceiptsReportPeriod.today();
+    if (widget.closedSessions != null && widget.closedSessions!.isNotEmpty) {
+      final minOpen = widget.closedSessions!
+          .map((s) => s.openedAt.toLocal())
+          .reduce((a, b) => a.isBefore(b) ? a : b);
+      final maxClose = widget.closedSessions!
+          .map((s) => (s.closedAt ?? DateTime.now()).toLocal())
+          .reduce((a, b) => a.isAfter(b) ? a : b);
+      _period = ReceiptsReportPeriod.range(
+        DateTime(minOpen.year, minOpen.month, minOpen.day),
+        DateTime(maxClose.year, maxClose.month, maxClose.day),
+      );
+    } else {
+      // Without View Date the page only shows today.
+      _period =
+          _env.canPickDate()
+              ? widget.initialPeriod ?? ReceiptsReportPeriod.today()
+              : ReceiptsReportPeriod.today();
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _load(refreshFromStore: true);
     });
@@ -450,17 +471,92 @@ class _GeneralReportViewState
   }
 
   void _rebuild() {
-    final receiptRows = ReceiptsReportRowBuilder.buildAll(
+    var receiptRows = ReceiptsReportRowBuilder.buildAll(
       receipts: _env.receipts(),
       legacySales: _env.legacySales(),
     );
-    final purchaseRows = PurchaseReportRowBuilder.buildAll(
+    var purchaseRows = PurchaseReportRowBuilder.buildAll(
       purchases: _env.purchases(),
       pendingDeletedUuids:
           _env.pendingDeletedPurchaseUuids(),
     );
-    final expenses = _env.expenses();
+    var expenses = _env.expenses();
     final profitVisible = _profitVisible;
+    final sessions =
+        widget.closedSessions ??
+        (_selectedSession != null ? [_selectedSession!] : null);
+
+    if (sessions != null && sessions.isNotEmpty) {
+      bool deptMatches(String? sDept, String? rDept) {
+        final sEmpty = sDept == null || sDept.isEmpty;
+        final rEmpty = rDept == null || rDept.isEmpty;
+        if (sEmpty && rEmpty) return true;
+        return sDept == rDept;
+      }
+
+      receiptRows =
+          receiptRows
+              .where(
+                (r) => sessions.any(
+                  (s) =>
+                      deptMatches(
+                        s.departmentUuid,
+                        r.receipt.departmentUuidNew ??
+                            r.receipt.departmentUuid?.toString(),
+                      ) &&
+                      sessionMatchesRecord(
+                        session: s,
+                        recordSessionUuid: r.receipt.sessionUuid,
+                        recordCreatedAt: r.receipt.createdAt.toLocal(),
+                      ),
+                ),
+              )
+              .toList();
+      purchaseRows =
+          purchaseRows
+              .where(
+                (p) => sessions.any(
+                  (s) =>
+                      deptMatches(
+                        s.departmentUuid,
+                        p.purchase.departmentUuid,
+                      ) &&
+                      sessionMatchesRecord(
+                        session: s,
+                        recordSessionUuid: p.purchase.sessionUuid,
+                        recordCreatedAt: p.purchase.createdAt.toLocal(),
+                      ),
+                ),
+              )
+              .toList();
+      expenses =
+          expenses
+              .where(
+                (e) => sessions.any(
+                  (s) =>
+                      deptMatches(s.departmentUuid, e.departmentUuid) &&
+                      sessionMatchesRecord(
+                        session: s,
+                        recordSessionUuid: e.sessionUuid,
+                        recordCreatedAt: e.createdDate?.toLocal(),
+                      ),
+                ),
+              )
+              .toList();
+
+      final figures = GeneralReportFigures.build(
+        receiptRows: receiptRows,
+        purchaseRows: purchaseRows,
+        expenses: expenses,
+        period: const ReceiptsReportPeriod.allTime(),
+        profitVisible: profitVisible,
+      );
+      _figures = figures;
+      _changes = GeneralReportChanges.none;
+      _trend = GeneralReportTrend.empty;
+      _signature = _env.signature();
+      return;
+    }
 
     GeneralReportFigures figuresFor(
       ReceiptsReportPeriod p,
@@ -500,6 +596,7 @@ class _GeneralReportViewState
   void _setPeriod(ReceiptsReportPeriod p) {
     setState(() {
       _period = p;
+      _selectedSession = null;
       _rebuildInState();
     });
     if (!p.isAllTime) {
@@ -649,11 +746,53 @@ class _GeneralReportViewState
       enabled: _env.canPickDate(),
       onChanged: _setPeriod,
     );
+    final sessions =
+        widget.closedSessions ??
+        (_selectedSession != null ? [_selectedSession!] : null);
+    final isClosedSessionView =
+        widget.closedSessions != null && widget.closedSessions!.isNotEmpty;
     final toolbar = Row(
       mainAxisSize: MainAxisSize.min,
       spacing: 6,
       children: [
-        periodButton,
+        if (!isClosedSessionView) periodButton,
+        if (!isClosedSessionView && widget.env == null && _env.canPickDate())
+          SessionFilterButton(
+            selectedSession: _selectedSession,
+            initialDate: _period.start,
+            onChanged: (s) {
+              if (s != null) {
+                final openLocal = s.openedAt.toLocal();
+                final closeLocal = (s.closedAt ?? DateTime.now()).toLocal();
+                final sStart = DateTime(
+                  openLocal.year,
+                  openLocal.month,
+                  openLocal.day,
+                );
+                final sEnd = DateTime(
+                  closeLocal.year,
+                  closeLocal.month,
+                  closeLocal.day,
+                );
+                setState(() {
+                  _periodBeforeSession ??= _period;
+                  _selectedSession = s;
+                  _period = ReceiptsReportPeriod.range(sStart, sEnd);
+                  _rebuildInState();
+                });
+                _load(refreshFromStore: false);
+              } else {
+                setState(() {
+                  _selectedSession = null;
+                  if (_periodBeforeSession != null) {
+                    _period = _periodBeforeSession!;
+                    _periodBeforeSession = null;
+                  }
+                  _rebuildInState();
+                });
+              }
+            },
+          ),
         ReportExportButton(
           showRollWidthEntries: false,
           buildSpec:
@@ -663,6 +802,15 @@ class _GeneralReportViewState
                 trend: _trend,
                 period: _period,
                 currency: currencySymbol(context: context),
+                departmentBreakdown:
+                    widget.env == null
+                        ? GeneralReportDepartmentsSection.buildLiveSummaries(
+                          context,
+                          period: _period,
+                          closedSessions: sessions,
+                          listen: false,
+                        )
+                        : null,
               ),
         ),
       ],
@@ -678,6 +826,41 @@ class _GeneralReportViewState
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (sessions != null && sessions.isNotEmpty)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: theme.lightModeColor.prColor300.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: theme.lightModeColor.prColor300.withValues(alpha: 0.3),
+                ),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.summarize_outlined,
+                    size: 18,
+                    color: theme.lightModeColor.prColor300,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      sessions.length == 1
+                          ? 'Closed Session Summary • ${sessionScopeDisplayName(departmentUuid: sessions.first.departmentUuid, departmentName: sessions.first.departmentName, manageDepartments: shopSingle()?.manageDepartments)} (${DateFormat('MMM d, h:mm a').format(sessions.first.openedAt.toLocal())} – ${DateFormat('h:mm a').format((sessions.first.closedAt ?? DateTime.now()).toLocal())})'
+                          : 'Closed Sessions Summary (${sessions.length} sessions)',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: theme.mobileTexts.b4.fontSize,
+                        color: theme.lightModeColor.prColor300,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           widget.isDesktop
               ? Align(
                 alignment: Alignment.centerLeft,
@@ -690,7 +873,13 @@ class _GeneralReportViewState
           ..._notes(figures),
           gap,
           ..._sections(theme, figures),
-          _trendCard(theme, figures.profitVisible),
+          if (widget.env == null)
+            GeneralReportDepartmentsSection(
+              period: _period,
+              closedSessions: sessions,
+            ),
+          if (!isClosedSessionView && _selectedSession == null)
+            _trendCard(theme, figures.profitVisible),
           gap,
         ],
       ),
