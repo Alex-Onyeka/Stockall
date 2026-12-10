@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/temp_rooms/room_status.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -66,6 +69,7 @@ class _RoomsReportViewState extends State<RoomsReportView> {
   bool _showFilters = false;
   bool _isAllTime = true;
   DateTimeRange? _range;
+  BusinessSession? _selectedSession;
   bool _loading = true;
   String? _error;
 
@@ -135,9 +139,22 @@ class _RoomsReportViewState extends State<RoomsReportView> {
       final roomsProvider = returnRoomsProvider();
       final bookingsProvider = returnBookingRecordsProvider();
       final orderIdx = bookingsProvider.bookingOrdersIndex();
+      final allBookings = bookingsProvider.bookings();
+      final bookings =
+          _selectedSession == null
+              ? allBookings
+              : allBookings
+                  .where(
+                    (b) => sessionMatchesRecord(
+                      session: _selectedSession!,
+                      recordSessionUuid: b.sessionUuid,
+                      recordCreatedAt: b.createdAt.toLocal(),
+                    ),
+                  )
+                  .toList();
       _baseRows = RoomsReportBuilder.buildRows(
         rooms: roomsProvider.rooms(),
-        bookings: bookingsProvider.bookings(),
+        bookings: bookings,
         statusOf: roomsProvider.statusOf,
         moneyOf: (b) => bookingsProvider.bookingMoneyFor(b, index: orderIdx),
         categoryNames: _categoryNames,
@@ -369,6 +386,21 @@ class _RoomsReportViewState extends State<RoomsReportView> {
           label: _rangeLabel,
           highlighted: !_isAllTime,
           onTap: () => _pickDateRange(theme),
+        ),
+        SessionFilterButton(
+          selectedSession: _selectedSession,
+          initialDate: _range?.start,
+          onChanged: (s) {
+            setState(() {
+              _selectedSession = s;
+              if (s != null) {
+                _isAllTime = true;
+                _range = null;
+              }
+              _page = 1;
+            });
+            _load(refresh: false);
+          },
         ),
         ReportPill(
           theme: theme,

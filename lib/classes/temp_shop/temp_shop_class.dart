@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
 
 part 'temp_shop_class.g.dart';
@@ -253,6 +254,16 @@ class TempShopClass {
   @HiveField(75)
   double? serviceChargePercent;
 
+  /// Optional per-department open/close schedule overrides keyed by deptUuid.
+  @HiveField(76)
+  Map<String, dynamic>? departmentSessionSchedules;
+
+  @HiveField(77)
+  bool? manageOnlineCart;
+
+  @HiveField(78)
+  bool? allowCloseWithOpenCarts;
+
   TempShopClass({
     this.shopId,
     required this.createdAt,
@@ -330,6 +341,9 @@ class TempShopClass {
     this.sessionControlledRecords,
     this.useServiceCharge,
     this.serviceChargePercent,
+    this.departmentSessionSchedules,
+    this.manageOnlineCart,
+    this.allowCloseWithOpenCarts,
   });
 
   double get effectiveServiceChargePercent =>
@@ -343,9 +357,61 @@ class TempShopClass {
 
   String get effectiveBusinessCloseRule => businessCloseRule ?? 'manual';
 
+  DepartmentSessionSchedule? scheduleForDepartment(String? deptUuid) {
+    if (deptUuid == null ||
+        deptUuid.trim().isEmpty ||
+        departmentSessionSchedules == null) {
+      return null;
+    }
+    final raw = departmentSessionSchedules![deptUuid];
+    if (raw is Map) {
+      return DepartmentSessionSchedule.fromJson(
+        Map<String, dynamic>.from(raw),
+      );
+    }
+    return null;
+  }
+
+  String effectiveOpenRuleFor(String? deptUuid) =>
+      scheduleForDepartment(deptUuid)?.openRule ?? effectiveBusinessOpenRule;
+
+  String effectiveCloseRuleFor(String? deptUuid) =>
+      scheduleForDepartment(deptUuid)?.closeRule ?? effectiveBusinessCloseRule;
+
+  String? effectiveAutoOpenTimeFor(String? deptUuid) {
+    final override = scheduleForDepartment(deptUuid);
+    if (override == null) return autoOpenTimeString;
+    if (override.autoOpenTimeString != null &&
+        override.autoOpenTimeString!.trim().isNotEmpty) {
+      return override.autoOpenTimeString;
+    }
+    if (override.openRule != null && override.openRule != 'autoScheduled') {
+      return null;
+    }
+    return autoOpenTimeString;
+  }
+
+  String? effectiveAutoCloseTimeFor(String? deptUuid) {
+    final override = scheduleForDepartment(deptUuid);
+    if (override == null) return autoCloseTimeString;
+    if (override.autoCloseTimeString != null &&
+        override.autoCloseTimeString!.trim().isNotEmpty) {
+      return override.autoCloseTimeString;
+    }
+    if (override.closeRule != null && override.closeRule != 'autoScheduled') {
+      return null;
+    }
+    return autoCloseTimeString;
+  }
+
   bool isRecordTypeControlled(String recordType) {
     if (!isBusinessSessionsEnabled) return false;
-    if (sessionControlledRecords == null) return true;
+    if (sessionControlledRecords == null ||
+        BusinessSessionRecordTypes.isLegacyAllSelected(
+          sessionControlledRecords,
+        )) {
+      return true;
+    }
     return sessionControlledRecords!.contains(recordType);
   }
 
@@ -493,6 +559,15 @@ class TempShopClass {
       useServiceCharge: json['use_service_charge'] as bool?,
       serviceChargePercent:
           (json['service_charge_percent'] as num?)?.toDouble(),
+      departmentSessionSchedules:
+          json['department_session_schedules'] is Map
+              ? Map<String, dynamic>.from(
+                json['department_session_schedules'] as Map,
+              )
+              : null,
+      manageOnlineCart: json['manage_online_cart'] as bool?,
+      allowCloseWithOpenCarts:
+          json['allow_close_with_open_carts'] as bool?,
     );
   }
 
@@ -578,22 +653,30 @@ class TempShopClass {
         'booking_end_time': bookingEndTimeString,
       if (roomCleaningMinutes != 15)
         'room_cleaning_minutes': roomCleaningMinutes,
-      if (enableBusinessSessions != null)
+      if (enableBusinessSessions != null) ...{
         'enable_business_sessions': enableBusinessSessions,
+        'auto_open_time': autoOpenTimeString,
+        'auto_close_time': autoCloseTimeString,
+        'department_session_schedules': departmentSessionSchedules,
+      } else ...{
+        if (autoOpenTimeString != null) 'auto_open_time': autoOpenTimeString,
+        if (autoCloseTimeString != null) 'auto_close_time': autoCloseTimeString,
+        if (departmentSessionSchedules != null)
+          'department_session_schedules': departmentSessionSchedules,
+      },
       if (businessOpenRule != null)
         'business_open_rule': businessOpenRule,
       if (businessCloseRule != null)
         'business_close_rule': businessCloseRule,
-      if (autoOpenTimeString != null)
-        'auto_open_time': autoOpenTimeString,
-      if (autoCloseTimeString != null)
-        'auto_close_time': autoCloseTimeString,
       if (sessionControlledRecords != null)
         'session_controlled_records': sessionControlledRecords,
       if (useServiceCharge != null)
         'use_service_charge': useServiceCharge,
       if (serviceChargePercent != null)
         'service_charge_percent': serviceChargePercent,
+      if (manageOnlineCart != null) 'manage_online_cart': manageOnlineCart,
+      if (allowCloseWithOpenCarts != null)
+        'allow_close_with_open_carts': allowCloseWithOpenCarts,
     };
   }
 
@@ -668,10 +751,16 @@ class TempShopClass {
     String? businessOpenRule,
     String? businessCloseRule,
     String? autoOpenTimeString,
+    bool clearAutoOpenTime = false,
     String? autoCloseTimeString,
+    bool clearAutoCloseTime = false,
     List<String>? sessionControlledRecords,
     bool? useServiceCharge,
     double? serviceChargePercent,
+    Map<String, dynamic>? departmentSessionSchedules,
+    bool clearDepartmentSessionSchedules = false,
+    bool? manageOnlineCart,
+    bool? allowCloseWithOpenCarts,
   }) {
     return TempShopClass(
       shopId: shopId ?? this.shopId,
@@ -767,13 +856,27 @@ class TempShopClass {
           enableBusinessSessions ?? this.enableBusinessSessions,
       businessOpenRule: businessOpenRule ?? this.businessOpenRule,
       businessCloseRule: businessCloseRule ?? this.businessCloseRule,
-      autoOpenTimeString: autoOpenTimeString ?? this.autoOpenTimeString,
-      autoCloseTimeString: autoCloseTimeString ?? this.autoCloseTimeString,
+      autoOpenTimeString:
+          clearAutoOpenTime
+              ? null
+              : (autoOpenTimeString ?? this.autoOpenTimeString),
+      autoCloseTimeString:
+          clearAutoCloseTime
+              ? null
+              : (autoCloseTimeString ?? this.autoCloseTimeString),
       sessionControlledRecords:
           sessionControlledRecords ?? this.sessionControlledRecords,
       useServiceCharge: useServiceCharge ?? this.useServiceCharge,
       serviceChargePercent:
           serviceChargePercent ?? this.serviceChargePercent,
+      departmentSessionSchedules:
+          clearDepartmentSessionSchedules
+              ? null
+              : (departmentSessionSchedules ??
+                  this.departmentSessionSchedules),
+      manageOnlineCart: manageOnlineCart ?? this.manageOnlineCart,
+      allowCloseWithOpenCarts:
+          allowCloseWithOpenCarts ?? this.allowCloseWithOpenCarts,
     );
   }
 }

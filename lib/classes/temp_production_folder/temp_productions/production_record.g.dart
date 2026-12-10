@@ -42,13 +42,14 @@ class ProductionRecordAdapter extends TypeAdapter<ProductionRecord> {
       groupUnit: fields[22] as String?,
       unitUuid: fields[24] as String?,
       unitsList: (fields[25] as List?)?.cast<ProductUnitsClass>(),
+      sessionUuid: fields[26] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, ProductionRecord obj) {
     writer
-      ..writeByte(25)
+      ..writeByte(26)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -98,7 +99,9 @@ class ProductionRecordAdapter extends TypeAdapter<ProductionRecord> {
       ..writeByte(24)
       ..write(obj.unitUuid)
       ..writeByte(25)
-      ..write(obj.unitsList);
+      ..write(obj.unitsList)
+      ..writeByte(26)
+      ..write(obj.sessionUuid);
   }
 
   @override

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/temp_orders/orders.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
@@ -424,6 +426,19 @@ void checkFields({
                 return 0;
               }
             }
+
+            final deptUuid =
+                returnShopProvider().userShop()?.manageDepartments == true
+                    ? (order.departmentUuid ?? currentDepartment()?.uuid)
+                    : null;
+            final sessionOpen = await ensureBusinessOpenForRecord(
+              context,
+              recordType: BusinessSessionRecordTypes.receipts,
+              departmentUuid: deptUuid,
+              departmentName:
+                  order.departmentName ?? currentDepartment()?.name,
+            );
+            if (!sessionOpen || !context.mounted) return;
 
             await returnOrdersProvider()
                 .makeOrderItemDelivery(

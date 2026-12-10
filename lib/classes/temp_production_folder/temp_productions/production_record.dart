@@ -88,6 +88,9 @@ class ProductionRecord {
   @HiveField(25)
   List<ProductUnitsClass>? unitsList;
 
+  @HiveField(26)
+  String? sessionUuid;
+
   ProductionRecord({
     required this.uuid,
     required this.createdAt,
@@ -114,6 +117,7 @@ class ProductionRecord {
     required this.groupUnit,
     this.unitUuid,
     this.unitsList,
+    this.sessionUuid,
   });
 
   /// FROM JSON
@@ -164,6 +168,7 @@ class ProductionRecord {
                     ProductUnitsClass.fromJson(item as Map<String, dynamic>),
               )
               .toList(),
+      sessionUuid: json['session_uuid'] as String?,
     );
   }
 
@@ -196,6 +201,7 @@ class ProductionRecord {
       'group_unit': groupUnit,
       'unit_uuid': unitUuid,
       'units_list': unitsList?.map((item) => item.toJson()).toList(),
+      if (sessionUuid != null) 'session_uuid': sessionUuid,
     };
   }
 
@@ -305,6 +311,7 @@ class ProductionRecord {
     String? salesItemUuid,
     String? unitUuid,
     List<ProductUnitsClass>? unitsList,
+    String? sessionUuid,
   }) {
     return ProductionRecord(
       uuid: uuid ?? this.uuid,
@@ -334,6 +341,7 @@ class ProductionRecord {
       groupUnit: groupUnit ?? this.groupUnit,
       unitUuid: unitUuid ?? this.unitUuid,
       unitsList: copyProductionUnitSnapshot(unitsList ?? this.unitsList),
+      sessionUuid: sessionUuid ?? this.sessionUuid,
     );
   }
 

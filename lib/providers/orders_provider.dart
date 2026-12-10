@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/checkout_response.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
@@ -113,6 +114,14 @@ class OrdersProvider extends ChangeNotifier {
       await mainLocalLog('Inner Order Creation Started');
       var barcode = returnOnlyDigits(uuidGen());
       order.barcode = barcode;
+      final recordType = order.bookingUuid != null
+          ? BusinessSessionRecordTypes.bookingOrders
+          : BusinessSessionRecordTypes.orders;
+      order.sessionUuid ??= returnBusinessSessionProviderSingle()
+          .activeSessionUuidForNewRecord(
+            recordType,
+            order.departmentUuid,
+          );
       await OrdersFunc().createOrder(order);
       await CreatedOrdersFunc().createOrders(
         CreatedOrders(order: order),

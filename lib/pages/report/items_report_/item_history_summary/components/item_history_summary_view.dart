@@ -1,5 +1,8 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/classes/temp_categories/category_class.dart';
 import 'package:stockall/classes/temp_departments_class/department_class.dart';
 import 'package:stockall/classes/temp_item_history/item_history.dart';
@@ -41,6 +44,7 @@ class _ItemHistorySummaryViewState
 
   List<TempProductClass> _products = [];
   List<ItemHistory> _histories = [];
+  BusinessSession? _selectedSession;
   List<CategoryClass> _categories = [];
   List<DepartmentClass> _departments = [];
 
@@ -184,14 +188,27 @@ class _ItemHistorySummaryViewState
 
   void _recompute() {
     final now = resolveBusinessDate(DateTime.now());
+    final sessionHistories =
+        _selectedSession == null
+            ? _histories
+            : _histories
+                .where(
+                  (h) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: null,
+                    recordCreatedAt: h.createdAt?.toLocal(),
+                  ),
+                )
+                .toList();
     final res =
         ItemHistorySummaryBuilder.buildSummaryAndRows(
           products: _products,
-          histories: _histories,
-          period: _period,
+          histories: sessionHistories,
+          period:
+              _selectedSession != null ? ItemHistoryPeriod.allTime : _period,
           businessNow: now,
           manageProductions: _manageProductions,
-          customRange: _customRange,
+          customRange: _selectedSession != null ? null : _customRange,
         );
 
     _stats = res.stats;
@@ -595,6 +612,7 @@ class _ItemHistorySummaryViewState
                   setState(() {
                     _period = val;
                     _customRange = null;
+                    _selectedSession = null;
                     _recompute();
                   });
                   if (val != ItemHistoryPeriod.allTime) {
@@ -603,6 +621,17 @@ class _ItemHistorySummaryViewState
                 }
               },
             ),
+          ),
+          const SizedBox(width: 6),
+          SessionFilterButton(
+            selectedSession: _selectedSession,
+            initialDate: _customRange?.start,
+            onChanged: (s) {
+              setState(() {
+                _selectedSession = s;
+                _recompute();
+              });
+            },
           ),
           if (_period == ItemHistoryPeriod.custom &&
               _customRange != null) ...[

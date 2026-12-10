@@ -3,6 +3,9 @@ import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/constants/app_bar.dart';
@@ -63,6 +66,7 @@ class _ItemSalesAnalysisViewState
     extends State<ItemSalesAnalysisView> {
   final _filters = ItemSalesFilters();
   late ReceiptsReportPeriod _period;
+  BusinessSession? _selectedSession;
   bool _showFilters = false;
 
   bool _loading = true;
@@ -225,9 +229,25 @@ class _ItemSalesAnalysisViewState
   }
 
   void _recompute() {
+    final baseForQuery =
+        _selectedSession == null
+            ? _baseRows
+            : _baseRows
+                .where(
+                  (r) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: r.parent.receipt.sessionUuid,
+                    recordCreatedAt: r.parent.receipt.createdAt.toLocal(),
+                  ),
+                )
+                .toList();
+    final effectivePeriod =
+        _selectedSession != null
+            ? const ReceiptsReportPeriod.allTime()
+            : _period;
     _rows = ItemSalesQuery.filterAndSort(
-      rows: _baseRows,
-      period: _period,
+      rows: baseForQuery,
+      period: effectivePeriod,
       filters: _filters,
       sortField: ItemSalesSortField.createdAt,
       ascending: false,
@@ -248,11 +268,11 @@ class _ItemSalesAnalysisViewState
     _types = ItemSalesAnalysisBuilder.types(_rows);
     _trend = ItemSalesTrendBuilder.build(
       rows: _rows,
-      period: _period,
+      period: effectivePeriod,
     );
     final span = ItemSalesTrendBuilder.span(
       rows: _rows,
-      period: _period,
+      period: effectivePeriod,
       now: DateTime.now(),
     );
     _interval =
@@ -625,11 +645,22 @@ class _ItemSalesAnalysisViewState
           period: _period,
           enabled: _canPickDate,
           onChanged: (p) {
-            _apply(() => _period = p);
+            _apply(() {
+              _period = p;
+              _selectedSession = null;
+            });
             if (!p.isAllTime) {
               _load(refreshFromStore: false);
             }
           },
+        ),
+        Padding(
+          padding: const EdgeInsets.only(left: 6.0),
+          child: SessionFilterButton(
+            selectedSession: _selectedSession,
+            initialDate: _period.start,
+            onChanged: (s) => _apply(() => _selectedSession = s),
+          ),
         ),
         Padding(
           padding: const EdgeInsets.only(

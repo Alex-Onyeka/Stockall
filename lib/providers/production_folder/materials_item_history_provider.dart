@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/temp_production_folder/temp_materials_item_history/material_item_history_event_class.dart';
 import 'package:stockall/classes/temp_production_folder/temp_materials_item_history/materials_item_history.dart';
 import 'package:stockall/classes/temp_production_folder/temp_materials_item_history/unsynced/created_materials_item_history.dart';
@@ -201,6 +202,11 @@ class MaterialsItemHistoryProvider with ChangeNotifier {
           returnDepartmentProvider()
               .currentDepartment()
               ?.uuid;
+      materialsItemHistory.sessionUuid ??= returnBusinessSessionProviderSingle()
+          .activeSessionUuidForNewRecord(
+            BusinessSessionRecordTypes.materialQuantityUpdates,
+            materialsItemHistory.departmentUuid,
+          );
       try {
         await MaterialsItemHistoriesFunc()
             .createMaterialsItemHistories(

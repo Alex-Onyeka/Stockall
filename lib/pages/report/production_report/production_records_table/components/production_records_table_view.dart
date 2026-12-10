@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/temp_production_folder/temp_productions/production_record.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -313,6 +316,7 @@ class _ProductionRecordsTableViewState
   bool _toolbarIsOpen = false;
 
   late ReceiptsReportPeriod _period;
+  BusinessSession? _selectedSession;
 
   bool _loading = true;
   String? _error;
@@ -409,10 +413,25 @@ class _ProductionRecordsTableViewState
   }
 
   void _recompute() {
-    _periodRows = _baseRows.where((r) => _period.contains(r.createdAt)).toList();
+    final sessionRows = _selectedSession == null
+        ? _baseRows
+        : _baseRows
+            .where(
+              (r) => sessionMatchesRecord(
+                session: _selectedSession!,
+                recordSessionUuid: r.record.sessionUuid,
+                recordCreatedAt: r.createdAt,
+              ),
+            )
+            .toList();
+    final effectivePeriod = _selectedSession != null
+        ? const ReceiptsReportPeriod.allTime()
+        : _period;
+    _periodRows =
+        sessionRows.where((r) => effectivePeriod.contains(r.createdAt)).toList();
     final sorted = ProductionRecordsQuery.filterAndSort(
-      rows: _baseRows,
-      period: _period,
+      rows: sessionRows,
+      period: effectivePeriod,
       filters: _filters,
       sortField: _state.sortField,
       ascending: _state.ascending,
@@ -525,7 +544,10 @@ class _ProductionRecordsTableViewState
   }
 
   void _setPeriod(ReceiptsReportPeriod p) {
-    _apply(() => _period = p);
+    _apply(() {
+      _period = p;
+      _selectedSession = null;
+    });
     if (!p.isAllTime) {
       _load(refreshFromStore: false);
     }
@@ -819,6 +841,14 @@ class _ProductionRecordsTableViewState
             period: _period,
             enabled: _env.canPickDate(),
             onChanged: _setPeriod,
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 6.0),
+            child: SessionFilterButton(
+              selectedSession: _selectedSession,
+              initialDate: _period.isAllTime ? null : _period.start,
+              onChanged: (s) => _apply(() => _selectedSession = s),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.only(left: 6.0, right: 5),

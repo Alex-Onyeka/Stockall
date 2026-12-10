@@ -34,6 +34,14 @@ import 'package:flutter/services.dart'
 import 'dart:io';
 import 'package:file_saver/file_saver.dart';
 
+bool isWaitressRole([String? role]) {
+  final r =
+      role ?? returnUserProviderSingle().currentUserMain?.role;
+  if (r == null) return false;
+  final normalized = r.trim().toLowerCase();
+  return normalized == 'waitress' || normalized == 'waiter';
+}
+
 Future<void> copyToClipboard({
   required BuildContext context,
   required String text,
@@ -231,6 +239,8 @@ class Authorizations {
   String setCustomReceiptCreatedDate =
       'Set Custom Receipt Created Date';
   String toggleTrackCart = 'Toggle Track Cart';
+  String toggleManageOnlineCart = 'Toggle Manage Online Cart';
+  String viewAllOnlineCarts = 'View All Online Carts';
   String manageAccessPin = 'Manage Access Pin';
   String generateAccessPin = 'Generate Access Pin';
   String bypassPinRestriction = 'Bypass Pin Restriction';

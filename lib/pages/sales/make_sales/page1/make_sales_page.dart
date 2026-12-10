@@ -3,6 +3,8 @@ import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
+import 'package:stockall/constants/functions.dart';
+import 'package:stockall/constants/refresh_functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/sales/make_sales/page1/platforms/make_sales_desktop.dart';
 import 'package:stockall/pages/sales/make_sales/page1/platforms/make_sales_mobile.dart';
@@ -35,6 +37,21 @@ class _MakeSalesPageState extends State<MakeSalesPage> {
       final cartId = returnSalesProvider().currentCart().id;
       if (cartId != null) {
         await returnSalesProvider().selectCart(cartId);
+      }
+      if (!mounted) return;
+      if (isWaitressRole() &&
+          widget.isMain == true &&
+          !returnReceiptProvider(context, listen: false).isLoaded) {
+        returnAppVersionProvider(
+          context,
+          listen: false,
+        ).onDashboardOpened(context);
+        await RefreshFunctions(
+          context,
+        ).refreshWaitressCartStartup(context);
+        if (mounted) {
+          returnReceiptProvider(context, listen: false).load(true);
+        }
       }
       if (widget.cartItemTypeIndex != 1 &&
           widget.cartItemTypeIndex != null) {

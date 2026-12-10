@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
@@ -15,7 +17,18 @@ import 'package:stockall/services/stock_adjustment_helper.dart';
 Future<Object?> updateItemQuantity(
   BuildContext context,
   TempProductClass product,
-) {
+) async {
+  final deptUuid =
+      returnShopProvider().userShop()?.manageDepartments == true
+          ? currentDepartment()?.uuid
+          : null;
+  final isOpen = await ensureBusinessOpenForRecord(
+    context,
+    recordType: BusinessSessionRecordTypes.inventoryUpdates,
+    departmentUuid: deptUuid,
+    departmentName: currentDepartment()?.name,
+  );
+  if (!isOpen || !context.mounted) return null;
   return showGeneralDialog(
     context: context,
     pageBuilder: (context, animation, secondaryAnimation) {

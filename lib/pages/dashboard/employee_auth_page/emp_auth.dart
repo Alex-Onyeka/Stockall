@@ -685,12 +685,7 @@ class _EmpAuthState extends State<EmpAuth> {
                                                   isLoading =
                                                       false;
                                                 });
-                                                if (!context
-                                                    .mounted) {
-                                                  setState(() {
-                                                    isLoading =
-                                                        false;
-                                                  });
+                                                if (context.mounted) {
                                                   showDialog(
                                                     context:
                                                         context,
@@ -843,6 +838,12 @@ class _EmpAuthState extends State<EmpAuth> {
                                                   });
                                                 }
                                               } else {
+                                                if (mounted) {
+                                                  setState(() {
+                                                    isLoading =
+                                                        false;
+                                                  });
+                                                }
                                                 if (!context
                                                     .mounted) {
                                                   return;

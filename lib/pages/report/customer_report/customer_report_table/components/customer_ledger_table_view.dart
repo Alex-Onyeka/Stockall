@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -133,6 +135,7 @@ class _CustomerLedgerTableViewState extends State<CustomerLedgerTableView> {
   bool _toolbarIsOpen = false;
 
   late ReceiptsReportPeriod _period;
+  BusinessSession? _selectedSession;
   late CustomerReportAccess _access;
   late TempCustomersClass _customer;
 
@@ -224,11 +227,21 @@ class _CustomerLedgerTableViewState extends State<CustomerLedgerTableView> {
   void _recompute() {
     final base = _base;
     if (base == null) return;
+    final effectiveBase =
+        _selectedSession == null
+            ? base
+            : CustomerReportBase.build(
+              source: _env.source().filterBySession(_selectedSession!),
+              access: base.access,
+            );
     final sorted = CustomerLedgerQuery.filterAndSort(
-      base: base,
+      base: effectiveBase,
       customerUuid: _uuid,
       kind: widget.kind,
-      period: _period,
+      period:
+          _selectedSession != null
+              ? const ReceiptsReportPeriod.allTime()
+              : _period,
       filters: _filters,
       sortField: _sortField,
       ascending: _ascending,
@@ -303,7 +316,10 @@ class _CustomerLedgerTableViewState extends State<CustomerLedgerTableView> {
   }
 
   void _setPeriod(ReceiptsReportPeriod p) {
-    _apply(() => _period = p);
+    _apply(() {
+      _period = p;
+      _selectedSession = null;
+    });
     if (!p.isAllTime) {
       _load(refreshFromStore: false);
     }
@@ -564,11 +580,22 @@ class _CustomerLedgerTableViewState extends State<CustomerLedgerTableView> {
           // than the page.
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: ReceiptsReportPeriodButton(
-              theme: theme,
-              period: _period,
-              enabled: _access.canPickDate,
-              onChanged: _setPeriod,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ReceiptsReportPeriodButton(
+                  theme: theme,
+                  period: _period,
+                  enabled: _access.canPickDate,
+                  onChanged: _setPeriod,
+                ),
+                const SizedBox(width: 6),
+                SessionFilterButton(
+                  selectedSession: _selectedSession,
+                  initialDate: _period.start,
+                  onChanged: (s) => _apply(() => _selectedSession = s),
+                ),
+              ],
             ),
           ),
           Padding(

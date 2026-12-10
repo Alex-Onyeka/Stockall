@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
+import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/my_calculator_desktop.dart';
 import 'package:stockall/constants/bottom_sheet_widgets.dart';
@@ -412,33 +413,7 @@ void addItemToCartFromCartItemList({
         product,
       );
 
-  if (!product.canSelectForCart()) {
-    showDialog(
-      context: context,
-      builder: (context) {
-        var theme = returnTheme(context, listen: false);
-        return InfoAlert(
-          theme: theme,
-          message:
-              'Item Quantity is Zero, Therefore, this item cannot be sold',
-          title: 'Item out of Stock',
-        );
-      },
-    );
-  } else if (product.isExpired()) {
-    showDialog(
-      context: context,
-      builder: (context) {
-        var theme = returnTheme(context, listen: false);
-        return InfoAlert(
-          theme: theme,
-          message:
-              'This Item is Already Expired,therefore cannot be sold',
-          title: 'Item Expired',
-        );
-      },
-    );
-  } else {
+  void openProductForSelection() {
     selectProductSales(
       useTempCart: useTempCart,
       isEdit: false,
@@ -483,6 +458,75 @@ void addItemToCartFromCartItemList({
       closeAction: closeAction,
       priceController: priceController,
     );
+  }
+
+  final bool isDraftCart =
+      returnSalesProvider().currentCart().cartItemTypeIndex == 4;
+  final bool isOutOfStock =
+      product.isManaged &&
+      (product.getActualQuantity() == null ||
+          (product.getActualQuantity() ?? 0) <= 0);
+
+  if (isDraftCart && isOutOfStock) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return ConfirmationAlert(
+          theme: theme,
+          title: 'Item Out of Stock',
+          message:
+              'This item is out of stock. You won\'t be able to sell this item unless you restock. Do you still want to add it to the draft?',
+          action: () {
+            Navigator.of(dialogContext).pop();
+            openProductForSelection();
+          },
+        );
+      },
+    );
+  } else if (isDraftCart && product.isExpiredReal()) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return ConfirmationAlert(
+          theme: theme,
+          title: 'Item Expired',
+          message:
+              'This item is already expired. You won\'t be able to sell this item unless you update its expiry date or turn off Is-Managed. Do you still want to add it to the draft?',
+          action: () {
+            Navigator.of(dialogContext).pop();
+            openProductForSelection();
+          },
+        );
+      },
+    );
+  } else if (!product.canSelectForCart()) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        var theme = returnTheme(context, listen: false);
+        return InfoAlert(
+          theme: theme,
+          message:
+              'Item Quantity is Zero, Therefore, this item cannot be sold',
+          title: 'Item out of Stock',
+        );
+      },
+    );
+  } else if (product.isExpired()) {
+    showDialog(
+      context: context,
+      builder: (context) {
+        var theme = returnTheme(context, listen: false);
+        return InfoAlert(
+          theme: theme,
+          message:
+              'This Item is Already Expired,therefore cannot be sold',
+          title: 'Item Expired',
+        );
+      },
+    );
+  } else {
+    openProductForSelection();
   }
 }
 

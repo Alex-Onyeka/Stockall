@@ -1452,9 +1452,15 @@ class ReceiptsProvider extends ChangeNotifier {
               returnDepartmentProvider().currentDepartment()?.uuid;
         } catch (_) {}
       }
-      final effectiveSession =
-          sessionProvider.effectiveSessionForDashboard(activeDeptUuid);
-      if (effectiveSession == null) {
+      final canViewAllDepts =
+          manageDepts &&
+          activeDeptUuid == null &&
+          authorization(authorized: Authorizations().viewAllDepartments);
+      final singleSession =
+          canViewAllDepts
+              ? null
+              : sessionProvider.effectiveSessionForDashboard(activeDeptUuid);
+      if (!canViewAllDepts && singleSession == null) {
         return [];
       }
       final baseList = manageDepts ? departmentReceipts() : receipts;
@@ -1467,8 +1473,16 @@ class ReceiptsProvider extends ChangeNotifier {
         if (!canViewAll && receipt.staffId != currentUser().userId) {
           return false;
         }
+        final targetSession =
+            canViewAllDepts
+                ? sessionProvider.effectiveSessionForDashboard(
+                  receipt.departmentUuidNew ??
+                      receipt.departmentUuid?.toString(),
+                )
+                : singleSession;
+        if (targetSession == null) return false;
         return sessionMatchesRecord(
-          session: effectiveSession,
+          session: targetSession,
           recordSessionUuid: receipt.sessionUuid,
           recordCreatedAt: receipt.createdAt.toLocal(),
         );
@@ -1496,13 +1510,11 @@ class ReceiptsProvider extends ChangeNotifier {
 
         return departmentReceipts()
             .where(
-              (receipt) =>
-                  !receipt.createdAt.isBefore(
-                    fourAm(currentDate),
-                  ) &&
-                  receipt.createdAt.isBefore(
-                    fourAmNextDay(currentDate),
-                  ),
+              (receipt) {
+                final created = receipt.createdAt.toLocal();
+                return !created.isBefore(fourAm(currentDate)) &&
+                    created.isBefore(fourAmNextDay(currentDate));
+              },
             )
             .toList();
       }
@@ -1549,26 +1561,22 @@ class ReceiptsProvider extends ChangeNotifier {
         )) {
           return receipts
               .where(
-                (receipt) =>
-                    !receipt.createdAt.isBefore(
-                      fourAm(currentDate),
-                    ) &&
-                    !receipt.createdAt.isAfter(
-                      fourAmNextDay(currentDate),
-                    ),
+                (receipt) {
+                  final created = receipt.createdAt.toLocal();
+                  return !created.isBefore(fourAm(currentDate)) &&
+                      created.isBefore(fourAmNextDay(currentDate));
+                },
               )
               .toList();
         } else {
           return receipts
               .where(
-                (receipt) =>
-                    !receipt.createdAt.isBefore(
-                      fourAm(currentDate),
-                    ) &&
-                    !receipt.createdAt.isAfter(
-                      fourAmNextDay(currentDate),
-                    ) &&
-                    receipt.staffId == currentUser().userId,
+                (receipt) {
+                  final created = receipt.createdAt.toLocal();
+                  return !created.isBefore(fourAm(currentDate)) &&
+                      created.isBefore(fourAmNextDay(currentDate)) &&
+                      receipt.staffId == currentUser().userId;
+                },
               )
               .toList();
         }

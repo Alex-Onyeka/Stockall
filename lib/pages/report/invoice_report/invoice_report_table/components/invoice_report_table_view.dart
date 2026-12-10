@@ -1,6 +1,9 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/checkout_response.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
 import 'package:stockall/classes/temp_departments_class/department_class.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
@@ -104,6 +107,7 @@ class _InvoiceReportTableViewState
   bool _toolbarIsOpen = false;
 
   DateTimeRange? _range;
+  BusinessSession? _selectedSession;
 
   // Grouping has its own sort, so the invoice sort is kept.
   ReportGroupBy _groupBy = ReportGroupBy.off;
@@ -308,8 +312,19 @@ class _InvoiceReportTableViewState
   }
 
   void _recompute() {
+    final sessionRows = _selectedSession == null
+        ? _baseRows
+        : _baseRows
+            .where(
+              (r) => sessionMatchesRecord(
+                session: _selectedSession!,
+                recordSessionUuid: r.invoice.sessionUuid,
+                recordCreatedAt: r.createdAt,
+              ),
+            )
+            .toList();
     final sorted = InvoiceReportQuery.filterAndSort(
-      rows: _baseRows,
+      rows: sessionRows,
       filters: _filters,
       sortField: _sortField,
       ascending: _ascending,
@@ -867,6 +882,20 @@ class _InvoiceReportTableViewState
                 ),
               ),
             ),
+          Padding(
+            padding: const EdgeInsets.only(left: 6.0),
+            child: SessionFilterButton(
+              selectedSession: _selectedSession,
+              initialDate: _range?.start,
+              onChanged: (s) => _apply(() {
+                _selectedSession = s;
+                if (s != null) {
+                  _range = null;
+                  _filters.dateRange = null;
+                }
+              }),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.only(left: 6.0),
             child: _pill(

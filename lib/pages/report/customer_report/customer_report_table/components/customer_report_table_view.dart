@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/checkout_response.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/classes/temp_customer_account_receipts/customer_account_receipts.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
@@ -513,6 +515,7 @@ class _CustomerReportTableViewState extends State<CustomerReportTableView> {
   String? _error;
 
   CustomerReportBase? _base;
+  BusinessSession? _selectedSession;
   List<CustomerReportRow> _rows = [];
   CustomerReportPage? _result;
   String _signature = '';
@@ -588,8 +591,20 @@ class _CustomerReportTableViewState extends State<CustomerReportTableView> {
   void _rebuildRows() {
     final base = _base;
     if (base == null) return;
+    final effectiveBase =
+        _selectedSession == null
+            ? base
+            : CustomerReportBase.build(
+              source: _env.source().filterBySession(_selectedSession!),
+              access: _access,
+            );
     _rows = CustomerReportRowBuilder.buildAll(
-      CustomerReportSlice.of(base, _period),
+      CustomerReportSlice.of(
+        effectiveBase,
+        _selectedSession != null
+            ? const ReceiptsReportPeriod.allTime()
+            : _period,
+      ),
     );
     _countryOptions = CustomerReportOptions.countries(_rows);
   }
@@ -681,6 +696,7 @@ class _CustomerReportTableViewState extends State<CustomerReportTableView> {
   void _setPeriod(ReceiptsReportPeriod p) {
     _apply(() {
       _period = p;
+      _selectedSession = null;
       _rebuildRows();
     });
     if (!p.isAllTime) {
@@ -929,11 +945,27 @@ class _CustomerReportTableViewState extends State<CustomerReportTableView> {
           // than the page.
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: ReceiptsReportPeriodButton(
-              theme: theme,
-              period: _period,
-              enabled: _access.canPickDate,
-              onChanged: _setPeriod,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ReceiptsReportPeriodButton(
+                  theme: theme,
+                  period: _period,
+                  enabled: _access.canPickDate,
+                  onChanged: _setPeriod,
+                ),
+                const SizedBox(width: 6),
+                SessionFilterButton(
+                  selectedSession: _selectedSession,
+                  initialDate: _period.start,
+                  onChanged: (s) {
+                    _apply(() {
+                      _selectedSession = s;
+                      _rebuildRows();
+                    });
+                  },
+                ),
+              ],
             ),
           ),
           Padding(

@@ -1,5 +1,8 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
@@ -124,6 +127,7 @@ class _OrderSummaryViewState
     extends State<OrderSummaryView> {
   late final OrderReportTableEnv _env;
   late ReceiptsReportPeriod _period;
+  BusinessSession? _selectedSession;
   _Tab _tab = _Tab.customers;
 
   bool _loading = true;
@@ -185,14 +189,29 @@ class _OrderSummaryViewState
   }
 
   void _rebuild() {
-    final rows = OrderReportRowBuilder.buildAll(
+    final allRows = OrderReportRowBuilder.buildAll(
       orders: _env.orders(),
       allReceipts: _env.receipts(),
       allProductSales: _env.productSales(),
     );
+    final rows =
+        _selectedSession == null
+            ? allRows
+            : allRows
+                .where(
+                  (r) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: r.order.sessionUuid,
+                    recordCreatedAt: r.order.createdAt.toLocal(),
+                  ),
+                )
+                .toList();
     _result = OrderSummaryBuilder.build(
       rows: rows,
-      period: _period,
+      period:
+          _selectedSession != null
+              ? const ReceiptsReportPeriod.allTime()
+              : _period,
       departmentsEnabled: _departmentsEnabled,
       subStaffEnabled: _subStaffEnabled,
       profitVisible: _canSeeCost,
@@ -203,6 +222,7 @@ class _OrderSummaryViewState
   void _setPeriod(ReceiptsReportPeriod p) {
     setState(() {
       _period = p;
+      _selectedSession = null;
       try {
         _rebuild();
         _error = null;
@@ -458,6 +478,16 @@ class _OrderSummaryViewState
                   period: _period,
                   enabled: _env.canPickDate(),
                   onChanged: _setPeriod,
+                ),
+                SessionFilterButton(
+                  selectedSession: _selectedSession,
+                  initialDate: _period.start,
+                  onChanged: (s) {
+                    setState(() {
+                      _selectedSession = s;
+                      _rebuild();
+                    });
+                  },
                 ),
                 ReportExportButton(
                   showRollWidthEntries: false,

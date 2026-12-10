@@ -16,6 +16,7 @@ import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/components/receipt_booking_block.dart';
 import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
+import 'package:stockall/pages/sales/make_sales/receipt_page/components/deleted_receipt_items_section.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/components/edit_invoice_part_payment_dialog.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/components/receipt_template_header.dart';
 import 'package:stockall/services/documents/document_downloads.dart'
@@ -122,7 +123,21 @@ class _ReceiptPageDesktopState
 
     return SafeArea(
       child: PopScope(
-        canPop: false,
+        canPop: !widget.isMain,
+        onPopInvokedWithResult: (didPop, result) {
+          if (didPop) return;
+          if (widget.isMain) {
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder:
+                    (context) => const MakeSalesPage(
+                      isMain: true,
+                    ),
+              ),
+            );
+          }
+        },
         child: Scaffold(
           body: Center(
             child: Column(
@@ -998,153 +1013,10 @@ class _ReceiptDetailsContainerState
                                         );
                                       }).toList(),
                                 ),
-                                Visibility(
-                                  visible:
-                                      recordsVoid
-                                          .isNotEmpty,
-                                  child: Column(
-                                    children: [
-                                      SizedBox(height: 15),
-                                      Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment
-                                                .center,
-                                        children: [
-                                          Text(
-                                            style: TextStyle(
-                                              fontSize:
-                                                  returnTheme(
-                                                        context,
-                                                      )
-                                                      .mobileTexts
-                                                      .b4
-                                                      .fontSize,
-                                              fontWeight:
-                                                  FontWeight
-                                                      .bold,
-                                            ),
-                                            'Deleted Items',
-                                          ),
-                                        ],
-                                      ),
-                                      Divider(height: 10),
-                                      Column(
-                                        children:
-                                            recordsVoid.map((
-                                              productRecord,
-                                            ) {
-                                              return Container(
-                                                margin:
-                                                    EdgeInsets.symmetric(
-                                                      vertical:
-                                                          2,
-                                                    ),
-                                                padding: const EdgeInsets.symmetric(
-                                                  vertical:
-                                                      4.0,
-                                                  // horizontal:
-                                                  //     10,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  // color:
-                                                  //     Colors
-                                                  //         .red
-                                                  //         .shade100,
-                                                ),
-                                                child: SizedBox(
-                                                  child: Row(
-                                                    spacing:
-                                                        10,
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment.spaceBetween,
-                                                    children: [
-                                                      Icon(
-                                                        color:
-                                                            Colors.red.shade500,
-                                                        Icons.arrow_right,
-                                                      ),
-                                                      Expanded(
-                                                        flex:
-                                                            4,
-                                                        child: Column(
-                                                          spacing:
-                                                              3,
-                                                          crossAxisAlignment:
-                                                              CrossAxisAlignment.start,
-                                                          children: [
-                                                            Text(
-                                                              style: TextStyle(
-                                                                fontSize:
-                                                                    widget.theme.mobileTexts.b3.fontSize,
-                                                              ),
-                                                              '${productRecord.productName}${productRecord.dimensionsLabel()}',
-                                                            ),
-                                                            Visibility(
-                                                              visible:
-                                                                  productRecord.wastageNote().isNotEmpty,
-                                                              child: Text(
-                                                                style: TextStyle(
-                                                                  fontSize:
-                                                                      widget.theme.mobileTexts.b4.fontSize,
-                                                                  color:
-                                                                      Colors.grey.shade700,
-                                                                ),
-                                                                productRecord.wastageNote(),
-                                                              ),
-                                                            ),
-                                                            Text(
-                                                              style: TextStyle(
-                                                                fontSize:
-                                                                    widget.theme.mobileTexts.b4.fontSize,
-                                                              ),
-                                                              'Qty: ${productRecord.quantityText()} ${productRecord.unit == 'Others' || productRecord.unit == null ? 'Unit(s)' : productRecord.unit}',
-                                                            ),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                      Expanded(
-                                                        flex:
-                                                            3,
-                                                        child: Column(
-                                                          crossAxisAlignment:
-                                                              CrossAxisAlignment.start,
-                                                          children: [
-                                                            Text(
-                                                              style: TextStyle(
-                                                                fontSize:
-                                                                    widget.theme.mobileTexts.b3.fontSize,
-                                                                fontWeight:
-                                                                    FontWeight.bold,
-                                                              ),
-                                                              formatMoneyMid(
-                                                                amount:
-                                                                    (widget.mainReceipt.fixedDiscount ==
-                                                                                    null &&
-                                                                                widget.mainReceipt.generalDiscount ==
-                                                                                    null) &&
-                                                                            productRecord.discount !=
-                                                                                null
-                                                                        ? ((productRecord.originalCost ??
-                                                                                0) -
-                                                                            (productRecord.discountedAmount ??
-                                                                                0))
-                                                                        : (productRecord.originalCost ??
-                                                                            0),
-                                                                context:
-                                                                    context,
-                                                              ),
-                                                            ),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              );
-                                            }).toList(),
-                                      ),
-                                    ],
-                                  ),
+                                DeletedReceiptItemsSection(
+                                  mainReceipt: widget.mainReceipt,
+                                  recordsVoid: recordsVoid,
+                                  theme: widget.theme,
                                 ),
                               ],
                             ),
@@ -1708,7 +1580,9 @@ class _ReceiptDetailsContainerState
                                       MaterialPageRoute(
                                         builder:
                                             (context) =>
-                                                MakeSalesPage(),
+                                                const MakeSalesPage(
+                                                  isMain: true,
+                                                ),
                                       ),
                                     );
                                   } else {

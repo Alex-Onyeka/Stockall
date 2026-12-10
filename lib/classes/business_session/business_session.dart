@@ -5,25 +5,68 @@ part 'business_session.g.dart';
 /// Canonical keys for record types that can be governed by Business Sessions.
 class BusinessSessionRecordTypes {
   static const String receipts = 'receipts';
+  static const String invoices = 'invoices';
+  static const String orders = 'orders';
+  static const String bookingOrders = 'booking_orders';
+  static const String drafts = 'drafts';
   static const String expenses = 'expenses';
   static const String purchases = 'purchases';
   static const String customerAccountReceipts = 'customer_account_receipts';
   static const String bookings = 'bookings';
   static const String inventoryUpdates = 'inventory_updates';
+  static const String productions = 'productions';
+  static const String materialUsages = 'material_usages';
+  static const String materialQuantityUpdates = 'material_quantity_updates';
+  static const String productionItemQuantityUpdates =
+      'production_item_quantity_updates';
 
   static const List<String> all = [
+    receipts,
+    invoices,
+    orders,
+    bookingOrders,
+    drafts,
+    expenses,
+    purchases,
+    customerAccountReceipts,
+    bookings,
+    inventoryUpdates,
+    productions,
+    materialUsages,
+    materialQuantityUpdates,
+    productionItemQuantityUpdates,
+  ];
+
+  static const Set<String> _legacyDefaultKeys = {
     receipts,
     expenses,
     purchases,
     customerAccountReceipts,
     bookings,
     inventoryUpdates,
-  ];
+  };
+
+  /// True when [saved] equals the legacy 6-item "all selected" list saved
+  /// before the remaining record types were added, so newly added types
+  /// default to selected as well.
+  static bool isLegacyAllSelected(List<String>? saved) {
+    return saved != null &&
+        saved.length == _legacyDefaultKeys.length &&
+        saved.toSet().containsAll(_legacyDefaultKeys);
+  }
 
   static String labelFor(String key) {
     switch (key) {
       case receipts:
         return 'Sales & Receipts';
+      case invoices:
+        return 'Invoices';
+      case orders:
+        return 'Orders';
+      case bookingOrders:
+        return 'Room Booking Orders';
+      case drafts:
+        return 'Drafts';
       case expenses:
         return 'Expenses';
       case purchases:
@@ -34,6 +77,14 @@ class BusinessSessionRecordTypes {
         return 'Room Bookings';
       case inventoryUpdates:
         return 'Inventory / Quantity Updates';
+      case productions:
+        return 'Production Records';
+      case materialUsages:
+        return 'Material Usage Records';
+      case materialQuantityUpdates:
+        return 'Material Quantity Updates';
+      case productionItemQuantityUpdates:
+        return 'Production Item Quantity Updates';
       default:
         return key;
     }
@@ -54,6 +105,53 @@ class BusinessCloseRule {
 class BusinessSessionStatus {
   static const String open = 'open';
   static const String closed = 'closed';
+}
+
+/// Optional per-department override for Business Open & Close scheduling.
+class DepartmentSessionSchedule {
+  final String? openRule;
+  final String? closeRule;
+  final String? autoOpenTimeString;
+  final String? autoCloseTimeString;
+
+  const DepartmentSessionSchedule({
+    this.openRule,
+    this.closeRule,
+    this.autoOpenTimeString,
+    this.autoCloseTimeString,
+  });
+
+  factory DepartmentSessionSchedule.fromJson(Map<String, dynamic> json) {
+    return DepartmentSessionSchedule(
+      openRule: json['open_rule'] as String?,
+      closeRule: json['close_rule'] as String?,
+      autoOpenTimeString: json['auto_open_time'] as String?,
+      autoCloseTimeString: json['auto_close_time'] as String?,
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      if (openRule != null) 'open_rule': openRule,
+      if (closeRule != null) 'close_rule': closeRule,
+      if (autoOpenTimeString != null) 'auto_open_time': autoOpenTimeString,
+      if (autoCloseTimeString != null) 'auto_close_time': autoCloseTimeString,
+    };
+  }
+
+  DepartmentSessionSchedule copyWith({
+    String? openRule,
+    String? closeRule,
+    String? autoOpenTimeString,
+    String? autoCloseTimeString,
+  }) {
+    return DepartmentSessionSchedule(
+      openRule: openRule ?? this.openRule,
+      closeRule: closeRule ?? this.closeRule,
+      autoOpenTimeString: autoOpenTimeString ?? this.autoOpenTimeString,
+      autoCloseTimeString: autoCloseTimeString ?? this.autoCloseTimeString,
+    );
+  }
 }
 
 @HiveType(typeId: 191)

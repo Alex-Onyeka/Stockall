@@ -1,5 +1,8 @@
-﻿import 'dart:math' as math;
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/classes/temp_categories/category_class.dart';
 import 'package:stockall/classes/temp_departments_class/department_class.dart';
 import 'package:stockall/classes/temp_item_history/item_history.dart';
@@ -92,6 +95,7 @@ class _ItemLevelStockMovementsViewState
 
   List<TempProductClass> _products = [];
   List<ItemHistory> _histories = [];
+  BusinessSession? _selectedSession;
   List<CategoryClass> _categories = [];
   List<DepartmentClass> _departments = [];
 
@@ -244,14 +248,27 @@ class _ItemLevelStockMovementsViewState
 
   void _recompute() {
     final now = resolveBusinessDate(DateTime.now());
+    final sessionHistories =
+        _selectedSession == null
+            ? _histories
+            : _histories
+                .where(
+                  (h) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: null,
+                    recordCreatedAt: h.createdAt?.toLocal(),
+                  ),
+                )
+                .toList();
     final res =
         ItemHistorySummaryBuilder.buildSummaryAndRows(
           products: _products,
-          histories: _histories,
-          period: _period,
+          histories: sessionHistories,
+          period:
+              _selectedSession != null ? ItemHistoryPeriod.allTime : _period,
           businessNow: now,
           manageProductions: _manageProductions,
-          customRange: _customRange,
+          customRange: _selectedSession != null ? null : _customRange,
         );
 
     _allRows = res.rows;
@@ -656,6 +673,17 @@ class _ItemLevelStockMovementsViewState
                         screenWidth(context) >
                             mobileScreen) ...[
                       _periodSelector(theme),
+                      SessionFilterButton(
+                        selectedSession: _selectedSession,
+                        initialDate: _customRange?.start,
+                        onChanged: (s) {
+                          setState(() {
+                            _selectedSession = s;
+                            _page = 1;
+                            _recompute();
+                          });
+                        },
+                      ),
                       _movementFilterDropdown(theme),
                       _categoryDropdown(theme),
                       if (_departmentsEnabled)

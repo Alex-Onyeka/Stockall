@@ -51,13 +51,14 @@ class TempCartAdapter extends TypeAdapter<TempCart> {
       selectedBankName: fields[31] as String?,
       selectedBank: fields[32] as PaymentMethod?,
       bookingUuid: fields[33] as String?,
+      draftPayments: (fields[34] as List?)?.cast<PaymentEntry>(),
     );
   }
 
   @override
   void write(BinaryWriter writer, TempCart obj) {
     writer
-      ..writeByte(34)
+      ..writeByte(35)
       ..writeByte(0)
       ..write(obj.cartItems)
       ..writeByte(1)
@@ -125,7 +126,9 @@ class TempCartAdapter extends TypeAdapter<TempCart> {
       ..writeByte(32)
       ..write(obj.selectedBank)
       ..writeByte(33)
-      ..write(obj.bookingUuid);
+      ..write(obj.bookingUuid)
+      ..writeByte(34)
+      ..write(obj.draftPayments);
   }
 
   @override

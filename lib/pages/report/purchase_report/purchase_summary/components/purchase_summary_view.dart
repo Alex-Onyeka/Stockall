@@ -2,6 +2,9 @@ import 'dart:math' as math;
 
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
@@ -46,6 +49,7 @@ class PurchaseSummaryView extends StatefulWidget {
 class _PurchaseSummaryViewState extends State<PurchaseSummaryView> {
   late final PurchaseReportEnv _env;
   late ReceiptsReportPeriod _period;
+  BusinessSession? _selectedSession;
   PurchaseBreakdownTab _tab = PurchaseBreakdownTab.suppliers;
 
   /// Null: the built order (spend for groups, fixed otherwise).
@@ -105,15 +109,30 @@ class _PurchaseSummaryViewState extends State<PurchaseSummaryView> {
   }
 
   void _rebuild() {
-    final rows = PurchaseReportRowBuilder.buildAll(
+    final allRows = PurchaseReportRowBuilder.buildAll(
       purchases: _env.purchases(),
       legacyLines: _env.legacyLines(),
       supplierNames: _env.supplierNames(),
       pendingDeletedUuids: _env.pendingDeletedUuids(),
     );
+    final rows =
+        _selectedSession == null
+            ? allRows
+            : allRows
+                .where(
+                  (r) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: r.purchase.sessionUuid,
+                    recordCreatedAt: r.purchase.createdAt.toLocal(),
+                  ),
+                )
+                .toList();
     _result = PurchaseSummaryBuilder.build(
       rows: rows,
-      period: _period,
+      period:
+          _selectedSession != null
+              ? const ReceiptsReportPeriod.allTime()
+              : _period,
       departmentsEnabled: _departmentsEnabled,
     );
     _signature = _env.signature();
@@ -122,6 +141,7 @@ class _PurchaseSummaryViewState extends State<PurchaseSummaryView> {
   void _setPeriod(ReceiptsReportPeriod p) {
     setState(() {
       _period = p;
+      _selectedSession = null;
       try {
         _rebuild();
         _error = null;
@@ -370,6 +390,16 @@ class _PurchaseSummaryViewState extends State<PurchaseSummaryView> {
                   period: _period,
                   enabled: _env.canPickDate(),
                   onChanged: _setPeriod,
+                ),
+                SessionFilterButton(
+                  selectedSession: _selectedSession,
+                  initialDate: _period.start,
+                  onChanged: (s) {
+                    setState(() {
+                      _selectedSession = s;
+                      _rebuild();
+                    });
+                  },
                 ),
                 ReportExportButton(
                   showRollWidthEntries: false,

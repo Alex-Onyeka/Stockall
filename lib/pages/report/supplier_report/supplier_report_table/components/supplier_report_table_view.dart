@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/temp_suppliers/suppliers_class.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -158,6 +161,7 @@ class _SupplierReportTableViewState
   bool _toolbarIsOpen = false;
 
   late ReceiptsReportPeriod _period;
+  BusinessSession? _selectedSession;
 
   bool _loading = true;
   String? _error;
@@ -246,11 +250,26 @@ class _SupplierReportTableViewState
   }
 
   void _recompute() {
+    final sessionPurchases =
+        _selectedSession == null
+            ? _purchaseRows
+            : _purchaseRows
+                .where(
+                  (p) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: p.purchase.sessionUuid,
+                    recordCreatedAt: p.purchase.createdAt.toLocal(),
+                  ),
+                )
+                .toList();
     _rows = SupplierReportRowBuilder.build(
       suppliers: _scopedSuppliers,
       allSuppliers: _allSuppliers,
-      purchaseRows: _purchaseRows,
-      period: _period,
+      purchaseRows: sessionPurchases,
+      period:
+          _selectedSession != null
+              ? const ReceiptsReportPeriod.allTime()
+              : _period,
       departmentsEnabled: _departmentsEnabled,
     );
     final sorted = SupplierReportQuery.filterAndSort(
@@ -312,7 +331,10 @@ class _SupplierReportTableViewState
   }
 
   void _setPeriod(ReceiptsReportPeriod p) {
-    _apply(() => _period = p);
+    _apply(() {
+      _period = p;
+      _selectedSession = null;
+    });
     if (!p.isAllTime) {
       _load(refreshFromStore: false);
     }
@@ -609,6 +631,14 @@ class _SupplierReportTableViewState
             period: _period,
             enabled: _purchaseEnv.canPickDate(),
             onChanged: _setPeriod,
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 6.0),
+            child: SessionFilterButton(
+              selectedSession: _selectedSession,
+              initialDate: _period.start,
+              onChanged: (s) => _apply(() => _selectedSession = s),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.only(left: 6.0, right: 5),

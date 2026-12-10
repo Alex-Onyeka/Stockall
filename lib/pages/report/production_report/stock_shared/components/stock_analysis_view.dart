@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/main.dart';
@@ -44,6 +47,7 @@ class StockAnalysisView extends StatefulWidget {
 class _StockAnalysisViewState extends State<StockAnalysisView> {
   late final ProductionStockEnv _env;
   late ReceiptsReportPeriod _period;
+  BusinessSession? _selectedSession;
   ProductionStockAnalysisTab? _tab;
   ProductionStockAnalysisField? _sortField;
   bool _ascending = false;
@@ -95,19 +99,47 @@ class _StockAnalysisViewState extends State<StockAnalysisView> {
 
   void _rebuild() {
     final items = _env.items();
-    final entries = _env.entries();
+    final allEntries = _env.entries();
+    final entries =
+        _selectedSession == null
+            ? allEntries
+            : allEntries
+                .where(
+                  (e) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: null,
+                    recordCreatedAt: e.createdAt,
+                  ),
+                )
+                .toList();
     final names = _env.categoryNames();
     final now = resolveBusinessDate(DateTime.now());
     final material = _kind == ProductionStockKind.material;
     final records = _env.records();
-    final usages = material ? _env.usages() : const <UsageRecordRow>[];
+    final allUsages = material ? _env.usages() : const <UsageRecordRow>[];
+    final usages =
+        _selectedSession == null
+            ? allUsages
+            : allUsages
+                .where(
+                  (u) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: u.usage.sessionUuid,
+                    recordCreatedAt: u.createdAt,
+                  ),
+                )
+                .toList();
+    final effectivePeriod =
+        _selectedSession != null
+            ? const ReceiptsReportPeriod.allTime()
+            : _period;
     final byUuid = {for (final i in items) i.uuid: i};
     Map<String, ProductionMaterialUsage>? usageFor(ReceiptsReportPeriod p) =>
         material
             ? ProductionMaterialUsageBuilder.build(
               records: records,
               usages: usages,
-              period: p,
+              period: _selectedSession != null ? effectivePeriod : p,
               items: byUuid,
             )
             : null;
@@ -121,13 +153,14 @@ class _StockAnalysisViewState extends State<StockAnalysisView> {
           historyAllowed: _historyAllowed,
           usageByItem: usageFor(p),
         );
-    final previous = GeneralReportPeriods.previous(_period);
+    final previous =
+        _selectedSession != null ? null : GeneralReportPeriods.previous(_period);
     _result = ProductionStockAnalysisBuilder.build(
       kind: _kind,
-      rows: rowsFor(_period),
+      rows: rowsFor(effectivePeriod),
       previousRows: previous == null ? null : rowsFor(previous),
       records: records,
-      period: _period,
+      period: effectivePeriod,
       businessNow: now,
       departmentsEnabled: _departmentsEnabled,
       canSeeCost: _canSeeCost,
@@ -142,6 +175,7 @@ class _StockAnalysisViewState extends State<StockAnalysisView> {
   void _setPeriod(ReceiptsReportPeriod p) {
     setState(() {
       _period = p;
+      _selectedSession = null;
       try {
         _rebuild();
         _error = null;
@@ -250,6 +284,16 @@ class _StockAnalysisViewState extends State<StockAnalysisView> {
                 period: _period,
                 enabled: _env.canPickDate(),
                 onChanged: _setPeriod,
+              ),
+              SessionFilterButton(
+                selectedSession: _selectedSession,
+                initialDate: _period.start,
+                onChanged: (s) {
+                  setState(() {
+                    _selectedSession = s;
+                    _rebuild();
+                  });
+                },
               ),
               ReportExportButton(
                 showRollWidthEntries: false,

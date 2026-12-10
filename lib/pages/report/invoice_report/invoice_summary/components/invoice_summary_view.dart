@@ -1,5 +1,8 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
@@ -45,6 +48,7 @@ class _InvoiceSummaryViewState
   InvoiceSummaryPeriod _period =
       InvoiceSummaryPeriod.allTime;
   DateTimeRange? _customRange;
+  BusinessSession? _selectedSession;
   final InvoiceSummaryFilters _filters =
       InvoiceSummaryFilters();
 
@@ -224,12 +228,37 @@ class _InvoiceSummaryViewState
 
   void _recompute() {
     final businessNow = resolveBusinessDate(DateTime.now());
+    final rows =
+        _selectedSession == null
+            ? _allRows
+            : _allRows
+                .where(
+                  (r) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: r.invoice.sessionUuid,
+                    recordCreatedAt: r.invoice.createdAt.toLocal(),
+                  ),
+                )
+                .toList();
+    final receipts =
+        _selectedSession == null
+            ? _receipts
+            : _receipts
+                .where(
+                  (r) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: r.sessionUuid,
+                    recordCreatedAt: r.createdAt.toLocal(),
+                  ),
+                )
+                .toList();
     _result = InvoiceSummaryBuilder.build(
-      allRows: _allRows,
-      allReceipts: _receipts,
-      period: _period,
+      allRows: rows,
+      allReceipts: receipts,
+      period:
+          _selectedSession != null ? InvoiceSummaryPeriod.allTime : _period,
       businessNow: businessNow,
-      customRange: _customRange,
+      customRange: _selectedSession != null ? null : _customRange,
       filters: _filters,
       departmentsEnabled: _departmentsEnabled,
       bulkSaleEnabled: _bulkSaleEnabled,
@@ -608,6 +637,7 @@ class _InvoiceSummaryViewState
                   setState(() {
                     _period = val;
                     _customRange = null;
+                    _selectedSession = null;
                     _recompute();
                   });
                   if (val != InvoiceSummaryPeriod.allTime) {
@@ -616,6 +646,16 @@ class _InvoiceSummaryViewState
                 }
               },
             ),
+          ),
+          SessionFilterButton(
+            selectedSession: _selectedSession,
+            initialDate: _customRange?.start,
+            onChanged: (s) {
+              setState(() {
+                _selectedSession = s;
+                _recompute();
+              });
+            },
           ),
           if (_period == InvoiceSummaryPeriod.custom &&
               _customRange != null) ...[

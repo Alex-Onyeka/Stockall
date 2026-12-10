@@ -7,6 +7,7 @@ import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/buttons/payment_type_button.dart';
 import 'package:stockall/components/cart_queue/cart_queue_desktop.dart';
+import 'package:stockall/components/drafts/draft_payments_section.dart';
 import 'package:stockall/components/drafts/drafts_list_sheet.dart';
 import 'package:stockall/components/major/desktop_page_container.dart';
 import 'package:stockall/components/my_calculator_desktop.dart';
@@ -73,6 +74,14 @@ class _MakeSalesDesktopTwoState
     WidgetsBinding.instance.addPostFrameCallback((_) {
       commentController.text =
           returnSalesProvider().currentCart().comment ?? '';
+      final partAmt =
+          double.tryParse(
+            widget.partPaymentController.text.replaceAll(',', '').trim(),
+          ) ??
+          0;
+      if (partAmt >= returnSalesProvider().calcFinalTotal()) {
+        widget.partPaymentController.text = '0';
+      }
       setState(() {});
     });
   }
@@ -109,6 +118,73 @@ class _MakeSalesDesktopTwoState
     return returnSalesProvider().validatePayments(
       _resolvePayments(),
     );
+  }
+
+  Future<bool> _performCheckout({
+    required List<PaymentEntry> payments,
+    double? partPayment,
+    List<PaymentEntry>? partPaymentEntries,
+    bool allowOverpayment = false,
+    double? creditExcessToCustomerAmount,
+  }) async {
+    final theme = returnTheme(context, listen: false);
+    setState(() {
+      isLoading = true;
+    });
+    returnSalesProvider().setComment(comment: commentController.text);
+    final cart = returnSalesProvider().currentCart();
+    final draftUuid = cart.draftUuid;
+    final res = await returnSalesProvider().checkoutMain(
+      payments: payments,
+      context: context,
+      salesCartItem: cart,
+      shopId: returnShopProvider().userShop()!.shopId!,
+      partPayment: partPayment,
+      partPaymentEntries: partPaymentEntries,
+      allowOverpayment: allowOverpayment,
+      creditExcessToCustomerAmount: creditExcessToCustomerAmount,
+    );
+    if (res != null) {
+      await returnDraftsProvider().completeDraft(draftUuid);
+    }
+    if (mounted) {
+      setState(() {
+        isLoading = false;
+        showSuccess = res != null;
+      });
+    }
+    if (res != null) {
+      await Future.delayed(const Duration(seconds: 3), () {});
+    }
+    if (mounted) {
+      if (res == null) {
+        showDialog(
+          context: context,
+          builder: (context) {
+            return InfoAlert(
+              theme: theme,
+              message:
+                  'An Error occoured while processing this sale. Please try again later.',
+              title: 'Failed Sale!',
+            );
+          },
+        );
+      } else {
+        Navigator.pushAndRemoveUntil(
+          context,
+          MaterialPageRoute(
+            builder: (context) => ReceiptPage(response: res, isMain: true),
+          ),
+          (route) => false,
+        );
+      }
+      if (mounted) {
+        setState(() {
+          showSuccess = false;
+        });
+      }
+    }
+    return res != null;
   }
 
   @override
@@ -214,7 +290,13 @@ class _MakeSalesDesktopTwoState
                                                     context,
                                                   )
                                                   .currentCart()
-                                                  .isReceiptEdit,
+                                                  .isReceiptEdit &&
+                                              returnSalesProviderContext(
+                                                    context,
+                                                  )
+                                                  .currentCart()
+                                                  .invoiceUuidEdit ==
+                                                  null,
                                           child: Column(
                                             children: [
                                               Visibility(
@@ -290,10 +372,44 @@ class _MakeSalesDesktopTwoState
                                         Visibility(
                                           visible:
                                               currentCart(
-                                                context:
-                                                    context,
-                                              ).cartItemTypeIndex !=
-                                              3,
+                                                    context: context,
+                                                  ).cartItemTypeIndex ==
+                                                  4 ||
+                                              (currentCart(
+                                                        context: context,
+                                                      ).cartItemTypeIndex ==
+                                                      1 &&
+                                                  (currentCart(
+                                                            context: context,
+                                                          ).draftPayments ??
+                                                          [])
+                                                      .isNotEmpty),
+                                          child: const Column(
+                                            children: [
+                                              DraftPaymentsSection(),
+                                              SizedBox(height: 10),
+                                            ],
+                                          ),
+                                        ),
+                                        Visibility(
+                                          visible:
+                                              currentCart(
+                                                    context: context,
+                                                  ).cartItemTypeIndex !=
+                                                  3 &&
+                                              currentCart(
+                                                    context: context,
+                                                  ).cartItemTypeIndex !=
+                                                  4 &&
+                                              !(currentCart(
+                                                        context: context,
+                                                      ).cartItemTypeIndex ==
+                                                      1 &&
+                                                  (currentCart(
+                                                            context: context,
+                                                          ).draftPayments ??
+                                                          [])
+                                                      .isNotEmpty),
                                           child: PaymentMethodSection(
                                             bankController:
                                                 widget
@@ -497,6 +613,10 @@ class _MakeSalesDesktopTwoState
                                 ),
                                 Visibility(
                                   visible:
+                                      returnSalesProviderContext(
+                                            context,
+                                          ).calcDiscountMain() >
+                                          0 ||
                                       returnSalesProviderContext(
                                                 context,
                                               )
@@ -794,6 +914,21 @@ class _MakeSalesDesktopTwoState
                                         );
                                         return;
                                       }
+                                      if (returnSalesProvider()
+                                                  .currentCart()
+                                                  .cartItemTypeIndex ==
+                                              1 &&
+                                          (returnSalesProvider()
+                                                      .currentCart()
+                                                      .draftPayments ??
+                                                  [])
+                                              .isNotEmpty) {
+                                        handleDraftCheckoutAction(
+                                          context: context,
+                                          onProceed: _performCheckout,
+                                        );
+                                        return;
+                                      }
                                       BuildContext
                                       safeContext = context;
                                       if ((returnSalesProvider()
@@ -1005,10 +1140,12 @@ class _MakeSalesDesktopTwoState
                                                     );
                                                   }
                                                 }
-                                                setState(() {
-                                                  showSuccess =
-                                                      false;
-                                                });
+                                                if (mounted) {
+                                                  setState(() {
+                                                    showSuccess =
+                                                        false;
+                                                  });
+                                                }
                                               },
                                             );
                                           },
@@ -1043,6 +1180,34 @@ class _MakeSalesDesktopTwoState
                                                 .isReceiptEdit
                                             ? 'Update Receipt'
                                             : 'Check Out',
+                                  ),
+                                ),
+                                Visibility(
+                                  visible:
+                                      returnSalesProviderContext(
+                                            context,
+                                          )
+                                          .currentCart()
+                                          .cartItems
+                                          .isNotEmpty &&
+                                      returnSalesProviderContext(
+                                            context,
+                                          )
+                                          .currentCart()
+                                          .cartItemTypeIndex ==
+                                          4,
+                                  child: Padding(
+                                    padding: const EdgeInsets.only(top: 10),
+                                    child: MainButtonP(
+                                      themeProvider: theme,
+                                      action: () {
+                                        handleDraftCheckoutAction(
+                                          context: context,
+                                          onProceed: _performCheckout,
+                                        );
+                                      },
+                                      text: 'Check Out Draft',
+                                    ),
                                   ),
                                 ),
                                 SizedBox(height: 10),

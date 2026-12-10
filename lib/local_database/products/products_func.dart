@@ -191,31 +191,39 @@ class ProductsFunc {
   Future<int> insertAllProducts(
     List<TempProductClass> products,
   ) async {
-    await clearProducts();
     try {
+      final deletedIds =
+          DeletedProductsFunc()
+              .getProductIds()
+              .map((d) => d.productUuid)
+              .toSet();
+      final Map<String, TempProductClass> merged = {};
       for (var product in products) {
-        await productBox.put(product.uuid, product);
-      }
-      for (var created
-          in CreatedProductFunc().getProducts()) {
-        if (created.product.uuid != null) {
-          await productBox.put(
-            created.product.uuid,
-            created.product,
-          );
+        final key = product.uuid;
+        if (key != null && !deletedIds.contains(key)) {
+          merged[key] = product;
         }
       }
-      for (var updated
-          in UpdatedProductsFunc().getProducts()) {
-        if (updated.product.uuid != null) {
-          await productBox.put(
-            updated.product.uuid,
-            updated.product,
-          );
+      for (var created in CreatedProductFunc().getProducts()) {
+        final key = created.product.uuid;
+        if (key != null &&
+            !deletedIds.contains(key) &&
+            !merged.containsKey(key)) {
+          merged[key] = created.product;
         }
       }
+      for (var updated in UpdatedProductsFunc().getProducts()) {
+        final key = updated.product.uuid;
+        if (key != null &&
+            !deletedIds.contains(key) &&
+            !merged.containsKey(key)) {
+          merged[key] = updated.product;
+        }
+      }
+      await clearProducts();
+      await productBox.putAll(merged);
       await mainLocalLog(
-        "Offline Products inserted: ${products.length}",
+        "Offline Products inserted: ${merged.length}",
       );
       await mainLocalLog(getProducts().length.toString());
       return 1;

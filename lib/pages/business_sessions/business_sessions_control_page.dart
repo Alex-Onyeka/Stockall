@@ -2,19 +2,44 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/classes/online_cart/online_cart.dart';
 import 'package:stockall/classes/temp_departments_class/department_class.dart';
+import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
+import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
-import 'package:stockall/components/buttons/main_button_transparent.dart';
 import 'package:stockall/components/major/desktop_center_container.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/report/general_report/general_report_page.dart';
+import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
 import 'package:stockall/providers/business_session_provider.dart';
 import 'package:stockall/providers/department_provider.dart';
+import 'package:stockall/providers/online_carts_provider.dart';
 import 'package:stockall/providers/shop_provider.dart';
 import 'package:stockall/providers/theme_provider.dart';
+
+class _OpenCartEntry {
+  final String cartId;
+  final String departmentName;
+  final String staffName;
+  final String cartTitle;
+  final int itemCount;
+  final OnlineCart? remoteCart;
+  final String? localMainCartId;
+
+  const _OpenCartEntry({
+    required this.cartId,
+    required this.departmentName,
+    required this.staffName,
+    required this.cartTitle,
+    required this.itemCount,
+    this.remoteCart,
+    this.localMainCartId,
+  });
+}
 
 class BusinessSessionsControlPage extends StatefulWidget {
   const BusinessSessionsControlPage({super.key});
@@ -27,12 +52,431 @@ class BusinessSessionsControlPage extends StatefulWidget {
 class _BusinessSessionsControlPageState
     extends State<BusinessSessionsControlPage> {
   final Set<String> _selectedKeys = {};
+  bool _initializedSelection = false;
   bool _busy = false;
 
   String _keyFor(DepartmentClass? dept) => dept?.uuid ?? '__MAIN__';
 
   String _formatDt(DateTime dt) =>
       DateFormat('MMM d, h:mm a').format(dt.toLocal());
+
+  Future<bool> _confirmAction({
+    required ThemeProvider theme,
+    required String title,
+    required String message,
+  }) async {
+    final res = await showDialog<bool>(
+      context: context,
+      builder:
+          (ctx) => ConfirmationAlert(
+            theme: theme,
+            title: title,
+            message: message,
+            action: () => Navigator.of(ctx).pop(true),
+          ),
+    );
+    return res == true;
+  }
+
+  String _normDeptKey(String? deptUuid) =>
+      (deptUuid == null || deptUuid.trim().isEmpty) ? '' : deptUuid.trim();
+
+  Future<List<_OpenCartEntry>> _findBlockingOpenCarts({
+    required TempShopClass shop,
+    required List<BusinessSession> targets,
+  }) async {
+    if (shop.allowCloseWithOpenCarts == true || shop.shopId == null) {
+      return [];
+    }
+    final targetDeptKeys =
+        targets.map((s) => _normDeptKey(s.departmentUuid)).toSet();
+    final manageDepts = shop.manageDepartments == true;
+
+    final onlineProvider = OnlineCartsProvider();
+    if (onlineProvider.isFeatureEnabled) {
+      await onlineProvider.fetchOnlineCarts(shop.shopId!);
+    }
+
+    final Map<String, _OpenCartEntry> byId = {};
+
+    if (onlineProvider.isFeatureEnabled) {
+      for (final oc in onlineProvider.onlineCarts) {
+        final tc = oc.toTempCart();
+        if (tc.getCartItems().isEmpty) continue;
+        if (!targetDeptKeys.contains(_normDeptKey(oc.departmentUuid))) {
+          continue;
+        }
+        byId[oc.uuid] = _OpenCartEntry(
+          cartId: oc.uuid,
+          departmentName: sessionScopeDisplayName(
+            departmentUuid: oc.departmentUuid,
+            departmentName: oc.departmentName,
+            manageDepartments: manageDepts,
+          ),
+          staffName:
+              (oc.staffName != null && oc.staffName!.trim().isNotEmpty)
+                  ? oc.staffName!
+                  : 'Staff',
+          cartTitle:
+              (oc.cartName != null && oc.cartName!.trim().isNotEmpty)
+                  ? oc.cartName!
+                  : (tc.selectedCustomerName?.isNotEmpty == true
+                      ? tc.selectedCustomerName!
+                      : 'Cart'),
+          itemCount: tc.getCartItems().length,
+          remoteCart: oc,
+        );
+      }
+    }
+
+    final sales = returnSalesProvider();
+    for (final mainCart in sales.mainCartQueue) {
+      for (final cart in mainCart.cartQueue) {
+        if (cart.getCartItems().isEmpty) continue;
+        final cid =
+            (cart.id != null && cart.id!.isNotEmpty)
+                ? cart.id!
+                : 'local_${mainCart.mainCartId}_${byId.length}';
+        if (byId.containsKey(cid)) continue;
+        if (!targetDeptKeys.contains(_normDeptKey(cart.departmentUuid))) {
+          continue;
+        }
+        byId[cid] = _OpenCartEntry(
+          cartId: cid,
+          departmentName: sessionScopeDisplayName(
+            departmentUuid: cart.departmentUuid,
+            departmentName: cart.departmentName,
+            manageDepartments: manageDepts,
+          ),
+          staffName:
+              (cart.staffName != null && cart.staffName!.trim().isNotEmpty)
+                  ? cart.staffName!
+                  : 'Staff',
+          cartTitle:
+              (cart.cartName != null && cart.cartName!.trim().isNotEmpty)
+                  ? cart.cartName!
+                  : (cart.selectedCustomerName?.isNotEmpty == true
+                      ? cart.selectedCustomerName!
+                      : 'Cart'),
+          itemCount: cart.getCartItems().length,
+          localMainCartId: mainCart.mainCartId,
+        );
+      }
+    }
+
+    return byId.values.toList();
+  }
+
+  Future<void> _showOpenCartsBlockingDialog({
+    required ThemeProvider theme,
+    required List<_OpenCartEntry> openCarts,
+  }) async {
+    // Group summary counts by (department, staff)
+    final Map<String, int> groupCounts = {};
+    for (final c in openCarts) {
+      final gk = '${c.departmentName} • ${c.staffName}';
+      groupCounts[gk] = (groupCounts[gk] ?? 0) + 1;
+    }
+
+    await showDialog(
+      context: context,
+      builder:
+          (dialogCtx) => Dialog(
+            insetPadding: const EdgeInsets.symmetric(
+              horizontal: 20,
+              vertical: 24,
+            ),
+            backgroundColor: Colors.grey.shade50,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560, maxHeight: 580),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(12),
+                      ),
+                      border: Border(
+                        bottom: BorderSide(color: Colors.grey.shade200),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.shopping_cart_checkout_rounded,
+                          size: 20,
+                          color: Colors.orange.shade700,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Unchecked-Out Carts (${openCarts.length})',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: theme.mobileTexts.b2.fontSize,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () => Navigator.of(dialogCtx).pop(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Please check out or clear all open carts before closing business:',
+                          style: TextStyle(
+                            fontSize: theme.mobileTexts.b4.fontSize,
+                            color: Colors.grey.shade700,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children:
+                              groupCounts.entries.map((e) {
+                                return Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 9,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.orange.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: Colors.orange.withValues(
+                                        alpha: 0.3,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    '${e.key}: ${e.value} ${e.value == 1 ? 'cart' : 'carts'}',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.orange.shade900,
+                                    ),
+                                  ),
+                                );
+                              }).toList(),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Flexible(
+                    child: ListView.separated(
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      itemCount: openCarts.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 8),
+                      itemBuilder: (_, index) {
+                        final entry = openCarts[index];
+                        return Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.grey.shade300),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '${entry.cartTitle} (${entry.itemCount} ${entry.itemCount == 1 ? 'item' : 'items'})',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: theme.mobileTexts.b3.fontSize,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      '${entry.departmentName} • ${entry.staffName}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: theme.mobileTexts.b4.fontSize,
+                                        color: Colors.grey.shade600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(6),
+                                  onTap: () async {
+                                    Navigator.of(dialogCtx).pop();
+                                    final sales = returnSalesProvider();
+                                    if (entry.remoteCart != null) {
+                                      final remoteDeptUuid =
+                                          entry.remoteCart!.departmentUuid;
+                                      if (remoteDeptUuid != null &&
+                                          remoteDeptUuid.isNotEmpty) {
+                                        final deptProv =
+                                            returnDepartmentProvider();
+                                        final matchDept =
+                                            deptProv.departments
+                                                .where(
+                                                  (d) =>
+                                                      d.uuid == remoteDeptUuid,
+                                                )
+                                                .firstOrNull;
+                                        if (matchDept != null) {
+                                          deptProv.selectDepartment(
+                                            departmentClass: matchDept,
+                                          );
+                                        }
+                                      }
+                                      await sales.openOnlineCart(
+                                        entry.remoteCart!,
+                                      );
+                                    } else if (entry.localMainCartId != null) {
+                                      await sales.jumpToCart(
+                                        mainCartId: entry.localMainCartId!,
+                                        cartId: entry.cartId,
+                                      );
+                                    }
+                                    if (mounted) {
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder: (_) => const MakeSalesPage(),
+                                        ),
+                                      );
+                                    }
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 7,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: theme.lightModeColor.prColor300,
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      'View Cart',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: theme.mobileTexts.b4.fontSize,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+    );
+  }
+
+  Future<void> _executeCloseTargets({
+    required ThemeProvider theme,
+    required TempShopClass shop,
+    required BusinessSessionProvider sessionProvider,
+    required List<BusinessSession> targets,
+    required String confirmTitle,
+    required String confirmMessage,
+  }) async {
+    if (targets.isEmpty) return;
+    setState(() => _busy = true);
+    final openCarts = await _findBlockingOpenCarts(
+      shop: shop,
+      targets: targets,
+    );
+    if (!mounted) return;
+    setState(() => _busy = false);
+
+    if (openCarts.isNotEmpty) {
+      await _showOpenCartsBlockingDialog(
+        theme: theme,
+        openCarts: openCarts,
+      );
+      return;
+    }
+
+    final confirmed = await _confirmAction(
+      theme: theme,
+      title: confirmTitle,
+      message: confirmMessage,
+    );
+    if (!confirmed || !mounted) return;
+
+    setState(() => _busy = true);
+    final closedList = <BusinessSession>[];
+    for (final s in targets) {
+      final closed = await sessionProvider.closeSession(
+        session: s,
+        closeMode: BusinessCloseRule.manual,
+      );
+      if (closed != null) closedList.add(closed);
+    }
+    if (!mounted) return;
+    setState(() => _busy = false);
+
+    if (closedList.isNotEmpty &&
+        authorization(authorized: Authorizations().viewGeneralReport)) {
+      final scopeLabel =
+          closedList.length == 1
+              ? sessionScopeDisplayName(
+                departmentUuid: closedList.first.departmentUuid,
+                departmentName: closedList.first.departmentName,
+                manageDepartments: shop.manageDepartments == true,
+              )
+              : '${closedList.length} sessions';
+      final viewReport = await showDialog<bool>(
+        context: context,
+        builder:
+            (ctx) => ConfirmationAlert(
+              theme: theme,
+              title: 'View Summary Report?',
+              message:
+                  '$scopeLabel ${closedList.length == 1 ? 'has' : 'have'} been closed. Would you like to view the Summary Report?',
+              actionButtonText: 'View Report',
+              action: () => Navigator.of(ctx).pop(true),
+            ),
+      );
+      if (viewReport == true && mounted) {
+        await showGeneralDialog(
+          context: context,
+          barrierDismissible: false,
+          barrierColor: Colors.white,
+          pageBuilder:
+              (_, __, ___) => GeneralReportPage(
+                closedSessions: closedList,
+              ),
+        );
+      }
+    }
+  }
 
   Widget _buildContent(
     BuildContext context,
@@ -58,10 +502,51 @@ class _BusinessSessionsControlPageState
     }
 
     final manageDepts = shop.manageDepartments == true;
-    final List<DepartmentClass?> scopes =
-        manageDepts && deptProvider.departments.isNotEmpty
-            ? deptProvider.departments.cast<DepartmentClass?>()
-            : [null];
+    final List<DepartmentClass?> scopes = [];
+    if (manageDepts && deptProvider.departments.isNotEmpty) {
+      if (canUserAccessSessionDepartment(null)) {
+        scopes.add(null);
+      }
+      for (final d in deptProvider.departments) {
+        if (canUserAccessSessionDepartment(d.uuid)) {
+          scopes.add(d);
+        }
+      }
+      if (scopes.isEmpty && canUserAccessSessionDepartment(null)) {
+        scopes.add(null);
+      }
+    } else {
+      scopes.add(null);
+    }
+
+    if (!_initializedSelection && scopes.isNotEmpty) {
+      _selectedKeys.addAll(scopes.map(_keyFor));
+      _initializedSelection = true;
+    }
+
+    final scopeByKey = {for (final d in scopes) _keyFor(d): d};
+    final selectedScopes =
+        _selectedKeys
+            .where(scopeByKey.containsKey)
+            .map((k) => scopeByKey[k])
+            .toList();
+
+    final openSelectedCount =
+        selectedScopes
+            .where(
+              (d) => sessionProvider.activeSessionForDepartment(d?.uuid) != null,
+            )
+            .length;
+    final closedSelectedCount = selectedScopes.length - openSelectedCount;
+    final firstSelectedIsOpen =
+        selectedScopes.isNotEmpty &&
+        sessionProvider.activeSessionForDepartment(
+              selectedScopes.first?.uuid,
+            ) !=
+            null;
+    final showCloseSelected =
+        openSelectedCount > closedSelectedCount ||
+        (openSelectedCount == closedSelectedCount && firstSelectedIsOpen);
 
     final allSelected =
         scopes.isNotEmpty &&
@@ -104,7 +589,7 @@ class _BusinessSessionsControlPageState
                       ),
                       const SizedBox(width: 8),
                       Text(
-                        'Select All (${_selectedKeys.length}/${scopes.length})',
+                        'Select All (${selectedScopes.length}/${scopes.length})',
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: theme.mobileTexts.b3.fontSize,
@@ -113,76 +598,73 @@ class _BusinessSessionsControlPageState
                     ],
                   ),
                 ),
-                if (_selectedKeys.isNotEmpty) ...[
+                if (selectedScopes.isNotEmpty) ...[
                   const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: LayoutBuilder(
-                          builder: (ctx, c) {
-                            return MainButtonTransparent(
-                              themeProvider: theme,
-                              constraints: c,
-                              text: 'Open Selected',
-                              action:
-                                  _busy
-                                      ? null
-                                      : () async {
-                                        setState(() => _busy = true);
-                                        final targets =
-                                            scopes
-                                                .where(
-                                                  (d) => _selectedKeys
-                                                      .contains(_keyFor(d)),
-                                                )
-                                                .toList();
-                                        await sessionProvider
-                                            .openMultipleDepartments(
-                                              shopId: shop.shopId!,
-                                              targets: targets,
-                                            );
-                                        if (mounted) {
-                                          setState(() => _busy = false);
-                                        }
-                                      },
-                            );
-                          },
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: MainButtonP(
-                          themeProvider: theme,
-                          text: 'Close Selected',
-                          action:
-                              _busy
-                                  ? null
-                                  : () async {
-                                    setState(() => _busy = true);
-                                    final activeTargets = <BusinessSession>[];
-                                    for (final d in scopes) {
-                                      if (_selectedKeys.contains(_keyFor(d))) {
-                                        final active = sessionProvider
-                                            .activeSessionForDepartment(
-                                              d?.uuid,
-                                            );
-                                        if (active != null) {
-                                          activeTargets.add(active);
-                                        }
-                                      }
-                                    }
-                                    await sessionProvider
-                                        .closeMultipleDepartments(
-                                          targets: activeTargets,
-                                        );
-                                    if (mounted) {
-                                      setState(() => _busy = false);
-                                    }
-                                  },
-                        ),
-                      ),
-                    ],
-                  ),
+                  if (showCloseSelected)
+                    MainButtonP(
+                      themeProvider: theme,
+                      text: 'Close Selected',
+                      action:
+                          _busy
+                              ? null
+                              : () async {
+                                final activeTargets = <BusinessSession>[];
+                                for (final d in selectedScopes) {
+                                  final active = sessionProvider
+                                      .activeSessionForDepartment(d?.uuid);
+                                  if (active != null) {
+                                    activeTargets.add(active);
+                                  }
+                                }
+                                if (activeTargets.isEmpty) return;
+                                await _executeCloseTargets(
+                                  theme: theme,
+                                  shop: shop,
+                                  sessionProvider: sessionProvider,
+                                  targets: activeTargets,
+                                  confirmTitle: 'Close Selected',
+                                  confirmMessage:
+                                      'Are you sure you want to close ${activeTargets.length} open ${activeTargets.length == 1 ? 'session' : 'sessions'}?',
+                                );
+                              },
+                    )
+                  else
+                    MainButtonP(
+                      themeProvider: theme,
+                      text: 'Open Selected',
+                      action:
+                          _busy || shop.shopId == null
+                              ? null
+                              : () async {
+                                final closedTargets =
+                                    selectedScopes
+                                        .where(
+                                          (d) =>
+                                              sessionProvider
+                                                  .activeSessionForDepartment(
+                                                    d?.uuid,
+                                                  ) ==
+                                              null,
+                                        )
+                                        .toList();
+                                if (closedTargets.isEmpty) return;
+                                final confirmed = await _confirmAction(
+                                  theme: theme,
+                                  title: 'Open Selected',
+                                  message:
+                                      'Are you sure you want to open ${closedTargets.length} closed ${closedTargets.length == 1 ? 'session' : 'sessions'}?',
+                                );
+                                if (!confirmed || !mounted) return;
+                                setState(() => _busy = true);
+                                await sessionProvider.openMultipleDepartments(
+                                  shopId: shop.shopId!,
+                                  targets: closedTargets,
+                                );
+                                if (mounted) {
+                                  setState(() => _busy = false);
+                                }
+                              },
+                    ),
                 ],
               ],
             ),
@@ -195,7 +677,11 @@ class _BusinessSessionsControlPageState
             itemBuilder: (context, index) {
               final dept = scopes[index];
               final key = _keyFor(dept);
-              final title = dept?.name ?? 'Main Shop';
+              final title = sessionScopeDisplayName(
+                departmentUuid: dept?.uuid,
+                departmentName: dept?.name,
+                manageDepartments: manageDepts,
+              );
               final active =
                   sessionProvider.activeSessionForDepartment(dept?.uuid);
               final lastClosed =
@@ -318,22 +804,34 @@ class _BusinessSessionsControlPageState
                               _busy || shop.shopId == null
                                   ? null
                                   : () async {
-                                    setState(() => _busy = true);
                                     if (isOpen) {
-                                      await sessionProvider.closeSession(
-                                        session: active,
-                                        closeMode: BusinessCloseRule.manual,
+                                      await _executeCloseTargets(
+                                        theme: theme,
+                                        shop: shop,
+                                        sessionProvider: sessionProvider,
+                                        targets: [active],
+                                        confirmTitle: 'Close Business',
+                                        confirmMessage:
+                                            'Are you sure you want to close $title?',
                                       );
                                     } else {
+                                      final confirmed = await _confirmAction(
+                                        theme: theme,
+                                        title: 'Open Business',
+                                        message:
+                                            'Are you sure you want to open $title?',
+                                      );
+                                      if (!confirmed || !mounted) return;
+                                      setState(() => _busy = true);
                                       await sessionProvider.openSession(
                                         shopId: shop.shopId!,
                                         departmentUuid: dept?.uuid,
                                         departmentName: title,
                                         openMode: BusinessOpenRule.manual,
                                       );
-                                    }
-                                    if (mounted) {
-                                      setState(() => _busy = false);
+                                      if (mounted) {
+                                        setState(() => _busy = false);
+                                      }
                                     }
                                   },
                           child: Container(

@@ -28,6 +28,7 @@ import 'package:stockall/pages/dashboard/components/hotel_dashboard_tabs.dart';
 import 'package:stockall/pages/dashboard/components/main_info_tab.dart';
 import 'package:stockall/pages/dashboard/components/store_keeper_department_switch_widget.dart';
 import 'package:stockall/pages/dashboard/components/top_nav_bar.dart';
+import 'package:stockall/pages/dashboard/components/dashboard_business_session_card.dart';
 import 'package:stockall/pages/dashboard/components/total_sales_banner.dart';
 import 'package:stockall/pages/employees/employee_list/employee_list_page.dart';
 import 'package:stockall/pages/expenses/expenses_page.dart';
@@ -304,6 +305,7 @@ class _DashboardDesktopState
                                             SizedBox(
                                               height: 10,
                                             ),
+                                            const DashboardBusinessSessionCard(),
                                             Visibility(
                                               visible:
                                                   authorization(

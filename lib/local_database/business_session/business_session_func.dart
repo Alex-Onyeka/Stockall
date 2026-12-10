@@ -62,16 +62,10 @@ class BusinessSessionFunc {
     List<BusinessSession> sessions,
   ) async {
     try {
-      final keysToRemove =
-          sessionBox.keys.where((k) {
-            final existing = sessionBox.get(k);
-            return existing?.shopId == shopId;
-          }).toList();
-      if (keysToRemove.isNotEmpty) {
-        await sessionBox.deleteAll(keysToRemove);
-      }
       for (final session in sessions) {
-        await sessionBox.put(session.uuid, session);
+        if (session.shopId == shopId) {
+          await sessionBox.put(session.uuid, session);
+        }
       }
     } catch (e, s) {
       await mainLocalLog(

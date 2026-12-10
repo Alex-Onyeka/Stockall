@@ -20,6 +20,7 @@ class GeneralSettingsAuth {
   final bool useCustomPrints;
   final bool useItemImages;
   final int maxItemImages;
+  final bool? manageOnlineCart;
 
   GeneralSettingsAuth({
     required this.addSocials,
@@ -38,6 +39,7 @@ class GeneralSettingsAuth {
     required this.useCustomPrints,
     required this.useItemImages,
     required this.maxItemImages,
+    this.manageOnlineCart,
   });
 }
 
@@ -390,5 +392,28 @@ class GeneralSettingsAuthAction {
         .firstWhere((pl) => pl.plan == plan)
         .generalSettingsAuth
         .maxItemImages;
+  }
+
+  bool manageOnlineCartAction({
+    required BuildContext? context,
+    Function()? action,
+  }) {
+    var plan = SubscriptionProvider().subscription?.plan;
+    if (plan == null) {
+      return false;
+    }
+    if (subPlans
+            .firstWhere((pl) => pl.plan == plan)
+            .generalSettingsAuth
+            .manageOnlineCart ==
+        true) {
+      action == null ? {} : action();
+      return true;
+    } else {
+      if (action != null && context != null) {
+        showUnauthorizedDialog(context);
+      }
+      return false;
+    }
   }
 }

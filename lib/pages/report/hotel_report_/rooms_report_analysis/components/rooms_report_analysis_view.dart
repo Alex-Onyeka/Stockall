@@ -1,5 +1,8 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -31,6 +34,7 @@ class _RoomsReportAnalysisViewState extends State<RoomsReportAnalysisView> {
   String? _error;
   RoomAnalysisPeriod _period = RoomAnalysisPeriod.thisMonth;
   DateTimeRange? _customRange;
+  BusinessSession? _selectedSession;
   RoomPerformanceMetric _metric = RoomPerformanceMetric.totalRevenue;
   int _distribTabIndex = 0; // 0: Category, 1: Status, 2: Attendant, 3: Dept
 
@@ -91,15 +95,28 @@ class _RoomsReportAnalysisViewState extends State<RoomsReportAnalysisView> {
       final roomsProvider = returnRoomsProvider();
       final bookingsProvider = returnBookingRecordsProvider();
       final orderIdx = bookingsProvider.bookingOrdersIndex();
+      final allBookings = bookingsProvider.bookings();
+      final bookings =
+          _selectedSession == null
+              ? allBookings
+              : allBookings
+                  .where(
+                    (b) => sessionMatchesRecord(
+                      session: _selectedSession!,
+                      recordSessionUuid: b.sessionUuid,
+                      recordCreatedAt: b.createdAt.toLocal(),
+                    ),
+                  )
+                  .toList();
       _rows = RoomsReportBuilder.buildRows(
         rooms: roomsProvider.rooms(),
-        bookings: bookingsProvider.bookings(),
+        bookings: bookings,
         statusOf: roomsProvider.statusOf,
         moneyOf: (b) => bookingsProvider.bookingMoneyFor(b, index: orderIdx),
         categoryNames: _categoryNames,
         departmentNames: _departmentNames,
         attendantNames: _attendantNames,
-        range: _resolvedRange,
+        range: _selectedSession != null ? null : _resolvedRange,
       );
     } catch (e) {
       _error = e.toString();
@@ -299,6 +316,14 @@ class _RoomsReportAnalysisViewState extends State<RoomsReportAnalysisView> {
             label: _rangeLabel,
             highlighted: true,
           ),
+        ),
+        SessionFilterButton(
+          selectedSession: _selectedSession,
+          initialDate: _customRange?.start,
+          onChanged: (s) {
+            setState(() => _selectedSession = s);
+            _load(refresh: false);
+          },
         ),
         ReportExportButton(
           showRollWidthEntries: false,

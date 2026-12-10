@@ -150,6 +150,9 @@ class TempProductSaleRecord {
   @HiveField(45)
   double? dimensionUnitConversion;
 
+  @HiveField(46)
+  String? voidReason;
+
   TempProductSaleRecord({
     this.productRecordId,
     required this.createdAt,
@@ -197,6 +200,7 @@ class TempProductSaleRecord {
     this.wastageUnitUuid,
     this.dimensionUnit,
     this.dimensionUnitConversion,
+    this.voidReason,
   });
 
   factory TempProductSaleRecord.fromJson(
@@ -275,6 +279,7 @@ class TempProductSaleRecord {
       dimensionUnitConversion:
           (json['dimension_unit_conversion'] as num?)
               ?.toDouble(),
+      voidReason: json['void_reason'] as String?,
     );
   }
 
@@ -330,6 +335,8 @@ class TempProductSaleRecord {
       'wastage_unit_uuid': wastageUnitUuid,
       'dimension_unit': dimensionUnit,
       'dimension_unit_conversion': dimensionUnitConversion,
+      if (voidReason != null && voidReason!.isNotEmpty)
+        'void_reason': voidReason,
     };
   }
 

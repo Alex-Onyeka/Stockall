@@ -35,13 +35,15 @@ class DraftsAdapter extends TypeAdapter<Drafts> {
       fixedDiscount: fields[15] as double?,
       total: fields[16] as double?,
       draftItems: (fields[17] as List).cast<DraftItems>(),
+      payments: (fields[18] as List?)?.cast<PaymentEntry>(),
+      sessionUuid: fields[19] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, Drafts obj) {
     writer
-      ..writeByte(18)
+      ..writeByte(20)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -77,7 +79,11 @@ class DraftsAdapter extends TypeAdapter<Drafts> {
       ..writeByte(16)
       ..write(obj.total)
       ..writeByte(17)
-      ..write(obj.draftItems);
+      ..write(obj.draftItems)
+      ..writeByte(18)
+      ..write(obj.payments)
+      ..writeByte(19)
+      ..write(obj.sessionUuid);
   }
 
   @override

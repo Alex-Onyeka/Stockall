@@ -80,19 +80,16 @@ class CustomerAccountReceiptsProvider
   createCustomerAccountReceipts({
     required CustomerAccountReceipts customerAccountReceipt,
   }) async {
-    if ((returnShopProvider()
-                    .userShop()
-                    ?.manageCustomerReward ==
-                true ||
-            returnShopProvider()
-                    .userShop()
-                    ?.manageCustomerAccount ==
-                true) &&
-        GeneralSettingsAuthAction()
-                .manageCustomersAccountAndPoints(
-                  context: null,
-                ) ==
-            true) {
+    final shop = returnShopProvider().userShop();
+    final isAllowed =
+        (customerAccountReceipt.isBalance == true
+            ? shop?.manageCustomerAccount == true
+            : shop?.manageCustomerReward == true) &&
+        GeneralSettingsAuthAction().manageCustomersAccountAndPoints(
+              context: null,
+            ) ==
+            true;
+    if (isAllowed) {
       try {
         await mainLocalLog(
           'Customer Account Receipt/Reward Creation Started',

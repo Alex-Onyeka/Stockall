@@ -26,6 +26,7 @@ import 'package:stockall/pages/profile/delete_account/delete_account.dart';
 import 'package:stockall/pages/subscription_page/subscription_page.dart';
 import 'package:stockall/providers/app_version_provider.dart';
 import 'package:stockall/providers/business_session_provider.dart';
+import 'package:stockall/providers/online_carts_provider.dart';
 import 'package:stockall/providers/categories_provider.dart';
 import 'package:stockall/providers/comp_provider.dart';
 import 'package:stockall/providers/connectivity_provider.dart';
@@ -137,6 +138,7 @@ void main(List<String> args) async {
         anonKey: supabaseAnonKey,
       );
       await MainDatabase().initHive();
+      await OnlineCartsProvider().init();
       if (returnShopProvider().isDesktop()) {
         await windowManager.ensureInitialized();
         maxWindow();
@@ -573,6 +575,20 @@ BusinessSessionProvider returnBusinessSessionProvider(
 
 BusinessSessionProvider returnBusinessSessionProviderSingle() {
   return BusinessSessionProvider();
+}
+
+OnlineCartsProvider returnOnlineCartsProvider(
+  BuildContext context, {
+  bool listen = true,
+}) {
+  return Provider.of<OnlineCartsProvider>(
+    context,
+    listen: listen,
+  );
+}
+
+OnlineCartsProvider returnOnlineCartsProviderSingle() {
+  return OnlineCartsProvider();
 }
 
 ExpensesProvider returnExpensesProvider(
@@ -1494,6 +1510,9 @@ class _MyAppState extends State<MyApp>
         ),
         ChangeNotifierProvider(
           create: (_) => BusinessSessionProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => OnlineCartsProvider(),
         ),
         ChangeNotifierProvider(
           create: (_) => TranslationProvider(),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/temp_production_folder/temp_materials_item_history/material_item_history_event_class.dart';
 import 'package:stockall/classes/temp_production_folder/temp_materials_item_history/materials_item_history.dart';
 import 'package:stockall/classes/temp_production_folder/temp_production_materials_usage/production_materials_usage.dart';
@@ -154,6 +155,11 @@ class MaterialsUsageProvider extends ChangeNotifier {
         return null;
       }
       productionMaterialsUsage.createdAt = DateTime.now();
+      productionMaterialsUsage.sessionUuid ??= returnBusinessSessionProviderSingle()
+          .activeSessionUuidForNewRecord(
+            BusinessSessionRecordTypes.materialUsages,
+            productionMaterialsUsage.departmentUuid,
+          );
       final localResult =
           await ProductionMaterialsUsageFunc()
               .createProductionMaterialsUsage(

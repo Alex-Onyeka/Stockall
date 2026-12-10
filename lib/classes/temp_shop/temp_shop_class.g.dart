@@ -111,13 +111,19 @@ class TempShopClassAdapter
       sessionControlledRecords: (fields[73] as List?)?.cast<String>(),
       useServiceCharge: fields[74] as bool?,
       serviceChargePercent: (fields[75] as num?)?.toDouble(),
+      departmentSessionSchedules:
+          (fields[76] as Map?)?.map(
+            (k, v) => MapEntry(k.toString(), v),
+          ),
+      manageOnlineCart: fields[77] as bool?,
+      allowCloseWithOpenCarts: fields[78] as bool?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempShopClass obj) {
     writer
-      ..writeByte(75)
+      ..writeByte(78)
       ..writeByte(0)
       ..write(obj.shopId)
       ..writeByte(1)
@@ -263,7 +269,13 @@ class TempShopClassAdapter
       ..writeByte(74)
       ..write(obj.useServiceCharge)
       ..writeByte(75)
-      ..write(obj.serviceChargePercent);
+      ..write(obj.serviceChargePercent)
+      ..writeByte(76)
+      ..write(obj.departmentSessionSchedules)
+      ..writeByte(77)
+      ..write(obj.manageOnlineCart)
+      ..writeByte(78)
+      ..write(obj.allowCloseWithOpenCarts);
   }
 
   @override

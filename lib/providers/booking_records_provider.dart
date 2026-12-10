@@ -1777,14 +1777,12 @@ class BookingRecordsProvider extends ChangeNotifier {
       final fetched = <BookingRecord>[];
       const pageSize = 1000;
       var from = 0;
-      final nowUtc = DateTime.now().toUtc().toIso8601String();
       while (true) {
         final data = await supabase
             .from(tableName)
             .select()
             .eq('shop_id', shopId())
             .inFilter('status', [BookingStatus.active, BookingStatus.reserved])
-            .gt('booking_end', nowUtc)
             .order('booking_start', ascending: false)
             .range(from, from + pageSize - 1);
         fetched.addAll(

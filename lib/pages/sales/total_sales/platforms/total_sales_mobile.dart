@@ -4,6 +4,7 @@ import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/components/buttons/floating_action_butto.dart';
 import 'package:stockall/components/list_tiles/main_receipt_tile.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
+import 'package:stockall/components/major/right_side_bar.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/date_picker_function.dart';
@@ -73,10 +74,29 @@ class _TotalSalesMobileState
         ).clearDate();
       },
       child: Scaffold(
+        endDrawer:
+            isWaitressRole()
+                ? Drawer(
+                  width: 260,
+                  child: RightSideBar(
+                    theme: theme,
+                    isMobileDrawer: true,
+                  ),
+                )
+                : null,
         appBar: appBar(
           turnOff: false,
           backAction: () {
-            if (widget.isMainTab) {
+            if (isWaitressRole()) {
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+              } else {
+                returnNavProvider(
+                  context,
+                  listen: false,
+                ).navigate(0);
+              }
+            } else if (widget.isMainTab) {
               returnNavProvider(
                 context,
                 listen: false,
@@ -134,7 +154,20 @@ class _TotalSalesMobileState
                   ),
                 ),
               ),
-              SizedBox(width: 20),
+              if (isWaitressRole())
+                Builder(
+                  builder:
+                      (drawerCtx) => IconButton(
+                        tooltip: 'Menu',
+                        onPressed: () {
+                          Scaffold.of(
+                            drawerCtx,
+                          ).openEndDrawer();
+                        },
+                        icon: const Icon(Icons.menu_rounded),
+                      ),
+                ),
+              SizedBox(width: isWaitressRole() ? 8 : 20),
             ],
           ),
         ),
@@ -144,6 +177,17 @@ class _TotalSalesMobileState
           ),
           child: FloatingActionButtonMain(
             action: () {
+              if (isWaitressRole()) {
+                if (Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                } else {
+                  returnNavProvider(
+                    context,
+                    listen: false,
+                  ).navigate(0);
+                }
+                return;
+              }
               SalesAuthAction().invoiceManagementAction(
                 context: context,
                 action: () {
@@ -165,7 +209,10 @@ class _TotalSalesMobileState
               );
             },
             color: theme.lightModeColor.secColor100,
-            text: 'Create Sale',
+            text:
+                isWaitressRole()
+                    ? 'Continue Sales'
+                    : 'Create Sale',
             theme: theme,
           ),
         ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/pages/report/general_report/components/general_report_view.dart';
 import 'package:stockall/pages/report/general_report/platforms/general_report_desktop.dart';
@@ -7,6 +8,7 @@ import 'package:stockall/pages/report/sales_report_/receipts_report_main/class/r
 
 class GeneralReportPage extends StatelessWidget {
   final ReceiptsReportPeriod? initialPeriod;
+  final List<BusinessSession>? closedSessions;
 
   /// Null in the app: [GeneralReportEnv.live] is used.
   final GeneralReportEnv? env;
@@ -14,6 +16,7 @@ class GeneralReportPage extends StatelessWidget {
   const GeneralReportPage({
     super.key,
     this.initialPeriod,
+    this.closedSessions,
     this.env,
   });
 
@@ -24,11 +27,13 @@ class GeneralReportPage extends StatelessWidget {
         if (constraints.maxWidth < tabletScreen) {
           return GeneralReportMobile(
             initialPeriod: initialPeriod,
+            closedSessions: closedSessions,
             env: env,
           );
         } else {
           return GeneralReportDesktop(
             initialPeriod: initialPeriod,
+            closedSessions: closedSessions,
             env: env,
           );
         }

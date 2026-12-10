@@ -415,15 +415,28 @@ class ExpensesProvider extends ChangeNotifier {
               returnDepartmentProvider().currentDepartment()?.uuid;
         } catch (_) {}
       }
-      final effectiveSession =
-          sessionProvider.effectiveSessionForDashboard(activeDeptUuid);
-      if (effectiveSession == null) {
+      final canViewAllDepts =
+          manageDepts &&
+          activeDeptUuid == null &&
+          authorization(authorized: Authorizations().viewAllDepartments);
+      final singleSession =
+          canViewAllDepts
+              ? null
+              : sessionProvider.effectiveSessionForDashboard(activeDeptUuid);
+      if (!canViewAllDepts && singleSession == null) {
         return [];
       }
       final baseList = manageDepts ? departmentExpenses() : expensesMain;
       return baseList.where((expense) {
+        final targetSession =
+            canViewAllDepts
+                ? sessionProvider.effectiveSessionForDashboard(
+                  expense.departmentUuid,
+                )
+                : singleSession;
+        if (targetSession == null) return false;
         return sessionMatchesRecord(
-          session: effectiveSession,
+          session: targetSession,
           recordSessionUuid: expense.sessionUuid,
           recordCreatedAt: expense.createdDate?.toLocal(),
         );
@@ -435,7 +448,7 @@ class ExpensesProvider extends ChangeNotifier {
         return departmentExpenses().where((expense) {
           final dt = expense.createdDate;
           if (dt == null) return false;
-          final created = dt.toUtc();
+          final created = dt.toLocal();
           return !created.isBefore(
                 fourAm(rangeStartDate!),
               ) &&
@@ -452,14 +465,12 @@ class ExpensesProvider extends ChangeNotifier {
 
         return departmentExpenses()
             .where(
-              (expense) =>
-                  expense.createdDate != null &&
-                  !expense.createdDate!.isBefore(
-                    fourAm(currentDate),
-                  ) &&
-                  expense.createdDate!.isBefore(
-                    fourAmNextDay(currentDate),
-                  ),
+              (expense) {
+                final dt = expense.createdDate?.toLocal();
+                return dt != null &&
+                    !dt.isBefore(fourAm(currentDate)) &&
+                    dt.isBefore(fourAmNextDay(currentDate));
+              },
             )
             .toList();
       }

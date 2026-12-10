@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/checkout_response.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_orders/orders.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
@@ -362,6 +365,7 @@ class _OrderReportTableViewState
   String? _error;
 
   List<OrderReportRow> _baseRows = [];
+  BusinessSession? _selectedSession;
   OrderReportPage? _result;
 
   // Every filtered, sorted row and group, for the export.
@@ -480,9 +484,24 @@ class _OrderReportTableViewState
       _sortField = OrderSortField.createdAt;
       _ascending = false;
     }
+    final baseForQuery =
+        _selectedSession == null
+            ? _baseRows
+            : _baseRows
+                .where(
+                  (o) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: o.order.sessionUuid,
+                    recordCreatedAt: o.order.createdAt.toLocal(),
+                  ),
+                )
+                .toList();
     final sorted = OrderReportQuery.filterAndSort(
-      rows: _baseRows,
-      period: _period,
+      rows: baseForQuery,
+      period:
+          _selectedSession != null
+              ? const ReceiptsReportPeriod.allTime()
+              : _period,
       filters: _filters,
       sortField: _sortField,
       ascending: _ascending,
@@ -993,6 +1012,14 @@ class _OrderReportTableViewState
             period: _period,
             enabled: _env.canPickDate(),
             onChanged: _setPeriod,
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 6.0),
+            child: SessionFilterButton(
+              selectedSession: _selectedSession,
+              initialDate: _period.start,
+              onChanged: (s) => _apply(() => _selectedSession = s),
+            ),
           ),
           Padding(
             padding: const EdgeInsets.only(

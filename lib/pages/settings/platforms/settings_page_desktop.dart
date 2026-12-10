@@ -157,20 +157,22 @@ class _SettingsPageDesktopState
                                 discountPercentController,
                             isDesktop: true,
                             onLoadingChanged: (v) {
-                              if (mounted)
+                              if (mounted) {
                                 setState(
                                   () => isLoading = v,
                                 );
+                              }
                             },
                             onChangePlanLoadingChanged: (
                               v,
                             ) {
-                              if (mounted)
+                              if (mounted) {
                                 setState(
                                   () =>
                                       isChangePlanLoading =
                                           v,
                                 );
+                              }
                             },
                           ),
                           SizedBox(

@@ -9,9 +9,7 @@ import 'package:stockall/pages/bookings/components/booking_chips.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
-// A booking in the Bookings list: room and customer, dates, amount with
-// what is owed, and its state and payment chips. The amount, what is owed
-// and the payment chip are the room plus its orders ([totals]).
+/// Polished hospitality card representing a booking in the Bookings list.
 class BookingTile extends StatelessWidget {
   final BookingRecord booking;
   final BookingMoney totals;
@@ -28,119 +26,268 @@ class BookingTile extends StatelessWidget {
     required this.onTap,
   });
 
+  Color _accentColor(BookingState state) {
+    switch (state) {
+      case BookingState.active:
+        return Colors.green.shade600;
+      case BookingState.reserved:
+        return Colors.indigo.shade400;
+      case BookingState.upcoming:
+        return Colors.blue.shade500;
+      case BookingState.ended:
+        return Colors.orange.shade500;
+      case BookingState.checkedOut:
+      case BookingState.noShow:
+        return Colors.grey.shade400;
+      case BookingState.cancelled:
+        return Colors.red.shade400;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     String money(double v) => formatMoneyMid(amount: v, context: context);
+    final state = bookingStateOf(booking, now);
     final payment = totals.status;
     final owedText = bookingOwedText(booking, money, totals: totals);
     final room = returnRoomsProvider(
       context: context,
     ).roomByUuid(booking.roomUuid);
     final roomImages = room?.effectiveImageUrls ?? const <String>[];
-    final detailsColumn = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 4,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 8,
-          children: [
-            Expanded(
-              child: Text(
-                '${booking.roomName}  |  ${bookingCustomerText(booking)}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: theme.mobileTexts.b2.fontSize,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            BookingChip.state(bookingStateOf(booking, now), theme),
-          ],
-        ),
-        Text(
-          bookingDatesText(booking),
-          style: TextStyle(
-            fontSize: theme.mobileTexts.b4.fontSize,
-            fontWeight: FontWeight.w600,
-            color: theme.lightModeColor.secColor200,
-          ),
-        ),
-        Row(
-          spacing: 8,
-          children: [
-            Expanded(
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: money(totals.total),
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: theme.lightModeColor.prColor300,
-                      ),
-                    ),
-                    TextSpan(
-                      text: '   $owedText',
-                      style: TextStyle(
-                        fontSize: theme.mobileTexts.b4.fontSize,
-                        color: Colors.grey.shade700,
-                      ),
-                    ),
-                  ],
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
-              ),
-            ),
-            if (!booking.isCancelled) BookingChip.payment(payment, theme),
-          ],
-        ),
-      ],
-    );
-    // Same card as RoomTile: a white box with a soft shadow.
+    final primary = theme.lightModeColor.prColor300;
+    final accentColor = _accentColor(state);
+
     return Padding(
-      padding: const EdgeInsets.all(5.0),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(5),
+          borderRadius: BorderRadius.circular(12),
           color: Colors.white,
-          boxShadow: const [
-            BoxShadow(color: Color.fromARGB(24, 158, 158, 158), blurRadius: 5),
+          border: Border.all(color: Colors.grey.shade200),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
           ],
         ),
         child: Material(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(5),
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
           child: InkWell(
             mouseCursor: SystemMouseCursors.click,
-            borderRadius: BorderRadius.circular(5),
+            borderRadius: BorderRadius.circular(12),
             onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child:
-                  roomImages.isEmpty
-                      ? detailsColumn
-                      : Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 10,
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    width: 4,
+                    decoration: BoxDecoration(
+                      color: accentColor,
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(12),
+                        bottomLeft: Radius.circular(12),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                      child: Row(
                         children: [
-                          ItemImageWidget(
-                            itemUuid: room?.uuid,
-                            imageUrl: roomImages.first,
-                            allImageUrls: roomImages,
-                            itemName: booking.roomName,
-                            width: 44,
-                            height: 48,
-                            borderRadius: 5,
-                            fallbackIcon: Icons.hotel_rounded,
-                            iconSize: 18,
+                          if (roomImages.isNotEmpty)
+                            ItemImageWidget(
+                              itemUuid: room?.uuid,
+                              imageUrl: roomImages.first,
+                              allImageUrls: roomImages,
+                              itemName: booking.roomName,
+                              width: 56,
+                              height: 56,
+                              borderRadius: 10,
+                              fallbackIcon: Icons.hotel_rounded,
+                              iconSize: 22,
+                            )
+                          else
+                            Container(
+                              width: 56,
+                              height: 56,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(10),
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    accentColor.withValues(alpha: 0.14),
+                                    accentColor.withValues(alpha: 0.05),
+                                  ],
+                                ),
+                                border: Border.all(
+                                  color: accentColor.withValues(alpha: 0.2),
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.king_bed_rounded,
+                                size: 24,
+                                color: accentColor,
+                              ),
+                            ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            booking.roomName,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize:
+                                                  theme
+                                                      .mobileTexts
+                                                      .b2
+                                                      .fontSize,
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.black87,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Row(
+                                            children: [
+                                              Icon(
+                                                Icons.person_outline_rounded,
+                                                size: 13,
+                                                color: Colors.grey.shade600,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Expanded(
+                                                child: Text(
+                                                  bookingCustomerText(booking),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize:
+                                                        theme
+                                                            .mobileTexts
+                                                            .b4
+                                                            .fontSize,
+                                                    fontWeight: FontWeight.w600,
+                                                    color: Colors.grey.shade700,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    BookingChip.state(state, theme),
+                                    const SizedBox(width: 4),
+                                    Icon(
+                                      Icons.chevron_right_rounded,
+                                      size: 20,
+                                      color: Colors.grey.shade400,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    Icon(
+                                      Icons.calendar_today_outlined,
+                                      size: 12,
+                                      color: theme.lightModeColor.secColor200,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Expanded(
+                                      child: Text(
+                                        bookingDatesText(booking),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize:
+                                              theme.mobileTexts.b4.fontSize,
+                                          fontWeight: FontWeight.w500,
+                                          color:
+                                              theme.lightModeColor.secColor200,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                Divider(
+                                  height: 1,
+                                  thickness: 0.7,
+                                  color: Colors.grey.shade200,
+                                ),
+                                const SizedBox(height: 7),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Expanded(
+                                      child: Text.rich(
+                                        TextSpan(
+                                          children: [
+                                            TextSpan(
+                                              text: money(totals.total),
+                                              style: TextStyle(
+                                                fontSize:
+                                                    theme
+                                                        .mobileTexts
+                                                        .b3
+                                                        .fontSize,
+                                                fontWeight: FontWeight.bold,
+                                                color: primary,
+                                              ),
+                                            ),
+                                            TextSpan(
+                                              text: '  •  $owedText',
+                                              style: TextStyle(
+                                                fontSize:
+                                                    theme
+                                                        .mobileTexts
+                                                        .b4
+                                                        .fontSize,
+                                                fontWeight: FontWeight.w500,
+                                                color: Colors.grey.shade700,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                    if (!booking.isCancelled) ...[
+                                      const SizedBox(width: 8),
+                                      BookingChip.payment(payment, theme),
+                                    ],
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
-                          Expanded(child: detailsColumn),
                         ],
                       ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

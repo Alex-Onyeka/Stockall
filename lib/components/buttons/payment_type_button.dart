@@ -870,6 +870,28 @@ class _PaymentMethodSectionState
   final List<String> _activeMethods = [];
   final Map<String, TextEditingController>
   _customBankControllers = {};
+  String? _loadedCartId;
+
+  void _syncFromCart() {
+    final cart = returnSalesProvider().currentCart();
+    _loadedCartId = cart.id;
+    _activeMethods.clear();
+    widget.cashController.text = '0';
+    widget.bankController.text = '0';
+    widget.accountController.text = '0';
+    for (final c in _customBankControllers.values) {
+      c.text = '0';
+    }
+    final saved = cart.splitPayments;
+    if (saved != null && saved.isNotEmpty) {
+      for (final key in _keysForEntries(saved)) {
+        if (!_activeMethods.contains(key)) {
+          _activeMethods.add(key);
+        }
+      }
+      _writeControllers(PaymentBreakdown(saved));
+    }
+  }
 
   bool _isFixedMethod(String method) =>
       method == PaymentMethods.cash ||
@@ -893,18 +915,7 @@ class _PaymentMethodSectionState
   @override
   void initState() {
     super.initState();
-    // Restore a saved split (edited receipt, remainder shortcut, or a
-    // section that was collapsed) if it still matches the cart total.
-    var saved =
-        returnSalesProvider().currentCart().splitPayments;
-    if (saved != null && saved.isNotEmpty) {
-      for (final key in _keysForEntries(saved)) {
-        if (!_activeMethods.contains(key)) {
-          _activeMethods.add(key);
-        }
-      }
-      _writeControllers(PaymentBreakdown(saved));
-    }
+    _syncFromCart();
   }
 
   @override
@@ -967,6 +978,13 @@ class _PaymentMethodSectionState
   }
 
   void _applyPayments(List<PaymentEntry> payments) {
+    _activeMethods.clear();
+    widget.cashController.text = '0';
+    widget.bankController.text = '0';
+    widget.accountController.text = '0';
+    for (final c in _customBankControllers.values) {
+      c.text = '0';
+    }
     for (final key in _keysForEntries(payments)) {
       if (!_activeMethods.contains(key)) {
         _activeMethods.add(key);
@@ -1166,6 +1184,11 @@ class _PaymentMethodSectionState
 
   @override
   Widget build(BuildContext context) {
+    final activeCartId =
+        returnSalesProviderContext(context).currentCart().id;
+    if (_loadedCartId != activeCartId) {
+      _syncFromCart();
+    }
     var theme = returnTheme(context, listen: false);
     bool showAccount =
         returnSalesProviderContext(context).canUseAccount();

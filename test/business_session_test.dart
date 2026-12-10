@@ -103,6 +103,23 @@ void main() {
         isFalse,
       );
     });
+
+    test('treats legacy 6-item all-selected list as all 14 selected', () {
+      final shop = _makeShop(
+        enableBusinessSessions: true,
+        sessionControlledRecords: const [
+          BusinessSessionRecordTypes.receipts,
+          BusinessSessionRecordTypes.expenses,
+          BusinessSessionRecordTypes.purchases,
+          BusinessSessionRecordTypes.customerAccountReceipts,
+          BusinessSessionRecordTypes.bookings,
+          BusinessSessionRecordTypes.inventoryUpdates,
+        ],
+      );
+      for (final type in BusinessSessionRecordTypes.all) {
+        expect(shop.isRecordTypeControlled(type), isTrue);
+      }
+    });
   });
 
   group('sessionMatchesRecord', () {
@@ -150,6 +167,89 @@ void main() {
         ),
         isFalse,
       );
+    });
+  });
+
+  group('BusinessSessionRecordTypes', () {
+    test('exposes all 14 distinct record types with readable labels', () {
+      expect(BusinessSessionRecordTypes.all.length, 14);
+      expect(
+        BusinessSessionRecordTypes.all.toSet().length,
+        BusinessSessionRecordTypes.all.length,
+      );
+      expect(
+        BusinessSessionRecordTypes.all,
+        containsAll([
+          BusinessSessionRecordTypes.receipts,
+          BusinessSessionRecordTypes.invoices,
+          BusinessSessionRecordTypes.orders,
+          BusinessSessionRecordTypes.bookingOrders,
+          BusinessSessionRecordTypes.drafts,
+          BusinessSessionRecordTypes.expenses,
+          BusinessSessionRecordTypes.purchases,
+          BusinessSessionRecordTypes.customerAccountReceipts,
+          BusinessSessionRecordTypes.bookings,
+          BusinessSessionRecordTypes.inventoryUpdates,
+          BusinessSessionRecordTypes.productions,
+          BusinessSessionRecordTypes.materialUsages,
+          BusinessSessionRecordTypes.materialQuantityUpdates,
+          BusinessSessionRecordTypes.productionItemQuantityUpdates,
+        ]),
+      );
+      for (final key in BusinessSessionRecordTypes.all) {
+        final label = BusinessSessionRecordTypes.labelFor(key);
+        expect(label, isNotEmpty);
+        expect(label, isNot(equals(key)));
+      }
+    });
+  });
+
+  group('Per-department session schedule overrides', () {
+    test('falls back to shop-wide rules and resolves custom overrides', () {
+      final shop = TempShopClass(
+        shopId: 1,
+        createdAt: DateTime(2026, 1, 1),
+        userId: 'u1',
+        name: 'Test Shop',
+        currency: 'NGN',
+        isVerified: true,
+        manageInventoryStorage: false,
+        wholeSale: false,
+        manageDepartments: true,
+        printSalesDocket: false,
+        closeSaleTimeString: null,
+        trackCart: false,
+        accessPin: '1234',
+        manageProductions: false,
+        manageProductionsStorage: false,
+        manageProductionItems: false,
+        customerPercentageReward: 0,
+        manageCustomerReward: false,
+        manageCustomerAccount: false,
+        enableBusinessSessions: true,
+        businessOpenRule: BusinessOpenRule.autoScheduled,
+        businessCloseRule: BusinessCloseRule.autoScheduled,
+        autoOpenTimeString: '08:00',
+        autoCloseTimeString: '22:00',
+        departmentSessionSchedules: {
+          'dept-lounge': const DepartmentSessionSchedule(
+            openRule: BusinessOpenRule.manual,
+            closeRule: BusinessCloseRule.autoScheduled,
+            autoCloseTimeString: '02:00',
+          ).toJson(),
+        },
+      );
+
+      // Main Shop & unconfigured department inherit shop-wide
+      expect(shop.effectiveOpenRuleFor(null), BusinessOpenRule.autoScheduled);
+      expect(shop.effectiveAutoOpenTimeFor(null), '08:00');
+      expect(shop.effectiveCloseRuleFor('dept-kitchen'), BusinessCloseRule.autoScheduled);
+      expect(shop.effectiveAutoCloseTimeFor('dept-kitchen'), '22:00');
+
+      // Lounge uses its custom schedule
+      expect(shop.effectiveOpenRuleFor('dept-lounge'), BusinessOpenRule.manual);
+      expect(shop.effectiveCloseRuleFor('dept-lounge'), BusinessCloseRule.autoScheduled);
+      expect(shop.effectiveAutoCloseTimeFor('dept-lounge'), '02:00');
     });
   });
 }

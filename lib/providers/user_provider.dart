@@ -27,6 +27,7 @@ class UserProvider extends ChangeNotifier {
 
   void clearUsers() {
     usersMain.clear();
+    _currentUser = null;
     _lastCurrentUserFetchedAt = null;
     mainLocalLog('📍📍📍Users Cleared');
     notifyListeners();

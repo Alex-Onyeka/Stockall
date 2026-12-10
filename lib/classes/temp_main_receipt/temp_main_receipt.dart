@@ -136,6 +136,12 @@ class TempMainReceipt extends HiveObject {
   @HiveField(40)
   double? serviceCharge;
 
+  @HiveField(41)
+  String? checkoutStaffUuid;
+
+  @HiveField(42)
+  String? checkoutStaffName;
+
   TempMainReceipt({
     this.id,
     this.barcode,
@@ -178,6 +184,8 @@ class TempMainReceipt extends HiveObject {
     this.bookingEnd,
     this.sessionUuid,
     this.serviceCharge,
+    this.checkoutStaffUuid,
+    this.checkoutStaffName,
   });
 
   factory TempMainReceipt.fromJson(
@@ -254,6 +262,8 @@ class TempMainReceipt extends HiveObject {
               : null,
       sessionUuid: json['session_uuid'] as String?,
       serviceCharge: (json['service_charge'] as num?)?.toDouble(),
+      checkoutStaffUuid: json['checkout_staff_uuid'] as String?,
+      checkoutStaffName: json['checkout_staff_name'] as String?,
     );
   }
 
@@ -309,6 +319,8 @@ class TempMainReceipt extends HiveObject {
         'booking_end': bookingEnd!.toUtc().toIso8601String(),
       if (sessionUuid != null) 'session_uuid': sessionUuid,
       if (serviceCharge != null) 'service_charge': serviceCharge,
+      if (checkoutStaffUuid != null) 'checkout_staff_uuid': checkoutStaffUuid,
+      if (checkoutStaffName != null) 'checkout_staff_name': checkoutStaffName,
     };
   }
 

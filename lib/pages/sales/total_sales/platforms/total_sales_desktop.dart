@@ -60,7 +60,9 @@ class _TotalSalesDesktopState
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       clearDate();
-      returnNavProvider(context, listen: false).navigate(2);
+      if (!isWaitressRole()) {
+        returnNavProvider(context, listen: false).navigate(2);
+      }
     });
   }
 
@@ -114,7 +116,7 @@ class _TotalSalesDesktopState
     return Scaffold(
       key: _scaffoldKey,
       drawer:
-          widget.isMainTab
+          widget.isMainTab && !isWaitressRole()
               ? MyDrawerWidgetDesktopMain(
                 action: () => _confirmLogout(theme),
                 theme: theme,
@@ -134,7 +136,7 @@ class _TotalSalesDesktopState
           Row(
             spacing: 15,
             children: [
-              if (widget.isMainTab)
+              if (widget.isMainTab && !isWaitressRole())
                 MyDrawerWidget(
                   globalKey: _scaffoldKey,
                   action: () => _confirmLogout(theme),
@@ -148,6 +150,8 @@ class _TotalSalesDesktopState
                             context,
                           ).notifications(),
                 )
+              else if (isWaitressRole())
+                const SizedBox(width: 5)
               else
                 Container(
                   width:
@@ -165,7 +169,15 @@ class _TotalSalesDesktopState
                 child: DesktopPageContainer(
                   widget: Scaffold(
                     appBar: appBar(
-                      turnOff: widget.turnOff,
+                      turnOff:
+                          isWaitressRole()
+                              ? !Navigator.of(context).canPop()
+                              : widget.turnOff,
+                      backAction:
+                          isWaitressRole() &&
+                                  Navigator.of(context).canPop()
+                              ? () => Navigator.of(context).pop()
+                              : null,
                       context: context,
                       title: 'All Sales',
                       widget: Row(
@@ -293,6 +305,17 @@ class _TotalSalesDesktopState
                       ),
                       child: FloatingActionButtonMain(
                         action: () {
+                          if (isWaitressRole()) {
+                            if (Navigator.of(context).canPop()) {
+                              Navigator.of(context).pop();
+                            } else {
+                              returnNavProvider(
+                                context,
+                                listen: false,
+                              ).navigate(0);
+                            }
+                            return;
+                          }
                           SalesAuthAction()
                               .invoiceManagementAction(
                                 context: context,
@@ -323,7 +346,10 @@ class _TotalSalesDesktopState
                             theme
                                 .lightModeColor
                                 .secColor100,
-                        text: 'Create Sale',
+                        text:
+                            isWaitressRole()
+                                ? 'Continue Sales'
+                                : 'Create Sale',
                         theme: theme,
                       ),
                     ),

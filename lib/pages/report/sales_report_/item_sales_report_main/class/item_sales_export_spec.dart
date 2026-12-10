@@ -340,7 +340,13 @@ ExportColumn<ItemSalesRow> _column(
       return ExportColumn(
         id: id,
         label: label,
-        value: (r) => r.isVoid ? 'VOID' : 'No',
+        value:
+            (r) =>
+                r.isVoid
+                    ? ((r.voidReason ?? '').isNotEmpty
+                        ? 'VOID (${r.voidReason})'
+                        : 'VOID')
+                    : 'No',
         width: 0.6,
         inPdf: voidInPdf,
       );

@@ -8,6 +8,7 @@ import 'package:stockall/pages/report/components/export/report_export_format.dar
 import 'package:stockall/pages/report/components/export/report_export_spec.dart';
 import 'package:stockall/pages/report/components/report_trend_chart.dart'
     show reportTrendBucketLabel, reportTrendIntervalLabel;
+import 'package:stockall/pages/report/general_report/class/general_report_departments_logic.dart';
 import 'package:stockall/pages/report/general_report/class/general_report_logic.dart';
 import 'package:stockall/pages/report/sales_report_/receipts_report_main/class/receipts_report_main_logic.dart';
 import 'package:stockall/pages/report/sales_report_/receipts_report_main/components/receipts_report_filter_widgets.dart'
@@ -149,12 +150,14 @@ ReportExportSpec generalReportExportSpec({
   required GeneralReportTrend trend,
   required ReceiptsReportPeriod period,
   required String currency,
+  List<GeneralReportDeptSummary>? departmentBreakdown,
 }) {
   final f = ExportFormatter(currency: currency);
   final c = changes;
   final gross = figures.profitVisible
       ? GeneralReportMetricRow('Gross Profit', figures.grossProfit!, c.grossProfit)
       : null;
+  final deptRows = departmentBreakdown ?? const <GeneralReportDeptSummary>[];
   return ReportExportSpec(
     reportName: 'General Report',
     fileSlug: 'general_report',
@@ -178,6 +181,69 @@ ReportExportSpec generalReportExportSpec({
           gross,
           GeneralReportMetricRow('Net Profit', figures.netProfit!, c.netProfit),
         ], f),
+      if (deptRows.isNotEmpty)
+        ExportTableSection<GeneralReportDeptSummary>(
+          title: 'Department Breakdown',
+          rows: deptRows,
+          columns: [
+            ExportColumn(
+              id: 'department',
+              label: 'Department',
+              value: (d) => d.title,
+              width: 1.5,
+            ),
+            ExportColumn(
+              id: 'sales',
+              label: 'Sales',
+              value: (d) => '${f.money(d.salesTotal)} (${d.salesCount})',
+              width: 1.4,
+            ),
+            ExportColumn(
+              id: 'invoices',
+              label: 'Invoices',
+              value: (d) => '${f.money(d.invoicesTotal)} (${d.invoicesCount})',
+              width: 1.4,
+            ),
+            ExportColumn(
+              id: 'orders',
+              label: 'Orders',
+              value: (d) => '${d.ordersCount}',
+              width: 0.8,
+            ),
+            ExportColumn(
+              id: 'expenses',
+              label: 'Expenses',
+              value: (d) => '${f.money(d.expensesTotal)} (${d.expensesCount})',
+              width: 1.4,
+            ),
+            ExportColumn(
+              id: 'purchases',
+              label: 'Purchases',
+              value: (d) => '${f.money(d.purchasesTotal)} (${d.purchasesCount})',
+              width: 1.4,
+            ),
+            ExportColumn(
+              id: 'bookings',
+              label: 'Bookings',
+              value: (d) => '${f.money(d.bookingsTotal)} (${d.bookingsCount})',
+              width: 1.4,
+            ),
+            ExportColumn(
+              id: 'productions',
+              label: 'Productions / Usage',
+              value:
+                  (d) => '${d.productionsCount} / ${d.materialUsagesCount}',
+              width: 1.2,
+            ),
+          ],
+          roll: const RollLayout(
+            cols58: ['department', 'sales'],
+            cols80: ['department', 'sales', 'expenses'],
+            flex58: [1, 1],
+            flex80: [1, 1, 1],
+          ),
+          emptyMessage: 'No departmental activity in this period.',
+        ),
       _trendTable(trend, figures.profitVisible),
     ],
   );

@@ -243,7 +243,7 @@ class _ReportDesktopState extends State<ReportDesktop> {
                                             );
                                           },
                                           subText:
-                                              'View compiled sales & records per open/close period',
+                                              'View compiled sales, records & session analysis per period',
                                           title: 'Business Sessions Report',
                                         ),
                                       ),

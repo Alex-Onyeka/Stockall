@@ -5,6 +5,7 @@ import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/products/compnents/deleted_cart_item_tile.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 class CartItemMain extends StatefulWidget {
@@ -29,15 +30,18 @@ class _CartItemMainState extends State<CartItemMain> {
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
+    if (widget.cartItem.isVoid == true) {
+      return DeletedCartItemTile(
+        cartItem: widget.cartItem,
+        theme: theme,
+      );
+    }
     return Padding(
       padding: const EdgeInsets.all(5.0),
       child: Container(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(5),
-          color:
-              widget.cartItem.isVoid == true
-                  ? Colors.grey.shade100
-                  : Colors.white,
+          color: Colors.white,
           boxShadow: [
             BoxShadow(
               color: const Color.fromARGB(
@@ -53,12 +57,9 @@ class _CartItemMainState extends State<CartItemMain> {
         child: Material(
           borderRadius: BorderRadius.circular(5),
           elevation: 0,
-          color:
-              widget.cartItem.isVoid == true
-                  ? const Color.fromARGB(255, 228, 228, 228)
-                  : Colors.white,
+          color: Colors.white,
           child: Container(
-            padding: EdgeInsets.symmetric(
+            padding: const EdgeInsets.symmetric(
               horizontal: 5,
               vertical: 5,
             ),
@@ -73,22 +74,27 @@ class _CartItemMainState extends State<CartItemMain> {
                       builder: (context) {
                         final liveProduct =
                             widget.cartItem.itemUuid != null
-                                ? returnData(context: context)
-                                    .productListMain
+                                ? returnData(
+                                      context: context,
+                                    ).productListMain
                                     .where(
                                       (p) =>
                                           p.uuid ==
-                                          widget.cartItem.itemUuid,
+                                          widget
+                                              .cartItem
+                                              .itemUuid,
                                     )
                                     .firstOrNull
                                 : null;
                         final displayProduct =
-                            liveProduct ?? widget.cartItem.item;
+                            liveProduct ??
+                            widget.cartItem.item;
                         return ItemImageWidget(
                           itemUuid: displayProduct.uuid,
                           imageUrl: displayProduct.imageUrl,
                           allImageUrls:
-                              displayProduct.effectiveImageUrls,
+                              displayProduct
+                                  .effectiveImageUrls,
                           itemName: displayProduct.name,
                           width: 45,
                           height: 50,
@@ -100,24 +106,16 @@ class _CartItemMainState extends State<CartItemMain> {
                       height: 50,
                       width: 30,
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(5),
-                        color:
-                            widget.cartItem.isVoid == true
-                                ? const Color.fromARGB(
-                                  255,
-                                  255,
-                                  211,
-                                  208,
-                                )
-                                : Colors.grey.shade200,
+                        borderRadius: BorderRadius.circular(
+                          5,
+                        ),
+                        color: Colors.grey.shade200,
                       ),
-                      child: Icon(
-                        widget.cartItem.isVoid == true
-                            ? Icons.clear
-                            : Icons.shopping_bag_outlined,
+                      child: const Icon(
+                        Icons.shopping_bag_outlined,
                       ),
                     ),
-                SizedBox(width: 10),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     mainAxisAlignment:
@@ -152,6 +150,28 @@ class _CartItemMainState extends State<CartItemMain> {
                                         ),
                                         '${widget.cartItem.getItem()?.name ?? 'Item Name'}${widget.cartItem.dimensionsLabel()}',
                                       ),
+                                      if (widget
+                                                  .cartItem
+                                                  .isVoid ==
+                                              true &&
+                                          (widget
+                                                      .cartItem
+                                                      .voidReason ??
+                                                  '')
+                                              .isNotEmpty)
+                                        Text(
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            color:
+                                                Colors
+                                                    .red
+                                                    .shade600,
+                                            fontStyle:
+                                                FontStyle
+                                                    .italic,
+                                          ),
+                                          'Reason: ${widget.cartItem.voidReason}',
+                                        ),
                                       Visibility(
                                         visible:
                                             widget.cartItem
@@ -267,8 +287,8 @@ class _CartItemMainState extends State<CartItemMain> {
                                 child: Container(
                                   padding:
                                       EdgeInsets.symmetric(
-                                        vertical: 3,
-                                        horizontal: 6,
+                                        vertical: 1,
+                                        horizontal: 5,
                                       ),
                                   decoration: BoxDecoration(
                                     color:
@@ -285,7 +305,7 @@ class _CartItemMainState extends State<CartItemMain> {
                                       fontSize:
                                           theme
                                               .mobileTexts
-                                              .b4
+                                              .b5
                                               .fontSize,
                                       fontWeight:
                                           FontWeight.bold,
@@ -417,7 +437,7 @@ class _CartItemMainState extends State<CartItemMain> {
                                   child: Container(
                                     height: 30,
                                     padding:
-                                        EdgeInsets.symmetric(
+                                        const EdgeInsets.symmetric(
                                           horizontal: 10,
                                         ),
 

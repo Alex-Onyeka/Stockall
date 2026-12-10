@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/classes/temp_production_folder/temp_materials_usage_cart/materials_usage_cart.dart';
 import 'package:stockall/classes/temp_production_folder/temp_materials_usage_cart/temp_materials_usage_cart_item/materials_usage_cart_item.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
@@ -21,13 +23,25 @@ class _CreateMaterialsUsageDesktopState
     extends State<CreateMaterialsUsageDesktop> {
   bool isLoading = false;
   bool showSuccess = false;
-  void createMaterialsUsageRecord() {
+  Future<void> createMaterialsUsageRecord() async {
     var theme = returnTheme(context, listen: false);
     if (returnMaterialsUsageActionProvider()
             .getMaterialsUsageCart()
             ?.cartItems
             .isNotEmpty ==
         true) {
+      if (returnMaterialsUsageActionProvider()
+              .getMaterialsUsageCart()
+              ?.isEdit !=
+          true) {
+        final isOpen = await ensureBusinessOpenForRecord(
+          context,
+          recordType: BusinessSessionRecordTypes.materialUsages,
+          departmentUuid: currentDepartment()?.uuid,
+          departmentName: currentDepartment()?.name,
+        );
+        if (!isOpen || !mounted) return;
+      }
       showDialog(
         context: context,
         builder: (confirmContext) {

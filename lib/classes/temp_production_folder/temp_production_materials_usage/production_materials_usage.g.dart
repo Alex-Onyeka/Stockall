@@ -43,13 +43,14 @@ class ProductionMaterialsUsageAdapter
       unitUuid: fields[23] as String?,
       unitsList: (fields[24] as List?)?.cast<ProductUnitsClass>(),
       productionRecordUuid: fields[25] as String?,
+      sessionUuid: fields[26] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, ProductionMaterialsUsage obj) {
     writer
-      ..writeByte(25)
+      ..writeByte(26)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -99,7 +100,9 @@ class ProductionMaterialsUsageAdapter
       ..writeByte(24)
       ..write(obj.unitsList)
       ..writeByte(25)
-      ..write(obj.productionRecordUuid);
+      ..write(obj.productionRecordUuid)
+      ..writeByte(26)
+      ..write(obj.sessionUuid);
   }
 
   @override

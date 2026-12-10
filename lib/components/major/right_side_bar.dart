@@ -1,37 +1,329 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:stockall/classes/temp_notification/temp_notification.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
+import 'package:stockall/components/buttons/main_button_transparent.dart';
+import 'package:stockall/pages/dashboard/components/contact_us_float_widget.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/bookings/bookings_list/bookings_page.dart';
+import 'package:stockall/pages/calculator_page/calculator_page.dart';
+import 'package:stockall/pages/employees/employee_page/employee_page.dart';
 import 'package:stockall/pages/expenses/single_expense/expense_details.dart';
 import 'package:stockall/pages/notifications/notifications_page.dart';
 import 'package:stockall/pages/products/product_details/product_details_page.dart';
 import 'package:stockall/pages/profile/profile_page.dart';
+import 'package:stockall/pages/report/sales_report_/sales_report/sales_report_page.dart';
+import 'package:stockall/pages/rooms/rooms_page.dart';
 import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
+import 'package:stockall/pages/settings/components/manage_access_pin.dart';
+import 'package:stockall/pages/settings/components/view_app_logs_widget.dart';
 import 'package:stockall/providers/theme_provider.dart';
+import 'package:stockall/services/auth_service.dart';
 
 class RightSideBar extends StatelessWidget {
   const RightSideBar({
     super.key,
     required this.theme,
+    this.isMobileDrawer = false,
+    this.isCalculatorPage = false,
     // required this.receiptsLocal,
   });
 
   final ThemeProvider theme;
+  final bool isMobileDrawer;
+  final bool isCalculatorPage;
   // final List<TempMainReceipt> receiptsLocal;
+
+  bool _isWide(BuildContext context) =>
+      isMobileDrawer || screenWidth(context) > tabletScreenSmall;
+
+  void _pushWaitressPage(BuildContext context, Widget page) {
+    if (isMobileDrawer) {
+      Navigator.of(context).pop();
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => page),
+    );
+  }
+
+  void _continueSales(BuildContext context) {
+    if (isMobileDrawer) {
+      Navigator.of(context).pop();
+    }
+    if (isWaitressRole()) {
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      returnNavProvider(context, listen: false).navigate(0);
+      return;
+    }
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      returnNavProvider(context, listen: false).navigate(0);
+    }
+  }
+
+  void _confirmLogout(BuildContext context) {
+    final safeContext = context;
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return ConfirmationAlert(
+          theme: theme,
+          title: 'Are you Sure?',
+          message: 'You are about to Logout',
+          action: () async {
+            Navigator.of(dialogContext).pop();
+            if (!safeContext.mounted) return;
+            await AuthService().signOut(
+              context: safeContext,
+              allowLogout: false,
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildWaitressMenuTile({
+    required BuildContext context,
+    required String title,
+    required IconData icon,
+    required VoidCallback onTap,
+  }) {
+    final isWide = _isWide(context);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        borderRadius: BorderRadius.circular(8),
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            vertical: 10,
+            horizontal: isWide ? 8 : 4,
+          ),
+          child:
+              isWide
+                  ? Row(
+                    spacing: 10,
+                    children: [
+                      Icon(
+                        icon,
+                        size: 18,
+                        color: Colors.grey.shade700,
+                      ),
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize:
+                                theme.mobileTexts.b3.fontSize,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.grey.shade800,
+                          ),
+                        ),
+                      ),
+                      Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 12,
+                        color: Colors.grey.shade500,
+                      ),
+                    ],
+                  )
+                  : Tooltip(
+                    message: title,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 3,
+                      children: [
+                        Icon(
+                          icon,
+                          size: 18,
+                          color: Colors.grey.shade700,
+                        ),
+                        Text(
+                          title,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.grey.shade700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWaitressMenuList(BuildContext context) {
+    final showDownloadApp =
+        (kIsWeb &&
+            Theme.of(context).platform ==
+                TargetPlatform.android) ||
+        (kIsWeb && screenWidth(context) > tabletScreenSmall);
+    return Expanded(
+      child: ListView(
+        padding: EdgeInsets.zero,
+        children: [
+          _buildWaitressMenuTile(
+            context: context,
+            title: 'View Records',
+            icon: Icons.badge_outlined,
+            onTap:
+                () => _pushWaitressPage(
+                  context,
+                  EmployeePage(
+                    employeeId: currentUser().userId ?? '',
+                  ),
+                ),
+          ),
+          if (authorization(
+                authorized: Authorizations().viewReceiptSalesReport,
+              ) ||
+              authorization(
+                authorized: Authorizations().viewItemSalesReport,
+              ))
+            _buildWaitressMenuTile(
+              context: context,
+              title: 'Sales Report',
+              icon: Icons.bar_chart_rounded,
+              onTap:
+                  () => _pushWaitressPage(
+                    context,
+                    const SalesReportPage(),
+                  ),
+            ),
+          if (returnShopProvider().isHotelOn() &&
+              authorization(
+                authorized: Authorizations().viewRooms,
+              ))
+            _buildWaitressMenuTile(
+              context: context,
+              title: 'Rooms',
+              icon: Icons.hotel_rounded,
+              onTap:
+                  () => _pushWaitressPage(
+                    context,
+                    const RoomsPage(),
+                  ),
+            ),
+          if (returnShopProvider().isHotelOn() &&
+              authorization(
+                authorized: Authorizations().viewBookings,
+              ))
+            _buildWaitressMenuTile(
+              context: context,
+              title: 'Next Bookings',
+              icon: Icons.event_note_rounded,
+              onTap:
+                  () => _pushWaitressPage(
+                    context,
+                    const BookingsPage(),
+                  ),
+            ),
+          if (!isCalculatorPage)
+            _buildWaitressMenuTile(
+              context: context,
+              title: 'Open Calculator',
+              icon: Icons.calculate_outlined,
+              onTap:
+                  () => _pushWaitressPage(
+                    context,
+                    const CalculatorPage(),
+                  ),
+            ),
+          _buildWaitressMenuTile(
+            context: context,
+            title: 'Contact Support',
+            icon: Icons.manage_accounts_outlined,
+            onTap: () {
+              if (isMobileDrawer) {
+                Navigator.of(context).pop();
+              }
+              contactUsAction(context: context);
+            },
+          ),
+          _buildWaitressMenuTile(
+            context: context,
+            title: 'View Access Pin',
+            icon: Icons.key,
+            onTap: () {
+              if (isMobileDrawer) {
+                Navigator.of(context).pop();
+              }
+              manageAccessPinAction(context: context);
+            },
+          ),
+          _buildWaitressMenuTile(
+            context: context,
+            title: 'App Diagnostics',
+            icon: Icons.terminal_rounded,
+            onTap: () {
+              if (isMobileDrawer) {
+                Navigator.of(context).pop();
+              }
+              ViewAppLogsWidget.show(context);
+            },
+          ),
+          if (showDownloadApp)
+            _buildWaitressMenuTile(
+              context: context,
+              title:
+                  screenWidth(context) > tabletScreen
+                      ? 'Download Desktop App'
+                      : 'Download Mobile App',
+              icon: Icons.download,
+              onTap: () {
+                if (isMobileDrawer) {
+                  Navigator.of(context).pop();
+                }
+                showDialog(
+                  context: context,
+                  builder: (dialogCtx) {
+                    return ConfirmationAlert(
+                      theme: theme,
+                      message:
+                          'You are about to download and install our official Native application, for better experience.',
+                      title:
+                          screenWidth(context) > tabletScreen
+                              ? 'Proceed to Download Desktop App'
+                              : 'Proceed to Download Mobile App',
+                      action: () async {
+                        Navigator.of(dialogCtx).pop();
+                        await downloadApkFromApp(
+                          context: context,
+                        );
+                      },
+                    );
+                  },
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final bool isWaitress = isWaitressRole();
+    final bool isWide = _isWide(context);
     return Material(
       child: Container(
-        width:
-            screenWidth(context) > tabletScreenSmall
-                ? 230
-                : 90,
+        width: isWide ? 230 : 90,
         padding: EdgeInsets.symmetric(
           vertical: 20,
           horizontal: 10,
@@ -57,6 +349,9 @@ class RightSideBar extends StatelessWidget {
                 mouseCursor: SystemMouseCursors.click,
                 borderRadius: BorderRadius.circular(20),
                 onTap: () {
+                  if (isMobileDrawer) {
+                    Navigator.of(context).pop();
+                  }
                   Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -69,7 +364,7 @@ class RightSideBar extends StatelessWidget {
                 child: SizedBox(
                   child: Column(
                     children: [
-                      SizedBox(height: 60),
+                      SizedBox(height: isMobileDrawer ? 20 : 60),
                       Container(
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
@@ -77,11 +372,7 @@ class RightSideBar extends StatelessWidget {
                         clipBehavior: Clip.hardEdge,
                         child: Image.asset(
                           profileIconImage,
-                          height:
-                              screenWidth(context) >
-                                      tabletScreenSmall
-                                  ? 70
-                                  : 50,
+                          height: isWide ? 70 : 50,
                         ),
                       ),
                       SizedBox(height: 10),
@@ -90,23 +381,14 @@ class RightSideBar extends StatelessWidget {
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize:
-                              screenWidth(context) >
-                                      tabletScreenSmall
-                                  ? theme
-                                      .mobileTexts
-                                      .b2
-                                      .fontSize
-                                  : theme
-                                      .mobileTexts
-                                      .b4
-                                      .fontSize,
+                              isWide
+                                  ? theme.mobileTexts.b2.fontSize
+                                  : theme.mobileTexts.b4.fontSize,
                         ),
                         userGeneral(context).name,
                       ),
                       Visibility(
-                        visible:
-                            screenWidth(context) >
-                            tabletScreenSmall,
+                        visible: isWide,
                         child: Text(
                           textAlign: TextAlign.center,
                           style: TextStyle(
@@ -164,15 +446,11 @@ class RightSideBar extends StatelessWidget {
                         ),
                       ),
                       Visibility(
-                        visible:
-                            screenWidth(context) <=
-                            tabletScreenSmall,
+                        visible: !isWide,
                         child: SizedBox(height: 30),
                       ),
                       Visibility(
-                        visible:
-                            screenWidth(context) >
-                            tabletScreenSmall,
+                        visible: isWide,
                         child: Padding(
                           padding: EdgeInsets.fromLTRB(
                             0,
@@ -201,12 +479,15 @@ class RightSideBar extends StatelessWidget {
             ),
             Divider(
               color: Colors.grey.shade300,
-              height: 50,
+              height: isWaitress ? 24 : 50,
             ),
-            Visibility(
-              visible: authorization(
-                authorized: Authorizations().notificationsPage,
-              ),
+            if (isWaitress)
+              _buildWaitressMenuList(context)
+            else
+              Visibility(
+                visible: authorization(
+                  authorized: Authorizations().notificationsPage,
+                ),
               child: Expanded(
                 child: SizedBox(
                   child: Column(
@@ -568,96 +849,183 @@ class RightSideBar extends StatelessWidget {
                 ),
               ),
             ),
-            Visibility(
-              visible:
-                  screenWidth(context) >
-                      tabletScreenSmall &&
-                  authorization(
-                    authorized: Authorizations().makeSale,
-                  ),
-              child: MainButtonP(
-                themeProvider: theme,
-                action: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) {
-                        return MakeSalesPage();
-                      },
+            if (isWaitress) ...[
+              const SizedBox(height: 8),
+              if (isWide) ...[
+                MainButtonP(
+                  themeProvider: theme,
+                  action: () => _continueSales(context),
+                  text: 'Continue Sales',
+                ),
+                const SizedBox(height: 8),
+                MainButtonTransparent(
+                  themeProvider: theme,
+                  constraints: const BoxConstraints(),
+                  text: 'Logout',
+                  action: () => _confirmLogout(context),
+                ),
+              ] else ...[
+                InkWell(
+                  mouseCursor: SystemMouseCursors.click,
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => _continueSales(context),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 8,
+                      horizontal: 4,
                     ),
-                  ).then((_) {
-                    // returnData().startBarcodeTimer();
-                  });
-                },
-                text: 'Make New Sale',
-              ),
-            ),
-            Visibility(
-              visible:
-                  screenWidth(context) <=
-                      tabletScreenSmall &&
-                  authorization(
-                    authorized: Authorizations().makeSale,
-                  ),
-              child: Material(
-                color: Colors.transparent,
-                child: Ink(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: InkWell(
-                    mouseCursor: SystemMouseCursors.click,
-                    borderRadius: BorderRadius.circular(10),
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) {
-                            return MakeSalesPage();
-                          },
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 3,
+                      children: [
+                        SvgPicture.asset(
+                          height: 40,
+                          makeSalesIconSvg,
                         ),
-                      ).then((_) {
-                        // returnData().startBarcodeTimer();
-                      });
-                    },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: 10.0,
-                        horizontal: 5,
-                      ),
-                      child: Column(
-                        spacing: 4,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          SvgPicture.asset(
-                            height: 50,
-                            makeSalesIconSvg,
-                          ),
-                          Text(
-                            style: TextStyle(
-                              color: const Color.fromARGB(
-                                255,
-                                4,
-                                49,
-                                199,
-                              ),
-                              fontSize:
-                                  theme
-                                      .mobileTexts
-                                      .b4
-                                      .fontSize,
-                              fontWeight: FontWeight.bold,
+                        Text(
+                          'Continue Sales',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: const Color.fromARGB(
+                              255,
+                              4,
+                              49,
+                              199,
                             ),
-                            'Make Sale',
+                            fontSize:
+                                theme.mobileTexts.b4.fontSize,
+                            fontWeight: FontWeight.bold,
                           ),
-                          SizedBox(height: 5),
-                        ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                InkWell(
+                  mouseCursor: SystemMouseCursors.click,
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: () => _confirmLogout(context),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: 6,
+                      horizontal: 4,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      spacing: 2,
+                      children: [
+                        Icon(
+                          Icons.logout_rounded,
+                          size: 18,
+                          color: Colors.red.shade700,
+                        ),
+                        Text(
+                          'Logout',
+                          style: TextStyle(
+                            color: Colors.red.shade700,
+                            fontSize:
+                                theme.mobileTexts.b4.fontSize,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ] else ...[
+              Visibility(
+                visible:
+                    screenWidth(context) >
+                        tabletScreenSmall &&
+                    authorization(
+                      authorized: Authorizations().makeSale,
+                    ),
+                child: MainButtonP(
+                  themeProvider: theme,
+                  action: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) {
+                          return MakeSalesPage();
+                        },
+                      ),
+                    ).then((_) {
+                      // returnData().startBarcodeTimer();
+                    });
+                  },
+                  text: 'Make New Sale',
+                ),
+              ),
+              Visibility(
+                visible:
+                    screenWidth(context) <=
+                        tabletScreenSmall &&
+                    authorization(
+                      authorized: Authorizations().makeSale,
+                    ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: Ink(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: InkWell(
+                      mouseCursor: SystemMouseCursors.click,
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) {
+                              return MakeSalesPage();
+                            },
+                          ),
+                        ).then((_) {
+                          // returnData().startBarcodeTimer();
+                        });
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 10.0,
+                          horizontal: 5,
+                        ),
+                        child: Column(
+                          spacing: 4,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            SvgPicture.asset(
+                              height: 50,
+                              makeSalesIconSvg,
+                            ),
+                            Text(
+                              style: TextStyle(
+                                color: const Color.fromARGB(
+                                  255,
+                                  4,
+                                  49,
+                                  199,
+                                ),
+                                fontSize:
+                                    theme
+                                        .mobileTexts
+                                        .b4
+                                        .fontSize,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              'Make Sale',
+                            ),
+                            SizedBox(height: 5),
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
+            ],
           ],
         ),
       ),

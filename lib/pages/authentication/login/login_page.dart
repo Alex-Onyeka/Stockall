@@ -7,7 +7,12 @@ import 'package:stockall/providers/theme_provider.dart';
 
 class LoginPage extends StatefulWidget {
   final bool useDemoLogin;
-  const LoginPage({super.key, required this.useDemoLogin});
+  final bool initialIsPinLogin;
+  const LoginPage({
+    super.key,
+    required this.useDemoLogin,
+    this.initialIsPinLogin = false,
+  });
 
   @override
   State<LoginPage> createState() => _LoginPageState();
@@ -24,7 +29,7 @@ class _LoginPageState extends State<LoginPage> {
       TextEditingController();
 
   bool checked = false;
-  bool isPinLogin = false;
+  late bool isPinLogin = widget.initialIsPinLogin;
 
   @override
   void dispose() {

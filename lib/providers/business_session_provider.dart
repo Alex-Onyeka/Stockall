@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/temp_departments_class/department_class.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/local_database/business_session/business_session_func.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/providers/connectivity_provider.dart';
@@ -22,9 +23,10 @@ class BusinessSessionProvider extends ChangeNotifier {
 
   List<BusinessSession> _sessions = [];
   bool isLoading = false;
-  int? _loadedShopId;
   Timer? _scheduleTimer;
   bool _evaluatingSchedules = false;
+  int? _hasLoadedForShopId;
+  DateTime? _lastLoadSessionsAt;
 
   List<BusinessSession> get sessions => List.unmodifiable(_sessions);
 
@@ -107,9 +109,41 @@ class BusinessSessionProvider extends ChangeNotifier {
   List<BusinessSession> get openSessions =>
       _sessions.where((s) => s.isOpen).toList();
 
+  final Set<String> _fetchedDateKeys = {};
+  int? _fetchedShopId;
+
+  String _dateKey(DateTime d) => '${d.year}-${d.month}-${d.day}';
+
+  bool _isRangeFetched(int shopId, DateTime start, DateTime end) {
+    if (_fetchedShopId != shopId) return false;
+    var cursor = DateTime(start.year, start.month, start.day);
+    final last = DateTime(end.year, end.month, end.day);
+    while (!cursor.isAfter(last)) {
+      if (!_fetchedDateKeys.contains(_dateKey(cursor))) return false;
+      cursor = cursor.add(const Duration(days: 1));
+    }
+    return true;
+  }
+
+  void _markRangeFetched(int shopId, DateTime start, DateTime end) {
+    if (_fetchedShopId != shopId) {
+      _fetchedDateKeys.clear();
+      _fetchedShopId = shopId;
+    }
+    var cursor = DateTime(start.year, start.month, start.day);
+    final last = DateTime(end.year, end.month, end.day);
+    while (!cursor.isAfter(last)) {
+      _fetchedDateKeys.add(_dateKey(cursor));
+      cursor = cursor.add(const Duration(days: 1));
+    }
+  }
+
   void clearSessions() {
     _sessions = [];
-    _loadedShopId = null;
+    _fetchedDateKeys.clear();
+    _fetchedShopId = null;
+    _hasLoadedForShopId = null;
+    _lastLoadSessionsAt = null;
     _scheduleTimer?.cancel();
     _scheduleTimer = null;
     notifyListeners();
@@ -127,54 +161,69 @@ class BusinessSessionProvider extends ChangeNotifier {
     int shopId, {
     bool forceRefresh = false,
   }) async {
+    final now = DateTime.now();
+    final todayStart = DateTime(now.year, now.month, now.day);
+    final twoDaysAgo = todayStart.subtract(const Duration(days: 2));
+    final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59, 999);
+
     isLoading = true;
     notifyListeners();
 
-    // 1. Load offline cache immediately
-    _sessions = BusinessSessionFunc().getSessions(shopId);
-    _loadedShopId = shopId;
+    // 1. Merge offline cache without clobbering newer in-memory state
+    final cached = BusinessSessionFunc().getSessions(shopId);
+    if (_sessions.isEmpty || _hasLoadedForShopId != shopId) {
+      _sessions = cached;
+    } else {
+      _mergeRemoteSessions(shopId, cached);
+    }
     notifyListeners();
 
     try {
       final online = await connectivity.isOnline();
+      final recentlyFetched =
+          !forceRefresh &&
+          _hasLoadedForShopId == shopId &&
+          _lastLoadSessionsAt != null &&
+          now.difference(_lastLoadSessionsAt!).inSeconds < 30;
       if (online) {
         await syncUnsyncedSessions();
-        if (forceRefresh || _loadedShopId == shopId) {
-          final rows = await supabase
+        if (!recentlyFetched) {
+          // Fetch all currently open sessions + last 48h sessions (so yesterday's
+          // closed sessions are available for dashboard & schedule checks)
+          final openRows = await supabase
               .from(tableName)
               .select()
               .eq('shop_id', shopId)
-              .order('opened_at', ascending: false)
-              .limit(300);
+              .eq('status', BusinessSessionStatus.open);
 
-          final remote =
-              (rows as List)
-                  .map(
-                    (e) => BusinessSession.fromJson(
-                      Map<String, dynamic>.from(e as Map),
-                    ),
-                  )
-                  .toList();
+          final recentRows = await supabase
+              .from(tableName)
+              .select()
+              .eq('shop_id', shopId)
+              .gte('opened_at', twoDaysAgo.toUtc().toIso8601String())
+              .lte('opened_at', todayEnd.toUtc().toIso8601String())
+              .order('opened_at', ascending: false);
 
-          // Merge any still-unsynced local sessions so nothing is lost
-          final unsyncedIds =
-              BusinessSessionFunc()
-                  .getUnsynced()
-                  .map((u) => u.session.uuid)
-                  .toSet();
-          final merged = <String, BusinessSession>{
-            for (final s in remote) s.uuid: s,
-          };
-          for (final local in _sessions) {
-            if (unsyncedIds.contains(local.uuid)) {
-              merged[local.uuid] = local;
-            }
-          }
-          _sessions = merged.values.toList()
-            ..sort((a, b) => b.openedAt.compareTo(a.openedAt));
+          final remote = <BusinessSession>[
+            ...(openRows as List).map(
+              (e) => BusinessSession.fromJson(
+                Map<String, dynamic>.from(e as Map),
+              ),
+            ),
+            ...(recentRows as List).map(
+              (e) => BusinessSession.fromJson(
+                Map<String, dynamic>.from(e as Map),
+              ),
+            ),
+          ];
+
+          _mergeRemoteSessions(shopId, remote);
+          _markRangeFetched(shopId, twoDaysAgo, todayEnd);
+          _lastLoadSessionsAt = DateTime.now();
           await BusinessSessionFunc().insertAllForShop(shopId, _sessions);
         }
       }
+      _hasLoadedForShopId = shopId;
     } catch (e, s) {
       await mainLocalLog(
         'Error loading business sessions: $e',
@@ -189,6 +238,113 @@ class BusinessSessionProvider extends ChangeNotifier {
     startScheduleMonitor();
     await evaluateSchedules();
     return _sessions;
+  }
+
+  /// Fetches sessions for [startDate]..[endDate], using per-day cache so
+  /// already-fetched dates do not re-query Supabase unless [forceRefresh] is true.
+  Future<List<BusinessSession>> loadSessionsForDateRange(
+    int shopId, {
+    required DateTime startDate,
+    required DateTime endDate,
+    bool forceRefresh = false,
+  }) async {
+    final rangeStart = DateTime(startDate.year, startDate.month, startDate.day);
+    final rangeEnd = DateTime(
+      endDate.year,
+      endDate.month,
+      endDate.day,
+      23,
+      59,
+      59,
+      999,
+    );
+
+    if (!forceRefresh && _isRangeFetched(shopId, rangeStart, rangeEnd)) {
+      return sessionsForDateRange(rangeStart, rangeEnd);
+    }
+
+    isLoading = true;
+    notifyListeners();
+
+    try {
+      final online = await connectivity.isOnline();
+      if (online) {
+        await syncUnsyncedSessions();
+        // Query 1 day prior to catch overnight sessions that closed within range
+        final queryStart = rangeStart.subtract(const Duration(days: 1));
+        final rows = await supabase
+            .from(tableName)
+            .select()
+            .eq('shop_id', shopId)
+            .gte('opened_at', queryStart.toUtc().toIso8601String())
+            .lte('opened_at', rangeEnd.toUtc().toIso8601String())
+            .order('opened_at', ascending: false);
+
+        final remote =
+            (rows as List)
+                .map(
+                  (e) => BusinessSession.fromJson(
+                    Map<String, dynamic>.from(e as Map),
+                  ),
+                )
+                .toList();
+        _mergeRemoteSessions(shopId, remote);
+        _markRangeFetched(shopId, rangeStart, rangeEnd);
+        await BusinessSessionFunc().insertAllForShop(shopId, _sessions);
+      }
+    } catch (e, s) {
+      await mainLocalLog(
+        'Error loading sessions for range: $e',
+        error: e,
+        stackTrace: s,
+      );
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+
+    return sessionsForDateRange(rangeStart, rangeEnd);
+  }
+
+  void _mergeRemoteSessions(int shopId, List<BusinessSession> remote) {
+    final unsyncedIds =
+        BusinessSessionFunc()
+            .getUnsynced()
+            .map((u) => u.session.uuid)
+            .toSet();
+    final merged = <String, BusinessSession>{
+      for (final existing in _sessions) existing.uuid: existing,
+      for (final s in remote) s.uuid: s,
+    };
+    for (final local in _sessions) {
+      if (unsyncedIds.contains(local.uuid)) {
+        merged[local.uuid] = local;
+      }
+    }
+    _sessions = merged.values.toList()
+      ..sort((a, b) => b.openedAt.compareTo(a.openedAt));
+  }
+
+  List<BusinessSession> sessionsForDateRange(
+    DateTime startDate,
+    DateTime endDate,
+  ) {
+    final start = DateTime(startDate.year, startDate.month, startDate.day);
+    final end = DateTime(
+      endDate.year,
+      endDate.month,
+      endDate.day,
+      23,
+      59,
+      59,
+      999,
+    );
+    return _sessions.where((s) {
+      final opened = s.openedAt.toLocal();
+      final closed = s.closedAt?.toLocal();
+      return !opened.isAfter(end) &&
+          (closed == null || !closed.isBefore(start));
+    }).toList();
   }
 
   Future<void> syncUnsyncedSessions() async {
@@ -267,14 +423,43 @@ class BusinessSessionProvider extends ChangeNotifier {
       return existing;
     }
 
+    // Prevent multi-device duplicate open sessions when online
+    try {
+      if (await connectivity.isOnline()) {
+        var query = supabase
+            .from(tableName)
+            .select()
+            .eq('shop_id', shopId)
+            .eq('status', BusinessSessionStatus.open);
+        if (normDept == null) {
+          query = query.isFilter('department_uuid', null);
+        } else {
+          query = query.eq('department_uuid', normDept);
+        }
+        final remoteOpen = await query.limit(1);
+        if ((remoteOpen as List).isNotEmpty) {
+          final remoteSession = BusinessSession.fromJson(
+            Map<String, dynamic>.from(remoteOpen.first as Map),
+          );
+          _mergeRemoteSessions(shopId, [remoteSession]);
+          await BusinessSessionFunc().insertAllForShop(shopId, [remoteSession]);
+          notifyListeners();
+          return remoteSession;
+        }
+      }
+    } catch (_) {}
+
     final (userId, userName) = _currentActor();
     final now = openedAtOverride ?? DateTime.now();
     final session = BusinessSession(
       uuid: const Uuid().v4(),
       shopId: shopId,
       departmentUuid: normDept,
-      departmentName:
-          normDept == null ? 'Main Shop' : (departmentName ?? 'Department'),
+      departmentName: sessionScopeDisplayName(
+        departmentUuid: normDept,
+        departmentName: departmentName,
+        manageDepartments: _shop?.manageDepartments,
+      ),
       openedAt: now,
       openedByUserId: actorIdOverride ?? userId,
       openedByName: actorNameOverride ?? userName,
@@ -314,7 +499,8 @@ class BusinessSessionProvider extends ChangeNotifier {
     if (allowAutoImmediateOpen &&
         shop != null &&
         shop.isBusinessSessionsEnabled &&
-        shop.effectiveBusinessOpenRule == BusinessOpenRule.autoImmediate) {
+        shop.effectiveOpenRuleFor(session.departmentUuid) ==
+            BusinessOpenRule.autoImmediate) {
       await openSession(
         shopId: session.shopId,
         departmentUuid: session.departmentUuid,
@@ -337,7 +523,11 @@ class BusinessSessionProvider extends ChangeNotifier {
       await openSession(
         shopId: shopId,
         departmentUuid: dept?.uuid,
-        departmentName: dept?.name ?? 'Main Shop',
+        departmentName: sessionScopeDisplayName(
+          departmentUuid: dept?.uuid,
+          departmentName: dept?.name,
+          manageDepartments: _shop?.manageDepartments,
+        ),
         openMode: BusinessOpenRule.manual,
       );
     }
@@ -358,7 +548,10 @@ class BusinessSessionProvider extends ChangeNotifier {
   Future<void> evaluateSchedules() async {
     if (_evaluatingSchedules) return;
     final shop = _shop;
-    if (shop == null || shop.shopId == null || !shop.isBusinessSessionsEnabled) {
+    if (shop == null ||
+        shop.shopId == null ||
+        !shop.isBusinessSessionsEnabled ||
+        _hasLoadedForShopId != shop.shopId) {
       return;
     }
 
@@ -366,76 +559,94 @@ class BusinessSessionProvider extends ChangeNotifier {
     try {
       final now = DateTime.now();
 
-      // 1. Auto-close scheduled sessions
-      if (shop.effectiveBusinessCloseRule == BusinessCloseRule.autoScheduled &&
-          shop.autoCloseTimeString != null) {
-        final closeTime = _parseTime(shop.autoCloseTimeString!);
-        if (closeTime != null) {
-          final mostRecentScheduledClose = _mostRecentOccurrence(now, closeTime);
-          for (final session in List<BusinessSession>.from(openSessions)) {
-            if (session.openedAt.isBefore(mostRecentScheduledClose)) {
-              await closeSession(
-                session: session,
-                closeMode: BusinessCloseRule.autoScheduled,
-                closedAtOverride: mostRecentScheduledClose,
-                actorNameOverride: 'Auto (Scheduled)',
-                actorIdOverride: null,
-              );
-            }
-          }
+      // 1. Auto-close scheduled sessions (supports per-department overrides)
+      for (final session in List<BusinessSession>.from(openSessions)) {
+        if (shop.effectiveCloseRuleFor(session.departmentUuid) !=
+            BusinessCloseRule.autoScheduled) {
+          continue;
+        }
+        final closeRaw = shop.effectiveAutoCloseTimeFor(session.departmentUuid);
+        if (closeRaw == null) continue;
+        final closeTime = _parseTime(closeRaw);
+        if (closeTime == null) continue;
+        final mostRecentScheduledClose = _mostRecentOccurrence(now, closeTime);
+        if (session.openedAt.isBefore(mostRecentScheduledClose)) {
+          await closeSession(
+            session: session,
+            closeMode: BusinessCloseRule.autoScheduled,
+            closedAtOverride: mostRecentScheduledClose,
+            actorNameOverride: 'Auto (Scheduled)',
+            actorIdOverride: null,
+          );
         }
       }
 
-      // 2. Auto-open scheduled sessions
-      if (shop.effectiveBusinessOpenRule == BusinessOpenRule.autoScheduled &&
-          shop.autoOpenTimeString != null) {
-        final openTime = _parseTime(shop.autoOpenTimeString!);
-        if (openTime != null) {
-          final mostRecentScheduledOpen = _mostRecentOccurrence(now, openTime);
-
-          // Determine target scopes: departments if managed, else Main Shop
-          final List<(String?, String)> scopes = [];
-          if (shop.manageDepartments == true) {
-            try {
-              final depts = returnDepartmentProvider().departments;
-              if (depts.isNotEmpty) {
-                for (final d in depts) {
-                  scopes.add((d.uuid, d.name));
-                }
-              } else {
-                scopes.add((null, 'Main Shop'));
-              }
-            } catch (_) {
-              scopes.add((null, 'Main Shop'));
-            }
-          } else {
-            scopes.add((null, 'Main Shop'));
+      // 2. Auto-open scheduled sessions (No Department/Main Shop + each department)
+      final List<(String?, String)> scopes = [
+        (
+          null,
+          sessionScopeDisplayName(
+            manageDepartments: shop.manageDepartments == true,
+          ),
+        ),
+      ];
+      if (shop.manageDepartments == true) {
+        try {
+          for (final d in returnDepartmentProvider().departments) {
+            scopes.add((d.uuid, d.name));
           }
+        } catch (_) {}
+      }
 
-          for (final (deptUuid, deptName) in scopes) {
-            final active = activeSessionForDepartment(deptUuid);
-            if (active != null) continue;
+      for (final (deptUuid, deptName) in scopes) {
+        if (shop.effectiveOpenRuleFor(deptUuid) !=
+            BusinessOpenRule.autoScheduled) {
+          continue;
+        }
+        final openRaw = shop.effectiveAutoOpenTimeFor(deptUuid);
+        if (openRaw == null) continue;
+        final openTime = _parseTime(openRaw);
+        if (openTime == null) continue;
+        final mostRecentScheduledOpen = _mostRecentOccurrence(now, openTime);
 
-            // Only auto-open if no session has already been opened at/after
-            // the most recent scheduled open time (prevents re-opening if
-            // a manager manually closed after today's auto-open).
-            final alreadyOpenedSince = _sessions.any(
-              (s) =>
-                  _sameDept(s.departmentUuid, deptUuid) &&
-                  !s.openedAt.isBefore(mostRecentScheduledOpen),
+        // If auto-close is also scheduled and has already passed since
+        // mostRecentScheduledOpen, do not fabricate a backdated session.
+        if (shop.effectiveCloseRuleFor(deptUuid) ==
+            BusinessCloseRule.autoScheduled) {
+          final closeRaw = shop.effectiveAutoCloseTimeFor(deptUuid);
+          final closeTime = closeRaw != null ? _parseTime(closeRaw) : null;
+          if (closeTime != null) {
+            final mostRecentScheduledClose = _mostRecentOccurrence(
+              now,
+              closeTime,
             );
-            if (!alreadyOpenedSince) {
-              await openSession(
-                shopId: shop.shopId!,
-                departmentUuid: deptUuid,
-                departmentName: deptName,
-                openMode: BusinessOpenRule.autoScheduled,
-                openedAtOverride: mostRecentScheduledOpen,
-                actorNameOverride: 'Auto (Scheduled)',
-                actorIdOverride: null,
-              );
+            if (!mostRecentScheduledClose.isBefore(mostRecentScheduledOpen)) {
+              continue;
             }
           }
+        }
+
+        final active = activeSessionForDepartment(deptUuid);
+        if (active != null) continue;
+
+        // Only auto-open if no session has already been opened at/after
+        // the most recent scheduled open time (prevents re-opening if
+        // a manager manually closed after today's auto-open).
+        final alreadyOpenedSince = _sessions.any(
+          (s) =>
+              _sameDept(s.departmentUuid, deptUuid) &&
+              !s.openedAt.toLocal().isBefore(mostRecentScheduledOpen),
+        );
+        if (!alreadyOpenedSince) {
+          await openSession(
+            shopId: shop.shopId!,
+            departmentUuid: deptUuid,
+            departmentName: deptName,
+            openMode: BusinessOpenRule.autoScheduled,
+            openedAtOverride: mostRecentScheduledOpen,
+            actorNameOverride: 'Auto (Scheduled)',
+            actorIdOverride: null,
+          );
         }
       }
     } finally {

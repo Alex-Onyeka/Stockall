@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/classes/temp_expenses/temp_expenses_class.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -44,6 +47,7 @@ class _ExpensesSummaryViewState extends State<ExpensesSummaryView> {
   late final ExpensesReportEnv _env;
   late ExpensesReportAccess _access;
   late ReceiptsReportPeriod _period;
+  BusinessSession? _selectedSession;
   ExpensesBreakdownTab _tab = ExpensesBreakdownTab.category;
 
   /// Null: the built order (amount, largest first).
@@ -99,9 +103,25 @@ class _ExpensesSummaryViewState extends State<ExpensesSummaryView> {
 
   void _rebuild() {
     _access = _env.access();
+    final allRows = _env.rows();
+    final rows =
+        _selectedSession == null
+            ? allRows
+            : allRows
+                .where(
+                  (r) => sessionMatchesRecord(
+                    session: _selectedSession!,
+                    recordSessionUuid: r.expense.sessionUuid,
+                    recordCreatedAt: r.expense.createdDate?.toLocal(),
+                  ),
+                )
+                .toList();
     _result = ExpensesSummaryBuilder.build(
-      rows: _env.rows(),
-      period: _period,
+      rows: rows,
+      period:
+          _selectedSession != null
+              ? const ReceiptsReportPeriod.allTime()
+              : _period,
       departmentsEnabled: _departmentsEnabled,
     );
     _signature = _env.signature();
@@ -120,6 +140,7 @@ class _ExpensesSummaryViewState extends State<ExpensesSummaryView> {
 
   void _setPeriod(ReceiptsReportPeriod p) {
     _period = p;
+    _selectedSession = null;
     _rebuildInState();
     if (!p.isAllTime) _load(refreshFromStore: false);
   }
@@ -350,6 +371,14 @@ class _ExpensesSummaryViewState extends State<ExpensesSummaryView> {
                   period: _period,
                   enabled: _access.canPickDate,
                   onChanged: _setPeriod,
+                ),
+                SessionFilterButton(
+                  selectedSession: _selectedSession,
+                  initialDate: _period.start,
+                  onChanged: (s) {
+                    _selectedSession = s;
+                    _rebuildInState();
+                  },
                 ),
                 ReportExportButton(
                   showRollWidthEntries: false,

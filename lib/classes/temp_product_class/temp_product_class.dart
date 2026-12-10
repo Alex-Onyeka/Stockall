@@ -366,143 +366,68 @@ class TempProductClass {
   Map<String, dynamic> toJson({
     required bool isIncludeQuantity,
   }) {
-    if (isIncludeQuantity) {
-      return {
-        'name': name,
-        'shop_id': shopId,
-        'brand': brand,
-        // 'category': category,
-        'barcode': barcode,
-        'unit': unit,
-        'is_refundable': isRefundable,
-        'color': color,
-        'size_type': sizeType,
-        'size': size,
-        'cost_price': costPrice,
-        'selling_price': sellingPrice,
-        'discount': discount,
-        'starting_date':
-            startDate?.toIso8601String().split('T').first,
-        'ending_date':
-            endDate?.toIso8601String().split('T').first,
-        'expiry_date':
-            expiryDate?.toIso8601String().split('T').first,
-        'quantity': quantity,
-        'set_custom_price': setCustomPrice,
-        'department_uuid': departmentUuid,
-        'department_name': departmentName,
-        'low_qtty': lowQtty,
-        'is_managed': isManaged,
-        'updated_at': updatedAt?.toIso8601String(),
-        'uuid': uuid,
-        'total_qtty_in_storage': totalQttyInStorage,
-        'total_qtty_in_storage_double':
-            totalQttyInStorageDouble,
-        'group_unit': groupUnit,
-        'qtty_per_group': qttyPerGroup,
-        'category_uuid': categoryUuid,
-        'whole_sale_price': wholeSalePrice,
-        'storage_uuid': storageUuid,
-        'categories': categories ?? [],
-        'use_group_unit': useGroupUnit,
-        'units_list': ProductUnitsClass.getUnitList(
-          tempUnitList: unitsList,
-          productUuid: uuid,
-          dimensionType:
-              quantityType == 2
-                  ? (ProductUnitsClass.isAreaUnitName(unit)
-                      ? ProductUnitsClass.areaUnit
-                      : ProductUnitsClass.sheetUnit)
-                  : null,
-        ),
-        'prices_list': ProductPricesClass.getPricesList(
-          tempPricesList: pricesList,
-          itemUuid: uuid,
-        ),
-        'width_dimension': widthDimension,
-        'height_dimension': heightDimension,
-        'quantity_type': quantityType ?? 1,
-        'manage_sales_wastage': manageSalesWastage,
-        'dimension_unit': dimensionUnit,
-        'dimension_unit_conversion':
-            dimensionUnitConversion,
-        'derive_quantity_from_price':
-            deriveQuantityFromPrice,
-        'global_product_id': globalProductId,
-        'global_department_product_id': globalDepartmentProductId,
-        'department_uuids': departmentUuids ?? [],
-        'image_url': imageUrl,
-        'image_urls': imageUrls ?? (imageUrl != null ? [imageUrl!] : []),
-      };
-    } else {
-      return {
-        'name': name,
-        'shop_id': shopId,
-        'brand': brand,
-        // 'category': category,
-        'barcode': barcode,
-        'unit': unit,
-        'is_refundable': isRefundable,
-        'color': color,
-        'size_type': sizeType,
-        'size': size,
-        'cost_price': costPrice,
-        'selling_price': sellingPrice,
-        'discount': discount,
-        'starting_date':
-            startDate?.toIso8601String().split('T').first,
-        'ending_date':
-            endDate?.toIso8601String().split('T').first,
-        'expiry_date':
-            expiryDate?.toIso8601String().split('T').first,
-        // 'quantity': quantity,
-        'set_custom_price': setCustomPrice,
-        'department_uuid': departmentUuid,
-        'department_name': departmentName,
-        'low_qtty': lowQtty,
-        'is_managed': isManaged,
-        'updated_at': updatedAt?.toIso8601String(),
-        'uuid': uuid,
-        'total_qtty_in_storage': totalQttyInStorage,
-        'total_qtty_in_storage_double':
-            totalQttyInStorageDouble,
-        'group_unit': groupUnit,
-        'qtty_per_group': qttyPerGroup,
-        'category_uuid': categoryUuid,
-        'whole_sale_price': wholeSalePrice,
-        'storage_uuid': storageUuid,
-        'categories': categories ?? [],
-        'use_group_unit': useGroupUnit,
-        'units_list': ProductUnitsClass.getUnitList(
-          tempUnitList: unitsList,
-          productUuid: uuid,
-          dimensionType:
-              quantityType == 2
-                  ? (ProductUnitsClass.isAreaUnitName(unit)
-                      ? ProductUnitsClass.areaUnit
-                      : ProductUnitsClass.sheetUnit)
-                  : null,
-        ),
-        'prices_list': ProductPricesClass.getPricesList(
-          tempPricesList: pricesList,
-          itemUuid: uuid,
-        ),
-        'width_dimension': widthDimension,
-        'height_dimension': heightDimension,
-        'quantity_type': quantityType ?? 1,
-        'manage_sales_wastage': manageSalesWastage,
-        'dimension_unit': dimensionUnit,
-        'dimension_unit_conversion':
-            dimensionUnitConversion,
-        'derive_quantity_from_price':
-            deriveQuantityFromPrice,
-        'global_product_id': globalProductId,
-        'global_department_product_id': globalDepartmentProductId,
-        'department_uuids': departmentUuids ?? [],
-        'image_url': imageUrl,
-        'image_urls': imageUrls ?? (imageUrl != null ? [imageUrl!] : []),
-      };
-    }
+    return {
+      'name': name,
+      'shop_id': shopId,
+      'brand': brand,
+      // 'category': category,
+      'barcode': barcode,
+      'unit': unit,
+      'is_refundable': isRefundable,
+      'color': color,
+      'size_type': sizeType,
+      'size': size,
+      'cost_price': costPrice,
+      'selling_price': sellingPrice,
+      'discount': discount,
+      'starting_date': startDate?.toIso8601String().split('T').first,
+      'ending_date': endDate?.toIso8601String().split('T').first,
+      'expiry_date': expiryDate?.toIso8601String().split('T').first,
+      if (isIncludeQuantity) 'quantity': quantity,
+      'set_custom_price': setCustomPrice,
+      'department_uuid': departmentUuid,
+      'department_name': departmentName,
+      'low_qtty': lowQtty,
+      'is_managed': isManaged,
+      if (createdAt != null) 'created_at': createdAt!.toUtc().toIso8601String(),
+      'updated_at': updatedAt?.toIso8601String(),
+      'uuid': uuid,
+      'total_qtty_in_storage': totalQttyInStorage,
+      'total_qtty_in_storage_double': totalQttyInStorageDouble,
+      'group_unit': groupUnit,
+      'qtty_per_group': qttyPerGroup,
+      'category_uuid': categoryUuid,
+      'whole_sale_price': wholeSalePrice,
+      'storage_uuid': storageUuid,
+      'categories': categories ?? [],
+      'use_group_unit': useGroupUnit,
+      'units_list': ProductUnitsClass.getUnitList(
+        tempUnitList: unitsList,
+        productUuid: uuid,
+        dimensionType:
+            quantityType == 2
+                ? (ProductUnitsClass.isAreaUnitName(unit)
+                    ? ProductUnitsClass.areaUnit
+                    : ProductUnitsClass.sheetUnit)
+                : null,
+      ),
+      'prices_list': ProductPricesClass.getPricesList(
+        tempPricesList: pricesList,
+        itemUuid: uuid,
+      ),
+      'width_dimension': widthDimension,
+      'height_dimension': heightDimension,
+      'quantity_type': quantityType ?? 1,
+      'manage_sales_wastage': manageSalesWastage ?? false,
+      'dimension_unit': dimensionUnit,
+      'dimension_unit_conversion': dimensionUnitConversion,
+      'derive_quantity_from_price': deriveQuantityFromPrice ?? false,
+      'global_product_id': globalProductId,
+      'global_department_product_id': globalDepartmentProductId,
+      'department_uuids': departmentUuids ?? [],
+      'image_url': imageUrl,
+      'image_urls': imageUrls ?? (imageUrl != null ? [imageUrl!] : []),
+    };
   }
 
   TempProductClass copyWith({
@@ -844,7 +769,9 @@ class TempProductClass {
     )) {
       return '****';
     } else {
-      if (isExpired()) {
+      if (isExpired() ||
+          (currentCart().cartItemTypeIndex == 4 &&
+              isExpiredReal())) {
         return 'Expired';
       } else {
         if (quantity == null || quantity == 0) {
@@ -865,7 +792,9 @@ class TempProductClass {
     )) {
       return '****';
     } else {
-      if (isExpired()) {
+      if (isExpired() ||
+          (currentCart().cartItemTypeIndex == 4 &&
+              isExpiredReal())) {
         return 'Expired';
       } else {
         var products = returnData(

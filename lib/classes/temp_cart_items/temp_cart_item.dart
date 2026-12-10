@@ -90,6 +90,9 @@ class TempCartItem extends HiveObject {
   @HiveField(25)
   String? wastageUnitUuid;
 
+  @HiveField(26)
+  String? voidReason;
+
   TempCartItem({
     required this.item,
     required this.itemUuid,
@@ -117,6 +120,7 @@ class TempCartItem extends HiveObject {
     required this.isPercentageWastage,
     required this.wastageAmount,
     this.wastageUnitUuid,
+    this.voidReason,
   });
 
   // A line for [product] added without the sale dialog (barcode
@@ -196,6 +200,7 @@ class TempCartItem extends HiveObject {
       wastageAmount:
           (json['wastage_amount'] as num?)?.toDouble(),
       wastageUnitUuid: json['wastage_unit_uuid'] as String?,
+      voidReason: json['void_reason'] as String?,
     );
   }
 
@@ -226,6 +231,8 @@ class TempCartItem extends HiveObject {
     'is_percentage_wastage': isPercentageWastage,
     'wastage_amount': wastageAmount,
     'wastage_unit_uuid': wastageUnitUuid,
+    if (voidReason != null && voidReason!.isNotEmpty)
+      'void_reason': voidReason,
   };
 
   TempCartItem copyWith({
@@ -255,6 +262,7 @@ class TempCartItem extends HiveObject {
     bool? isPercentageWastage,
     double? wastageAmount,
     String? wastageUnitUuid,
+    String? voidReason,
   }) {
     return TempCartItem(
       item: item ?? this.item,
@@ -291,6 +299,7 @@ class TempCartItem extends HiveObject {
       wastageAmount: wastageAmount ?? this.wastageAmount,
       wastageUnitUuid:
           wastageUnitUuid ?? this.wastageUnitUuid,
+      voidReason: voidReason ?? this.voidReason,
     );
   }
 

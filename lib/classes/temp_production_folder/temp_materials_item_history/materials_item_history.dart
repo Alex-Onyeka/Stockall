@@ -67,6 +67,9 @@ class MaterialsItemHistory {
   @HiveField(20)
   String? destination;
 
+  @HiveField(21)
+  String? sessionUuid;
+
   MaterialsItemHistory({
     this.uuid,
     this.createdAt,
@@ -89,6 +92,7 @@ class MaterialsItemHistory {
     required this.isManaged,
     required this.source,
     this.destination,
+    this.sessionUuid,
   });
 
   factory MaterialsItemHistory.fromJson(Map<String, dynamic> json) {
@@ -117,6 +121,7 @@ class MaterialsItemHistory {
       isManaged: json['is_managed'] as bool?,
       source: json['source'] as String?,
       destination: json['destination'] as String?,
+      sessionUuid: json['session_uuid'] as String?,
     );
   }
 
@@ -143,6 +148,7 @@ class MaterialsItemHistory {
       'is_managed': isManaged,
       'source': source,
       'destination': destination,
+      if (sessionUuid != null) 'session_uuid': sessionUuid,
     };
   }
 }

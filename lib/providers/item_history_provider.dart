@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/temp_item_history/item_history.dart';
 import 'package:stockall/classes/temp_item_history/item_history_event_class.dart';
 import 'package:stockall/classes/temp_item_history/unsynced/created_item_history.dart';
@@ -7,6 +8,7 @@ import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/local_database/item_history/item_histories_func.dart';
 import 'package:stockall/local_database/item_history/unsync_funcs/created_item_histories_func.dart';
+import 'package:stockall/local_database/products/unsync_funcs/created_products/created_product_func.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/providers/connectivity_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -307,6 +309,13 @@ class ItemHistoryProvider with ChangeNotifier {
         returnDepartmentProvider()
             .currentDepartment()
             ?.uuid;
+    itemHistory.sessionUuid ??=
+        returnBusinessSessionProviderSingle().activeSessionUuidForNewRecord(
+          BusinessSessionRecordTypes.inventoryUpdates,
+          returnShopProvider().userShop()?.manageDepartments == true
+              ? itemHistory.departmentUuid
+              : null,
+        );
     try {
       await ItemHistoriesFunc().createItemHistories(
         itemHistory,
@@ -333,10 +342,24 @@ class ItemHistoryProvider with ChangeNotifier {
               .getCreatedItemHistoriess()
               .isNotEmpty &&
           isOnline) {
+        final pendingCreatedProductUuids =
+            CreatedProductFunc()
+                .getProducts()
+                .map((c) => c.product.uuid)
+                .whereType<String>()
+                .toSet();
         final tempItemHistories =
             CreatedItemHistoriesFunc()
                 .getCreatedItemHistoriess()
+                .where(
+                  (h) =>
+                      h.itemHistory.itemUuid == null ||
+                      !pendingCreatedProductUuids.contains(
+                        h.itemHistory.itemUuid,
+                      ),
+                )
                 .toList();
+        if (tempItemHistories.isEmpty) return;
         var newItemHistories =
             tempItemHistories.map((itemHistory) {
               itemHistory.itemHistory.createdAt =
@@ -357,8 +380,13 @@ class ItemHistoryProvider with ChangeNotifier {
           await mainLocalLog(
             '${data.length} Item Histories added successfully ✅',
           );
-          await CreatedItemHistoriesFunc()
-              .clearItemHistory();
+          for (final h in tempItemHistories) {
+            final uuid = h.itemHistory.uuid;
+            if (uuid != null && uuid.isNotEmpty) {
+              await CreatedItemHistoriesFunc()
+                  .deleteItemHistory(uuid);
+            }
+          }
         } catch (batchErr) {
           await mainLocalLog(
             'Batch Item Histories insert failed, falling back to item-by-item: $batchErr',

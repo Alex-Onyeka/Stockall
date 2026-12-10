@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/temp_item_history/item_history.dart';
 import 'package:stockall/classes/temp_item_history/item_history_event_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
@@ -607,6 +608,11 @@ class ProductionRecordsProvider extends ChangeNotifier {
         'Inner Production Records Creation Started',
       );
       productionRecord.createdAt = DateTime.now();
+      productionRecord.sessionUuid ??= returnBusinessSessionProviderSingle()
+          .activeSessionUuidForNewRecord(
+            BusinessSessionRecordTypes.productions,
+            productionRecord.departmentId,
+          );
       await ProductionRecordsFunc().createProductionRecord(
         productionRecord,
       );

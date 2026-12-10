@@ -26,17 +26,32 @@ class PaymentEntry {
   @HiveField(1)
   double amount;
 
-  PaymentEntry({required this.method, required this.amount});
+  @HiveField(2)
+  DateTime? createdAt;
+
+  PaymentEntry({
+    required this.method,
+    required this.amount,
+    this.createdAt,
+  });
 
   factory PaymentEntry.fromJson(Map<String, dynamic> json) {
     return PaymentEntry(
       method: json['method'] as String,
       amount: (json['amount'] as num).toDouble(),
+      createdAt:
+          json['created_at'] != null
+              ? DateTime.tryParse(json['created_at'] as String)?.toLocal()
+              : null,
     );
   }
 
   Map<String, dynamic> toJson() {
-    return {'method': method, 'amount': amount};
+    return {
+      'method': method,
+      'amount': amount,
+      if (createdAt != null) 'created_at': createdAt!.toUtc().toIso8601String(),
+    };
   }
 }
 
@@ -139,6 +154,7 @@ class PaymentBreakdown {
   String? validate({
     required double total,
     double? accountBalance,
+    bool allowOverpayment = false,
   }) {
     if (entries.any((entry) => entry.amount < 0)) {
       return 'Payment amounts cannot be negative.';
@@ -161,7 +177,11 @@ class PaymentBreakdown {
         return 'The Customer Account portion cannot be more than the customer\'s balance.';
       }
     }
-    if ((this.total - total).abs() > tolerance) {
+    if (allowOverpayment) {
+      if (this.total + tolerance < total) {
+        return 'Payments must be at least the total.';
+      }
+    } else if ((this.total - total).abs() > tolerance) {
       return 'Payments must add up to the total.';
     }
     return null;

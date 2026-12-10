@@ -81,6 +81,9 @@ class ProductionMaterialsUsage extends HiveObject {
   @HiveField(25)
   String? productionRecordUuid;
 
+  @HiveField(26)
+  String? sessionUuid;
+
   ProductionMaterialsUsage({
     required this.uuid,
     required this.shopId,
@@ -107,6 +110,7 @@ class ProductionMaterialsUsage extends HiveObject {
     this.unitUuid,
     this.unitsList,
     this.productionRecordUuid,
+    this.sessionUuid,
   });
 
   factory ProductionMaterialsUsage.fromJson(Map<String, dynamic> json) {
@@ -148,6 +152,7 @@ class ProductionMaterialsUsage extends HiveObject {
               )
               .toList(),
       productionRecordUuid: json['production_record_uuid'] as String?,
+      sessionUuid: json['session_uuid'] as String?,
     );
   }
 
@@ -178,6 +183,7 @@ class ProductionMaterialsUsage extends HiveObject {
       'unit_uuid': unitUuid,
       'units_list': unitsList?.map((item) => item.toJson()).toList(),
       'production_record_uuid': productionRecordUuid,
+      if (sessionUuid != null) 'session_uuid': sessionUuid,
     };
   }
 
@@ -207,6 +213,7 @@ class ProductionMaterialsUsage extends HiveObject {
     String? unitUuid,
     List<ProductUnitsClass>? unitsList,
     String? productionRecordUuid,
+    String? sessionUuid,
   }) {
     return ProductionMaterialsUsage(
       uuid: uuid ?? this.uuid,
@@ -235,6 +242,7 @@ class ProductionMaterialsUsage extends HiveObject {
       unitUuid: unitUuid ?? this.unitUuid,
       unitsList: copyProductionUnitSnapshot(unitsList ?? this.unitsList),
       productionRecordUuid: productionRecordUuid ?? this.productionRecordUuid,
+      sessionUuid: sessionUuid ?? this.sessionUuid,
     );
   }
 

@@ -76,6 +76,9 @@ class ItemHistory {
   @HiveField(23)
   String? trackingNumber;
 
+  @HiveField(24)
+  String? sessionUuid;
+
   String? get supplier => supplierName;
 
   ItemHistory({
@@ -103,6 +106,7 @@ class ItemHistory {
     this.supplierUuid,
     this.supplierName,
     this.trackingNumber,
+    this.sessionUuid,
   });
 
   factory ItemHistory.fromJson(Map<String, dynamic> json) {
@@ -138,6 +142,7 @@ class ItemHistory {
           (json['tracking_number'] ??
                   json['tracking_number'])
               as String?,
+      sessionUuid: json['session_uuid'] as String?,
     );
   }
 
@@ -167,6 +172,7 @@ class ItemHistory {
       'supplier_uuid': supplierUuid,
       'supplier_name': supplierName,
       'tracking_number': trackingNumber,
+      if (sessionUuid != null) 'session_uuid': sessionUuid,
     };
   }
 }
