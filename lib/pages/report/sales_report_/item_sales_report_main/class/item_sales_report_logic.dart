@@ -16,6 +16,27 @@ const String itemSalesDeletedItemKey = '__deleted_item__';
 const String itemSalesNoCategoryLabel = 'No Category';
 const String itemSalesDeletedItemLabel = 'Unknown (deleted item)';
 
+/// Category filter key and label for service lines (Services are
+/// not products, so they have no product category).
+const String itemSalesServicesKey = '__services__';
+const String itemSalesServicesLabel = 'Services';
+
+/// Which lines the report covers: stock items, services or both.
+enum ItemSalesKindFilter { both, items, services }
+
+extension ItemSalesKindFilterLabel on ItemSalesKindFilter {
+  String get label {
+    switch (this) {
+      case ItemSalesKindFilter.both:
+        return 'Both';
+      case ItemSalesKindFilter.items:
+        return 'Items';
+      case ItemSalesKindFilter.services:
+        return 'Services';
+    }
+  }
+}
+
 /// Which void state the table shows. Void lines were removed
 /// from the cart, so they are hidden unless asked for.
 enum ItemSalesVoidFilter { notVoid, voidOnly, all }
@@ -272,6 +293,9 @@ class ItemSalesRow {
   final bool? managed;
   final bool isVoid;
 
+  /// A service line (cost per unit, no product or stock).
+  final bool isService;
+
   /// Wastage in the sale unit: 0 without wastage, null when it
   /// cannot be worked out.
   final double? wastage;
@@ -320,6 +344,7 @@ class ItemSalesRow {
     required this.profit,
     required this.costMissing,
     required this.margin,
+    this.isService = false,
   });
 
   ReceiptType get type => parent.type;
@@ -340,9 +365,11 @@ class ItemSalesRow {
 
   String get itemLabel => itemName ?? 'Not Set';
 
-  /// The category names, "No Category", or "Unknown (deleted
-  /// item)" when the item is no longer in the shop.
+  /// The category names, "No Category", "Services" for a service,
+  /// or "Unknown (deleted item)" when the item is no longer in the
+  /// shop.
   String get categoryLabel {
+    if (isService) return itemSalesServicesLabel;
     if (!productExists) return itemSalesDeletedItemLabel;
     if (categoryNames.isEmpty) return itemSalesNoCategoryLabel;
     return categoryNames.join(', ');
@@ -566,6 +593,7 @@ class ItemSalesRowBuilder {
       profit: profit,
       costMissing: cost == null,
       margin: margin,
+      isService: line.isServiceLine,
     );
   }
 
@@ -630,6 +658,7 @@ class ItemSalesFilters {
   /// one.
   String? productKey;
   ItemSalesVoidFilter voidFilter;
+  ItemSalesKindFilter kindFilter;
   bool? customPrice;
   bool? wholesale;
   double? quantityMin;
@@ -640,6 +669,7 @@ class ItemSalesFilters {
     this.categoryKey,
     this.productKey,
     this.voidFilter = ItemSalesVoidFilter.notVoid,
+    this.kindFilter = ItemSalesKindFilter.both,
     this.customPrice,
     this.wholesale,
     this.quantityMin,
@@ -651,6 +681,7 @@ class ItemSalesFilters {
     categoryKey: categoryKey,
     productKey: productKey,
     voidFilter: voidFilter,
+    kindFilter: kindFilter,
     customPrice: customPrice,
     wholesale: wholesale,
     quantityMin: quantityMin,
@@ -680,6 +711,7 @@ class ItemSalesFilters {
       (categoryKey != null ? 1 : 0) +
       (productKey != null ? 1 : 0) +
       (voidFilter != ItemSalesVoidFilter.notVoid ? 1 : 0) +
+      (kindFilter != ItemSalesKindFilter.both ? 1 : 0) +
       (customPrice != null ? 1 : 0) +
       (wholesale != null ? 1 : 0) +
       (quantitySet ? 1 : 0);
@@ -700,6 +732,7 @@ class ItemSalesFilters {
     categoryKey = null;
     productKey = null;
     voidFilter = ItemSalesVoidFilter.notVoid;
+    kindFilter = ItemSalesKindFilter.both;
     customPrice = null;
     wholesale = null;
     quantityMin = null;
@@ -723,7 +756,10 @@ class ItemSalesFilters {
   bool matchesCategory(ItemSalesRow r) {
     final key = categoryKey;
     if (key == null) return true;
-    if (key == itemSalesDeletedItemKey) return !r.productExists;
+    if (key == itemSalesServicesKey) return r.isService;
+    if (key == itemSalesDeletedItemKey) {
+      return !r.productExists && !r.isService;
+    }
     if (key == receiptsReportNoneKey) {
       return r.productExists && r.categoryUuids.isEmpty;
     }
@@ -738,6 +774,17 @@ class ItemSalesFilters {
         return r.isVoid;
       case ItemSalesVoidFilter.all:
         return true;
+    }
+  }
+
+  bool matchesKind(ItemSalesRow r) {
+    switch (kindFilter) {
+      case ItemSalesKindFilter.both:
+        return true;
+      case ItemSalesKindFilter.items:
+        return !r.isService;
+      case ItemSalesKindFilter.services:
+        return r.isService;
     }
   }
 
@@ -767,6 +814,7 @@ class ItemSalesFilters {
     bool ignoreQuantity = false,
   }) {
     if (!matchesVoid(r)) return false;
+    if (!matchesKind(r)) return false;
     if (!matchesSearch(r, departmentsEnabled: departmentsEnabled)) {
       return false;
     }
@@ -909,7 +957,15 @@ class ItemSalesOptions {
         ),
       );
     }
-    if (rows.any((r) => !r.productExists)) {
+    if (rows.any((r) => r.isService)) {
+      options.add(
+        const ReceiptsFilterOption(
+          itemSalesServicesKey,
+          itemSalesServicesLabel,
+        ),
+      );
+    }
+    if (rows.any((r) => !r.productExists && !r.isService)) {
       options.add(
         const ReceiptsFilterOption(
           itemSalesDeletedItemKey,

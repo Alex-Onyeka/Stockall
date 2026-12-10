@@ -1,4 +1,5 @@
 import 'package:intl/intl.dart';
+import 'package:stockall/classes/services/service_quantity_label.dart';
 import 'package:stockall/services/documents/document_sections.dart';
 
 // A sales document (receipt, invoice, order or purchase) as plain data:
@@ -46,6 +47,10 @@ class DocLine {
   final double? delivered;
   final double? outstanding;
 
+  // A service sold on the document (its unit is the service's, e.g.
+  // Hour). Documents list services apart from items.
+  final bool isService;
+
   const DocLine({
     required this.name,
     required this.quantity,
@@ -57,7 +62,15 @@ class DocLine {
     this.notes = const [],
     this.delivered,
     this.outstanding,
+    this.isService = false,
   });
+
+  // [value] (the quantity by default) with the unit: "2.5 Hours" for a
+  // service, as on screen; "2 Bags" for an item.
+  String quantityText(DocFormat fmt, [double? value]) =>
+      isService
+          ? serviceQuantityLabel(value ?? quantity, unit)
+          : fmt.quantity(value ?? quantity, unit);
 }
 
 class DocPayment {

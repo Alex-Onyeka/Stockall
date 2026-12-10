@@ -9,6 +9,7 @@ import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/services/documents/booking_roll_pdf.dart';
 import 'package:stockall/services/documents/docket_document.dart';
+import 'package:stockall/services/documents/document_line_groups.dart';
 import 'package:stockall/services/documents/document_mappers.dart';
 import 'package:stockall/services/documents/document_model.dart';
 import 'package:stockall/services/documents/document_sections.dart';
@@ -27,7 +28,9 @@ const String _sampleNumber = '000124';
 
 const String expenseDocumentTitle = 'EXPENSE';
 
-List<DocLine> _sampleLines({bool order = false}) => [
+// [service]: receipts, invoices and orders also sell a service, so
+// the preview shows the Items and Services sections.
+List<DocLine> _sampleLines({bool order = false, bool service = false}) => [
   DocLine(
     name: 'Rice (50kg bag)',
     quantity: 2,
@@ -55,9 +58,21 @@ List<DocLine> _sampleLines({bool order = false}) => [
     delivered: order ? 0 : null,
     outstanding: order ? 4 : null,
   ),
+  if (service)
+    DocLine(
+      name: 'Installation',
+      quantity: 2.5,
+      unit: 'Hour',
+      unitPrice: 4000,
+      amount: 10000,
+      delivered: order ? 1 : null,
+      outstanding: order ? 1.5 : null,
+      isService: true,
+    ),
 ];
 
-const double _sampleTotal = 133500;
+const double _sampleItemsTotal = 133500;
+const double _sampleServiceTotal = 10000;
 
 // A sample booking payment receipt, built by the real mapper from a
 // sample booking (Room 101, two nights, a part payment).
@@ -141,6 +156,9 @@ SalesDocument sampleSalesDocument(
   };
   final partPaid =
       type == TemplateDocType.invoice || type == TemplateDocType.order;
+  final withService = docType != DocType.purchase;
+  final total =
+      _sampleItemsTotal + (withService ? _sampleServiceTotal : 0);
   return SalesDocument(
     type: docType,
     title: title,
@@ -154,22 +172,25 @@ SalesDocument sampleSalesDocument(
       counterpart,
     ],
     status: partPaid ? DocPaymentStatus.partPaid : null,
-    lines: _sampleLines(order: type == TemplateDocType.order),
+    lines: _sampleLines(
+      order: type == TemplateDocType.order,
+      service: withService,
+    ),
     totals: DocTotals(
-      subtotal: _sampleTotal,
+      subtotal: total,
       itemDiscounts: 0,
       discount: 0,
       discountLabel: 'Discount',
       vatRate: null,
       vat: 0,
-      total: _sampleTotal,
+      total: total,
       paid: partPaid ? 50000 : null,
-      balance: partPaid ? _sampleTotal - 50000 : null,
+      balance: partPaid ? total - 50000 : null,
     ),
     payments: [
       DocPayment(
         method: 'Cash',
-        amount: partPaid ? 50000 : _sampleTotal,
+        amount: partPaid ? 50000 : total,
         date: _sampleDate,
         staff: 'Tunde Bello',
       ),
@@ -327,12 +348,16 @@ Future<Uint8List> sampleRollPdf(
         for (final field in doc.info.skip(1))
           row(field.label, field.value),
         divider(),
-        for (final line in doc.lines) ...[
-          pw.Text(line.name, style: boldStyle),
-          row(
-            '${fmt.number(line.quantity)} x ${fmt.money(line.unitPrice ?? 0)}',
-            fmt.money(line.amount),
-          ),
+        for (final group in docLineGroups(doc.lines, (l) => l.isService)) ...[
+          if (group.heading != null)
+            pw.Text(group.heading!.toUpperCase(), style: boldStyle),
+          for (final line in group.lines) ...[
+            pw.Text(line.name, style: boldStyle),
+            row(
+              '${line.isService ? line.quantityText(fmt) : fmt.number(line.quantity)} x ${fmt.money(line.unitPrice ?? 0)}',
+              fmt.money(line.amount),
+            ),
+          ],
         ],
         divider(),
         for (final total in salesDocumentTotalRows(doc, fmt))

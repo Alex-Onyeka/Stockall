@@ -10,11 +10,13 @@ import 'package:stockall/classes/temp_orders/order_items.dart';
 import 'package:stockall/classes/temp_orders/orders.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
+import 'package:stockall/classes/services/service_quantity_label.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/generate_barcode.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/providers/pos_printer/device_service.dart';
+import 'package:stockall/services/documents/document_line_groups.dart';
 import 'package:stockall/services/printing/escpos_builder.dart';
 import 'package:stockall/services/printing/pdf_escpos_raster.dart';
 
@@ -112,7 +114,7 @@ EscPosBuilder buildReceiptEscPos({
     EscCol('Qty:', flex: _itemFlex[1], bold: true),
     EscCol('Price:', flex: _itemFlex[2], bold: true),
   ]);
-  for (final record in records) {
+  for (final record in _withHeadings(b, records, (r) => r.isServiceLine)) {
     _itemRow(
       b,
       '${record.productName}${record.dimensionsLabel()}',
@@ -124,6 +126,13 @@ EscPosBuilder buildReceiptEscPos({
             : (record.originalCost ?? 0),
       ),
     );
+    if (record.isServiceLine) {
+      b.smallUnderColumn(
+        serviceQuantityLabel(record.quantity, record.unit),
+        _itemFlex,
+        0,
+      );
+    }
     if (record.wastageNote().isNotEmpty) {
       b.smallUnderColumn(
         record.wastageNote(),
@@ -260,7 +269,7 @@ EscPosBuilder buildInvoiceEscPos({
 
   b.divider();
   b.text('Items:', bold: true);
-  for (final record in records) {
+  for (final record in _withHeadings(b, records, (r) => r.isServiceLine)) {
     _itemRow(
       b,
       '${record.productName}${record.dimensionsLabel()}',
@@ -272,6 +281,13 @@ EscPosBuilder buildInvoiceEscPos({
             : (record.originalCost ?? 0),
       ),
     );
+    if (record.isServiceLine) {
+      b.smallUnderColumn(
+        serviceQuantityLabel(record.quantity, record.unit),
+        _itemFlex,
+        0,
+      );
+    }
     if (record.wastageNote().isNotEmpty) {
       b.smallUnderColumn(
         record.wastageNote(),
@@ -375,18 +391,18 @@ EscPosBuilder buildOrderEscPos({
 
   b.divider();
   b.text('Items:', bold: true);
-  for (final record in records) {
+  for (final record in _withHeadings(b, records, (r) => r.isServiceLine)) {
     _itemRow(
       b,
       '${record.productName}${record.dimensionsLabel()}',
-      '(${formatLargeNumberDouble(record.quantity)} ${record.getUnit()})',
+      '(${record.isServiceLine ? serviceQuantityLabel(record.quantity, record.getUnit()) : '${formatLargeNumberDouble(record.quantity)} ${record.getUnit()}'})',
       money(record.getTotalRevenue()),
     );
     // Partly delivered, as flagged on the order item tile.
     if ((record.remainingQuantity ?? record.quantity) <
         record.quantity) {
       b.smallUnderColumn(
-        'Remaining: ${formatLargeNumberDouble(record.remainingQuantity ?? record.quantity)} ${record.getUnit()}',
+        'Remaining: ${record.isServiceLine ? serviceQuantityLabel(record.remainingQuantity ?? record.quantity, record.getUnit()) : '${formatLargeNumberDouble(record.remainingQuantity ?? record.quantity)} ${record.getUnit()}'}',
         _itemFlex,
         0,
       );
@@ -512,6 +528,22 @@ void _infoRow(
   b.columns([
     for (final cell in cells) EscCol(cell.$2, bold: true),
   ]);
+}
+
+// [records] in their groups (docLineGroups): with items and services,
+// "ITEMS" is printed before the items and "SERVICES" before the
+// services, as each group is reached.
+Iterable<T> _withHeadings<T>(
+  EscPosBuilder b,
+  List<T> records,
+  bool Function(T record) isService,
+) sync* {
+  for (final group in docLineGroups(records, isService)) {
+    if (group.heading != null) {
+      b.text(group.heading!.toUpperCase(), bold: true);
+    }
+    yield* group.lines;
+  }
 }
 
 void _itemRow(

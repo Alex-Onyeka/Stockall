@@ -185,6 +185,7 @@ void main() {
       final spec = specFor(run(base, filters: filters), filters: filters);
       expect([for (final x in spec.filters) '${x.label}: ${x.value}'], [
         'Category: Drinks',
+        'Items/Services: Both',
         'Staff: Ada',
       ]);
     });

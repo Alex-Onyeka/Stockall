@@ -362,6 +362,8 @@ class ItemsReportAnalysisBuilder {
 
     for (final s in salesRecords) {
       if (s.isVoid == true) continue;
+      // Stock items only: a service named like an item is not its sale.
+      if (s.isServiceLine) continue;
       final created = s.createdAt.toLocal();
       if (created.isBefore(startCutoff) ||
           !created.isBefore(endCutoff)) {

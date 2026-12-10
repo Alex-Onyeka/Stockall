@@ -108,3 +108,20 @@ pw.Widget rollPdfRemark(
     ),
   );
 }
+
+// "ITEMS" or "SERVICES" above a group of lines, when a document has
+// both (docLineGroups).
+pw.Widget rollPdfLineHeading(
+  String heading, {
+  required pw.Font bold,
+  required double fontSize,
+}) {
+  return pw.Container(
+    width: double.infinity,
+    padding: const pw.EdgeInsets.only(top: 3, bottom: 1),
+    child: pw.Text(
+      heading.toUpperCase(),
+      style: pw.TextStyle(font: bold, fontSize: fontSize),
+    ),
+  );
+}

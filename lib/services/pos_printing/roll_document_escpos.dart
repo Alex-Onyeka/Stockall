@@ -2,6 +2,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
+import 'package:stockall/services/documents/document_line_groups.dart';
 import 'package:stockall/services/documents/document_model.dart';
 import 'package:stockall/services/documents/document_sections.dart';
 import 'package:stockall/services/documents/roll_pdf_header.dart'
@@ -22,6 +23,7 @@ import 'package:stockall/services/printing/pdf_escpos_raster.dart'
 //   ---- TITLE, No., title line ----
 //   label: value lines
 //   ---- item name / "qty x unit price" ... amount, notes ----
+//        (ITEMS, then SERVICES, each headed, when there are both)
 //   totals (Total in double height)
 //   ---- Payments ----  ---- Notes ----
 //   barcode, footer text, feed, cut
@@ -89,28 +91,33 @@ EscPosBuilder buildRollEscPos(
   b.divider();
 
   // Lines: the name, then "qty x unit price" and the amount.
-  for (final line in doc.lines) {
-    b.text(line.name, bold: true);
-    final quantity = fmt.quantity(line.quantity, line.unit);
-    _leftRight(
-      b,
-      line.unitPrice == null
-          ? quantity
-          : '$quantity x ${fmt.money(line.unitPrice!)}',
-      fmt.money(line.amount),
-    );
-    final notes = [
-      if (doc.type == DocType.order)
-        'Delivered ${fmt.quantity(line.delivered ?? 0, line.unit)}, '
-            'outstanding ${fmt.quantity(line.outstanding ?? line.quantity, line.unit)}',
-      ...line.notes,
-      if (line.discount > 0)
-        line.discountRate != null
-            ? 'Less ${fmt.rate(line.discountRate!)} discount: ${fmt.minus(line.discount)}'
-            : 'Less discount: ${fmt.minus(line.discount)}',
-    ];
-    for (final note in notes) {
-      b.text(note, small: true, indent: 2);
+  for (final group in docLineGroups(doc.lines, (l) => l.isService)) {
+    if (group.heading != null) {
+      b.text(group.heading!.toUpperCase(), bold: true);
+    }
+    for (final line in group.lines) {
+      b.text(line.name, bold: true);
+      final quantity = line.quantityText(fmt);
+      _leftRight(
+        b,
+        line.unitPrice == null
+            ? quantity
+            : '$quantity x ${fmt.money(line.unitPrice!)}',
+        fmt.money(line.amount),
+      );
+      final notes = [
+        if (doc.type == DocType.order)
+          'Delivered ${line.quantityText(fmt, line.delivered ?? 0)}, '
+              'outstanding ${line.quantityText(fmt, line.outstanding ?? line.quantity)}',
+        ...line.notes,
+        if (line.discount > 0)
+          line.discountRate != null
+              ? 'Less ${fmt.rate(line.discountRate!)} discount: ${fmt.minus(line.discount)}'
+              : 'Less discount: ${fmt.minus(line.discount)}',
+      ];
+      for (final note in notes) {
+        b.text(note, small: true, indent: 2);
+      }
     }
   }
   if (doc.lines.isEmpty) b.text('No items', align: EscAlign.center);

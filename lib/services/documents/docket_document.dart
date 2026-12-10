@@ -1,3 +1,5 @@
+import 'package:stockall/classes/services/service_quantity_label.dart';
+import 'package:stockall/services/documents/document_line_groups.dart';
 import 'package:stockall/services/documents/document_model.dart';
 import 'package:stockall/services/documents/document_sections.dart';
 
@@ -29,11 +31,22 @@ class DocketLine {
   final double quantity;
   final double amount;
 
+  // A service, listed apart from items with its quantity and unit
+  // ("2.5 Hours").
+  final bool isService;
+  final String? unit;
+
   const DocketLine({
     required this.name,
     required this.quantity,
     required this.amount,
+    this.isService = false,
+    this.unit,
   });
+
+  // "2" for an item, as before; "2.5 Hours" for a service.
+  String quantityText(DocFormat fmt) =>
+      isService ? serviceQuantityLabel(quantity, unit) : fmt.number(quantity);
 }
 
 const String docketDocumentTitle = 'DOCKET';
@@ -67,26 +80,31 @@ DocLayout docketA4Layout({
     const DocColumn('Qty', flex: 3, align: DocAlign.right),
     if (withTotals) const DocColumn('Amount', flex: 4, align: DocAlign.right),
   ];
+  // Numbering runs on from Items into Services.
+  var number = 0;
   return DocLayout(
     title: docketDocumentTitle,
     sections: [
       if (withTotals) DocHeaderSection(shop),
       DocTitleSection(docketDocumentTitle, subtitle: 'Ticket No. ${info.ticketNo}'),
       DocInfoBoxSection('General Information', fields),
-      const DocBandSection('Items'),
-      DocTableSection(
-        columns,
-        [
-          for (var i = 0; i < lines.length; i++)
-            DocRow([
-              '${i + 1}',
-              lines[i].name,
-              fmt.number(lines[i].quantity),
-              if (withTotals) fmt.money(lines[i].amount),
-            ]),
-        ],
-        emptyText: 'No items',
-      ),
+      // Items, then Services, each with its band, when there are both.
+      for (final group in docLineGroups(lines, (l) => l.isService)) ...[
+        DocBandSection(group.heading ?? 'Items'),
+        DocTableSection(
+          columns,
+          [
+            for (final line in group.lines)
+              DocRow([
+                '${++number}',
+                line.name,
+                line.quantityText(fmt),
+                if (withTotals) fmt.money(line.amount),
+              ]),
+          ],
+          emptyText: 'No items',
+        ),
+      ],
       if (withTotals && totals.isNotEmpty) DocTotalsSection(totals),
       if (withTotals && text != null && text.isNotEmpty)
         DocRemarkSection(text),

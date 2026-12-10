@@ -320,6 +320,8 @@ void main() {
         'Category: Drinks',
         'Item: Cola',
         'Void: Void',
+        // Always listed: the export says what it covers.
+        'Items/Services: Both',
         'Custom Price: No',
         'Wholesale Price: Yes',
         'Quantity: 2 - Any',
@@ -331,8 +333,10 @@ void main() {
 
     test('the locked item shows as the Item filter', () {
       final spec = specFor(sample, lockedItemName: 'Cola');
-      expect(spec.filters.single.label, 'Item');
-      expect(spec.filters.single.value, 'Cola');
+      expect([for (final x in spec.filters) '${x.label}: ${x.value}'], [
+        'Item: Cola',
+        'Items/Services: Both',
+      ]);
     });
   });
 

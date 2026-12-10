@@ -10,7 +10,8 @@ import 'package:stockall/providers/theme_provider.dart';
 // Item-level filter fields and chips. The receipt-level ones
 // (staff, customer, ...) are the Receipts Report's own widgets.
 
-/// Category, Item, Void, Custom Price and Wholesale dropdowns, for
+/// Category, Item, Void, Items/Services, Custom Price and Wholesale
+/// dropdowns, for
 /// a filter panel's Wrap. Each change goes through [onApply].
 List<Widget> itemSalesFilterFields({
   required ThemeProvider theme,
@@ -117,6 +118,23 @@ List<Widget> itemSalesFilterFields({
         theme: theme,
       ),
     ),
+    ReportLabeledField(
+      label: 'Items/Services',
+      width: 150,
+      child: ReportSearchableDropdown<ItemSalesKindFilter>(
+        key: const ValueKey('itemSalesKindFilter'),
+        title: 'Items/Services',
+        value: filters.kindFilter,
+        showSearch: false,
+        highlighted: filters.kindFilter != ItemSalesKindFilter.both,
+        options: [
+          for (final k in ItemSalesKindFilter.values)
+            ReportSearchableOption(value: k, label: k.label),
+        ],
+        onChanged: (v) => onApply(() => filters.kindFilter = v),
+        theme: theme,
+      ),
+    ),
     yesNo(
       title: 'Custom Price',
       value: filters.customPrice,
@@ -196,6 +214,12 @@ class ItemSalesFilterChips extends StatelessWidget {
         () =>
             filters.voidFilter =
                 ItemSalesVoidFilter.notVoid,
+      );
+    }
+    if (filters.kindFilter != ItemSalesKindFilter.both) {
+      chip(
+        'Items/Services: ${filters.kindFilter.label}',
+        () => filters.kindFilter = ItemSalesKindFilter.both,
       );
     }
     if (filters.customPrice != null) {

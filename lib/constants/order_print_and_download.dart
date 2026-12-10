@@ -15,6 +15,8 @@ import 'package:stockall/main.dart';
 import 'package:stockall/classes/document_templates/document_template.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
 import 'package:stockall/services/documents/roll_pdf_header.dart';
+import 'package:stockall/services/documents/document_line_groups.dart';
+import 'package:stockall/classes/services/service_quantity_label.dart';
 import 'package:stockall/services/pos_printing/pos_print_dispatcher.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 import 'package:stockall/services/documents/pdf_document_kit.dart'
@@ -269,7 +271,10 @@ Future<Uint8List> _buildPdfRollOrder({
                   ],
                 ),
                 pw.SizedBox(height: 1),
-                ...records.map(
+                for (final group in docLineGroups(records, (r) => r.isServiceLine)) ...[
+                  if (group.heading != null)
+                    rollPdfLineHeading(group.heading!, bold: fontBold, fontSize: parText),
+                  ...group.lines.map(
                   (record) => pw.Padding(
                     padding: const pw.EdgeInsets.symmetric(
                       vertical: 2,
@@ -300,7 +305,7 @@ Future<Uint8List> _buildPdfRollOrder({
                                   style: pw.TextStyle(
                                     fontSize: parTextAlt,
                                   ),
-                                  'Remaining: ${formatLargeNumberDouble(record.remainingQuantity ?? record.quantity)} ${record.getUnit()}',
+                                  'Remaining: ${record.isServiceLine ? serviceQuantityLabel(record.remainingQuantity ?? record.quantity, record.getUnit()) : '${formatLargeNumberDouble(record.remainingQuantity ?? record.quantity)} ${record.getUnit()}'}',
                                 ),
                             ],
                           ),
@@ -311,7 +316,7 @@ Future<Uint8List> _buildPdfRollOrder({
                             style: pw.TextStyle(
                               fontSize: parTextAlt,
                             ),
-                            '( ${formatLargeNumberDouble(record.quantity)} ${record.getUnit()} ) ',
+                            '( ${record.isServiceLine ? serviceQuantityLabel(record.quantity, record.getUnit()) : '${formatLargeNumberDouble(record.quantity)} ${record.getUnit()}'} ) ',
                           ),
                         ),
                         pw.Expanded(
@@ -328,6 +333,7 @@ Future<Uint8List> _buildPdfRollOrder({
                     ),
                   ),
                 ),
+                ],
                 pw.SizedBox(height: 3),
                 pw.Divider(thickness: 0.6, height: 10),
 

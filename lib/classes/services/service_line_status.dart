@@ -3,12 +3,13 @@ import 'package:stockall/classes/services/service_cart_mapper.dart';
 import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/temp_event_log/temp_event_log_class.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
-import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/services/documents/document_mappers.dart'
     show receiptKindOf;
 import 'package:stockall/services/documents/document_model.dart'
     show DocReceiptKind;
+
+export 'package:stockall/classes/services/service_quantity_label.dart';
 
 // A sold service line's status (Phase 4): the choices, how a status
 // key reads on screen, and who may change it.
@@ -68,38 +69,6 @@ bool canChangeServiceStatus({
   if (!userCanUpdateServiceStatus()) return false;
   final choices = serviceStatusChoices(serviceUuid);
   return choices != null && choices.isNotEmpty;
-}
-
-// "1 Hour", "2.5 Hours", "3 Services".
-String serviceQuantityLabel(double quantity, String? unit) =>
-    '${formatDimension(quantity)} ${serviceUnitLabel(quantity, unit)}';
-
-// The unit for [quantity]: "Hour" for 1, "Hours" otherwise.
-String serviceUnitLabel(double quantity, String? unit) {
-  final name =
-      (unit == null || unit.trim().isEmpty || unit == 'Others')
-          ? 'Unit'
-          : unit.trim();
-  return quantity == 1 ? name : pluralUnit(name);
-}
-
-String pluralUnit(String name) {
-  final lower = name.toLowerCase();
-  if (lower.endsWith('s') ||
-      lower.endsWith('x') ||
-      lower.endsWith('z') ||
-      lower.endsWith('ch') ||
-      lower.endsWith('sh')) {
-    // "Hours" stays as it is; "Box" → "Boxes".
-    if (lower.endsWith('s') && !lower.endsWith('ss')) return name;
-    return '${name}es';
-  }
-  if (lower.length > 1 &&
-      lower.endsWith('y') &&
-      !'aeiou'.contains(lower[lower.length - 2])) {
-    return '${name.substring(0, name.length - 1)}ies';
-  }
-  return '${name}s';
 }
 
 // What a status save did: whether it was saved, why not, and the

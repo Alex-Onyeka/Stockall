@@ -120,6 +120,9 @@ List<ExportFilter> itemSalesExportFilters({
   if (filters.voidFilter != ItemSalesVoidFilter.notVoid) {
     out.add(ExportFilter('Void', filters.voidFilter.label));
   }
+  // Always listed, so an export says whether it covers items,
+  // services or both.
+  out.add(ExportFilter('Items/Services', filters.kindFilter.label));
   if (filters.customPrice != null) {
     out.add(ExportFilter('Custom Price', yesNo(filters.customPrice!)));
   }

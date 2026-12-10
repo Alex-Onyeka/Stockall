@@ -10,6 +10,8 @@ import 'package:universal_html/html.dart' as html;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:stockall/services/documents/docket_document.dart';
+import 'package:stockall/services/documents/document_line_groups.dart';
+import 'package:stockall/classes/services/service_quantity_label.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
 import 'package:stockall/services/documents/document_model.dart';
 import 'package:stockall/services/documents/document_sections.dart';
@@ -147,6 +149,44 @@ String _ticketNo(TempCart cart) {
 
 // The A4 docket (docketA4Layout): a bill with the Dockets A4
 // template's header, totals and remark, or a kitchen ticket.
+// A cart line as the docket lists it; a service keeps its unit, so it
+// reads "2.5 Hours".
+DocketLine docketLineOf(TempCartItem record) => DocketLine(
+  name: record.getItem()?.name ?? 'Item Name',
+  quantity: record.quantity,
+  amount: record.revenue(),
+  isService: record.isServiceLine,
+  unit: record.isServiceLine ? record.getSelectedUnit().name : null,
+);
+
+// The docket PDF without printing it: the A4 page, or the roll at
+// [paper].
+@visibleForTesting
+Future<Uint8List> buildDocketPdfForTesting({
+  required BuildContext context,
+  required TempCart cart,
+  required String waiter,
+  required List<TempCartItem> items,
+  required bool setTotal,
+  PosPaper? paper,
+}) =>
+    paper == null
+        ? _buildPdfA4Docket(
+          cart: cart,
+          waiter: waiter,
+          items: items,
+          setTotal: setTotal,
+        )
+        : _buildPdfRoll(
+          context: context,
+          fileName: 'docket',
+          cart: cart,
+          waiter: waiter,
+          items: items,
+          setTotal: setTotal,
+          paper: paper,
+        );
+
 Future<Uint8List> _buildPdfA4Docket({
   required TempCart cart,
   required String waiter,
@@ -176,14 +216,7 @@ Future<Uint8List> _buildPdfA4Docket({
       ticketNo: _ticketNo(cart),
       date: DateTime.now(),
     ),
-    lines: [
-      for (final record in items)
-        DocketLine(
-          name: record.getItem()?.name ?? 'Item Name',
-          quantity: record.quantity,
-          amount: record.revenue(),
-        ),
-    ],
+    lines: [for (final record in items) docketLineOf(record)],
     totals: [
       DocTotalRow('Subtotal', fmt.money(sales.calcSubTotal())),
       if (cart.fixedDiscount != null || cart.discount != null)
@@ -600,7 +633,10 @@ Future<Uint8List> _buildPdfRoll({
                 ),
                 pw.SizedBox(height: 1),
 
-                ...items.map(
+                for (final group in docLineGroups(items, (r) => r.isServiceLine)) ...[
+                  if (group.heading != null)
+                    rollPdfLineHeading(group.heading!, bold: fontBold, fontSize: parText),
+                  ...group.lines.map(
                   (record) => pw.Padding(
                     padding: const pw.EdgeInsets.symmetric(
                       vertical: 2,
@@ -624,7 +660,7 @@ Future<Uint8List> _buildPdfRoll({
                             style: pw.TextStyle(
                               fontSize: parText,
                             ),
-                            '[ ${formatLargeNumberDouble(record.quantity)} ] ',
+                            '[ ${record.isServiceLine ? serviceQuantityLabel(record.quantity, record.getSelectedUnit().name) : formatLargeNumberDouble(record.quantity)} ] ',
                           ),
                         ),
                         pw.Expanded(
@@ -642,6 +678,7 @@ Future<Uint8List> _buildPdfRoll({
                     ),
                   ),
                 ),
+                ],
 
                 pw.Divider(thickness: 0.6, height: 10),
 

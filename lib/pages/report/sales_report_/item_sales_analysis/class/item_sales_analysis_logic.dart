@@ -292,6 +292,9 @@ class ItemSalesAnalysisBuilder {
   static List<ItemSalesSummaryGroup> categories(
     List<ItemSalesRow> rows,
   ) => _collect(rows, (r) {
+    if (r.isService) {
+      return [(itemSalesServicesKey, itemSalesServicesLabel)];
+    }
     if (!r.productExists) {
       return [
         (itemSalesDeletedItemKey, itemSalesDeletedItemLabel),

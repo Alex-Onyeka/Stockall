@@ -18,6 +18,8 @@ import 'package:stockall/classes/document_templates/document_template.dart';
 import 'package:stockall/services/documents/booking_roll_pdf.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
 import 'package:stockall/services/documents/roll_pdf_header.dart';
+import 'package:stockall/services/documents/document_line_groups.dart';
+import 'package:stockall/classes/services/service_quantity_label.dart';
 import 'package:stockall/services/pos_printing/pos_print_dispatcher.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 import 'package:stockall/services/documents/pdf_document_kit.dart'
@@ -1205,7 +1207,10 @@ Future<Uint8List> _buildPdfRoll(
                 ),
                 pw.SizedBox(height: 1),
 
-                ...records.map(
+                for (final group in docLineGroups(records, (r) => r.isServiceLine)) ...[
+                  if (group.heading != null)
+                    rollPdfLineHeading(group.heading!, bold: fontBold, fontSize: parText),
+                  ...group.lines.map(
                   (record) => pw.Padding(
                     padding: const pw.EdgeInsets.symmetric(
                       vertical: 2,
@@ -1229,7 +1234,7 @@ Future<Uint8List> _buildPdfRoll(
                             style: pw.TextStyle(
                               fontSize: parText,
                             ),
-                            '[ ${formatLargeNumberDouble(record.quantityType == 2 ? record.displayQuantity() : record.getActualQuantity())} ] ',
+                            '[ ${record.isServiceLine ? serviceQuantityLabel(record.quantity, record.unit) : formatLargeNumberDouble(record.quantityType == 2 ? record.displayQuantity() : record.getActualQuantity())} ] ',
                           ),
                         ),
                         pw.Expanded(
@@ -1305,6 +1310,7 @@ Future<Uint8List> _buildPdfRoll(
                     ),
                   ),
                 ),
+                ],
 
                 pw.SizedBox(height: 3),
                 pw.Divider(thickness: 0.6, height: 10),

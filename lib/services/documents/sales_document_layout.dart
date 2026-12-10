@@ -1,3 +1,4 @@
+import 'package:stockall/services/documents/document_line_groups.dart';
 import 'package:stockall/services/documents/document_model.dart';
 import 'package:stockall/services/documents/document_sections.dart';
 
@@ -6,7 +7,8 @@ import 'package:stockall/services/documents/document_sections.dart';
 //
 // Page order: header, title, general information, Items band + table,
 // totals (barcode on their left), Payments band + table, Notes band +
-// text, closing remark.
+// text, closing remark. A document with items and services has an
+// Items band + table, then a Services band + table (numbering runs on).
 
 DocLayout salesDocumentLayout(SalesDocument doc, DocFormat fmt) {
   final sections = <DocSection>[
@@ -19,15 +21,7 @@ DocLayout salesDocumentLayout(SalesDocument doc, DocFormat fmt) {
       badgeTone: _tone(doc.status),
     ),
     DocInfoBoxSection('General Information', doc.info),
-    const DocBandSection('Items'),
-    DocTableSection(
-      _itemColumns(doc.type),
-      [
-        for (var i = 0; i < doc.lines.length; i++)
-          _itemRow(doc.type, i + 1, doc.lines[i], fmt),
-      ],
-      emptyText: 'No items',
-    ),
+    ..._lineSections(doc, fmt),
     DocTotalsSection(salesDocumentTotalRows(doc, fmt), barcode: doc.barcode),
     if (doc.payments.isNotEmpty) ...[
       const DocBandSection('Payments', dark: false),
@@ -48,6 +42,24 @@ DocLayout salesDocumentLayout(SalesDocument doc, DocFormat fmt) {
     sections: sections,
     footer: DocFooter(left: '${_titleCase(doc.title)} No. ${doc.number}'),
   );
+}
+
+// The Items band and table; with items and services, one band and
+// table for each.
+List<DocSection> _lineSections(SalesDocument doc, DocFormat fmt) {
+  final sections = <DocSection>[];
+  var number = 0;
+  for (final group in docLineGroups(doc.lines, (l) => l.isService)) {
+    sections.add(DocBandSection(group.heading ?? 'Items'));
+    sections.add(
+      DocTableSection(
+        _itemColumns(doc.type),
+        [for (final line in group.lines) _itemRow(doc.type, ++number, line, fmt)],
+        emptyText: 'No items',
+      ),
+    );
+  }
+  return sections;
 }
 
 List<DocColumn> _itemColumns(DocType type) {
@@ -94,14 +106,14 @@ DocRow _itemRow(DocType type, int index, DocLine line, DocFormat fmt) {
   ];
   final unitPrice =
       line.unitPrice == null ? '-' : fmt.money(line.unitPrice!);
-  final quantity = fmt.quantity(line.quantity, line.unit);
+  final quantity = line.quantityText(fmt);
   if (type == DocType.order) {
     return DocRow([
       '$index',
       line.name,
       quantity,
-      fmt.quantity(line.delivered ?? 0, line.unit),
-      fmt.quantity(line.outstanding ?? line.quantity, line.unit),
+      line.quantityText(fmt, line.delivered ?? 0),
+      line.quantityText(fmt, line.outstanding ?? line.quantity),
       unitPrice,
       fmt.money(line.amount),
     ], notes: notes);

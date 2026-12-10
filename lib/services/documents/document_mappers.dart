@@ -654,6 +654,7 @@ DocLine saleDocLine(
       rate: record.fixedDiscount == null ? record.discount : null,
     ),
     notes: notes,
+    isService: record.isServiceLine,
   );
 }
 
@@ -729,6 +730,7 @@ DocLine orderDocLine(
     notes: notes,
     delivered: delivered,
     outstanding: outstanding,
+    isService: item.isServiceLine,
   );
 }
 

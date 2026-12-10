@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:bluetooth_print_plus/bluetooth_print_plus.dart';
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/services/service_quantity_label.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_orders/order_items.dart';
@@ -24,6 +25,7 @@ import 'package:stockall/main.dart';
 import 'package:stockall/providers/pos_printer/device_service.dart';
 import 'package:stockall/services/pos_printing/bluetooth_permission_helper.dart'
     show ensureBluetoothPermissions;
+import 'package:stockall/services/documents/document_line_groups.dart';
 import 'package:stockall/services/printing/escpos_builder.dart';
 import 'package:stockall/services/printing/escpos_receipt.dart';
 import 'package:stockall/services/printing/pdf_escpos_raster.dart';
@@ -785,7 +787,7 @@ Uint8List generateStyledReceipt({
     builder.addSmallSpace(10);
   }
 
-  for (final item in records) {
+  for (final item in _styledWithHeadings(builder, records)) {
     builder.addRowStyled(
       '${item.productName}${item.dimensionsLabel()}',
       formatLargeNumberDouble(item.displayQuantity()),
@@ -802,6 +804,9 @@ Uint8List generateStyledReceipt({
       ).split('.').first,
       rightBold: false,
     );
+    if (item.isServiceLine) {
+      builder.addText('  ${serviceQuantityLabel(item.quantity, item.unit)}');
+    }
     if (item.wastageNote().isNotEmpty) {
       builder.addText('  ${item.wastageNote()}');
     }
@@ -902,6 +907,21 @@ Uint8List generateStyledReceipt({
   }
 
   return builder.build();
+}
+
+// [records] in their groups (docLineGroups): with items and services,
+// "ITEMS" is added before the items and "SERVICES" before the
+// services, as each group is reached.
+Iterable<TempProductSaleRecord> _styledWithHeadings(
+  ReceiptBuilder builder,
+  List<TempProductSaleRecord> records,
+) sync* {
+  for (final group in docLineGroups(records, (r) => r.isServiceLine)) {
+    if (group.heading != null) {
+      builder.addTextBold(group.heading!.toUpperCase());
+    }
+    yield* group.lines;
+  }
 }
 
 class ReceiptBuilder {
@@ -1267,7 +1287,7 @@ Uint8List generateStyledInvoice({
     builder.addSmallSpace(10);
   }
 
-  for (final item in records) {
+  for (final item in _styledWithHeadings(builder, records)) {
     builder.addRowStyled(
       '${item.productName}${item.dimensionsLabel()}',
       formatLargeNumberDouble(item.displayQuantity()),
@@ -1284,6 +1304,9 @@ Uint8List generateStyledInvoice({
       ).split('.').first,
       rightBold: false,
     );
+    if (item.isServiceLine) {
+      builder.addText('  ${serviceQuantityLabel(item.quantity, item.unit)}');
+    }
     if (item.wastageNote().isNotEmpty) {
       builder.addText('  ${item.wastageNote()}');
     }
