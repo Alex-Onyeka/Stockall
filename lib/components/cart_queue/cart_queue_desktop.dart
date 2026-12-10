@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
+import 'package:stockall/components/cart_queue/close_cart_helper.dart';
 import 'package:stockall/components/pin_code_widget/my_pin_code_widget.dart';
 import 'package:stockall/components/text_fields/general_textfield_only.dart';
 import 'package:stockall/main.dart';
@@ -251,70 +251,10 @@ class _CartQueueDesktopState
                                     if (!returnSalesProvider()
                                         .currentCart()
                                         .isReceiptEdit) {
-                                      showDialog(
+                                      showCloseCartDialog(
                                         context: context,
-                                        builder: (context) {
-                                          return ConfirmationAlert(
-                                            theme:
-                                                widget
-                                                    .theme,
-                                            message:
-                                                'You are about to Delete Entire Cart from the Queue, This action can not be reversed are you sure you want to proceed?',
-                                            title:
-                                                'Are you sure?',
-                                            action: () async {
-                                              if (cartItem
-                                                  .cartItems
-                                                  .isNotEmpty) {
-                                                if (returnShopProvider()
-                                                        .userShop()
-                                                        ?.trackCart ==
-                                                    true) {
-                                                  var res = await pinCodeActionWithComment(
-                                                    isMain:
-                                                        true,
-                                                    context:
-                                                        context,
-                                                  );
-                                                  if (res.verified &&
-                                                      context
-                                                          .mounted) {
-                                                    await returnSalesProvider().deleteCart(
-                                                      cartId:
-                                                          cartItem.id!,
-                                                      context:
-                                                          context,
-                                                    );
-                                                    Navigator.of(
-                                                      context,
-                                                    ).pop();
-                                                  }
-                                                } else {
-                                                  await returnSalesProvider().deleteCart(
-                                                    cartId:
-                                                        cartItem.id!,
-                                                    context:
-                                                        context,
-                                                  );
-                                                  Navigator.of(
-                                                    context,
-                                                  ).pop();
-                                                }
-                                              } else {
-                                                await returnSalesProvider().deleteCart(
-                                                  cartId:
-                                                      cartItem
-                                                          .id!,
-                                                  context:
-                                                      context,
-                                                );
-                                                Navigator.of(
-                                                  context,
-                                                ).pop();
-                                              }
-                                            },
-                                          );
-                                        },
+                                        cartItem: cartItem,
+                                        theme: widget.theme,
                                       );
                                     } else {
                                       returnSalesProvider()

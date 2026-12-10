@@ -789,12 +789,14 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                               );
                                               closeAction();
                                             } else {
-                                              var res =
-                                                  await pinCodeActionWithComment(
-                                                    isMain: false,
-                                                    context: context,
-                                                  );
-                                              if (res.verified) {
+                                              var res = await pinCodeActionWithComment(
+                                                isMain:
+                                                    false,
+                                                context:
+                                                    context,
+                                              );
+                                              if (res
+                                                  .verified) {
                                                 cartItem
                                                     .customPrice = double.tryParse(
                                                   sellingPriceC
@@ -832,23 +834,39 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                     returnSalesProvider()
                                                         .addToStock;
 
-                                                editCartItem.item.name =
-                                                    cartItem.item.name;
-                                                editCartItem.item.costPrice =
-                                                    cartItem.item.costPrice;
-                                                editCartItem.addToStock =
-                                                    cartItem.addToStock;
-                                                await returnSalesProvider()
-                                                    .editCartItemQuantity(
-                                                  cartItem: editCartItem,
-                                                  number: cartItem.quantity,
+                                                editCartItem
+                                                        .item
+                                                        .name =
+                                                    cartItem
+                                                        .item
+                                                        .name;
+                                                editCartItem
+                                                        .item
+                                                        .costPrice =
+                                                    cartItem
+                                                        .item
+                                                        .costPrice;
+                                                editCartItem
+                                                        .addToStock =
+                                                    cartItem
+                                                        .addToStock;
+                                                await returnSalesProvider().editCartItemQuantity(
+                                                  cartItem:
+                                                      editCartItem,
+                                                  number:
+                                                      cartItem
+                                                          .quantity,
                                                   customPrice:
-                                                      cartItem.customPrice,
+                                                      cartItem
+                                                          .customPrice,
                                                   setTotalPrice:
-                                                      cartItem.setTotalPrice,
+                                                      cartItem
+                                                          .setTotalPrice,
                                                   setCustomPrice:
-                                                      cartItem.setCustomPrice,
-                                                  voidReason: res.comment,
+                                                      cartItem
+                                                          .setCustomPrice,
+                                                  voidReason:
+                                                      res.comment,
                                                 );
                                                 closeAction();
                                               }
@@ -890,22 +908,37 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                 returnSalesProvider()
                                                     .addToStock;
 
-                                            editCartItem.item.name =
-                                                cartItem.item.name;
-                                            editCartItem.item.costPrice =
-                                                cartItem.item.costPrice;
-                                            editCartItem.addToStock =
-                                                cartItem.addToStock;
-                                            await returnSalesProvider()
-                                                .editCartItemQuantity(
-                                              cartItem: editCartItem,
-                                              number: cartItem.quantity,
+                                            editCartItem
+                                                    .item
+                                                    .name =
+                                                cartItem
+                                                    .item
+                                                    .name;
+                                            editCartItem
+                                                    .item
+                                                    .costPrice =
+                                                cartItem
+                                                    .item
+                                                    .costPrice;
+                                            editCartItem
+                                                    .addToStock =
+                                                cartItem
+                                                    .addToStock;
+                                            await returnSalesProvider().editCartItemQuantity(
+                                              cartItem:
+                                                  editCartItem,
+                                              number:
+                                                  cartItem
+                                                      .quantity,
                                               customPrice:
-                                                  cartItem.customPrice,
+                                                  cartItem
+                                                      .customPrice,
                                               setTotalPrice:
-                                                  cartItem.setTotalPrice,
+                                                  cartItem
+                                                      .setTotalPrice,
                                               setCustomPrice:
-                                                  cartItem.setCustomPrice,
+                                                  cartItem
+                                                      .setCustomPrice,
                                             );
                                             closeAction();
                                           }
@@ -986,7 +1019,9 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
           if (returnSalesProvider()
               .currentCart()
               .isReceiptEdit) {
-            returnSalesProvider().cancelReceiptEdit(context);
+            returnSalesProvider().cancelReceiptEdit(
+              context,
+            );
           }
         },
         child: Scaffold(
@@ -1018,103 +1053,112 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                       returnSalesProviderContext(
                         context,
                       ).currentCart().cartItems.isNotEmpty,
-              child: InkWell(
-                mouseCursor: SystemMouseCursors.click,
-                onTap: () {
-                  showDialog(
-                    context: context,
-                    builder: (context) {
-                      return ConfirmationAlert(
-                        theme: theme,
-                        message:
-                            'You are about to clear the items in your cart, are you sure you want to proceed?',
-                        title: 'Are you sure?',
-                        action: () async {
-                          if (returnSalesProvider()
-                              .currentCart()
-                              .cartItems
-                              .isNotEmpty) {
-                            if (returnShopProvider()
-                                    .userShop()
-                                    ?.trackCart ==
-                                true) {
-                              var res =
-                                  await pinCodeActionWithComment(
-                                    isMain: true,
-                                    context: context,
-                                  );
-                              if (res.verified) {
+                  child: InkWell(
+                    mouseCursor: SystemMouseCursors.click,
+                    onTap: () {
+                      showDialog(
+                        context: context,
+                        builder: (context) {
+                          return ConfirmationAlert(
+                            theme: theme,
+                            message:
+                                'You are about to clear the items in your cart, are you sure you want to proceed?',
+                            title: 'Are you sure?',
+                            action: () async {
+                              if (returnSalesProvider()
+                                  .currentCart()
+                                  .cartItems
+                                  .isNotEmpty) {
+                                if (returnShopProvider()
+                                        .userShop()
+                                        ?.trackCart ==
+                                    true) {
+                                  var res =
+                                      await pinCodeActionWithComment(
+                                        isMain: true,
+                                        context: context,
+                                      );
+                                  if (res.verified) {
+                                    returnSalesProvider()
+                                        .clearCart();
+                                    Navigator.of(
+                                      context,
+                                    ).pop();
+                                  }
+                                } else {
+                                  returnSalesProvider()
+                                      .clearCart();
+                                  Navigator.of(
+                                    context,
+                                  ).pop();
+                                }
+                              } else {
                                 returnSalesProvider()
                                     .clearCart();
                                 Navigator.of(context).pop();
                               }
-                            } else {
-                              returnSalesProvider()
-                                  .clearCart();
-                              Navigator.of(context).pop();
-                            }
-                          } else {
-                            returnSalesProvider()
-                                .clearCart();
-                            Navigator.of(context).pop();
-                          }
+                            },
+                          );
                         },
                       );
                     },
-                  );
-                },
-                child: Container(
-                  height: 35,
-                  margin: EdgeInsets.only(right: 10),
-                  padding: EdgeInsets.only(
-                    // vertical: 10,
-                    left: 10,
-                    right: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    border: Border.all(
-                      color: Colors.grey.shade100,
+                    child: Container(
+                      height: 35,
+                      margin: EdgeInsets.only(right: 10),
+                      padding: EdgeInsets.only(
+                        // vertical: 10,
+                        left: 10,
+                        right: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: Colors.grey.shade100,
+                        ),
+                      ),
+                      child: Center(
+                        child: Row(
+                          children: [
+                            Text(
+                              style: TextStyle(
+                                fontSize:
+                                    theme
+                                        .mobileTexts
+                                        .b3
+                                        .fontSize,
+                                fontWeight: FontWeight.bold,
+                              ),
+                              'Clear Cart',
+                            ),
+                            Icon(
+                              size: 18,
+                              color: Colors.grey.shade600,
+                              Icons.clear,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
-                  child: Center(
-                    child: Row(
-                      children: [
-                        Text(
-                          style: TextStyle(
-                            fontSize:
-                                theme
-                                    .mobileTexts
-                                    .b3
-                                    .fontSize,
-                            fontWeight: FontWeight.bold,
-                          ),
-                          'Clear Cart',
-                        ),
-                        Icon(
-                          size: 18,
-                          color: Colors.grey.shade600,
-                          Icons.clear,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
                 ),
                 if (isWaitressRole())
                   Padding(
-                    padding: const EdgeInsets.only(right: 10),
+                    padding: const EdgeInsets.only(
+                      right: 10,
+                    ),
                     child: InkWell(
                       mouseCursor: SystemMouseCursors.click,
-                      borderRadius: BorderRadius.circular(8),
+                      borderRadius: BorderRadius.circular(
+                        8,
+                      ),
                       onTap: () {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (_) => const TotalSalesPage(
-                              turnOff: true,
-                              isMainTab: true,
-                            ),
+                            builder:
+                                (_) => const TotalSalesPage(
+                                  turnOff: true,
+                                  isMainTab: true,
+                                ),
                           ),
                         );
                       },
@@ -1124,11 +1168,16 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                           horizontal: 10,
                         ),
                         decoration: BoxDecoration(
-                          color: theme.lightModeColor.prColor300
+                          color: theme
+                              .lightModeColor
+                              .prColor300
                               .withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(8),
+                          borderRadius:
+                              BorderRadius.circular(8),
                           border: Border.all(
-                            color: theme.lightModeColor.prColor300
+                            color: theme
+                                .lightModeColor
+                                .prColor300
                                 .withValues(alpha: 0.35),
                           ),
                         ),
@@ -1140,16 +1189,23 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                               Icons.receipt_long_rounded,
                               size: 16,
                               color:
-                                  theme.lightModeColor.prColor300,
+                                  theme
+                                      .lightModeColor
+                                      .prColor300,
                             ),
                             Text(
                               'View Records',
                               style: TextStyle(
                                 fontSize:
-                                    theme.mobileTexts.b4.fontSize,
+                                    theme
+                                        .mobileTexts
+                                        .b4
+                                        .fontSize,
                                 fontWeight: FontWeight.bold,
                                 color:
-                                    theme.lightModeColor.prColor300,
+                                    theme
+                                        .lightModeColor
+                                        .prColor300,
                               ),
                             ),
                           ],
@@ -1163,652 +1219,735 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
           body: SafeArea(
             child: Stack(
               children: [
-              Builder(
-                builder: (context) {
-                  if (products.isEmpty &&
-                      returnSalesProviderContext(
-                        context,
-                      ).currentCart().cartItems.isEmpty) {
-                    return Column(
-                      children: [
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            12,
-                            6,
-                            12,
-                            0,
-                          ),
-                          child: ProjectDisplayWidget(
-                            showProjectButton: false,
-                          ),
-                        ),
-                        Expanded(
-                          child: Builder(
-                            builder: (context) {
-                              if (!authorization(
-                      authorized:
-                          Authorizations().addProduct,
-                    )) {
+                Builder(
+                  builder: (context) {
+                    if (products.isEmpty &&
+                        returnSalesProviderContext(
+                          context,
+                        ).currentCart().cartItems.isEmpty) {
                       return Column(
                         children: [
-                          Expanded(
-                            child: EmptyWidgetDisplayOnly(
-                              title: 'No Items',
-                              subText:
-                                  'No Items have been added to your stock.',
-                              theme: theme,
-                              height: 30,
-                              icon: Icons.clear,
-                              altAction: () {
-                                returnSalesProvider()
-                                    .toggleAddToStock(
-                                      false,
-                                      context,
-                                    );
-                                makeCustomSale(
-                                  closeAction: () {
-                                    Navigator.of(
-                                      context,
-                                    ).pop();
-                                  },
-                                  editCartItem: TempCartItem(
-                                    isPercentageWastage:
-                                        null,
-                                    wastageAmount: null,
-                                    manageSalesWastage:
-                                        null,
-                                    heightDimension: null,
-                                    widthDimension: null,
-                                    quantityType: 1,
-                                    priceUuid: null,
-                                    unitUuid: null,
-                                    itemUuid: null,
-                                    uuid: uuidGen(),
-                                    isVoid: false,
-                                    qttyPerGroup: null,
-                                    useGroupQuantity: false,
-                                    useWholeSalePrice:
-                                        false,
-                                    setTotalPrice:
-                                        returnSalesProvider()
-                                            .setTotalPrice,
-                                    item: TempProductClass(
-                                      manageSalesWastage:
-                                          null,
-                                      heightDimension: null,
-                                      widthDimension: null,
-                                      quantityType: 1,
-                                      pricesList: [],
-                                      unitsList: [],
-                                      useGroupUnit: false,
-                                      categories: [],
-                                      storageUuid: null,
-                                      departmentName:
-                                          returnDepartmentProvider()
-                                              .currentDepartment()
-                                              ?.name,
-                                      departmentUuid:
-                                          returnDepartmentProvider()
-                                              .currentDepartment()
-                                              ?.uuid,
-                                      groupUnit: 'Group(s)',
-                                      qttyPerGroup: null,
-                                      isManaged: false,
-                                      uuid: uuidGen(),
-                                      name: nameC.text,
-                                      unit: 'Unit(s)',
-                                      isRefundable: false,
-                                      costPrice:
-                                          double.tryParse(
-                                            costPriceC.text
-                                                .replaceAll(
-                                                  ',',
-                                                  '',
-                                                ),
-                                          ) ??
-                                          0,
-                                      sellingPrice:
-                                          double.tryParse(
-                                            sellingPriceC
-                                                .text
-                                                .replaceAll(
-                                                  ',',
-                                                  '',
-                                                ),
-                                          ),
-                                      wholeSalePrice:
-                                          double.tryParse(
-                                            wholeSalePriceC
-                                                .text
-                                                .replaceAll(
-                                                  ',',
-                                                  '',
-                                                ),
-                                          ),
-                                      quantity: 0,
-                                      shopId:
-                                          returnShopProvider()
-                                              .userShop()!
-                                              .shopId!,
-                                      setCustomPrice: true,
-                                    ),
-                                    addToStock: false,
-                                    quantity: 0,
-                                    discount: null,
-                                    setCustomPrice: true,
-                                  ),
-                                );
-                              },
-                              altActionText:
-                                  'Add Custom Item',
-                              altIcon: Icons.add,
+                          const Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              12,
+                              6,
+                              12,
+                              0,
+                            ),
+                            child: ProjectDisplayWidget(
+                              showProjectButton: false,
                             ),
                           ),
-                          EmptyCartBottomWidget(
-                            action: () {
-                              returnSalesProvider()
-                                  .toggleAddToStock(
-                                    false,
-                                    context,
+                          Expanded(
+                            child: Builder(
+                              builder: (context) {
+                                if (!authorization(
+                                  authorized:
+                                      Authorizations()
+                                          .addProduct,
+                                )) {
+                                  return Column(
+                                    children: [
+                                      Expanded(
+                                        child: EmptyWidgetDisplayOnly(
+                                          title: 'No Items',
+                                          subText:
+                                              'No Items have been added to your stock.',
+                                          theme: theme,
+                                          height: 30,
+                                          icon: Icons.clear,
+                                          altAction: () {
+                                            returnSalesProvider()
+                                                .toggleAddToStock(
+                                                  false,
+                                                  context,
+                                                );
+                                            makeCustomSale(
+                                              closeAction: () {
+                                                Navigator.of(
+                                                  context,
+                                                ).pop();
+                                              },
+                                              editCartItem: TempCartItem(
+                                                isPercentageWastage:
+                                                    null,
+                                                wastageAmount:
+                                                    null,
+                                                manageSalesWastage:
+                                                    null,
+                                                heightDimension:
+                                                    null,
+                                                widthDimension:
+                                                    null,
+                                                quantityType:
+                                                    1,
+                                                priceUuid:
+                                                    null,
+                                                unitUuid:
+                                                    null,
+                                                itemUuid:
+                                                    null,
+                                                uuid:
+                                                    uuidGen(),
+                                                isVoid:
+                                                    false,
+                                                qttyPerGroup:
+                                                    null,
+                                                useGroupQuantity:
+                                                    false,
+                                                useWholeSalePrice:
+                                                    false,
+                                                setTotalPrice:
+                                                    returnSalesProvider()
+                                                        .setTotalPrice,
+                                                item: TempProductClass(
+                                                  manageSalesWastage:
+                                                      null,
+                                                  heightDimension:
+                                                      null,
+                                                  widthDimension:
+                                                      null,
+                                                  quantityType:
+                                                      1,
+                                                  pricesList:
+                                                      [],
+                                                  unitsList:
+                                                      [],
+                                                  useGroupUnit:
+                                                      false,
+                                                  categories:
+                                                      [],
+                                                  storageUuid:
+                                                      null,
+                                                  departmentName:
+                                                      returnDepartmentProvider()
+                                                          .currentDepartment()
+                                                          ?.name,
+                                                  departmentUuid:
+                                                      returnDepartmentProvider()
+                                                          .currentDepartment()
+                                                          ?.uuid,
+                                                  groupUnit:
+                                                      'Group(s)',
+                                                  qttyPerGroup:
+                                                      null,
+                                                  isManaged:
+                                                      false,
+                                                  uuid:
+                                                      uuidGen(),
+                                                  name:
+                                                      nameC
+                                                          .text,
+                                                  unit:
+                                                      'Unit(s)',
+                                                  isRefundable:
+                                                      false,
+                                                  costPrice:
+                                                      double.tryParse(
+                                                        costPriceC.text.replaceAll(
+                                                          ',',
+                                                          '',
+                                                        ),
+                                                      ) ??
+                                                      0,
+                                                  sellingPrice: double.tryParse(
+                                                    sellingPriceC
+                                                        .text
+                                                        .replaceAll(
+                                                          ',',
+                                                          '',
+                                                        ),
+                                                  ),
+                                                  wholeSalePrice: double.tryParse(
+                                                    wholeSalePriceC
+                                                        .text
+                                                        .replaceAll(
+                                                          ',',
+                                                          '',
+                                                        ),
+                                                  ),
+                                                  quantity:
+                                                      0,
+                                                  shopId:
+                                                      returnShopProvider()
+                                                          .userShop()!
+                                                          .shopId!,
+                                                  setCustomPrice:
+                                                      true,
+                                                ),
+                                                addToStock:
+                                                    false,
+                                                quantity: 0,
+                                                discount:
+                                                    null,
+                                                setCustomPrice:
+                                                    true,
+                                              ),
+                                            );
+                                          },
+                                          altActionText:
+                                              'Add Custom Item',
+                                          altIcon:
+                                              Icons.add,
+                                        ),
+                                      ),
+                                      EmptyCartBottomWidget(
+                                        action: () {
+                                          returnSalesProvider()
+                                              .toggleAddToStock(
+                                                false,
+                                                context,
+                                              );
+                                          makeCustomSale(
+                                            closeAction: () {
+                                              Navigator.of(
+                                                context,
+                                              ).pop();
+                                            },
+                                            editCartItem: TempCartItem(
+                                              isPercentageWastage:
+                                                  null,
+                                              wastageAmount:
+                                                  null,
+                                              manageSalesWastage:
+                                                  null,
+                                              heightDimension:
+                                                  null,
+                                              widthDimension:
+                                                  null,
+                                              quantityType:
+                                                  1,
+                                              priceUuid:
+                                                  null,
+                                              unitUuid:
+                                                  null,
+                                              itemUuid:
+                                                  null,
+                                              uuid:
+                                                  uuidGen(),
+                                              isVoid: false,
+                                              qttyPerGroup:
+                                                  null,
+                                              useGroupQuantity:
+                                                  false,
+                                              useWholeSalePrice:
+                                                  false,
+                                              setTotalPrice:
+                                                  returnSalesProvider()
+                                                      .setTotalPrice,
+                                              item: TempProductClass(
+                                                manageSalesWastage:
+                                                    null,
+                                                heightDimension:
+                                                    null,
+                                                widthDimension:
+                                                    null,
+                                                quantityType:
+                                                    1,
+                                                pricesList:
+                                                    [],
+                                                unitsList:
+                                                    [],
+                                                useGroupUnit:
+                                                    false,
+                                                categories:
+                                                    [],
+                                                storageUuid:
+                                                    null,
+                                                departmentName:
+                                                    returnDepartmentProvider()
+                                                        .currentDepartment()
+                                                        ?.name,
+                                                departmentUuid:
+                                                    returnDepartmentProvider()
+                                                        .currentDepartment()
+                                                        ?.uuid,
+                                                groupUnit:
+                                                    'Group(s)',
+                                                qttyPerGroup:
+                                                    null,
+                                                isManaged:
+                                                    false,
+                                                uuid:
+                                                    uuidGen(),
+                                                name:
+                                                    nameC
+                                                        .text,
+                                                unit:
+                                                    'Unit(s)',
+                                                isRefundable:
+                                                    false,
+                                                costPrice:
+                                                    double.tryParse(
+                                                      costPriceC.text.replaceAll(
+                                                        ',',
+                                                        '',
+                                                      ),
+                                                    ) ??
+                                                    0,
+                                                sellingPrice: double.tryParse(
+                                                  sellingPriceC
+                                                      .text
+                                                      .replaceAll(
+                                                        ',',
+                                                        '',
+                                                      ),
+                                                ),
+                                                wholeSalePrice: double.tryParse(
+                                                  wholeSalePriceC
+                                                      .text
+                                                      .replaceAll(
+                                                        ',',
+                                                        '',
+                                                      ),
+                                                ),
+                                                quantity: 0,
+                                                shopId:
+                                                    returnShopProvider()
+                                                        .userShop()!
+                                                        .shopId!,
+                                                setCustomPrice:
+                                                    true,
+                                              ),
+                                              addToStock:
+                                                  true,
+                                              quantity: 0,
+                                              discount:
+                                                  null,
+                                              setCustomPrice:
+                                                  true,
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ],
                                   );
-                              makeCustomSale(
-                                closeAction: () {
-                                  Navigator.of(
-                                    context,
-                                  ).pop();
-                                },
-                                editCartItem: TempCartItem(
-                                  isPercentageWastage: null,
-                                  wastageAmount: null,
-                                  manageSalesWastage: null,
-                                  heightDimension: null,
-                                  widthDimension: null,
-                                  quantityType: 1,
-                                  priceUuid: null,
-                                  unitUuid: null,
-                                  itemUuid: null,
-                                  uuid: uuidGen(),
-                                  isVoid: false,
-                                  qttyPerGroup: null,
-                                  useGroupQuantity: false,
-                                  useWholeSalePrice: false,
-                                  setTotalPrice:
-                                      returnSalesProvider()
-                                          .setTotalPrice,
-                                  item: TempProductClass(
-                                    manageSalesWastage:
-                                        null,
-                                    heightDimension: null,
-                                    widthDimension: null,
-                                    quantityType: 1,
-                                    pricesList: [],
-                                    unitsList: [],
-                                    useGroupUnit: false,
-                                    categories: [],
-                                    storageUuid: null,
-                                    departmentName:
-                                        returnDepartmentProvider()
-                                            .currentDepartment()
-                                            ?.name,
-                                    departmentUuid:
-                                        returnDepartmentProvider()
-                                            .currentDepartment()
-                                            ?.uuid,
-                                    groupUnit: 'Group(s)',
-                                    qttyPerGroup: null,
-                                    isManaged: false,
-                                    uuid: uuidGen(),
-                                    name: nameC.text,
-                                    unit: 'Unit(s)',
-                                    isRefundable: false,
-                                    costPrice:
-                                        double.tryParse(
-                                          costPriceC.text
-                                              .replaceAll(
-                                                ',',
-                                                '',
+                                } else {
+                                  return Column(
+                                    children: [
+                                      Expanded(
+                                        child: Padding(
+                                          padding:
+                                              const EdgeInsets.symmetric(
+                                                horizontal:
+                                                    10.0,
                                               ),
-                                        ) ??
-                                        0,
-                                    sellingPrice:
-                                        double.tryParse(
-                                          sellingPriceC.text
-                                              .replaceAll(
-                                                ',',
-                                                '',
-                                              ),
+                                          child: SingleChildScrollView(
+                                            child: EmptyWidgetDisplay(
+                                              title:
+                                                  'No items',
+                                              subText:
+                                                  'You currently do not have have any item. Add items to start making sales.',
+                                              theme: theme,
+                                              height: 30,
+                                              svg:
+                                                  productIconSvg,
+                                              buttonText:
+                                                  'Add Item',
+                                              action: () {
+                                                Navigator.push(
+                                                  context,
+                                                  MaterialPageRoute(
+                                                    builder: (
+                                                      context,
+                                                    ) {
+                                                      return AddProduct();
+                                                    },
+                                                  ),
+                                                ).then((_) {
+                                                  setState(
+                                                    () {},
+                                                  );
+                                                });
+                                              },
+                                              altAction: () {
+                                                returnSalesProvider()
+                                                    .toggleAddToStock(
+                                                      false,
+                                                      context,
+                                                    );
+                                                makeCustomSale(
+                                                  closeAction: () {
+                                                    Navigator.of(
+                                                      context,
+                                                    ).pop();
+                                                  },
+                                                  editCartItem: TempCartItem(
+                                                    isPercentageWastage:
+                                                        null,
+                                                    wastageAmount:
+                                                        null,
+                                                    manageSalesWastage:
+                                                        null,
+                                                    heightDimension:
+                                                        null,
+                                                    widthDimension:
+                                                        null,
+                                                    quantityType:
+                                                        1,
+                                                    priceUuid:
+                                                        null,
+                                                    unitUuid:
+                                                        null,
+                                                    itemUuid:
+                                                        null,
+                                                    uuid:
+                                                        uuidGen(),
+                                                    isVoid:
+                                                        false,
+                                                    qttyPerGroup:
+                                                        null,
+                                                    useGroupQuantity:
+                                                        false,
+                                                    useWholeSalePrice:
+                                                        false,
+                                                    setTotalPrice:
+                                                        returnSalesProvider().setTotalPrice,
+                                                    item: TempProductClass(
+                                                      manageSalesWastage:
+                                                          null,
+                                                      heightDimension:
+                                                          null,
+                                                      widthDimension:
+                                                          null,
+                                                      quantityType:
+                                                          1,
+                                                      pricesList:
+                                                          [],
+                                                      unitsList:
+                                                          [],
+                                                      useGroupUnit:
+                                                          false,
+                                                      categories:
+                                                          [],
+                                                      storageUuid:
+                                                          null,
+                                                      departmentName:
+                                                          returnDepartmentProvider().currentDepartment()?.name,
+                                                      departmentUuid:
+                                                          returnDepartmentProvider().currentDepartment()?.uuid,
+                                                      groupUnit:
+                                                          'Group(s)',
+                                                      qttyPerGroup:
+                                                          null,
+                                                      isManaged:
+                                                          false,
+                                                      uuid:
+                                                          uuidGen(),
+                                                      name:
+                                                          nameC.text,
+                                                      unit:
+                                                          'Unit(s)',
+                                                      isRefundable:
+                                                          false,
+                                                      costPrice:
+                                                          double.tryParse(
+                                                            costPriceC.text.replaceAll(
+                                                              ',',
+                                                              '',
+                                                            ),
+                                                          ) ??
+                                                          0,
+                                                      sellingPrice: double.tryParse(
+                                                        sellingPriceC.text.replaceAll(
+                                                          ',',
+                                                          '',
+                                                        ),
+                                                      ),
+                                                      wholeSalePrice: double.tryParse(
+                                                        wholeSalePriceC.text.replaceAll(
+                                                          ',',
+                                                          '',
+                                                        ),
+                                                      ),
+                                                      quantity:
+                                                          0,
+                                                      shopId:
+                                                          returnShopProvider().userShop()!.shopId!,
+                                                      setCustomPrice:
+                                                          true,
+                                                    ),
+                                                    addToStock:
+                                                        true,
+                                                    quantity:
+                                                        0,
+                                                    discount:
+                                                        null,
+                                                    setCustomPrice:
+                                                        true,
+                                                  ),
+                                                );
+                                              },
+                                              altActionText:
+                                                  'Add Custom Item',
+                                              altIcon:
+                                                  Icons.add,
+                                            ),
+                                          ),
                                         ),
-                                    wholeSalePrice:
-                                        double.tryParse(
-                                          wholeSalePriceC
-                                              .text
-                                              .replaceAll(
-                                                ',',
-                                                '',
+                                      ),
+                                      EmptyCartBottomWidget(
+                                        action: () {
+                                          returnSalesProvider()
+                                              .toggleAddToStock(
+                                                false,
+                                                context,
+                                              );
+                                          makeCustomSale(
+                                            closeAction: () {
+                                              Navigator.of(
+                                                context,
+                                              ).pop();
+                                            },
+                                            editCartItem: TempCartItem(
+                                              isPercentageWastage:
+                                                  null,
+                                              wastageAmount:
+                                                  null,
+                                              manageSalesWastage:
+                                                  null,
+                                              heightDimension:
+                                                  null,
+                                              widthDimension:
+                                                  null,
+                                              quantityType:
+                                                  1,
+                                              priceUuid:
+                                                  null,
+                                              unitUuid:
+                                                  null,
+                                              itemUuid:
+                                                  null,
+                                              uuid:
+                                                  uuidGen(),
+                                              isVoid: false,
+                                              qttyPerGroup:
+                                                  null,
+                                              useGroupQuantity:
+                                                  false,
+                                              useWholeSalePrice:
+                                                  false,
+                                              setTotalPrice:
+                                                  returnSalesProvider()
+                                                      .setTotalPrice,
+                                              item: TempProductClass(
+                                                manageSalesWastage:
+                                                    null,
+                                                heightDimension:
+                                                    null,
+                                                widthDimension:
+                                                    null,
+                                                quantityType:
+                                                    1,
+                                                pricesList:
+                                                    [],
+                                                unitsList:
+                                                    [],
+                                                useGroupUnit:
+                                                    false,
+                                                categories:
+                                                    [],
+                                                storageUuid:
+                                                    null,
+                                                departmentName:
+                                                    returnDepartmentProvider()
+                                                        .currentDepartment()
+                                                        ?.name,
+                                                departmentUuid:
+                                                    returnDepartmentProvider()
+                                                        .currentDepartment()
+                                                        ?.uuid,
+                                                groupUnit:
+                                                    'Group(s)',
+                                                qttyPerGroup:
+                                                    null,
+                                                isManaged:
+                                                    false,
+                                                uuid:
+                                                    uuidGen(),
+                                                name:
+                                                    nameC
+                                                        .text,
+                                                unit:
+                                                    'Unit(s)',
+                                                isRefundable:
+                                                    false,
+                                                costPrice:
+                                                    double.tryParse(
+                                                      costPriceC.text.replaceAll(
+                                                        ',',
+                                                        '',
+                                                      ),
+                                                    ) ??
+                                                    0,
+                                                sellingPrice: double.tryParse(
+                                                  sellingPriceC
+                                                      .text
+                                                      .replaceAll(
+                                                        ',',
+                                                        '',
+                                                      ),
+                                                ),
+                                                wholeSalePrice: double.tryParse(
+                                                  wholeSalePriceC
+                                                      .text
+                                                      .replaceAll(
+                                                        ',',
+                                                        '',
+                                                      ),
+                                                ),
+                                                quantity: 0,
+                                                shopId:
+                                                    returnShopProvider()
+                                                        .userShop()!
+                                                        .shopId!,
+                                                setCustomPrice:
+                                                    true,
                                               ),
-                                        ),
-                                    quantity: 0,
-                                    shopId:
-                                        returnShopProvider()
-                                            .userShop()!
-                                            .shopId!,
-                                    setCustomPrice: true,
-                                  ),
-                                  addToStock: true,
-                                  quantity: 0,
-                                  discount: null,
-                                  setCustomPrice: true,
-                                ),
-                              );
-                            },
+                                              addToStock:
+                                                  true,
+                                              quantity: 0,
+                                              discount:
+                                                  null,
+                                              setCustomPrice:
+                                                  true,
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                    ],
+                                  );
+                                }
+                              },
+                            ),
                           ),
                         ],
                       );
                     } else {
-                      return Column(
+                      return Stack(
                         children: [
-                          Expanded(
-                            child: Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(
-                                    horizontal: 10.0,
-                                  ),
-                              child: SingleChildScrollView(
-                                child: EmptyWidgetDisplay(
-                                  title: 'No items',
-                                  subText:
-                                      'You currently do not have have any item. Add items to start making sales.',
-                                  theme: theme,
-                                  height: 30,
-                                  svg: productIconSvg,
-                                  buttonText: 'Add Item',
-                                  action: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) {
-                                          return AddProduct();
-                                        },
-                                      ),
-                                    ).then((_) {
-                                      setState(() {});
-                                    });
-                                  },
-                                  altAction: () {
-                                    returnSalesProvider()
-                                        .toggleAddToStock(
-                                          false,
-                                          context,
-                                        );
-                                    makeCustomSale(
-                                      closeAction: () {
-                                        Navigator.of(
-                                          context,
-                                        ).pop();
-                                      },
-                                      editCartItem: TempCartItem(
-                                        isPercentageWastage:
-                                            null,
-                                        wastageAmount: null,
-                                        manageSalesWastage:
-                                            null,
-                                        heightDimension:
-                                            null,
-                                        widthDimension:
-                                            null,
-                                        quantityType: 1,
-                                        priceUuid: null,
-                                        unitUuid: null,
-                                        itemUuid: null,
-                                        uuid: uuidGen(),
-                                        isVoid: false,
-                                        qttyPerGroup: null,
-                                        useGroupQuantity:
-                                            false,
-                                        useWholeSalePrice:
-                                            false,
-                                        setTotalPrice:
-                                            returnSalesProvider()
-                                                .setTotalPrice,
-                                        item: TempProductClass(
-                                          manageSalesWastage:
-                                              null,
-                                          heightDimension:
-                                              null,
-                                          widthDimension:
-                                              null,
-                                          quantityType: 1,
-                                          pricesList: [],
-                                          unitsList: [],
-                                          useGroupUnit:
-                                              false,
-                                          categories: [],
-                                          storageUuid: null,
-                                          departmentName:
-                                              returnDepartmentProvider()
-                                                  .currentDepartment()
-                                                  ?.name,
-                                          departmentUuid:
-                                              returnDepartmentProvider()
-                                                  .currentDepartment()
-                                                  ?.uuid,
-                                          groupUnit:
-                                              'Group(s)',
-                                          qttyPerGroup:
-                                              null,
-                                          isManaged: false,
-                                          uuid: uuidGen(),
-                                          name: nameC.text,
-                                          unit: 'Unit(s)',
-                                          isRefundable:
-                                              false,
-                                          costPrice:
-                                              double.tryParse(
-                                                costPriceC
-                                                    .text
-                                                    .replaceAll(
-                                                      ',',
-                                                      '',
-                                                    ),
-                                              ) ??
-                                              0,
-                                          sellingPrice:
-                                              double.tryParse(
-                                                sellingPriceC
-                                                    .text
-                                                    .replaceAll(
-                                                      ',',
-                                                      '',
-                                                    ),
-                                              ),
-                                          wholeSalePrice:
-                                              double.tryParse(
-                                                wholeSalePriceC
-                                                    .text
-                                                    .replaceAll(
-                                                      ',',
-                                                      '',
-                                                    ),
-                                              ),
-                                          quantity: 0,
-                                          shopId:
-                                              returnShopProvider()
-                                                  .userShop()!
-                                                  .shopId!,
-                                          setCustomPrice:
-                                              true,
-                                        ),
-                                        addToStock: true,
-                                        quantity: 0,
-                                        discount: null,
-                                        setCustomPrice:
-                                            true,
-                                      ),
-                                    );
-                                  },
-                                  altActionText:
-                                      'Add Custom Item',
-                                  altIcon: Icons.add,
+                          Padding(
+                            padding:
+                                const EdgeInsets.symmetric(
+                                  horizontal: 0.0,
                                 ),
-                              ),
-                            ),
-                          ),
-                          EmptyCartBottomWidget(
-                            action: () {
-                              returnSalesProvider()
-                                  .toggleAddToStock(
-                                    false,
-                                    context,
-                                  );
-                              makeCustomSale(
-                                closeAction: () {
-                                  Navigator.of(
-                                    context,
-                                  ).pop();
-                                },
-                                editCartItem: TempCartItem(
-                                  isPercentageWastage: null,
-                                  wastageAmount: null,
-                                  manageSalesWastage: null,
-                                  heightDimension: null,
-                                  widthDimension: null,
-                                  quantityType: 1,
-                                  priceUuid: null,
-                                  unitUuid: null,
-                                  itemUuid: null,
-                                  uuid: uuidGen(),
-                                  isVoid: false,
-                                  qttyPerGroup: null,
-                                  useGroupQuantity: false,
-                                  useWholeSalePrice: false,
-                                  setTotalPrice:
-                                      returnSalesProvider()
-                                          .setTotalPrice,
-                                  item: TempProductClass(
-                                    manageSalesWastage:
-                                        null,
-                                    heightDimension: null,
-                                    widthDimension: null,
-                                    quantityType: 1,
-                                    pricesList: [],
-                                    unitsList: [],
-                                    useGroupUnit: false,
-                                    categories: [],
-                                    storageUuid: null,
-                                    departmentName:
-                                        returnDepartmentProvider()
-                                            .currentDepartment()
-                                            ?.name,
-                                    departmentUuid:
-                                        returnDepartmentProvider()
-                                            .currentDepartment()
-                                            ?.uuid,
-                                    groupUnit: 'Group(s)',
-                                    qttyPerGroup: null,
-                                    isManaged: false,
-                                    uuid: uuidGen(),
-                                    name: nameC.text,
-                                    unit: 'Unit(s)',
-                                    isRefundable: false,
-                                    costPrice:
-                                        double.tryParse(
-                                          costPriceC.text
-                                              .replaceAll(
-                                                ',',
-                                                '',
-                                              ),
-                                        ) ??
-                                        0,
-                                    sellingPrice:
-                                        double.tryParse(
-                                          sellingPriceC.text
-                                              .replaceAll(
-                                                ',',
-                                                '',
-                                              ),
-                                        ),
-                                    wholeSalePrice:
-                                        double.tryParse(
-                                          wholeSalePriceC
-                                              .text
-                                              .replaceAll(
-                                                ',',
-                                                '',
-                                              ),
-                                        ),
-                                    quantity: 0,
-                                    shopId:
-                                        returnShopProvider()
-                                            .userShop()!
-                                            .shopId!,
-                                    setCustomPrice: true,
-                                  ),
-                                  addToStock: true,
-                                  quantity: 0,
-                                  discount: null,
-                                  setCustomPrice: true,
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                      );
-                    }
-                            },
-                          ),
-                        ),
-                      ],
-                    );
-                  } else {
-                    return Stack(
-                      children: [
-                        Padding(
-                          padding:
-                              const EdgeInsets.symmetric(
-                                horizontal: 0.0,
-                              ),
-                          child: Column(
-                            children: [
-                              SizedBox(height: 10),
-                              Expanded(
-                                flex:
-                                    returnSalesProviderContext(
-                                          context,
-                                        ).isSubStaffSelectionMobileOpen
-                                        ? 3
-                                        : 9,
-                                child: Padding(
-                                  padding:
-                                      const EdgeInsets.symmetric(
-                                        horizontal: 10.0,
-                                      ),
-                                  child: Column(
-                                    children: [
-                                      SizedBox(height: 10),
-                                      Expanded(
-                                        child: Builder(
-                                          builder: (
+                            child: Column(
+                              children: [
+                                SizedBox(height: 10),
+                                Expanded(
+                                  flex:
+                                      returnSalesProviderContext(
                                             context,
-                                          ) {
-                                            List<
-                                              TempCartItem
-                                            >
-                                            allItems =
-                                                returnSalesProviderContext(
-                                                      context,
-                                                    )
-                                                    .currentCart()
-                                                    .getCartItemsAll()
-                                                    .reversed
-                                                    .toList();
-
-                                            List<
-                                              TempCartItem
-                                            >
-                                            items =
-                                                returnSalesProviderContext(
-                                                      context,
-                                                    )
-                                                    .currentCart()
-                                                    .getCartItems()
-                                                    .reversed
-                                                    .toList();
-                                            List<
-                                              TempCartItem
-                                            >
-                                            voidItems =
-                                                returnSalesProviderContext(
-                                                      context,
-                                                    )
-                                                    .currentCart()
-                                                    .getCartItemsVoid()
-                                                    .reversed
-                                                    .toList();
-
-                                            if (allItems
-                                                .isEmpty) {
-                                              return Center(
-                                                child: SingleChildScrollView(
-                                                  child: EmptyWidgetDisplay(
-                                                    title:
-                                                        'Cart List Empty',
-                                                    subText:
-                                                        'Start Adding Items to Cart To make Sales',
-                                                    buttonText:
-                                                        'Add Item',
-                                                    svg:
-                                                        productIconSvg,
-                                                    theme:
-                                                        theme,
-                                                    height:
-                                                        35,
-                                                    action: () {
-                                                      showGeneralDialog(
-                                                        context:
-                                                            context,
-                                                        pageBuilder: (
-                                                          context,
-                                                          animation,
-                                                          secondaryAnimation,
-                                                        ) {
-                                                          return CustomBottomPanel(
-                                                            searchController:
-                                                                widget.searchController,
-                                                            close: () {
-                                                              Navigator.of(
-                                                                context,
-                                                              ).pop();
-                                                              widget.searchController.clear();
-                                                            },
-                                                            // products:
-                                                            //     products,
-                                                          );
-                                                        },
-                                                      );
-                                                    },
-                                                    altAction: () {
-                                                      returnSalesProvider().toggleAddToStock(
-                                                        false,
+                                          ).isSubStaffSelectionMobileOpen
+                                          ? 3
+                                          : 9,
+                                  child: Padding(
+                                    padding:
+                                        const EdgeInsets.symmetric(
+                                          horizontal: 10.0,
+                                        ),
+                                    child: Column(
+                                      children: [
+                                        SizedBox(
+                                          height: 10,
+                                        ),
+                                        Expanded(
+                                          child: Builder(
+                                            builder: (
+                                              context,
+                                            ) {
+                                              List<
+                                                TempCartItem
+                                              >
+                                              allItems =
+                                                  returnSalesProviderContext(
                                                         context,
-                                                      );
-                                                      makeCustomSale(
-                                                        closeAction: () {
-                                                          Navigator.of(
+                                                      )
+                                                      .currentCart()
+                                                      .getCartItemsAll()
+                                                      .reversed
+                                                      .toList();
+
+                                              List<
+                                                TempCartItem
+                                              >
+                                              items =
+                                                  returnSalesProviderContext(
+                                                        context,
+                                                      )
+                                                      .currentCart()
+                                                      .getCartItems()
+                                                      .reversed
+                                                      .toList();
+                                              List<
+                                                TempCartItem
+                                              >
+                                              voidItems =
+                                                  returnSalesProviderContext(
+                                                        context,
+                                                      )
+                                                      .currentCart()
+                                                      .getCartItemsVoid()
+                                                      .reversed
+                                                      .toList();
+
+                                              if (allItems
+                                                  .isEmpty) {
+                                                return Center(
+                                                  child: SingleChildScrollView(
+                                                    child: EmptyWidgetDisplay(
+                                                      title:
+                                                          'Cart List Empty',
+                                                      subText:
+                                                          'Start Adding Items to Cart To make Sales',
+                                                      buttonText:
+                                                          'Add Item',
+                                                      svg:
+                                                          productIconSvg,
+                                                      theme:
+                                                          theme,
+                                                      height:
+                                                          35,
+                                                      action: () {
+                                                        showGeneralDialog(
+                                                          context:
+                                                              context,
+                                                          pageBuilder: (
                                                             context,
-                                                          ).pop();
-                                                        },
-                                                        editCartItem: TempCartItem(
-                                                          isPercentageWastage:
-                                                              null,
-                                                          wastageAmount:
-                                                              null,
-                                                          manageSalesWastage:
-                                                              null,
-                                                          heightDimension:
-                                                              null,
-                                                          widthDimension:
-                                                              null,
-                                                          quantityType:
-                                                              1,
-                                                          priceUuid:
-                                                              null,
-                                                          unitUuid:
-                                                              null,
-                                                          itemUuid:
-                                                              null,
-                                                          uuid:
-                                                              uuidGen(),
-                                                          isVoid:
-                                                              false,
-                                                          qttyPerGroup:
-                                                              null,
-                                                          useGroupQuantity:
-                                                              false,
-                                                          useWholeSalePrice:
-                                                              false,
-                                                          setTotalPrice:
-                                                              returnSalesProvider().setTotalPrice,
-                                                          item: TempProductClass(
+                                                            animation,
+                                                            secondaryAnimation,
+                                                          ) {
+                                                            return CustomBottomPanel(
+                                                              searchController:
+                                                                  widget.searchController,
+                                                              close: () {
+                                                                Navigator.of(
+                                                                  context,
+                                                                ).pop();
+                                                                widget.searchController.clear();
+                                                              },
+                                                              // products:
+                                                              //     products,
+                                                            );
+                                                          },
+                                                        );
+                                                      },
+                                                      altAction: () {
+                                                        returnSalesProvider().toggleAddToStock(
+                                                          false,
+                                                          context,
+                                                        );
+                                                        makeCustomSale(
+                                                          closeAction: () {
+                                                            Navigator.of(
+                                                              context,
+                                                            ).pop();
+                                                          },
+                                                          editCartItem: TempCartItem(
+                                                            isPercentageWastage:
+                                                                null,
+                                                            wastageAmount:
+                                                                null,
                                                             manageSalesWastage:
                                                                 null,
                                                             heightDimension:
@@ -1817,675 +1956,25 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                                 null,
                                                             quantityType:
                                                                 1,
-                                                            pricesList:
-                                                                [],
-                                                            unitsList:
-                                                                [],
-                                                            useGroupUnit:
-                                                                false,
-                                                            categories:
-                                                                [],
-                                                            storageUuid:
+                                                            priceUuid:
                                                                 null,
-                                                            departmentName:
-                                                                returnDepartmentProvider().currentDepartment()?.name,
-                                                            departmentUuid:
-                                                                returnDepartmentProvider().currentDepartment()?.uuid,
-                                                            groupUnit:
-                                                                'Group(s)',
-                                                            qttyPerGroup:
+                                                            unitUuid:
                                                                 null,
-                                                            isManaged:
-                                                                false,
+                                                            itemUuid:
+                                                                null,
                                                             uuid:
                                                                 uuidGen(),
-                                                            name:
-                                                                nameC.text,
-                                                            unit:
-                                                                'Unit(s)',
-                                                            isRefundable:
+                                                            isVoid:
                                                                 false,
-                                                            costPrice:
-                                                                double.tryParse(
-                                                                  costPriceC.text.replaceAll(
-                                                                    ',',
-                                                                    '',
-                                                                  ),
-                                                                ) ??
-                                                                0,
-                                                            sellingPrice: double.tryParse(
-                                                              sellingPriceC.text.replaceAll(
-                                                                ',',
-                                                                '',
-                                                              ),
-                                                            ),
-                                                            wholeSalePrice: double.tryParse(
-                                                              wholeSalePriceC.text.replaceAll(
-                                                                ',',
-                                                                '',
-                                                              ),
-                                                            ),
-                                                            quantity:
-                                                                0,
-                                                            shopId:
-                                                                returnShopProvider().userShop()!.shopId!,
-                                                            setCustomPrice:
-                                                                true,
-                                                          ),
-                                                          addToStock:
-                                                              true,
-                                                          quantity:
-                                                              0,
-                                                          discount:
-                                                              null,
-                                                          setCustomPrice:
-                                                              true,
-                                                        ),
-                                                      );
-                                                    },
-                                                    altActionText:
-                                                        'Add Custom Item',
-                                                    altIcon:
-                                                        Icons.add,
-                                                  ),
-                                                ),
-                                              );
-                                            } else {
-                                              return ListView(
-                                                children: [
-                                                  Column(
-                                                    children:
-                                                        items.map((
-                                                          item,
-                                                        ) {
-                                                          return CartItemMain(
-                                                            deleteCartItem: () async {
-                                                              showDialog(
-                                                                context:
-                                                                    context,
-                                                                builder: (
-                                                                  confirmContext,
-                                                                ) {
-                                                                  return ConfirmationAlert(
-                                                                    theme:
-                                                                        theme,
-                                                                    message:
-                                                                        'You want to remove an Item from the List, are you sure you want to proceed?',
-                                                                    title:
-                                                                        'Remove Item?',
-                                                                    action: () async {
-                                                                      if (returnShopProvider().userShop()?.trackCart ==
-                                                                          true) {
-                                                                        var res = await pinCodeActionWithComment(
-                                                                          isMain:
-                                                                              false,
-                                                                          context:
-                                                                              context,
-                                                                        );
-                                                                        if (res.verified &&
-                                                                            context.mounted) {
-                                                                          Navigator.of(
-                                                                            confirmContext,
-                                                                          ).pop();
-                                                                          returnSalesProvider().removeItemFromCart(
-                                                                            item,
-                                                                            context,
-                                                                            voidReason: res.comment,
-                                                                          );
-                                                                        }
-                                                                      } else {
-                                                                        Navigator.of(
-                                                                          confirmContext,
-                                                                        ).pop();
-                                                                        returnSalesProvider().removeItemFromCart(
-                                                                          item,
-                                                                          context,
-                                                                        );
-                                                                      }
-                                                                    },
-                                                                  );
-                                                                },
-                                                              );
-                                                            },
-                                                            editAction: () {
-                                                              if (returnData()
-                                                                  .productList()
-                                                                  .where(
-                                                                    (
-                                                                      product,
-                                                                    ) =>
-                                                                        product.uuid ==
-                                                                        (item.itemUuid ??
-                                                                            item.item.uuid),
-                                                                  )
-                                                                  .isNotEmpty) {
-                                                                selectProductSales(
-                                                                  useTempCart:
-                                                                      false,
-                                                                  priceNode:
-                                                                      FocusNode(),
-                                                                  isEdit:
-                                                                      true,
-                                                                  theme:
-                                                                      theme,
-                                                                  closeAction:
-                                                                      () {},
-                                                                  priceController:
-                                                                      priceController,
-                                                                  qttyNode:
-                                                                      FocusNode(),
-                                                                  quantityController:
-                                                                      quantityController,
-                                                                  searchController:
-                                                                      widget.searchController,
-                                                                  // productQuantity:
-                                                                  //     item.quantity,
-                                                                  context:
-                                                                      context,
-                                                                  cartItemTemp:
-                                                                      item.copyWith(),
-                                                                );
-                                                              } else {
-                                                                returnSalesProvider().toggleAddToStock(
-                                                                  false,
-                                                                  context,
-                                                                );
-                                                                makeCustomSale(
-                                                                  closeAction: () {
-                                                                    Navigator.of(
-                                                                      context,
-                                                                    ).pop();
-                                                                  },
-                                                                  editCartItem:
-                                                                      item,
-                                                                );
-                                                              }
-                                                            },
-                                                            theme:
-                                                                theme,
-                                                            cartItem:
-                                                                item,
-                                                          );
-                                                        }).toList(),
-                                                  ),
-                                                  Visibility(
-                                                    visible:
-                                                        returnSalesProviderContext(
-                                                          context,
-                                                        ).currentCart().getCartItemsVoid().isNotEmpty,
-                                                    child: Column(
-                                                      children: [
-                                                        Divider(
-                                                          height:
-                                                              20,
-                                                        ),
-                                                        Column(
-                                                          children:
-                                                              voidItems.map(
-                                                                (
-                                                                  item,
-                                                                ) {
-                                                                  return CartItemMain(
-                                                                    deleteCartItem: () async {
-                                                                      showDialog(
-                                                                        context:
-                                                                            context,
-                                                                        builder: (
-                                                                          confirmContext,
-                                                                        ) {
-                                                                          return ConfirmationAlert(
-                                                                            theme:
-                                                                                theme,
-                                                                            message:
-                                                                                'You want to remove an Item from the List, are you sure you want to proceed?',
-                                                                            title:
-                                                                                'Remove Item?',
-                                                                            action: () async {
-                                                                              if (returnShopProvider().userShop()?.trackCart ==
-                                                                                  true) {
-                                                                                var res = await pinCodeActionWithComment(
-                                                                                  isMain:
-                                                                                      false,
-                                                                                  context:
-                                                                                      context,
-                                                                                );
-                                                                                if (res.verified &&
-                                                                                    context.mounted) {
-                                                                                  Navigator.of(
-                                                                                    confirmContext,
-                                                                                  ).pop();
-                                                                                  returnSalesProvider().removeItemFromCart(
-                                                                                    item,
-                                                                                    context,
-                                                                                    voidReason: res.comment,
-                                                                                  );
-                                                                                }
-                                                                              } else {
-                                                                                Navigator.of(
-                                                                                  confirmContext,
-                                                                                ).pop();
-                                                                                returnSalesProvider().removeItemFromCart(
-                                                                                  item,
-                                                                                  context,
-                                                                                );
-                                                                              }
-                                                                            },
-                                                                          );
-                                                                        },
-                                                                      );
-                                                                    },
-                                                                    editAction: () {
-                                                                      if (returnData()
-                                                                          .productList()
-                                                                          .where(
-                                                                            (
-                                                                              product,
-                                                                            ) =>
-                                                                                product.uuid ==
-                                                                                (item.itemUuid ??
-                                                                                    item.item.uuid),
-                                                                          )
-                                                                          .isNotEmpty) {
-                                                                        selectProductSales(
-                                                                          useTempCart:
-                                                                              false,
-                                                                          priceNode:
-                                                                              FocusNode(),
-                                                                          isEdit:
-                                                                              true,
-                                                                          theme:
-                                                                              theme,
-                                                                          closeAction:
-                                                                              () {},
-                                                                          priceController:
-                                                                              priceController,
-                                                                          qttyNode:
-                                                                              FocusNode(),
-                                                                          quantityController:
-                                                                              quantityController,
-                                                                          searchController:
-                                                                              widget.searchController,
-                                                                          // productQuantity:
-                                                                          //     item.quantity,
-                                                                          context:
-                                                                              context,
-                                                                          cartItemTemp:
-                                                                              item.copyWith(),
-                                                                        );
-                                                                      } else {
-                                                                        returnSalesProvider().toggleAddToStock(
-                                                                          false,
-                                                                          context,
-                                                                        );
-                                                                        makeCustomSale(
-                                                                          closeAction: () {
-                                                                            Navigator.of(
-                                                                              context,
-                                                                            ).pop();
-                                                                          },
-                                                                          editCartItem:
-                                                                              item,
-                                                                        );
-                                                                      }
-                                                                    },
-                                                                    theme:
-                                                                        theme,
-                                                                    cartItem:
-                                                                        item,
-                                                                  );
-                                                                },
-                                                              ).toList(),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ],
-                                              );
-                                            }
-                                          },
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                flex:
-                                    returnSalesProviderContext(
-                                          context,
-                                        ).isSubStaffSelectionMobileOpen
-                                        ? 15
-                                        : 6,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color:
-                                        Colors
-                                            .grey
-                                            .shade100,
-                                    borderRadius:
-                                        BorderRadius.only(
-                                          topLeft:
-                                              Radius.circular(
-                                                30,
-                                              ),
-                                          topRight:
-                                              Radius.circular(
-                                                30,
-                                              ),
-                                        ),
-                                  ),
-                                  child: Padding(
-                                    padding:
-                                        const EdgeInsets.fromLTRB(
-                                          15,
-                                          10,
-                                          15,
-                                          0,
-                                        ),
-                                    child: SingleChildScrollView(
-                                      child: Column(
-                                        children: [
-                                          Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment
-                                                    .spaceBetween,
-                                            children: [
-                                              SubWrapper(
-                                                isVisible:
-                                                    !SalesAuthAction().useBarcodeAction(
-                                                      context:
-                                                          context,
-                                                    ),
-                                                mainWidget: Material(
-                                                  color:
-                                                      Colors
-                                                          .transparent,
-                                                  child: InkWell(
-                                                    mouseCursor:
-                                                        SystemMouseCursors.click,
-                                                    onTap: () async {
-                                                      SalesAuthAction().useBarcodeAction(
-                                                        context:
-                                                            context,
-                                                        action: () async {
-                                                          String?
-                                                          result = await scanCode(
-                                                            context,
-                                                            'Failed',
-                                                          );
-                                                          if (result !=
-                                                              null) {
-                                                            var prod =
-                                                                returnData()
-                                                                    .productList()
-                                                                    .where(
-                                                                      (
-                                                                        pro,
-                                                                      ) =>
-                                                                          pro.barcode ==
-                                                                          result,
-                                                                    )
-                                                                    .toList();
-                                                            if (prod.isNotEmpty) {
-                                                              var pro =
-                                                                  prod.first;
-                                                              returnSalesProvider().addItemToCart(
-                                                                // isEdit:
-                                                                //     false,
-                                                                // ignore: use_build_context_synchronously
-                                                                context:
-                                                                    context,
-                                                                newItem: TempCartItem.forProduct(
-                                                                  pro,
-                                                                ),
-                                                                isCustomEdit:
-                                                                    false,
-                                                              );
-
-                                                              setState(
-                                                                () {},
-                                                              );
-                                                            } else {
-                                                              showDialog(
-                                                                // ignore: use_build_context_synchronously
-                                                                context:
-                                                                    context,
-                                                                builder:
-                                                                    (
-                                                                      _,
-                                                                    ) => InfoAlert(
-                                                                      title:
-                                                                          "Item Not Registered",
-                                                                      message:
-                                                                          "No Item is registered with this barcode on your inventory.",
-                                                                      theme: returnTheme(
-                                                                        context,
-                                                                        listen:
-                                                                            false,
-                                                                      ),
-                                                                    ),
-                                                              );
-                                                            }
-                                                          }
-                                                        },
-                                                      );
-                                                    },
-                                                    child: Padding(
-                                                      padding: EdgeInsets.symmetric(
-                                                        vertical:
-                                                            6,
-                                                        horizontal:
-                                                            10,
-                                                      ),
-                                                      child: Row(
-                                                        spacing:
-                                                            5,
-                                                        children: [
-                                                          Text(
-                                                            style: TextStyle(
-                                                              fontSize:
-                                                                  theme.mobileTexts.b3.fontSize,
-                                                              fontWeight:
-                                                                  FontWeight.bold,
-                                                            ),
-                                                            'Barcode',
-                                                          ),
-                                                          Icon(
-                                                            size:
-                                                                20,
-                                                            color:
-                                                                theme.lightModeColor.secColor200,
-                                                            Icons.qr_code_scanner,
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                              ),
-                                              SwitchSaleTypeWidgetMobile(),
-                                              DiscountSetterWidget(
-                                                discountPercentController:
-                                                    discountPercentController,
-                                                addListener:
-                                                    () {},
-                                                removeListener:
-                                                    () {},
-                                              ),
-                                            ],
-                                          ),
-                                          SizedBox(
-                                            height: 3,
-                                          ),
-                                          const Align(
-                                            alignment:
-                                                Alignment.centerRight,
-                                            child: ProjectDisplayWidget(
-                                              showProjectButton: false,
-                                            ),
-                                          ),
-                                          Row(
-                                            spacing: 5,
-                                            children: [
-                                              Expanded(
-                                                child: CartQueueMobile(
-                                                  isFirst:
-                                                      true,
-                                                ),
-                                              ),
-                                              SubStaffToggleButtonMobile(
-                                                isFirst:
-                                                    true,
-                                              ),
-                                            ],
-                                          ),
-                                          Visibility(
-                                            visible:
-                                                returnSalesProviderContext(
-                                                  context,
-                                                ).isSubStaffSelectionMobileOpen,
-                                            child: Column(
-                                              children: [
-                                                SizedBox(
-                                                  height: 2,
-                                                ),
-                                                SubStaffSelectionWidget(),
-                                              ],
-                                            ),
-                                          ),
-                                          SizedBox(
-                                            height: 10,
-                                          ),
-                                          Material(
-                                            color:
-                                                Colors
-                                                    .transparent,
-                                            child: Row(
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment
-                                                      .spaceBetween,
-                                              spacing: 10,
-                                              children: [
-                                                Visibility(
-                                                  visible:
-                                                      returnData()
-                                                          .productList()
-                                                          .isNotEmpty,
-                                                  child: Expanded(
-                                                    child: Ink(
-                                                      decoration: BoxDecoration(
-                                                        color:
-                                                            theme.lightModeColor.prColor300,
-                                                        borderRadius: BorderRadius.circular(
-                                                          5,
-                                                        ),
-                                                      ),
-                                                      child: InkWell(
-                                                        mouseCursor:
-                                                            SystemMouseCursors.click,
-                                                        onTap: () {
-                                                          showGeneralDialog(
-                                                            context:
-                                                                context,
-                                                            pageBuilder: (
-                                                              context,
-                                                              animation,
-                                                              secondaryAnimation,
-                                                            ) {
-                                                              return CustomBottomPanel(
-                                                                searchController:
-                                                                    widget.searchController,
-                                                                close: () {
-                                                                  Navigator.of(
-                                                                    context,
-                                                                  ).pop();
-                                                                },
-                                                              );
-                                                            },
-                                                          );
-                                                        },
-                                                        child: Container(
-                                                          padding: EdgeInsets.symmetric(
-                                                            vertical:
-                                                                8,
-                                                          ),
-
-                                                          child: Row(
-                                                            spacing:
-                                                                5,
-                                                            mainAxisSize:
-                                                                MainAxisSize.min,
-                                                            mainAxisAlignment:
-                                                                MainAxisAlignment.center,
-                                                            children: [
-                                                              Visibility(
-                                                                visible:
-                                                                    MediaQuery.of(
-                                                                      context,
-                                                                    ).size.width >
-                                                                    300,
-                                                                child: Icon(
-                                                                  color:
-                                                                      Colors.white,
-                                                                  size:
-                                                                      15,
-                                                                  Icons.add_rounded,
-                                                                ),
-                                                              ),
-                                                              Text(
-                                                                style: TextStyle(
-                                                                  color:
-                                                                      Colors.white,
-                                                                  fontWeight:
-                                                                      FontWeight.w500,
-                                                                  fontSize:
-                                                                      theme.mobileTexts.b3.fontSize,
-                                                                ),
-                                                                'Add Item',
-                                                              ),
-                                                            ],
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ),
-                                                Expanded(
-                                                  child: SubWrapper(
-                                                    isVisible:
-                                                        !SalesAuthAction().addCustomItemToCartAction(
-                                                          context:
-                                                              context,
-                                                        ),
-                                                    mainWidget: Ink(
-                                                      decoration: BoxDecoration(
-                                                        borderRadius: BorderRadius.circular(
-                                                          2,
-                                                        ),
-                                                        border: Border.all(
-                                                          color:
-                                                              theme.lightModeColor.prColor300,
-                                                        ),
-                                                      ),
-                                                      child: InkWell(
-                                                        mouseCursor:
-                                                            SystemMouseCursors.click,
-                                                        onTap: () {
-                                                          returnSalesProvider().toggleAddToStock(
-                                                            false,
-                                                            context,
-                                                          );
-                                                          makeCustomSale(
-                                                            closeAction: () {
-                                                              Navigator.of(
-                                                                context,
-                                                              ).pop();
-                                                            },
-                                                            editCartItem: TempCartItem(
-                                                              isPercentageWastage:
-                                                                  null,
-                                                              wastageAmount:
-                                                                  null,
+                                                            qttyPerGroup:
+                                                                null,
+                                                            useGroupQuantity:
+                                                                false,
+                                                            useWholeSalePrice:
+                                                                false,
+                                                            setTotalPrice:
+                                                                returnSalesProvider().setTotalPrice,
+                                                            item: TempProductClass(
                                                               manageSalesWastage:
                                                                   null,
                                                               heightDimension:
@@ -2494,25 +1983,677 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                                   null,
                                                               quantityType:
                                                                   1,
-                                                              priceUuid:
-                                                                  null,
-                                                              unitUuid:
-                                                                  null,
-                                                              itemUuid:
-                                                                  null,
-                                                              uuid:
-                                                                  uuidGen(),
-                                                              isVoid:
+                                                              pricesList:
+                                                                  [],
+                                                              unitsList:
+                                                                  [],
+                                                              useGroupUnit:
                                                                   false,
+                                                              categories:
+                                                                  [],
+                                                              storageUuid:
+                                                                  null,
+                                                              departmentName:
+                                                                  returnDepartmentProvider().currentDepartment()?.name,
+                                                              departmentUuid:
+                                                                  returnDepartmentProvider().currentDepartment()?.uuid,
+                                                              groupUnit:
+                                                                  'Group(s)',
                                                               qttyPerGroup:
                                                                   null,
-                                                              useGroupQuantity:
+                                                              isManaged:
                                                                   false,
-                                                              useWholeSalePrice:
+                                                              uuid:
+                                                                  uuidGen(),
+                                                              name:
+                                                                  nameC.text,
+                                                              unit:
+                                                                  'Unit(s)',
+                                                              isRefundable:
                                                                   false,
-                                                              setTotalPrice:
-                                                                  returnSalesProvider().setTotalPrice,
-                                                              item: TempProductClass(
+                                                              costPrice:
+                                                                  double.tryParse(
+                                                                    costPriceC.text.replaceAll(
+                                                                      ',',
+                                                                      '',
+                                                                    ),
+                                                                  ) ??
+                                                                  0,
+                                                              sellingPrice: double.tryParse(
+                                                                sellingPriceC.text.replaceAll(
+                                                                  ',',
+                                                                  '',
+                                                                ),
+                                                              ),
+                                                              wholeSalePrice: double.tryParse(
+                                                                wholeSalePriceC.text.replaceAll(
+                                                                  ',',
+                                                                  '',
+                                                                ),
+                                                              ),
+                                                              quantity:
+                                                                  0,
+                                                              shopId:
+                                                                  returnShopProvider().userShop()!.shopId!,
+                                                              setCustomPrice:
+                                                                  true,
+                                                            ),
+                                                            addToStock:
+                                                                true,
+                                                            quantity:
+                                                                0,
+                                                            discount:
+                                                                null,
+                                                            setCustomPrice:
+                                                                true,
+                                                          ),
+                                                        );
+                                                      },
+                                                      altActionText:
+                                                          'Add Custom Item',
+                                                      altIcon:
+                                                          Icons.add,
+                                                    ),
+                                                  ),
+                                                );
+                                              } else {
+                                                return ListView(
+                                                  children: [
+                                                    Column(
+                                                      children:
+                                                          items.map((
+                                                            item,
+                                                          ) {
+                                                            return CartItemMain(
+                                                              deleteCartItem: () async {
+                                                                showDialog(
+                                                                  context:
+                                                                      context,
+                                                                  builder: (
+                                                                    confirmContext,
+                                                                  ) {
+                                                                    return ConfirmationAlert(
+                                                                      theme:
+                                                                          theme,
+                                                                      message:
+                                                                          'You want to remove an Item from the List, are you sure you want to proceed?',
+                                                                      title:
+                                                                          'Remove Item?',
+                                                                      action: () async {
+                                                                        if (returnShopProvider().userShop()?.trackCart ==
+                                                                            true) {
+                                                                          var res = await pinCodeActionWithComment(
+                                                                            isMain:
+                                                                                false,
+                                                                            context:
+                                                                                context,
+                                                                          );
+                                                                          if (res.verified &&
+                                                                              context.mounted) {
+                                                                            Navigator.of(
+                                                                              confirmContext,
+                                                                            ).pop();
+                                                                            returnSalesProvider().removeItemFromCart(
+                                                                              item,
+                                                                              context,
+                                                                              voidReason:
+                                                                                  res.comment,
+                                                                            );
+                                                                          }
+                                                                        } else {
+                                                                          Navigator.of(
+                                                                            confirmContext,
+                                                                          ).pop();
+                                                                          returnSalesProvider().removeItemFromCart(
+                                                                            item,
+                                                                            context,
+                                                                          );
+                                                                        }
+                                                                      },
+                                                                    );
+                                                                  },
+                                                                );
+                                                              },
+                                                              editAction: () {
+                                                                if (returnData()
+                                                                    .productList()
+                                                                    .where(
+                                                                      (
+                                                                        product,
+                                                                      ) =>
+                                                                          product.uuid ==
+                                                                          (item.itemUuid ??
+                                                                              item.item.uuid),
+                                                                    )
+                                                                    .isNotEmpty) {
+                                                                  selectProductSales(
+                                                                    useTempCart:
+                                                                        false,
+                                                                    priceNode:
+                                                                        FocusNode(),
+                                                                    isEdit:
+                                                                        true,
+                                                                    theme:
+                                                                        theme,
+                                                                    closeAction:
+                                                                        () {},
+                                                                    priceController:
+                                                                        priceController,
+                                                                    qttyNode:
+                                                                        FocusNode(),
+                                                                    quantityController:
+                                                                        quantityController,
+                                                                    searchController:
+                                                                        widget.searchController,
+                                                                    // productQuantity:
+                                                                    //     item.quantity,
+                                                                    context:
+                                                                        context,
+                                                                    cartItemTemp:
+                                                                        item.copyWith(),
+                                                                  );
+                                                                } else {
+                                                                  returnSalesProvider().toggleAddToStock(
+                                                                    false,
+                                                                    context,
+                                                                  );
+                                                                  makeCustomSale(
+                                                                    closeAction: () {
+                                                                      Navigator.of(
+                                                                        context,
+                                                                      ).pop();
+                                                                    },
+                                                                    editCartItem:
+                                                                        item,
+                                                                  );
+                                                                }
+                                                              },
+                                                              theme:
+                                                                  theme,
+                                                              cartItem:
+                                                                  item,
+                                                            );
+                                                          }).toList(),
+                                                    ),
+                                                    Visibility(
+                                                      visible:
+                                                          returnSalesProviderContext(
+                                                            context,
+                                                          ).currentCart().getCartItemsVoid().isNotEmpty,
+                                                      child: Column(
+                                                        children: [
+                                                          Divider(
+                                                            height:
+                                                                20,
+                                                          ),
+                                                          Column(
+                                                            children:
+                                                                voidItems.map(
+                                                                  (
+                                                                    item,
+                                                                  ) {
+                                                                    return CartItemMain(
+                                                                      deleteCartItem: () async {
+                                                                        showDialog(
+                                                                          context:
+                                                                              context,
+                                                                          builder: (
+                                                                            confirmContext,
+                                                                          ) {
+                                                                            return ConfirmationAlert(
+                                                                              theme:
+                                                                                  theme,
+                                                                              message:
+                                                                                  'You want to remove an Item from the List, are you sure you want to proceed?',
+                                                                              title:
+                                                                                  'Remove Item?',
+                                                                              action: () async {
+                                                                                if (returnShopProvider().userShop()?.trackCart ==
+                                                                                    true) {
+                                                                                  var res = await pinCodeActionWithComment(
+                                                                                    isMain:
+                                                                                        false,
+                                                                                    context:
+                                                                                        context,
+                                                                                  );
+                                                                                  if (res.verified &&
+                                                                                      context.mounted) {
+                                                                                    Navigator.of(
+                                                                                      confirmContext,
+                                                                                    ).pop();
+                                                                                    returnSalesProvider().removeItemFromCart(
+                                                                                      item,
+                                                                                      context,
+                                                                                      voidReason:
+                                                                                          res.comment,
+                                                                                    );
+                                                                                  }
+                                                                                } else {
+                                                                                  Navigator.of(
+                                                                                    confirmContext,
+                                                                                  ).pop();
+                                                                                  returnSalesProvider().removeItemFromCart(
+                                                                                    item,
+                                                                                    context,
+                                                                                  );
+                                                                                }
+                                                                              },
+                                                                            );
+                                                                          },
+                                                                        );
+                                                                      },
+                                                                      editAction: () {
+                                                                        if (returnData()
+                                                                            .productList()
+                                                                            .where(
+                                                                              (
+                                                                                product,
+                                                                              ) =>
+                                                                                  product.uuid ==
+                                                                                  (item.itemUuid ??
+                                                                                      item.item.uuid),
+                                                                            )
+                                                                            .isNotEmpty) {
+                                                                          selectProductSales(
+                                                                            useTempCart:
+                                                                                false,
+                                                                            priceNode:
+                                                                                FocusNode(),
+                                                                            isEdit:
+                                                                                true,
+                                                                            theme:
+                                                                                theme,
+                                                                            closeAction:
+                                                                                () {},
+                                                                            priceController:
+                                                                                priceController,
+                                                                            qttyNode:
+                                                                                FocusNode(),
+                                                                            quantityController:
+                                                                                quantityController,
+                                                                            searchController:
+                                                                                widget.searchController,
+                                                                            // productQuantity:
+                                                                            //     item.quantity,
+                                                                            context:
+                                                                                context,
+                                                                            cartItemTemp:
+                                                                                item.copyWith(),
+                                                                          );
+                                                                        } else {
+                                                                          returnSalesProvider().toggleAddToStock(
+                                                                            false,
+                                                                            context,
+                                                                          );
+                                                                          makeCustomSale(
+                                                                            closeAction: () {
+                                                                              Navigator.of(
+                                                                                context,
+                                                                              ).pop();
+                                                                            },
+                                                                            editCartItem:
+                                                                                item,
+                                                                          );
+                                                                        }
+                                                                      },
+                                                                      theme:
+                                                                          theme,
+                                                                      cartItem:
+                                                                          item,
+                                                                    );
+                                                                  },
+                                                                ).toList(),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ],
+                                                );
+                                              }
+                                            },
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  flex:
+                                      returnSalesProviderContext(
+                                            context,
+                                          ).isSubStaffSelectionMobileOpen
+                                          ? 15
+                                          : 6,
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      color:
+                                          Colors
+                                              .grey
+                                              .shade100,
+                                      borderRadius:
+                                          BorderRadius.only(
+                                            topLeft:
+                                                Radius.circular(
+                                                  30,
+                                                ),
+                                            topRight:
+                                                Radius.circular(
+                                                  30,
+                                                ),
+                                          ),
+                                    ),
+                                    child: Padding(
+                                      padding:
+                                          const EdgeInsets.fromLTRB(
+                                            15,
+                                            10,
+                                            15,
+                                            0,
+                                          ),
+                                      child: SingleChildScrollView(
+                                        child: Column(
+                                          children: [
+                                            Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment
+                                                      .spaceBetween,
+                                              children: [
+                                                SubWrapper(
+                                                  isVisible:
+                                                      !SalesAuthAction().useBarcodeAction(
+                                                        context:
+                                                            context,
+                                                      ),
+                                                  mainWidget: Material(
+                                                    color:
+                                                        Colors.transparent,
+                                                    child: InkWell(
+                                                      mouseCursor:
+                                                          SystemMouseCursors.click,
+                                                      onTap: () async {
+                                                        SalesAuthAction().useBarcodeAction(
+                                                          context:
+                                                              context,
+                                                          action: () async {
+                                                            String?
+                                                            result = await scanCode(
+                                                              context,
+                                                              'Failed',
+                                                            );
+                                                            if (result !=
+                                                                null) {
+                                                              var prod =
+                                                                  returnData()
+                                                                      .productList()
+                                                                      .where(
+                                                                        (
+                                                                          pro,
+                                                                        ) =>
+                                                                            pro.barcode ==
+                                                                            result,
+                                                                      )
+                                                                      .toList();
+                                                              if (prod.isNotEmpty) {
+                                                                var pro =
+                                                                    prod.first;
+                                                                returnSalesProvider().addItemToCart(
+                                                                  // isEdit:
+                                                                  //     false,
+                                                                  // ignore: use_build_context_synchronously
+                                                                  context:
+                                                                      context,
+                                                                  newItem: TempCartItem.forProduct(
+                                                                    pro,
+                                                                  ),
+                                                                  isCustomEdit:
+                                                                      false,
+                                                                );
+
+                                                                setState(
+                                                                  () {},
+                                                                );
+                                                              } else {
+                                                                showDialog(
+                                                                  // ignore: use_build_context_synchronously
+                                                                  context:
+                                                                      context,
+                                                                  builder:
+                                                                      (
+                                                                        _,
+                                                                      ) => InfoAlert(
+                                                                        title:
+                                                                            "Item Not Registered",
+                                                                        message:
+                                                                            "No Item is registered with this barcode on your inventory.",
+                                                                        theme: returnTheme(
+                                                                          context,
+                                                                          listen:
+                                                                              false,
+                                                                        ),
+                                                                      ),
+                                                                );
+                                                              }
+                                                            }
+                                                          },
+                                                        );
+                                                      },
+                                                      child: Padding(
+                                                        padding: EdgeInsets.symmetric(
+                                                          vertical:
+                                                              6,
+                                                          horizontal:
+                                                              10,
+                                                        ),
+                                                        child: Row(
+                                                          spacing:
+                                                              5,
+                                                          children: [
+                                                            Text(
+                                                              style: TextStyle(
+                                                                fontSize:
+                                                                    theme.mobileTexts.b3.fontSize,
+                                                                fontWeight:
+                                                                    FontWeight.bold,
+                                                              ),
+                                                              'Barcode',
+                                                            ),
+                                                            Icon(
+                                                              size:
+                                                                  20,
+                                                              color:
+                                                                  theme.lightModeColor.secColor200,
+                                                              Icons.qr_code_scanner,
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                                SwitchSaleTypeWidgetMobile(),
+                                                DiscountSetterWidget(
+                                                  discountPercentController:
+                                                      discountPercentController,
+                                                  addListener:
+                                                      () {},
+                                                  removeListener:
+                                                      () {},
+                                                ),
+                                              ],
+                                            ),
+                                            SizedBox(
+                                              height: 3,
+                                            ),
+                                            const Align(
+                                              alignment:
+                                                  Alignment
+                                                      .center,
+                                              child: ProjectDisplayWidget(
+                                                showProjectButton:
+                                                    false,
+                                              ),
+                                            ),
+                                            Row(
+                                              spacing: 5,
+                                              children: [
+                                                Expanded(
+                                                  child: CartQueueMobile(
+                                                    isFirst:
+                                                        true,
+                                                  ),
+                                                ),
+                                                SubStaffToggleButtonMobile(
+                                                  isFirst:
+                                                      true,
+                                                ),
+                                              ],
+                                            ),
+                                            Visibility(
+                                              visible:
+                                                  returnSalesProviderContext(
+                                                    context,
+                                                  ).isSubStaffSelectionMobileOpen,
+                                              child: Column(
+                                                children: [
+                                                  SizedBox(
+                                                    height:
+                                                        2,
+                                                  ),
+                                                  SubStaffSelectionWidget(),
+                                                ],
+                                              ),
+                                            ),
+                                            SizedBox(
+                                              height: 10,
+                                            ),
+                                            Material(
+                                              color:
+                                                  Colors
+                                                      .transparent,
+                                              child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment
+                                                        .spaceBetween,
+                                                spacing: 10,
+                                                children: [
+                                                  Visibility(
+                                                    visible:
+                                                        returnData().productList().isNotEmpty,
+                                                    child: Expanded(
+                                                      child: Ink(
+                                                        decoration: BoxDecoration(
+                                                          color:
+                                                              theme.lightModeColor.prColor300,
+                                                          borderRadius: BorderRadius.circular(
+                                                            5,
+                                                          ),
+                                                        ),
+                                                        child: InkWell(
+                                                          mouseCursor:
+                                                              SystemMouseCursors.click,
+                                                          onTap: () {
+                                                            showGeneralDialog(
+                                                              context:
+                                                                  context,
+                                                              pageBuilder: (
+                                                                context,
+                                                                animation,
+                                                                secondaryAnimation,
+                                                              ) {
+                                                                return CustomBottomPanel(
+                                                                  searchController:
+                                                                      widget.searchController,
+                                                                  close: () {
+                                                                    Navigator.of(
+                                                                      context,
+                                                                    ).pop();
+                                                                  },
+                                                                );
+                                                              },
+                                                            );
+                                                          },
+                                                          child: Container(
+                                                            padding: EdgeInsets.symmetric(
+                                                              vertical:
+                                                                  8,
+                                                            ),
+
+                                                            child: Row(
+                                                              spacing:
+                                                                  5,
+                                                              mainAxisSize:
+                                                                  MainAxisSize.min,
+                                                              mainAxisAlignment:
+                                                                  MainAxisAlignment.center,
+                                                              children: [
+                                                                Visibility(
+                                                                  visible:
+                                                                      MediaQuery.of(
+                                                                        context,
+                                                                      ).size.width >
+                                                                      300,
+                                                                  child: Icon(
+                                                                    color:
+                                                                        Colors.white,
+                                                                    size:
+                                                                        15,
+                                                                    Icons.add_rounded,
+                                                                  ),
+                                                                ),
+                                                                Text(
+                                                                  style: TextStyle(
+                                                                    color:
+                                                                        Colors.white,
+                                                                    fontWeight:
+                                                                        FontWeight.w500,
+                                                                    fontSize:
+                                                                        theme.mobileTexts.b3.fontSize,
+                                                                  ),
+                                                                  'Add Item',
+                                                                ),
+                                                              ],
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  Expanded(
+                                                    child: SubWrapper(
+                                                      isVisible:
+                                                          !SalesAuthAction().addCustomItemToCartAction(
+                                                            context:
+                                                                context,
+                                                          ),
+                                                      mainWidget: Ink(
+                                                        decoration: BoxDecoration(
+                                                          borderRadius: BorderRadius.circular(
+                                                            2,
+                                                          ),
+                                                          border: Border.all(
+                                                            color:
+                                                                theme.lightModeColor.prColor300,
+                                                          ),
+                                                        ),
+                                                        child: InkWell(
+                                                          mouseCursor:
+                                                              SystemMouseCursors.click,
+                                                          onTap: () {
+                                                            returnSalesProvider().toggleAddToStock(
+                                                              false,
+                                                              context,
+                                                            );
+                                                            makeCustomSale(
+                                                              closeAction: () {
+                                                                Navigator.of(
+                                                                  context,
+                                                                ).pop();
+                                                              },
+                                                              editCartItem: TempCartItem(
+                                                                isPercentageWastage:
+                                                                    null,
+                                                                wastageAmount:
+                                                                    null,
                                                                 manageSalesWastage:
                                                                     null,
                                                                 heightDimension:
@@ -2521,144 +2662,217 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                                     null,
                                                                 quantityType:
                                                                     1,
-                                                                pricesList:
-                                                                    [],
-                                                                unitsList:
-                                                                    [],
-                                                                useGroupUnit:
-                                                                    false,
-                                                                categories:
-                                                                    [],
-                                                                storageUuid:
+                                                                priceUuid:
                                                                     null,
-                                                                departmentName:
-                                                                    returnDepartmentProvider().currentDepartment()?.name,
-                                                                departmentUuid:
-                                                                    returnDepartmentProvider().currentDepartment()?.uuid,
-                                                                groupUnit:
-                                                                    'Group(s)',
-                                                                qttyPerGroup:
+                                                                unitUuid:
                                                                     null,
-                                                                isManaged:
-                                                                    false,
+                                                                itemUuid:
+                                                                    null,
                                                                 uuid:
                                                                     uuidGen(),
-                                                                name:
-                                                                    nameC.text,
-                                                                unit:
-                                                                    'Unit(s)',
-                                                                isRefundable:
+                                                                isVoid:
                                                                     false,
-                                                                costPrice:
-                                                                    double.tryParse(
-                                                                      costPriceC.text.replaceAll(
-                                                                        ',',
-                                                                        '',
-                                                                      ),
-                                                                    ) ??
-                                                                    0,
-                                                                sellingPrice: double.tryParse(
-                                                                  sellingPriceC.text.replaceAll(
-                                                                    ',',
-                                                                    '',
+                                                                qttyPerGroup:
+                                                                    null,
+                                                                useGroupQuantity:
+                                                                    false,
+                                                                useWholeSalePrice:
+                                                                    false,
+                                                                setTotalPrice:
+                                                                    returnSalesProvider().setTotalPrice,
+                                                                item: TempProductClass(
+                                                                  manageSalesWastage:
+                                                                      null,
+                                                                  heightDimension:
+                                                                      null,
+                                                                  widthDimension:
+                                                                      null,
+                                                                  quantityType:
+                                                                      1,
+                                                                  pricesList:
+                                                                      [],
+                                                                  unitsList:
+                                                                      [],
+                                                                  useGroupUnit:
+                                                                      false,
+                                                                  categories:
+                                                                      [],
+                                                                  storageUuid:
+                                                                      null,
+                                                                  departmentName:
+                                                                      returnDepartmentProvider().currentDepartment()?.name,
+                                                                  departmentUuid:
+                                                                      returnDepartmentProvider().currentDepartment()?.uuid,
+                                                                  groupUnit:
+                                                                      'Group(s)',
+                                                                  qttyPerGroup:
+                                                                      null,
+                                                                  isManaged:
+                                                                      false,
+                                                                  uuid:
+                                                                      uuidGen(),
+                                                                  name:
+                                                                      nameC.text,
+                                                                  unit:
+                                                                      'Unit(s)',
+                                                                  isRefundable:
+                                                                      false,
+                                                                  costPrice:
+                                                                      double.tryParse(
+                                                                        costPriceC.text.replaceAll(
+                                                                          ',',
+                                                                          '',
+                                                                        ),
+                                                                      ) ??
+                                                                      0,
+                                                                  sellingPrice: double.tryParse(
+                                                                    sellingPriceC.text.replaceAll(
+                                                                      ',',
+                                                                      '',
+                                                                    ),
                                                                   ),
-                                                                ),
-                                                                wholeSalePrice: double.tryParse(
-                                                                  wholeSalePriceC.text.replaceAll(
-                                                                    ',',
-                                                                    '',
+                                                                  wholeSalePrice: double.tryParse(
+                                                                    wholeSalePriceC.text.replaceAll(
+                                                                      ',',
+                                                                      '',
+                                                                    ),
                                                                   ),
+                                                                  quantity:
+                                                                      0,
+                                                                  shopId:
+                                                                      returnShopProvider().userShop()!.shopId!,
+                                                                  setCustomPrice:
+                                                                      true,
                                                                 ),
+                                                                addToStock:
+                                                                    true,
                                                                 quantity:
                                                                     0,
-                                                                shopId:
-                                                                    returnShopProvider().userShop()!.shopId!,
+                                                                discount:
+                                                                    null,
                                                                 setCustomPrice:
                                                                     true,
                                                               ),
-                                                              addToStock:
-                                                                  true,
-                                                              quantity:
-                                                                  0,
-                                                              discount:
-                                                                  null,
-                                                              setCustomPrice:
-                                                                  true,
+                                                            );
+                                                          },
+                                                          child: Container(
+                                                            padding: EdgeInsets.symmetric(
+                                                              vertical:
+                                                                  7,
                                                             ),
-                                                          );
-                                                        },
-                                                        child: Container(
-                                                          padding: EdgeInsets.symmetric(
-                                                            vertical:
-                                                                7,
-                                                          ),
-                                                          child: Center(
-                                                            child: Text(
-                                                              style: TextStyle(
-                                                                fontSize:
-                                                                    theme.mobileTexts.b3.fontSize,
+                                                            child: Center(
+                                                              child: Text(
+                                                                style: TextStyle(
+                                                                  fontSize:
+                                                                      theme.mobileTexts.b3.fontSize,
+                                                                ),
+                                                                'Add Custom Item',
                                                               ),
-                                                              'Add Custom Item',
                                                             ),
                                                           ),
                                                         ),
                                                       ),
                                                     ),
                                                   ),
+                                                ],
+                                              ),
+                                            ),
+                                            SizedBox(
+                                              height: 10,
+                                            ),
+                                            Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment
+                                                      .spaceBetween,
+                                              children: [
+                                                Text(
+                                                  style: TextStyle(
+                                                    fontSize:
+                                                        theme.mobileTexts.b4.fontSize,
+                                                    // fontWeight: FontWeight.bold,
+                                                  ),
+                                                  'Subtotal',
+                                                ),
+                                                Text(
+                                                  style: TextStyle(
+                                                    fontSize:
+                                                        theme.mobileTexts.b4.fontSize,
+                                                    // fontWeight: FontWeight.bold,
+                                                  ),
+                                                  formatMoneyBig(
+                                                    amount:
+                                                        returnSalesProviderContext(
+                                                          context,
+                                                        ).calcSubTotal(),
+                                                    context:
+                                                        context,
+                                                  ),
                                                 ),
                                               ],
                                             ),
-                                          ),
-                                          SizedBox(
-                                            height: 10,
-                                          ),
-                                          Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment
-                                                    .spaceBetween,
-                                            children: [
-                                              Text(
-                                                style: TextStyle(
-                                                  fontSize:
-                                                      theme
-                                                          .mobileTexts
-                                                          .b4
-                                                          .fontSize,
-                                                  // fontWeight: FontWeight.bold,
-                                                ),
-                                                'Subtotal',
-                                              ),
-                                              Text(
-                                                style: TextStyle(
-                                                  fontSize:
-                                                      theme
-                                                          .mobileTexts
-                                                          .b4
-                                                          .fontSize,
-                                                  // fontWeight: FontWeight.bold,
-                                                ),
-                                                formatMoneyBig(
-                                                  amount:
-                                                      returnSalesProviderContext(
+                                            Visibility(
+                                              visible:
+                                                  returnSalesProviderContext(
                                                         context,
-                                                      ).calcSubTotal(),
-                                                  context:
-                                                      context,
-                                                ),
+                                                      ).currentCart().discount !=
+                                                      null ||
+                                                  returnSalesProviderContext(
+                                                        context,
+                                                      ).currentCart().fixedDiscount !=
+                                                      null,
+                                              child: Column(
+                                                children: [
+                                                  SizedBox(
+                                                    height:
+                                                        0,
+                                                  ),
+                                                  Row(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment.spaceBetween,
+                                                    children: [
+                                                      Row(
+                                                        children: [
+                                                          Text(
+                                                            style: TextStyle(
+                                                              fontSize:
+                                                                  theme.mobileTexts.b4.fontSize,
+                                                              // fontWeight: FontWeight.bold,
+                                                            ),
+                                                            'Discount',
+                                                          ),
+                                                          Visibility(
+                                                            visible:
+                                                                returnSalesProviderContext(
+                                                                  context,
+                                                                ).currentCart().discount !=
+                                                                null,
+                                                            child: Text(
+                                                              style: TextStyle(
+                                                                fontSize:
+                                                                    theme.mobileTexts.b4.fontSize,
+                                                                fontWeight:
+                                                                    FontWeight.bold,
+                                                                // fontWeight: FontWeight.bold,
+                                                              ),
+                                                              ' (${returnSalesProviderContext(context).currentCart().discount?.toString()}%)',
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                      Text(
+                                                        style: TextStyle(
+                                                          fontSize:
+                                                              theme.mobileTexts.b4.fontSize,
+                                                          // fontWeight: FontWeight.bold,
+                                                        ),
+                                                        '- ${formatMoney(returnSalesProviderContext(context).calcDiscountMain(), context)}',
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ],
                                               ),
-                                            ],
-                                          ),
-                                          Visibility(
-                                            visible:
-                                                returnSalesProviderContext(
-                                                      context,
-                                                    ).currentCart().discount !=
-                                                    null ||
-                                                returnSalesProviderContext(
-                                                      context,
-                                                    ).currentCart().fixedDiscount !=
-                                                    null,
-                                            child: Column(
+                                            ),
+                                            Column(
                                               children: [
                                                 SizedBox(
                                                   height: 0,
@@ -2676,24 +2890,17 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                                 theme.mobileTexts.b4.fontSize,
                                                             // fontWeight: FontWeight.bold,
                                                           ),
-                                                          'Discount',
+                                                          'VAT',
                                                         ),
-                                                        Visibility(
-                                                          visible:
-                                                              returnSalesProviderContext(
-                                                                context,
-                                                              ).currentCart().discount !=
-                                                              null,
-                                                          child: Text(
-                                                            style: TextStyle(
-                                                              fontSize:
-                                                                  theme.mobileTexts.b4.fontSize,
-                                                              fontWeight:
-                                                                  FontWeight.bold,
-                                                              // fontWeight: FontWeight.bold,
-                                                            ),
-                                                            ' (${returnSalesProviderContext(context).currentCart().discount?.toString()}%)',
+                                                        Text(
+                                                          style: TextStyle(
+                                                            fontSize:
+                                                                theme.mobileTexts.b4.fontSize,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                            // fontWeight: FontWeight.bold,
                                                           ),
+                                                          ' (${returnShopProvider().getVat()}%)',
                                                         ),
                                                       ],
                                                     ),
@@ -2703,285 +2910,226 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                             theme.mobileTexts.b4.fontSize,
                                                         // fontWeight: FontWeight.bold,
                                                       ),
-                                                      '- ${formatMoney(returnSalesProviderContext(context).calcDiscountMain(), context)}',
+                                                      formatMoney(
+                                                        returnSalesProviderContext(
+                                                          context,
+                                                        ).calcVatAmount(),
+                                                        context,
+                                                      ),
                                                     ),
                                                   ],
                                                 ),
                                               ],
                                             ),
-                                          ),
-                                          Column(
-                                            children: [
-                                              SizedBox(
-                                                height: 0,
-                                              ),
-                                              Row(
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment
-                                                        .spaceBetween,
-                                                children: [
-                                                  Row(
-                                                    children: [
-                                                      Text(
-                                                        style: TextStyle(
-                                                          fontSize:
-                                                              theme.mobileTexts.b4.fontSize,
-                                                          // fontWeight: FontWeight.bold,
-                                                        ),
-                                                        'VAT',
-                                                      ),
-                                                      Text(
-                                                        style: TextStyle(
-                                                          fontSize:
-                                                              theme.mobileTexts.b4.fontSize,
-                                                          fontWeight:
-                                                              FontWeight.bold,
-                                                          // fontWeight: FontWeight.bold,
-                                                        ),
-                                                        ' (${returnShopProvider().getVat()}%)',
-                                                      ),
-                                                    ],
-                                                  ),
-                                                  Text(
-                                                    style: TextStyle(
-                                                      fontSize:
-                                                          theme.mobileTexts.b4.fontSize,
-                                                      // fontWeight: FontWeight.bold,
-                                                    ),
-                                                    formatMoney(
-                                                      returnSalesProviderContext(
+                                            Visibility(
+                                              visible:
+                                                  returnShopProvider(
+                                                    context:
                                                         context,
-                                                      ).calcVatAmount(),
-                                                      context,
+                                                  ).getServiceChargePercent() >
+                                                  0,
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.only(
+                                                      top:
+                                                          4,
                                                     ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ],
-                                          ),
-                                          Visibility(
-                                            visible:
-                                                returnShopProvider(
-                                                  context: context,
-                                                ).getServiceChargePercent() >
-                                                0,
-                                            child: Padding(
-                                              padding: const EdgeInsets.only(
-                                                top: 4,
-                                              ),
-                                              child: Row(
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment
-                                                        .spaceBetween,
-                                                children: [
-                                                  Row(
-                                                    children: [
-                                                      Text(
-                                                        style: TextStyle(
-                                                          fontSize:
-                                                              theme
-                                                                  .mobileTexts
-                                                                  .b4
-                                                                  .fontSize,
+                                                child: Row(
+                                                  mainAxisAlignment:
+                                                      MainAxisAlignment
+                                                          .spaceBetween,
+                                                  children: [
+                                                    Row(
+                                                      children: [
+                                                        Text(
+                                                          style: TextStyle(
+                                                            fontSize:
+                                                                theme.mobileTexts.b4.fontSize,
+                                                          ),
+                                                          'Service Charge',
                                                         ),
-                                                        'Service Charge',
-                                                      ),
-                                                      Text(
-                                                        style: TextStyle(
-                                                          fontSize:
-                                                              theme
-                                                                  .mobileTexts
-                                                                  .b4
-                                                                  .fontSize,
-                                                          fontWeight:
-                                                              FontWeight.bold,
+                                                        Text(
+                                                          style: TextStyle(
+                                                            fontSize:
+                                                                theme.mobileTexts.b4.fontSize,
+                                                            fontWeight:
+                                                                FontWeight.bold,
+                                                          ),
+                                                          ' (${returnShopProvider(context: context).getServiceChargePercent()}%)',
                                                         ),
-                                                        ' (${returnShopProvider(context: context).getServiceChargePercent()}%)',
-                                                      ),
-                                                    ],
-                                                  ),
-                                                  Text(
-                                                    style: TextStyle(
-                                                      fontSize:
-                                                          theme
-                                                              .mobileTexts
-                                                              .b4
-                                                              .fontSize,
+                                                      ],
                                                     ),
-                                                    formatMoney(
-                                                      returnSalesProviderContext(
+                                                    Text(
+                                                      style: TextStyle(
+                                                        fontSize:
+                                                            theme.mobileTexts.b4.fontSize,
+                                                      ),
+                                                      formatMoney(
+                                                        returnSalesProviderContext(
+                                                          context,
+                                                        ).calcServiceChargeAmount(),
                                                         context,
-                                                      ).calcServiceChargeAmount(),
-                                                      context,
+                                                      ),
                                                     ),
-                                                  ),
-                                                ],
+                                                  ],
+                                                ),
                                               ),
                                             ),
-                                          ),
-                                          SizedBox(
-                                            height: 0,
-                                          ),
-                                          Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment
-                                                    .spaceBetween,
-                                            children: [
-                                              Text(
-                                                style: TextStyle(
-                                                  fontSize:
-                                                      theme
-                                                          .mobileTexts
-                                                          .b1
-                                                          .fontSize,
-                                                  fontWeight:
-                                                      FontWeight
-                                                          .bold,
+                                            SizedBox(
+                                              height: 0,
+                                            ),
+                                            Row(
+                                              mainAxisAlignment:
+                                                  MainAxisAlignment
+                                                      .spaceBetween,
+                                              children: [
+                                                Text(
+                                                  style: TextStyle(
+                                                    fontSize:
+                                                        theme.mobileTexts.b1.fontSize,
+                                                    fontWeight:
+                                                        FontWeight.bold,
+                                                  ),
+                                                  'Total',
                                                 ),
-                                                'Total',
-                                              ),
-                                              Text(
-                                                style: TextStyle(
-                                                  fontSize:
-                                                      theme
-                                                          .mobileTexts
-                                                          .b1
-                                                          .fontSize,
-                                                  fontWeight:
-                                                      FontWeight
-                                                          .bold,
-                                                ),
-                                                formatMoneyBig(
-                                                  amount:
-                                                      returnSalesProviderContext(
+                                                Text(
+                                                  style: TextStyle(
+                                                    fontSize:
+                                                        theme.mobileTexts.b1.fontSize,
+                                                    fontWeight:
+                                                        FontWeight.bold,
+                                                  ),
+                                                  formatMoneyBig(
+                                                    amount:
+                                                        returnSalesProviderContext(
+                                                          context,
+                                                        ).calcFinalTotal(),
+                                                    context:
                                                         context,
-                                                      ).calcFinalTotal(),
-                                                  context:
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            SizedBox(
+                                              height: 10,
+                                            ),
+                                            MainButtonP(
+                                              themeProvider:
+                                                  theme,
+                                              action: () {
+                                                Navigator.push(
+                                                  context,
+                                                  MaterialPageRoute(
+                                                    builder: (
                                                       context,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          SizedBox(
-                                            height: 10,
-                                          ),
-                                          MainButtonP(
-                                            themeProvider:
-                                                theme,
-                                            action: () {
-                                              Navigator.push(
-                                                context,
-                                                MaterialPageRoute(
-                                                  builder: (
-                                                    context,
-                                                  ) {
-                                                    return MakeSalesTwo();
-                                                  },
-                                                ),
-                                              );
-                                            },
-                                            text:
-                                                'Proceed to Check Out',
-                                          ),
-                                          SizedBox(
-                                            height: 20,
-                                          ),
-                                        ],
+                                                    ) {
+                                                      return MakeSalesTwo();
+                                                    },
+                                                  ),
+                                                );
+                                              },
+                                              text:
+                                                  'Proceed to Check Out',
+                                            ),
+                                            SizedBox(
+                                              height: 20,
+                                            ),
+                                          ],
+                                        ),
                                       ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        Visibility(
-                          visible: showBottomPanel,
-                          child: CustomBottomPanel(
-                            // products: products,
-                            searchController:
-                                widget.searchController,
-                            close: () {
-                              setState(() {
-                                showBottomPanel = false;
-                                widget.searchController
-                                    .clear();
-                              });
-                            },
-                          ),
-                        ),
-                      ],
-                    );
-                  }
-                },
-              ),
-              Visibility(
-                visible: false,
-                // returnSalesProvider(
-                //   context,
-                // ).currentCart().cartItems.isNotEmpty,
-                child: Align(
-                  alignment: Alignment(0.9, 0.06),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: Ink(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(
-                          15,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color.fromARGB(
-                              35,
-                              0,
-                              0,
-                              0,
+                              ],
                             ),
-                            blurRadius: 10,
+                          ),
+                          Visibility(
+                            visible: showBottomPanel,
+                            child: CustomBottomPanel(
+                              // products: products,
+                              searchController:
+                                  widget.searchController,
+                              close: () {
+                                setState(() {
+                                  showBottomPanel = false;
+                                  widget.searchController
+                                      .clear();
+                                });
+                              },
+                            ),
                           ),
                         ],
-                      ),
-                      child: InkWell(
-                        mouseCursor:
-                            SystemMouseCursors.click,
-                        borderRadius: BorderRadius.circular(
-                          15,
-                        ),
-                        onTap: () {
-                          showGeneralDialog(
-                            context: context,
-                            pageBuilder: (
-                              context,
-                              animation,
-                              secondaryAnimation,
-                            ) {
-                              return MyCalculator();
-                            },
-                          );
-                        },
-                        child: Container(
-                          height: 60,
-                          width: 60,
-                          decoration: BoxDecoration(
-                            borderRadius:
-                                BorderRadius.circular(15),
-                            boxShadow: [
-                              BoxShadow(
-                                color: const Color.fromARGB(
-                                  35,
-                                  0,
-                                  0,
-                                  0,
-                                ),
-                                blurRadius: 10,
+                      );
+                    }
+                  },
+                ),
+                Visibility(
+                  visible: false,
+                  // returnSalesProvider(
+                  //   context,
+                  // ).currentCart().cartItems.isNotEmpty,
+                  child: Align(
+                    alignment: Alignment(0.9, 0.06),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: Ink(
+                        decoration: BoxDecoration(
+                          borderRadius:
+                              BorderRadius.circular(15),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color.fromARGB(
+                                35,
+                                0,
+                                0,
+                                0,
                               ),
-                            ],
-                            color: Colors.white,
-                          ),
-                          child: Center(
-                            child: Icon(
-                              size: 30,
-                              Icons.calculate_outlined,
+                              blurRadius: 10,
+                            ),
+                          ],
+                        ),
+                        child: InkWell(
+                          mouseCursor:
+                              SystemMouseCursors.click,
+                          borderRadius:
+                              BorderRadius.circular(15),
+                          onTap: () {
+                            showGeneralDialog(
+                              context: context,
+                              pageBuilder: (
+                                context,
+                                animation,
+                                secondaryAnimation,
+                              ) {
+                                return MyCalculator();
+                              },
+                            );
+                          },
+                          child: Container(
+                            height: 60,
+                            width: 60,
+                            decoration: BoxDecoration(
+                              borderRadius:
+                                  BorderRadius.circular(15),
+                              boxShadow: [
+                                BoxShadow(
+                                  color:
+                                      const Color.fromARGB(
+                                        35,
+                                        0,
+                                        0,
+                                        0,
+                                      ),
+                                  blurRadius: 10,
+                                ),
+                              ],
+                              color: Colors.white,
+                            ),
+                            child: Center(
+                              child: Icon(
+                                size: 30,
+                                Icons.calculate_outlined,
+                              ),
                             ),
                           ),
                         ),
@@ -2989,11 +3137,10 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
