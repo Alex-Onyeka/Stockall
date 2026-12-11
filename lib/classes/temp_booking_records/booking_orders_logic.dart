@@ -9,6 +9,7 @@ import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_orders/orders.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/classes/temp_rooms/room_pricing.dart';
+import 'package:stockall/constants/functions.dart';
 
 // Booking Details' Orders: the sales, invoices and orders made from a
 // booking (New Order), each linked by its bookingUuid. Pure functions,
@@ -735,4 +736,30 @@ class BookingDeleteRecords {
     if (parts.length == 1) return parts.first;
     return '${parts.sublist(0, parts.length - 1).join(', ')} and ${parts.last}';
   }
+  // The permissions deleting these records needs that [allowed] refuses:
+  // for each kind present, what its own Delete needs. Payments, refunds
+  // and sales (service sales too): Delete Sales (the receipt page deletes
+  // a booking payment under it). Invoices: Delete Invoice. Orders: Delete
+  // Orders.
+  List<String> missingDeletePermissions(
+    bool Function(String permission) allowed,
+  ) {
+    final auth = Authorizations();
+    final needed = <String>[
+      if (bookingReceipts.isNotEmpty || sales.isNotEmpty) auth.deleteSale,
+      if (invoices.isNotEmpty) auth.deleteInvoice,
+      if (orderEntries.isNotEmpty) auth.deleteOrders,
+    ];
+    return [
+      for (final permission in needed)
+        if (!allowed(permission)) permission,
+    ];
+  }
+}
+
+// e.g. "Delete Sales and Delete Orders".
+String permissionsText(List<String> permissions) {
+  if (permissions.isEmpty) return '';
+  if (permissions.length == 1) return permissions.first;
+  return '${permissions.sublist(0, permissions.length - 1).join(', ')} and ${permissions.last}';
 }

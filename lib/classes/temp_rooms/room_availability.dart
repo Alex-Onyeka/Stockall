@@ -56,13 +56,18 @@ RoomDayInfo roomDayInfo({
   final dayStart = roomDayStart(day);
   final dayEnd = roomNextDayStart(day);
 
+  // A guest overstaying at [now] holds the room through today too.
   final dayBookings =
       bookings
           .where(
             (b) =>
                 b.roomUuid == room.uuid &&
                 !b.isCancelled &&
-                b.overlaps(dayStart, dayEnd),
+                (b.overlaps(dayStart, dayEnd) ||
+                    (isOverstaying(b, now) &&
+                        b.start.isBefore(dayEnd) &&
+                        !now.isBefore(dayStart) &&
+                        now.isBefore(dayEnd))),
           )
           .toList()
         ..sort((a, b) => a.start.compareTo(b.start));

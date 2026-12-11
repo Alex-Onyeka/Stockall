@@ -8,6 +8,32 @@ import 'package:stockall/classes/temp_rooms/room_unavailable_period.dart';
 
 enum RoomStatus { available, booked, unavailable }
 
+// A checked-in guest whose stay end has passed and who hasn't been checked
+// out ("Due for Check-Out"). They still hold the room until checked out.
+bool isOverstaying(BookingRecord booking, DateTime now) =>
+    booking.isCheckedIn &&
+    !now.isBefore(booking.start) &&
+    !booking.end.isAfter(now);
+
+// The guest overstaying in [roomUuid] at [now], if any.
+BookingRecord? overstayingBookingFor({
+  required String roomUuid,
+  required Iterable<BookingRecord> bookings,
+  required DateTime now,
+}) {
+  for (final booking in bookings) {
+    if (booking.roomUuid == roomUuid && isOverstaying(booking, now)) {
+      return booking;
+    }
+  }
+  return null;
+}
+
+// Midnight starting the day after [moment] (built from the date, so
+// DST-safe).
+DateTime _nextDayStart(DateTime moment) =>
+    DateTime(moment.year, moment.month, moment.day + 1);
+
 class RoomStatusInfo {
   final RoomStatus status;
 
@@ -19,11 +45,16 @@ class RoomStatusInfo {
 
   final String? reason;
 
+  // Booked by a guest past check-out who hasn't been checked out: shown
+  // as "Due for Check-Out".
+  final bool isOverdue;
+
   const RoomStatusInfo({
     required this.status,
     this.booking,
     this.period,
     this.reason,
+    this.isOverdue = false,
   });
 }
 
@@ -56,6 +87,20 @@ RoomStatusInfo roomStatusAt({
     );
   }
 
+  // An overstaying guest keeps the room until checked out, and is the
+  // one in it even when the next booking has started.
+  final overstay = overstayingBookingFor(
+    roomUuid: room.uuid,
+    bookings: bookings,
+    now: at,
+  );
+  if (overstay != null) {
+    return RoomStatusInfo(
+      status: RoomStatus.booked,
+      booking: overstay,
+      isOverdue: true,
+    );
+  }
   for (final booking in bookings) {
     if (booking.roomUuid == room.uuid &&
         booking.holdsRoom &&
@@ -137,13 +182,19 @@ class BookingConflicts {
 // What blocks booking the room for [start, end). Back-to-back bookings
 // (one ends at 12:00, the next starts at 12:00) don't clash. Cancelled
 // bookings and the booking being edited (ignoreBookingUuid) are skipped.
+// A guest overstaying at [now] (default: now) holds the room until
+// checked out: anything starting today or earlier clashes with them;
+// later dates don't (Book Room warns instead).
 BookingConflicts bookingConflicts({
   required RoomClass room,
   required Iterable<BookingRecord> bookings,
   required DateTime start,
   required DateTime end,
   String? ignoreBookingUuid,
+  DateTime? now,
 }) {
+  final at = now ?? DateTime.now();
+  final tomorrow = _nextDayStart(at);
   final clashing =
       bookings
           .where(
@@ -151,7 +202,10 @@ BookingConflicts bookingConflicts({
                 b.roomUuid == room.uuid &&
                 b.holdsRoom &&
                 b.uuid != ignoreBookingUuid &&
-                b.overlaps(start, end),
+                (b.overlaps(start, end) ||
+                    (isOverstaying(b, at) &&
+                        start.isBefore(tomorrow) &&
+                        end.isAfter(b.start))),
           )
           .toList();
   final periods =

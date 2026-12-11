@@ -99,6 +99,7 @@ class GeneralReportDepartmentsSection extends StatelessWidget {
       period: period,
       closingTime: shop.closeSaleTime,
       closedSessions: closedSessions,
+      perDepartmentSessions: shop.isPerDepartmentSessions,
       receipts: receipts,
       invoices: invoices,
       orders: orders,

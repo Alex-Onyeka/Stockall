@@ -6,6 +6,7 @@ import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_rooms/room_form_logic.dart';
 import 'package:stockall/classes/temp_rooms/room_price_class.dart';
 import 'package:stockall/classes/temp_rooms/room_pricing.dart';
+import 'package:stockall/classes/temp_rooms/room_status.dart';
 
 // Booking money and list rules, and the receipts a booking creates.
 // Pure functions, tested in test/hotel_booking_logic_test.dart.
@@ -30,6 +31,18 @@ const double bookingMoneyTolerance = 0.01;
 // an edit lowered it): shown as "Overpaid by X".
 double bookingBalance(BookingRecord booking) =>
     roundMoney(booking.amount + booking.extraServicesTotal - booking.paid);
+
+// What a booking adds to a session's (and the Summary Report's) Bookings
+// total: its amount, except a cancelled or no-show booking, whose room
+// isn't charged: there it counts what was paid and kept (amount paid is
+// already net of refunds), never more than its amount and never below 0.
+double bookingSessionAmount(BookingRecord booking) {
+  if (booking.isCancelled || booking.isNoShow) {
+    final cap = booking.amount < 0 ? 0.0 : booking.amount;
+    return roundMoney(booking.paid.clamp(0.0, cap).toDouble());
+  }
+  return roundMoney(booking.amount);
+}
 
 enum BookingPaymentStatus { unpaid, part, paid, overpaid }
 
@@ -142,7 +155,8 @@ bool bookingInTab(
 }
 
 // The booking holding a room right now (active, and its stay covers
-// [now]), from [roomBookings] (one room's bookings), or null. Works
+// [now], or overstaying: checked in, past its end, not checked out), from
+// [roomBookings] (one room's bookings), or null. Works
 // whether or not Stockall manages the room's availability.
 BookingRecord? activeBookingFor(
   Iterable<BookingRecord> roomBookings,
@@ -150,6 +164,10 @@ BookingRecord? activeBookingFor(
 ) {
   for (final booking in roomBookings) {
     if (bookingInTab(booking, BookingListTab.active, now)) return booking;
+  }
+  // A guest past check-out who hasn't been checked out still holds it.
+  for (final booking in roomBookings) {
+    if (isOverstaying(booking, now)) return booking;
   }
   return null;
 }

@@ -14,6 +14,7 @@ import 'package:stockall/classes/temp_rooms/room_class.dart';
 import 'package:stockall/classes/temp_rooms/room_pricing.dart';
 import 'package:stockall/classes/temp_rooms/room_status.dart';
 import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/classes/temp_booking_records/unsynced/created/created_booking_record.dart';
 import 'package:stockall/classes/temp_booking_records/unsynced/deleted/deleted_booking_record.dart';
 import 'package:stockall/classes/temp_booking_records/unsynced/updated/updated_booking_record.dart';
@@ -542,6 +543,20 @@ class BookingRecordsProvider extends ChangeNotifier {
       return BookingResult.error('Only a reserved booking can be checked in.');
     }
     final now = DateTime.now();
+    // A guest past check-out who hasn't been checked out still holds the
+    // room: nobody else checks in (early or on time) until they leave.
+    final overstay = overstayingBookingFor(
+      roomUuid: booking.roomUuid,
+      bookings: bookingsForRoom(booking.roomUuid),
+      now: now,
+    );
+    if (overstay != null && overstay.uuid != booking.uuid) {
+      final name = overstay.customerName?.trim();
+      final guest = name == null || name.isEmpty ? 'a guest' : name;
+      return BookingResult.error(
+        '${booking.roomName} is still occupied by $guest, due out ${formatDateWithTime(overstay.end)}. Check them out first.',
+      );
+    }
     var updated = booking.copyWith(
       status: BookingStatus.active,
       checkedInAt: now,
@@ -809,6 +824,19 @@ class BookingRecordsProvider extends ChangeNotifier {
   // Delete Booking (Booking Details): only once cancelled or checked out.
   //
 
+  // "Also delete payments and orders" needs to be online, so the
+  // booking's records made on other devices (or older than this device
+  // keeps) are read from the server and deleted too. Tests replace it.
+  @visibleForTesting
+  Future<bool> Function()? deleteRecordsOnlineCheck;
+
+  Future<bool> canDeleteRecordsOnline() =>
+      (deleteRecordsOnlineCheck ?? connectivity.isOnline)();
+
+  // Why "Also delete payments and orders" can't be done offline.
+  static const deleteRecordsOfflineMessage =
+      'Deleting its payments and orders too needs an internet connection, so the ones made on other devices are found. Nothing was deleted. Connect and try again, or delete the booking on its own.';
+
   // What "Also delete payments and orders" would remove: this device's
   // records for the booking, plus its payments read from the server.
   BookingDeleteRecords deleteRecordsFor(String bookingUuid) {
@@ -828,9 +856,11 @@ class BookingRecordsProvider extends ChangeNotifier {
   //     stock), then deleteOrder;
   //   payments and refunds: deleteReceiptWithoutUpdatingInventory
   //     (Account amounts go back to, or come off, the customer's account).
-  // Online, the booking's older records are read from the server first.
-  // If any of them can't be deleted, the booking is kept so a retry
-  // finds the rest. Without [withRecords] they stay, still carrying the
+  // [withRecords] needs to be online (the booking's older records and
+  // those made on other devices are read from the server first) and the
+  // delete permission for each kind of record removed; otherwise nothing
+  // is deleted. If any of them can't be deleted, the booking is kept so a
+  // retry finds the rest. Without [withRecords] they stay, still carrying the
   // booking's uuid (their pages cope with the booking being gone).
   Future<BookingResult> deleteBooking(
     BookingRecord shown, {
@@ -843,9 +873,26 @@ class BookingRecordsProvider extends ChangeNotifier {
     final blocked = deleteBookingBlockedReason(booking);
     if (blocked != null) return BookingResult.error(blocked);
     if (withRecords) {
+      String? missingText(BookingDeleteRecords records) {
+        final missing = records.missingDeletePermissions(
+          (permission) => authorization(authorized: permission),
+        );
+        if (missing.isEmpty) return null;
+        return 'Deleting its payments and orders too needs ${permissionsText(missing)}, which you don\'t have. Nothing was deleted; you can delete the booking on its own.';
+      }
+
+      final before = missingText(deleteRecordsFor(booking.uuid));
+      if (before != null) return BookingResult.error(before);
+      if (!await canDeleteRecordsOnline()) {
+        return BookingResult.error(deleteRecordsOfflineMessage);
+      }
       await refreshBookingPayments(booking.uuid);
       await loadBookingOrders(booking.uuid);
-      if (!await _deleteBookingRecords(deleteRecordsFor(booking.uuid))) {
+      final records = deleteRecordsFor(booking.uuid);
+      // The server may have had kinds this device didn't.
+      final after = missingText(records);
+      if (after != null) return BookingResult.error(after);
+      if (!await _deleteBookingRecords(records)) {
         syncData();
         return BookingResult.error(
           'Some of its payments or orders could not be deleted, so the booking was kept. What was deleted stays deleted; please try again.',

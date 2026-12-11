@@ -38,6 +38,13 @@ import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
 import 'package:stockall/pages/services/components/service_status_control.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
+// After Check Out, "Balance Remaining" offers Add Payment only when money
+// is still owed and the user may take booking payments (Manage Booking
+// Payments, as the Add Payment button).
+bool offerPaymentAfterCheckOut(BookingMoney money) =>
+    money.owes &&
+    authorization(authorized: Authorizations().manageBookingPayments);
+
 // Body and actions shared by booking_details_mobile.dart and
 // booking_details_desktop.dart. The booking is read by uuid on every
 // build. On open (online), the amount paid is checked against the
@@ -383,12 +390,14 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  // Whether Order Service is offered: as New Order (the booking holds the
-  // room, hasn't ended, the room isn't restricted), and the user
-  // may manage the booking's extra services and make sales (a service
-  // order is a sale or an invoice, and Make Sales makes both under Make
-  // Sale).
+  // Whether Order Service is offered: Services is on for the shop (with
+  // it off, Extra Services offers the manual Add instead), as New Order
+  // (the booking holds the room, hasn't ended, the room isn't
+  // restricted), and the user may manage the booking's extra services
+  // and make sales (a service order is a sale or an invoice, and Make
+  // Sales makes both under Make Sale).
   bool canOrderService(BookingRecord booking) {
+    if (!returnShopProvider().isServicesOn()) return false;
     final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
     return newOrderBlockedReason(
               holdsRoom: booking.holdsRoom,
@@ -411,6 +420,14 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
   // Service Orders (checkout checks again).
   Future<void> orderService(BookingRecord booking) async {
     final theme = returnTheme(context, listen: false);
+    if (!returnShopProvider().isServicesOn()) {
+      _info(
+        theme,
+        'Services Is Off',
+        'Turn on Services to order services. Extra services can be added with Add.',
+      );
+      return;
+    }
     final now = DateTime.now();
     final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
     final blocked = newOrderBlockedReason(
@@ -513,6 +530,16 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
   }
 
   Future<void> addPayment(BookingRecord booking) async {
+    if (!authorization(
+      authorized: Authorizations().manageBookingPayments,
+    )) {
+      _info(
+        returnTheme(context, listen: false),
+        'Not Allowed',
+        'Adding a payment needs the Manage Booking Payments permission.',
+      );
+      return;
+    }
     final deptUuid =
         returnShopProvider().userShop()?.manageDepartments == true
             ? (booking.departmentUuid ?? currentDepartment()?.uuid)
@@ -566,10 +593,15 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
       _info(theme, 'Can\'t Delete Yet', blocked);
       return;
     }
+    // "Also delete payments and orders" needs to be online.
+    final online =
+        await returnBookingRecordsProvider().canDeleteRecordsOnline();
+    if (!mounted) return;
     final withRecords = await confirmDeleteBooking(
       context: context,
       theme: theme,
       booking: booking,
+      online: online,
     );
     if (withRecords == null || !mounted) return;
     _setBusy(true);
@@ -774,9 +806,11 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  // The extra-service note dialog from before Services. Not offered any
-  // more (Order Service replaces it); kept for extra services already
-  // recorded, which are read-only.
+  // The manual extra service (note, amount, time, attendant, Pay now or
+  // add to the bill), offered while Services is off for the shop (with it
+  // on, Order Service is offered instead). Pay now writes a booking
+  // payment, so business must be open for Sales & Receipts in the
+  // booking's department, as Add Payment.
   Future<void> saveExtraService(
     ThemeProvider theme,
     BookingRecord booking, {
@@ -798,6 +832,19 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
       editing: editing,
     );
     if (res == null || !mounted) return;
+    if (res.payNow) {
+      final deptUuid =
+          returnShopProvider().userShop()?.manageDepartments == true
+              ? (booking.departmentUuid ?? currentDepartment()?.uuid)
+              : null;
+      final sessionOpen = await ensureBusinessOpenForRecord(
+        context,
+        recordType: BusinessSessionRecordTypes.receipts,
+        departmentUuid: deptUuid,
+        departmentName: currentDepartment()?.name,
+      );
+      if (!sessionOpen || !mounted) return;
+    }
     _setBusy(true);
     final result = await returnBookingRecordsProvider().addExtraService(
       bookingUuid: booking.uuid,
@@ -1014,9 +1061,9 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
               _snack('Checked out.');
               final updated = result.booking;
               if (updated != null &&
-                  returnBookingRecordsProvider()
-                      .bookingMoneyFor(updated)
-                      .owes) {
+                  offerPaymentAfterCheckOut(
+                    returnBookingRecordsProvider().bookingMoneyFor(updated),
+                  )) {
                 _offerPayment(theme, updated);
               }
             } else {
@@ -1032,7 +1079,8 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  // After check out, when money is still owed: Add Payment opens the
+  // After check out, when money is still owed and the user may take
+  // booking payments (offerPaymentAfterCheckOut): Add Payment opens the
   // usual payment dialog.
   void _offerPayment(ThemeProvider theme, BookingRecord booking) {
     if (!mounted) return;
@@ -1980,10 +2028,13 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  // Extra services recorded before Services (notes kept on the booking)
-  // are read-only here: they can only be removed. New ones are ordered
-  // with Order Service.
+  // Services on: new extra services are ordered with Order Service, and
+  // those recorded manually (notes kept on the booking) are read-only:
+  // they can only be removed. Services off: the manual Add, as before
+  // Services, and those can be edited (tap) and removed. Either way both
+  // kinds are listed and counted.
   Widget _extraServicesSection(ThemeProvider theme, BookingRecord booking) {
+    final servicesOn = returnShopProvider().isServicesOn();
     final rows = bookingExtraServiceLines(
       booking,
       returnBookingRecordsProvider().ordersForBooking(booking.uuid),
@@ -2005,16 +2056,34 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
           theme,
           'Extra Services',
           trailing:
-              canOrder
-                  ? TextButton.icon(
-                    onPressed: isBusy ? null : () => orderService(booking),
-                    icon: const Icon(Icons.add, size: 18),
-                    label: Text(
-                      'Order Service',
-                      style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
-                    ),
-                  )
-                  : null,
+              servicesOn
+                  ? (canOrder
+                      ? TextButton.icon(
+                        onPressed: isBusy ? null : () => orderService(booking),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: Text(
+                          'Order Service',
+                          style: TextStyle(
+                            fontSize: theme.mobileTexts.b3.fontSize,
+                          ),
+                        ),
+                      )
+                      : null)
+                  : (canChange
+                      ? TextButton.icon(
+                        onPressed:
+                            isBusy
+                                ? null
+                                : () => saveExtraService(theme, booking),
+                        icon: const Icon(Icons.add, size: 18),
+                        label: Text(
+                          'Add',
+                          style: TextStyle(
+                            fontSize: theme.mobileTexts.b3.fontSize,
+                          ),
+                        ),
+                      )
+                      : null),
         ),
         const SizedBox(height: 8),
         Container(
@@ -2046,6 +2115,7 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
                             booking,
                             rows[i].legacy!,
                             canChange,
+                            servicesOn: servicesOn,
                           )
                         else
                           _serviceOrderLineRow(theme, rows[i]),
@@ -2131,21 +2201,29 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
-  // An extra service recorded before Services: read-only, can be removed.
+  // A manual extra service. Services on: recorded before Services,
+  // read-only, can be removed. Services off: tap to edit, as before.
   Widget _extraServiceRow(
     ThemeProvider theme,
     BookingRecord booking,
     BookingRoomService record,
-    bool canChange,
-  ) {
+    bool canChange, {
+    required bool servicesOn,
+  }) {
     final amountText = formatMoneyMid(
       amount: record.amount ?? 0,
       context: context,
     );
     final staffPart =
         record.subStaffName != null ? '  |  ${record.subStaffName}' : '';
+    final canEdit = canChange && !servicesOn;
     return ListTile(
       dense: true,
+      mouseCursor: canEdit ? SystemMouseCursors.click : null,
+      onTap:
+          canEdit && !isBusy
+              ? () => saveExtraService(theme, booking, editing: record)
+              : null,
       title: Text(
         record.note ?? 'Extra service',
         maxLines: 2,
@@ -2156,7 +2234,9 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
         ),
       ),
       subtitle: Text(
-        '${formatDateWithTime(record.time)}$staffPart\nRecorded before Services',
+        servicesOn
+            ? '${formatDateWithTime(record.time)}$staffPart\nRecorded before Services'
+            : '${formatDateWithTime(record.time)}$staffPart',
         style: TextStyle(fontSize: theme.mobileTexts.b4.fontSize),
       ),
       trailing: Row(

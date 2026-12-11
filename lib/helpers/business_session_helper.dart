@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/classes/temp_cart/temp_cart.dart';
+import 'package:stockall/classes/temp_main_cart/temp_main_cart.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
@@ -20,6 +22,122 @@ bool sessionMatchesRecord({
     return false;
   }
   return true;
+}
+
+/// Whether a record that has a department belongs to [session], its scope
+/// included (session reports, the closed-session summary).
+///
+/// A record stamped with a session uuid belongs to that session only,
+/// whatever its department: the scope was decided when it was stamped.
+/// An unstamped record (made before stamping, or while nothing was open)
+/// falls back to the session's time window, within its scope: a session
+/// with a department takes that department's records; a session without
+/// one takes every department's when sessions are shop-wide
+/// ([perDepartmentSessions] false), and only records without a
+/// department when they are per department.
+bool sessionScopeMatchesRecord({
+  required BusinessSession session,
+  required String? recordSessionUuid,
+  required DateTime? recordCreatedAt,
+  required String? recordDepartmentUuid,
+  required bool perDepartmentSessions,
+}) {
+  if (recordSessionUuid != null && recordSessionUuid.isNotEmpty) {
+    return recordSessionUuid == session.uuid;
+  }
+  final sDept = session.departmentUuid;
+  final sEmpty = sDept == null || sDept.trim().isEmpty;
+  final rEmpty =
+      recordDepartmentUuid == null || recordDepartmentUuid.trim().isEmpty;
+  final scopeMatches =
+      sEmpty
+          ? (!perDepartmentSessions || rEmpty)
+          : sDept.trim() == recordDepartmentUuid?.trim();
+  if (!scopeMatches) return false;
+  return sessionMatchesRecord(
+    session: session,
+    recordSessionUuid: null,
+    recordCreatedAt: recordCreatedAt,
+  );
+}
+
+/// The scope key of a department for Open & Close: '' for no department,
+/// and for every department when sessions are shop-wide.
+String sessionScopeKey(
+  String? departmentUuid, {
+  required bool perDepartmentSessions,
+}) {
+  if (!perDepartmentSessions) return '';
+  if (departmentUuid == null || departmentUuid.trim().isEmpty) return '';
+  return departmentUuid.trim();
+}
+
+/// A cart on this device with lines, that stops a session closing.
+class LocalOpenCart {
+  final TempMainCart mainCart;
+  final TempCart cart;
+
+  /// The department it counts under: its own, or (when it has none) the
+  /// one its checkout would use.
+  final String? departmentUuid;
+  final String? departmentName;
+
+  const LocalOpenCart({
+    required this.mainCart,
+    required this.cart,
+    required this.departmentUuid,
+    required this.departmentName,
+  });
+
+  String? get bookingUuid => mainCart.bookingUuid;
+}
+
+/// This device's carts with lines (Make Sales' [mainCarts] and the
+/// bookings' New Order and Order Service [bookingCarts]) in the scope of
+/// the sessions being closed ([targets]). A cart without a department
+/// counts under the department its checkout would use: the device's
+/// current department ([currentDepartmentUuid], as
+/// SalesProvider.departmentUuid() falls back to it). With shop-wide
+/// sessions every cart counts.
+List<LocalOpenCart> localOpenCartsBlockingClose({
+  required Iterable<BusinessSession> targets,
+  required Iterable<TempMainCart> mainCarts,
+  required Iterable<TempMainCart> bookingCarts,
+  required bool perDepartmentSessions,
+  String? currentDepartmentUuid,
+  String? currentDepartmentName,
+}) {
+  final targetKeys = {
+    for (final s in targets)
+      sessionScopeKey(
+        s.departmentUuid,
+        perDepartmentSessions: perDepartmentSessions,
+      ),
+  };
+  final found = <LocalOpenCart>[];
+  for (final mainCart in [...mainCarts, ...bookingCarts]) {
+    for (final cart in mainCart.cartQueue) {
+      if (cart.getCartItems().isEmpty) continue;
+      final own = cart.departmentUuid;
+      final hasOwn = own != null && own.trim().isNotEmpty;
+      final deptUuid = hasOwn ? own : currentDepartmentUuid;
+      final deptName = hasOwn ? cart.departmentName : currentDepartmentName;
+      final key = sessionScopeKey(
+        deptUuid,
+        perDepartmentSessions: perDepartmentSessions,
+      );
+      if (!targetKeys.contains(key)) continue;
+      found.add(
+        LocalOpenCart(
+          mainCart: mainCart,
+          cart: cart,
+          departmentUuid: deptUuid,
+          departmentName: deptName,
+        ),
+      );
+    }
+  }
+  return found;
 }
 
 /// Checks whether the current user can open/close business sessions.

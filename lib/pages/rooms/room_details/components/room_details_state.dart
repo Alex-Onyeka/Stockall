@@ -79,7 +79,8 @@ mixin RoomDetailsState<T extends StatefulWidget>
     );
     final statusLabel = switch (statusInfo.status) {
       RoomStatus.available => 'Available',
-      RoomStatus.booked => 'Booked',
+      RoomStatus.booked =>
+        statusInfo.isOverdue ? 'Due for Check-Out' : 'Booked',
       RoomStatus.unavailable => 'Unavailable',
     };
     final payload = <String, dynamic>{
@@ -741,6 +742,10 @@ mixin RoomDetailsState<T extends StatefulWidget>
       now,
     );
     if (booking == null) return const SizedBox.shrink();
+    // Opens Booking Details only for staff who may view bookings.
+    final canOpen = authorization(
+      authorized: Authorizations().viewBookings,
+    );
     String money(double v) =>
         formatMoneyMid(amount: v, context: context);
     // The room plus the booking's orders (sales, invoices, orders).
@@ -802,21 +807,26 @@ mixin RoomDetailsState<T extends StatefulWidget>
               color: Colors.transparent,
               borderRadius: BorderRadius.circular(12),
               child: InkWell(
-                mouseCursor: SystemMouseCursors.click,
+                mouseCursor:
+                    canOpen
+                        ? SystemMouseCursors.click
+                        : SystemMouseCursors.basic,
                 borderRadius: BorderRadius.circular(12),
                 onTap:
-                    () => Navigator.of(context)
-                        .push(
-                          MaterialPageRoute(
-                            builder:
-                                (_) => BookingDetailsPage(
-                                  bookingUuid: booking.uuid,
-                                ),
-                          ),
-                        )
-                        .then(
-                          (_) => _restoreAltRoomDetails(),
-                        ),
+                    !canOpen
+                        ? null
+                        : () => Navigator.of(context)
+                            .push(
+                              MaterialPageRoute(
+                                builder:
+                                    (_) => BookingDetailsPage(
+                                      bookingUuid: booking.uuid,
+                                    ),
+                              ),
+                            )
+                            .then(
+                              (_) => _restoreAltRoomDetails(),
+                            ),
                 child: IntrinsicHeight(
                   child: Row(
                     crossAxisAlignment:
@@ -1230,6 +1240,9 @@ mixin RoomDetailsState<T extends StatefulWidget>
       case RoomStatus.booked:
         if (booking == null)
           return 'Marked Booked by staff';
+        if (status.isOverdue) {
+          return 'Due for Check-Out since ${formatDateWithTime(booking.end)} (${bookingCustomerText(booking)})';
+        }
         return 'Booked until ${formatDateWithTime(booking.end)} (${bookingCustomerText(booking)})';
       case RoomStatus.unavailable:
         final reason = status.reason?.trim();
@@ -1294,6 +1307,7 @@ mixin RoomDetailsState<T extends StatefulWidget>
                     RoomStatusChip(
                       status: status.status,
                       theme: theme,
+                      overdue: status.isOverdue,
                     ),
                   ],
                 ),

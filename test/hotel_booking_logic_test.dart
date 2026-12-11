@@ -162,8 +162,16 @@ void main() {
         'active',
       );
       expect(activeBookingFor([upcoming, checkedOut, cancelled], now), isNull);
-      // The end time is not included: at 12:00 on the 5th it's over.
-      expect(activeBookingFor([active], DateTime(2026, 12, 5, 12)), isNull);
+      // The end time is not included: at 12:00 on the 5th it's over, but
+      // a guest not checked out still holds the room (overstaying).
+      expect(
+        activeBookingFor([active], DateTime(2026, 12, 5, 12))?.uuid,
+        'active',
+      );
+      expect(
+        activeBookingFor([checkedOut], DateTime(2026, 12, 5, 12)),
+        isNull,
+      );
     });
   });
 

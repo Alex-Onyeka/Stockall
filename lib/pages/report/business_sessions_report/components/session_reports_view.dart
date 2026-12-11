@@ -296,6 +296,7 @@ class _SessionReportsViewState extends State<SessionReportsView>
     final baseRows = SessionReportBuilder.buildRows(
       sessions: sessions,
       manageDepartments: manageDepts,
+      perDepartmentSessions: shop?.isPerDepartmentSessions == true,
       receipts: context.watch<ReceiptsProvider>().receipts,
       invoices: context.watch<InvoicesProvider>().invoicesMain,
       orders: context.watch<OrdersProvider>().orders,

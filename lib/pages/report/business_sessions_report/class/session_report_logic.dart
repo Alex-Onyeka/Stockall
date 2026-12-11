@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_customer_account_receipts/customer_account_receipts.dart';
 import 'package:stockall/classes/temp_drafts/drafts.dart';
@@ -277,6 +278,8 @@ class SessionReportBuilder {
   static List<SessionReportRow> buildRows({
     required List<BusinessSession> sessions,
     required bool manageDepartments,
+    // Shop-wide sessions (false) take every department's records.
+    required bool perDepartmentSessions,
     required List<TempMainReceipt> receipts,
     required List<TempInvoice> invoices,
     required List<Orders> orders,
@@ -311,18 +314,12 @@ class SessionReportBuilder {
         DateTime? recCreatedAt,
         String? recDeptUuid,
       ) {
-        final sDept = s.departmentUuid;
-        final scopeMatches =
-            (sDept == null || sDept.isEmpty)
-                ? (recDeptUuid == null || recDeptUuid.isEmpty)
-                : sDept == recDeptUuid;
-        if (!scopeMatches) {
-          return false;
-        }
-        return sessionMatchesRecord(
+        return sessionScopeMatchesRecord(
           session: s,
           recordSessionUuid: recSessionUuid,
           recordCreatedAt: recCreatedAt?.toLocal(),
+          recordDepartmentUuid: recDeptUuid,
+          perDepartmentSessions: perDepartmentSessions,
         );
       }
 
@@ -492,9 +489,10 @@ class SessionReportBuilder {
         0,
         (sum, p) => sum + (p.total ?? 0),
       );
+      // Cancelled and no-show bookings count what they kept.
       final bookTotal = sBookings.fold<double>(
         0,
-        (sum, b) => sum + b.amount,
+        (sum, b) => sum + bookingSessionAmount(b),
       );
       final usageCost = sUsages.fold<double>(
         0,

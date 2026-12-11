@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/checkout_response.dart';
+import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/helpers/business_session_helper.dart';
@@ -43,24 +44,20 @@ class _SessionDetailReportPageState extends State<SessionDetailReportPage> {
   String _formatShortTime(DateTime dt) =>
       DateFormat('MMM d • h:mm a').format(dt.toLocal());
 
+  // Shop-wide sessions take every department's records (as
+  // SessionReportBuilder.buildRows).
   bool _matchesRecord(
     String? recordSessionUuid,
     DateTime? recordCreatedAt,
     String? recordDeptUuid,
   ) {
-    final s = widget.session;
-    final sDept = s.departmentUuid;
-    final scopeMatches =
-        (sDept == null || sDept.isEmpty)
-            ? (recordDeptUuid == null || recordDeptUuid.isEmpty)
-            : sDept == recordDeptUuid;
-    if (!scopeMatches) {
-      return false;
-    }
-    return sessionMatchesRecord(
-      session: s,
+    return sessionScopeMatchesRecord(
+      session: widget.session,
       recordSessionUuid: recordSessionUuid,
       recordCreatedAt: recordCreatedAt?.toLocal(),
+      recordDepartmentUuid: recordDeptUuid,
+      perDepartmentSessions:
+          returnShopProvider().userShop()?.isPerDepartmentSessions == true,
     );
   }
 
@@ -256,7 +253,11 @@ class _SessionDetailReportPageState extends State<SessionDetailReportPage> {
       0,
       (sum, p) => sum + (p.total ?? 0),
     );
-    final bookingsTotal = bookings.fold<double>(0, (sum, b) => sum + b.amount);
+    // Cancelled and no-show bookings count what they kept.
+    final bookingsTotal = bookings.fold<double>(
+      0,
+      (sum, b) => sum + bookingSessionAmount(b),
+    );
     final productionsCost = productions.fold<double>(
       0,
       (sum, p) => sum + p.getTotalCost(),
@@ -733,8 +734,16 @@ class _SessionDetailReportPageState extends State<SessionDetailReportPage> {
                             accent: Colors.teal.shade700,
                             title:
                                 '${b.roomName} • ${b.customerName ?? 'Guest'}',
-                            subtitle: _formatShortTime(b.createdAt),
-                            amount: '$currency${fmt.format(b.amount)}',
+                            // Cancelled and no-show: the amount is what
+                            // was kept.
+                            subtitle:
+                                b.isCancelled
+                                    ? '${_formatShortTime(b.createdAt)} • Cancelled'
+                                    : b.isNoShow
+                                    ? '${_formatShortTime(b.createdAt)} • No-Show'
+                                    : _formatShortTime(b.createdAt),
+                            amount:
+                                '$currency${fmt.format(bookingSessionAmount(b))}',
                           );
                         }).toList(),
                   ),

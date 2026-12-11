@@ -491,9 +491,11 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
         itemCount: visible.length,
         itemBuilder: (context, index) {
           final room = visible[index];
+          final statusInfo = roomsProvider.statusOf(room);
           return RoomTile(
             room: room,
-            status: roomsProvider.statusOf(room).status,
+            status: statusInfo.status,
+            overdue: statusInfo.isOverdue,
             theme: theme,
             isSelectMode: roomsProvider.isSelectRooms,
             isSelected: roomsProvider.selectedRoomUuids.contains(room.uuid),

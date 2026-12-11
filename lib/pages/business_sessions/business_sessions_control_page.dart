@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/online_cart/online_cart.dart';
+import 'package:stockall/classes/temp_main_cart/temp_main_cart.dart';
 import 'package:stockall/classes/temp_departments_class/department_class.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
@@ -13,6 +14,7 @@ import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/bookings/booking_details/booking_details_page.dart';
 import 'package:stockall/pages/report/general_report/general_report_page.dart';
 import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
 import 'package:stockall/providers/business_session_provider.dart';
@@ -29,6 +31,9 @@ class _OpenCartEntry {
   final int itemCount;
   final OnlineCart? remoteCart;
   final String? localMainCartId;
+  // A booking's New Order or Order Service cart: View Cart opens the
+  // booking.
+  final String? bookingUuid;
 
   const _OpenCartEntry({
     required this.cartId,
@@ -38,6 +43,7 @@ class _OpenCartEntry {
     required this.itemCount,
     this.remoteCart,
     this.localMainCartId,
+    this.bookingUuid,
   });
 }
 
@@ -78,9 +84,6 @@ class _BusinessSessionsControlPageState
     return res == true;
   }
 
-  String _normDeptKey(String? deptUuid) =>
-      (deptUuid == null || deptUuid.trim().isEmpty) ? '' : deptUuid.trim();
-
   Future<List<_OpenCartEntry>> _findBlockingOpenCarts({
     required TempShopClass shop,
     required List<BusinessSession> targets,
@@ -88,9 +91,12 @@ class _BusinessSessionsControlPageState
     if (shop.allowCloseWithOpenCarts == true || shop.shopId == null) {
       return [];
     }
-    final targetDeptKeys =
-        targets.map((s) => _normDeptKey(s.departmentUuid)).toSet();
     final manageDepts = shop.isPerDepartmentSessions;
+    // Shop-wide sessions: every department's carts are in scope.
+    String scopeKey(String? deptUuid) =>
+        sessionScopeKey(deptUuid, perDepartmentSessions: manageDepts);
+    final targetDeptKeys =
+        targets.map((s) => scopeKey(s.departmentUuid)).toSet();
 
     final onlineProvider = OnlineCartsProvider();
     if (onlineProvider.isFeatureEnabled) {
@@ -103,7 +109,7 @@ class _BusinessSessionsControlPageState
       for (final oc in onlineProvider.onlineCarts) {
         final tc = oc.toTempCart();
         if (tc.getCartItems().isEmpty) continue;
-        if (!targetDeptKeys.contains(_normDeptKey(oc.departmentUuid))) {
+        if (!targetDeptKeys.contains(scopeKey(oc.departmentUuid))) {
           continue;
         }
         byId[oc.uuid] = _OpenCartEntry(
@@ -129,39 +135,61 @@ class _BusinessSessionsControlPageState
       }
     }
 
+    // This device's carts: Make Sales' and the bookings' (New Order and
+    // Order Service). One without a department counts under the one its
+    // checkout would use (the current department).
     final sales = returnSalesProvider();
-    for (final mainCart in sales.mainCartQueue) {
-      for (final cart in mainCart.cartQueue) {
-        if (cart.getCartItems().isEmpty) continue;
-        final cid =
-            (cart.id != null && cart.id!.isNotEmpty)
-                ? cart.id!
-                : 'local_${mainCart.mainCartId}_${byId.length}';
-        if (byId.containsKey(cid)) continue;
-        if (!targetDeptKeys.contains(_normDeptKey(cart.departmentUuid))) {
-          continue;
-        }
-        byId[cid] = _OpenCartEntry(
-          cartId: cid,
-          departmentName: sessionScopeDisplayName(
-            departmentUuid: cart.departmentUuid,
-            departmentName: cart.departmentName,
-            manageDepartments: manageDepts,
-          ),
-          staffName:
-              (cart.staffName != null && cart.staffName!.trim().isNotEmpty)
-                  ? cart.staffName!
-                  : 'Staff',
-          cartTitle:
-              (cart.cartName != null && cart.cartName!.trim().isNotEmpty)
-                  ? cart.cartName!
-                  : (cart.selectedCustomerName?.isNotEmpty == true
-                      ? cart.selectedCustomerName!
-                      : 'Cart'),
-          itemCount: cart.getCartItems().length,
-          localMainCartId: mainCart.mainCartId,
-        );
+    final currentDept = returnDepartmentProvider().currentDepartment();
+    final local = localOpenCartsBlockingClose(
+      targets: targets,
+      mainCarts: sales.mainCartQueue,
+      bookingCarts: sales.bookingMainCarts,
+      perDepartmentSessions: manageDepts,
+      currentDepartmentUuid: currentDept?.uuid,
+      currentDepartmentName: currentDept?.name,
+    );
+    for (final open in local) {
+      final mainCart = open.mainCart;
+      final cart = open.cart;
+      final cid =
+          (cart.id != null && cart.id!.isNotEmpty)
+              ? cart.id!
+              : 'local_${mainCart.mainCartId}_${byId.length}';
+      if (byId.containsKey(cid)) continue;
+      final bookingUuid = open.bookingUuid;
+      String title;
+      if (bookingUuid != null) {
+        final room =
+            returnBookingRecordsProvider().bookingByUuid(bookingUuid)?.roomName;
+        final kind =
+            mainCart.bookingCartKind == BookingCartKind.services
+                ? 'Service Order'
+                : 'New Order';
+        title = '${room ?? 'Booking'} · $kind';
+      } else {
+        title =
+            (cart.cartName != null && cart.cartName!.trim().isNotEmpty)
+                ? cart.cartName!
+                : (cart.selectedCustomerName?.isNotEmpty == true
+                    ? cart.selectedCustomerName!
+                    : 'Cart');
       }
+      byId[cid] = _OpenCartEntry(
+        cartId: cid,
+        departmentName: sessionScopeDisplayName(
+          departmentUuid: open.departmentUuid,
+          departmentName: open.departmentName,
+          manageDepartments: manageDepts,
+        ),
+        staffName:
+            (cart.staffName != null && cart.staffName!.trim().isNotEmpty)
+                ? cart.staffName!
+                : 'Staff',
+        cartTitle: title,
+        itemCount: cart.getCartItems().length,
+        localMainCartId: bookingUuid == null ? mainCart.mainCartId : null,
+        bookingUuid: bookingUuid,
+      );
     }
 
     return byId.values.toList();
@@ -326,6 +354,37 @@ class _BusinessSessionsControlPageState
                                   borderRadius: BorderRadius.circular(6),
                                   onTap: () async {
                                     Navigator.of(dialogCtx).pop();
+                                    if (entry.bookingUuid != null) {
+                                      // Checked out or discarded from the
+                                      // booking's New Order / Order Service,
+                                      // on Booking Details (View Bookings).
+                                      if (!authorization(
+                                        authorized:
+                                            Authorizations().viewBookings,
+                                      )) {
+                                        ScaffoldMessenger.maybeOf(
+                                          context,
+                                        )?.showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              'Opening the booking needs the View Bookings permission.',
+                                            ),
+                                          ),
+                                        );
+                                        return;
+                                      }
+                                      Navigator.push(
+                                        context,
+                                        MaterialPageRoute(
+                                          builder:
+                                              (_) => BookingDetailsPage(
+                                                bookingUuid:
+                                                    entry.bookingUuid!,
+                                              ),
+                                        ),
+                                      );
+                                      return;
+                                    }
                                     final sales = returnSalesProvider();
                                     if (entry.remoteCart != null) {
                                       final remoteDeptUuid =

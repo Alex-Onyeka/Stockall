@@ -176,7 +176,9 @@ class BookingClashBox extends StatelessWidget {
 List<String> bookingClashLines(BookingConflicts conflicts) {
   return [
     for (final booking in conflicts.bookings)
-      '${bookingLineText(booking)} (booked)',
+      isOverstaying(booking, DateTime.now())
+          ? '${bookingLineText(booking)} (past check-out, still in the room)'
+          : '${bookingLineText(booking)} (booked)',
     for (final period in conflicts.periods)
       '• ${period.reason?.trim().isNotEmpty == true ? period.reason!.trim() : 'Unavailable'}: ${periodDatesText(period)}',
   ];

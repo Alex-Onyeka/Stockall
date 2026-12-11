@@ -16,6 +16,8 @@ class RoomTile extends StatelessWidget {
   final bool isSelected;
   final Function() action;
   final Function()? longPress;
+  // Booked by a guest past check-out: "Due for Check-Out".
+  final bool overdue;
 
   const RoomTile({
     super.key,
@@ -26,6 +28,7 @@ class RoomTile extends StatelessWidget {
     this.isSelectMode = false,
     this.isSelected = false,
     this.longPress,
+    this.overdue = false,
   });
 
   String _categoriesText(BuildContext context) {
@@ -239,6 +242,7 @@ class RoomTile extends StatelessWidget {
                                     RoomStatusChip(
                                       status: status,
                                       theme: theme,
+                                      overdue: overdue,
                                     ),
                                     if (!isSelectMode) ...[
                                       const SizedBox(width: 4),
@@ -451,15 +455,18 @@ class _PriceText extends StatelessWidget {
 }
 
 // Colours match the room calendar: booked green, available white,
-// unavailable grey.
+// unavailable grey. [overdue]: booked by a guest past check-out who
+// hasn't been checked out, shown as "Due for Check-Out" (orange).
 class RoomStatusChip extends StatelessWidget {
   final RoomStatus status;
   final ThemeProvider theme;
+  final bool overdue;
 
   const RoomStatusChip({
     super.key,
     required this.status,
     required this.theme,
+    this.overdue = false,
   });
 
   @override
@@ -471,11 +478,11 @@ class RoomStatusChip extends StatelessWidget {
     late final String label;
     switch (status) {
       case RoomStatus.booked:
-        fill = Colors.green.shade600;
-        border = Colors.green.shade600;
+        fill = overdue ? Colors.orange.shade700 : Colors.green.shade600;
+        border = overdue ? Colors.orange.shade700 : Colors.green.shade600;
         text = Colors.white;
         dot = Colors.white;
-        label = 'Booked';
+        label = overdue ? 'Due for Check-Out' : 'Booked';
       case RoomStatus.available:
         fill = Colors.white;
         border = Colors.grey.shade400;

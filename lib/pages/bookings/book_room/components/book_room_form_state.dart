@@ -24,6 +24,7 @@ import 'package:stockall/pages/bookings/components/booking_payment_selector.dart
 import 'package:stockall/pages/bookings/components/room_date_time_picker.dart';
 import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 import 'package:stockall/pages/rooms/components/room_tile.dart';
+import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/auth_service.dart';
 
@@ -320,6 +321,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
                     RoomStatusChip(
                       status: returnRoomsProvider().statusOf(room).status,
                       theme: theme,
+                      overdue: returnRoomsProvider().statusOf(room).isOverdue,
                     ),
                   ],
                 ),
@@ -335,6 +337,24 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
       selectedPriceUuid = null;
       if (!picked.setCustomPrice) customAmountController.clear();
     });
+  }
+
+  // "This room is currently occupied by an overstaying guest (...)" when
+  // a guest past check-out (not the booking being edited) is still in
+  // [room] and isn't already listed as a clash.
+  String? _overstayWarning(RoomClass room, BookingConflicts? conflicts) {
+    final overstay = overstayingBookingFor(
+      roomUuid: room.uuid,
+      bookings: returnBookingRecordsProvider().bookingsForRoom(room.uuid),
+      now: DateTime.now(),
+    );
+    if (overstay == null || overstay.uuid == editingBooking?.uuid) {
+      return null;
+    }
+    if (conflicts?.bookings.any((b) => b.uuid == overstay.uuid) == true) {
+      return null;
+    }
+    return 'This room is currently occupied by an overstaying guest (${bookingCustomerText(overstay)}, due out ${formatDateWithTime(overstay.end)}).';
   }
 
   void _showClash(ThemeProvider theme, BookingConflicts conflicts) {
@@ -587,6 +607,12 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
           const SizedBox(height: 10),
           BookingClashBox(theme: theme, conflicts: conflicts),
         ],
+        // A guest past check-out still in the room: later dates can be
+        // booked (today's clash above), with this warning.
+        if (_overstayWarning(room, conflicts) case final warning?) ...[
+          const SizedBox(height: 10),
+          _warning(theme, warning),
+        ],
         const SizedBox(height: 20),
         _label(theme, 'Booking Type'),
         const SizedBox(height: 6),
@@ -758,6 +784,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
             RoomStatusChip(
               status: returnRoomsProvider().statusOf(room).status,
               theme: theme,
+              overdue: returnRoomsProvider().statusOf(room).isOverdue,
             ),
         ],
       ),

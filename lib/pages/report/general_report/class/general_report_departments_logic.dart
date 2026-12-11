@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_departments_class/department_class.dart';
 import 'package:stockall/classes/temp_expenses/temp_expenses_class.dart';
@@ -60,19 +61,24 @@ class GeneralReportDepartmentsBuilder {
     required ReceiptsReportPeriod period,
     required TimeOfDay? closingTime,
     required List<BusinessSession>? closedSessions,
+    required bool perDepartmentSessions,
   }) {
-    if (_normDept(recordDeptUuid) != scopeKey) return false;
+    // Closed sessions: a record counts under the scope of the session it
+    // belongs to. A shop-wide session takes every department's records.
     if (closedSessions != null && closedSessions.isNotEmpty) {
       return closedSessions.any(
         (s) =>
             _normDept(s.departmentUuid) == scopeKey &&
-            sessionMatchesRecord(
+            sessionScopeMatchesRecord(
               session: s,
               recordSessionUuid: recordSessionUuid,
               recordCreatedAt: recordCreatedAt?.toLocal(),
+              recordDepartmentUuid: recordDeptUuid,
+              perDepartmentSessions: perDepartmentSessions,
             ),
       );
     }
+    if (_normDept(recordDeptUuid) != scopeKey) return false;
     if (recordCreatedAt == null) return false;
     return period.contains(recordCreatedAt, closingTime: closingTime);
   }
@@ -85,6 +91,9 @@ class GeneralReportDepartmentsBuilder {
     required ReceiptsReportPeriod period,
     required TimeOfDay? closingTime,
     required List<BusinessSession>? closedSessions,
+    // Shop-wide sessions (false): a closed session takes every
+    // department's records.
+    required bool perDepartmentSessions,
     required List<TempMainReceipt> receipts,
     required List<TempInvoice> invoices,
     required List<Orders> orders,
@@ -147,6 +156,7 @@ class GeneralReportDepartmentsBuilder {
           period: period,
           closingTime: closingTime,
           closedSessions: closedSessions,
+          perDepartmentSessions: perDepartmentSessions,
         )) {
           salesCount++;
           salesTotal += r.getTotalRevenue();
@@ -167,6 +177,7 @@ class GeneralReportDepartmentsBuilder {
             period: period,
             closingTime: closingTime,
             closedSessions: closedSessions,
+            perDepartmentSessions: perDepartmentSessions,
           )) {
             invoicesCount++;
             invoicesTotal += inv.getTotalMainRevenueInvoice();
@@ -185,6 +196,7 @@ class GeneralReportDepartmentsBuilder {
             period: period,
             closingTime: closingTime,
             closedSessions: closedSessions,
+            perDepartmentSessions: perDepartmentSessions,
           )) {
             ordersCount++;
           }
@@ -203,6 +215,7 @@ class GeneralReportDepartmentsBuilder {
           period: period,
           closingTime: closingTime,
           closedSessions: closedSessions,
+          perDepartmentSessions: perDepartmentSessions,
         )) {
           expensesCount++;
           expensesTotal += e.amount;
@@ -220,6 +233,7 @@ class GeneralReportDepartmentsBuilder {
           period: period,
           closingTime: closingTime,
           closedSessions: closedSessions,
+          perDepartmentSessions: perDepartmentSessions,
         )) {
           purchasesCount++;
           purchasesTotal += p.total;
@@ -229,8 +243,9 @@ class GeneralReportDepartmentsBuilder {
       int bookingsCount = 0;
       double bookingsTotal = 0;
       if (showHotel) {
+        // Cancelled and no-show bookings count what they kept (as the
+        // session report).
         for (final b in bookings) {
-          if (b.status == BookingStatus.cancelled) continue;
           if (_matches(
             scopeKey: sc.key,
             recordDeptUuid: b.departmentUuid,
@@ -239,9 +254,10 @@ class GeneralReportDepartmentsBuilder {
             period: period,
             closingTime: closingTime,
             closedSessions: closedSessions,
+            perDepartmentSessions: perDepartmentSessions,
           )) {
             bookingsCount++;
-            bookingsTotal += b.amount;
+            bookingsTotal += bookingSessionAmount(b);
           }
         }
       }
@@ -258,6 +274,7 @@ class GeneralReportDepartmentsBuilder {
             period: period,
             closingTime: closingTime,
             closedSessions: closedSessions,
+            perDepartmentSessions: perDepartmentSessions,
           )) {
             productionsCount++;
           }
@@ -271,6 +288,7 @@ class GeneralReportDepartmentsBuilder {
             period: period,
             closingTime: closingTime,
             closedSessions: closedSessions,
+            perDepartmentSessions: perDepartmentSessions,
           )) {
             materialUsagesCount++;
           }

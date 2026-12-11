@@ -26,9 +26,11 @@ import 'package:stockall/pages/bookings/booking_details/components/booking_order
 import 'package:stockall/pages/products/compnents/cart_item_main.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
 import 'package:stockall/local_database/services_view_prefs/services_view_prefs.dart';
+import 'package:stockall/providers/booking_records_provider.dart';
 import 'package:stockall/providers/data_provider.dart';
 import 'package:stockall/providers/receipts_provider.dart';
 import 'package:stockall/providers/sales_provider.dart';
+import 'package:stockall/providers/shop_provider.dart';
 
 import 'hotel_screen_harness.dart';
 import 'services/service_sale_fixtures.dart' as fx;
@@ -532,12 +534,19 @@ void main() {
   });
 
   group('Extra Services at 360px', () {
-    // Order Service needs Manage Booking Extra Services (Make Sale the
-    // user has).
+    // Order Service needs Services on for the shop (with it off, Extra
+    // Services offers the manual Add) and Manage Booking Extra Services
+    // (Make Sale the user has).
     void grant() {
       final granted = Authorizations().manageBookingExtraServices;
       currentUser().access.add(granted);
-      addTearDown(() => currentUser().access.remove(granted));
+      final shop = ShopProvider().userShops.first;
+      final servicesBefore = shop.manageServices;
+      shop.manageServices = true;
+      addTearDown(() {
+        currentUser().access.remove(granted);
+        shop.manageServices = servicesBefore;
+      });
     }
 
     // A service sale and an extra service recorded before Services on
@@ -788,11 +797,12 @@ void main() {
       final tile = tester.widget<CheckboxListTile>(box);
       expect(tile.value, isFalse);
       expect(tile.onChanged, isNull);
-      // Its payment and its refund.
+      // Its payment and its refund: deleting those needs Delete Sales
+      // only (the permission for each kind it has).
       expect(
         find.textContaining(
-          'Its 2 payments and refunds stay. Deleting them too needs the '
-          'Delete Sales, Delete Invoice and Delete Orders permissions.',
+          'Its 2 payments and refunds stay. Deleting them too needs '
+          'Delete Sales, which you don\'t have.',
         ),
         findsOneWidget,
       );
@@ -809,7 +819,12 @@ void main() {
         Authorizations().deleteOrders,
       ];
       currentUser().access.addAll(granted);
-      addTearDown(() => currentUser().access.removeWhere(granted.contains));
+      // Deleting them too also needs to be online.
+      BookingRecordsProvider().deleteRecordsOnlineCheck = () async => true;
+      addTearDown(() {
+        currentUser().access.removeWhere(granted.contains);
+        BookingRecordsProvider().deleteRecordsOnlineCheck = null;
+      });
       final box = await openDelete(tester);
       expect(tester.widget<CheckboxListTile>(box).value, isFalse);
       expect(

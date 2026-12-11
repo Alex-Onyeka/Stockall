@@ -90,10 +90,23 @@ void main() {
       expect(info.status, RoomStatus.available);
     });
 
-    test('available again at the moment a booking ends', () {
+    test('available again at the moment a booking ends, once checked out '
+        '(or never checked in)', () {
+      for (final status in [BookingStatus.checkedOut, BookingStatus.reserved]) {
+        final b = booking('b1', dec5, now, status: status);
+        final info = roomStatusAt(room: room(), bookings: [b], at: now);
+        expect(info.status, RoomStatus.available, reason: '$status');
+        expect(info.isOverdue, isFalse);
+      }
+    });
+
+    test('a checked-in guest past the end, not checked out, keeps the room: '
+        'Booked, Due for Check-Out', () {
       final b = booking('b1', dec5, now);
       final info = roomStatusAt(room: room(), bookings: [b], at: now);
-      expect(info.status, RoomStatus.available);
+      expect(info.status, RoomStatus.booked);
+      expect(info.booking?.uuid, 'b1');
+      expect(info.isOverdue, isTrue);
     });
 
     test('booked from the moment a booking starts', () {

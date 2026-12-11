@@ -487,27 +487,22 @@ class _GeneralReportViewState
         (_selectedSession != null ? [_selectedSession!] : null);
 
     if (sessions != null && sessions.isNotEmpty) {
-      bool deptMatches(String? sDept, String? rDept) {
-        final sEmpty = sDept == null || sDept.isEmpty;
-        final rEmpty = rDept == null || rDept.isEmpty;
-        if (sEmpty && rEmpty) return true;
-        return sDept == rDept;
-      }
+      // A shop-wide session takes every department's records.
+      final perDeptSessions = shopSingle()?.isPerDepartmentSessions == true;
 
       receiptRows =
           receiptRows
               .where(
                 (r) => sessions.any(
                   (s) =>
-                      deptMatches(
-                        s.departmentUuid,
-                        r.receipt.departmentUuidNew ??
-                            r.receipt.departmentUuid?.toString(),
-                      ) &&
-                      sessionMatchesRecord(
+                      sessionScopeMatchesRecord(
                         session: s,
                         recordSessionUuid: r.receipt.sessionUuid,
                         recordCreatedAt: r.receipt.createdAt.toLocal(),
+                        recordDepartmentUuid:
+                            r.receipt.departmentUuidNew ??
+                            r.receipt.departmentUuid?.toString(),
+                        perDepartmentSessions: perDeptSessions,
                       ),
                 ),
               )
@@ -517,14 +512,12 @@ class _GeneralReportViewState
               .where(
                 (p) => sessions.any(
                   (s) =>
-                      deptMatches(
-                        s.departmentUuid,
-                        p.purchase.departmentUuid,
-                      ) &&
-                      sessionMatchesRecord(
+                      sessionScopeMatchesRecord(
                         session: s,
                         recordSessionUuid: p.purchase.sessionUuid,
                         recordCreatedAt: p.purchase.createdAt.toLocal(),
+                        recordDepartmentUuid: p.purchase.departmentUuid,
+                        perDepartmentSessions: perDeptSessions,
                       ),
                 ),
               )
@@ -534,11 +527,12 @@ class _GeneralReportViewState
               .where(
                 (e) => sessions.any(
                   (s) =>
-                      deptMatches(s.departmentUuid, e.departmentUuid) &&
-                      sessionMatchesRecord(
+                      sessionScopeMatchesRecord(
                         session: s,
                         recordSessionUuid: e.sessionUuid,
                         recordCreatedAt: e.createdDate?.toLocal(),
+                        recordDepartmentUuid: e.departmentUuid,
+                        perDepartmentSessions: perDeptSessions,
                       ),
                 ),
               )

@@ -3,6 +3,7 @@ import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_orders/orders.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/local_database/booking_records/unsync_funcs/created/created_booking_records_func.dart';
 import 'package:stockall/local_database/booking_records/unsync_funcs/deleted/deleted_booking_records_func.dart';
 import 'package:stockall/local_database/cart_func/cart_func.dart';
@@ -12,6 +13,7 @@ import 'package:stockall/local_database/main_receipt/main_receipt_func.dart';
 import 'package:stockall/local_database/main_receipt/unsync_funcs/deleted/deleted_receipts_func.dart';
 import 'package:stockall/local_database/orders_func/orders_func.dart';
 import 'package:stockall/local_database/orders_func/unsync_funcs/deleted/deleted_orders_func.dart';
+import 'package:stockall/main.dart';
 import 'package:stockall/providers/booking_records_provider.dart';
 import 'package:stockall/providers/customers_provider.dart';
 import 'package:stockall/providers/invoices_provider.dart';
@@ -195,6 +197,21 @@ void main() {
     expect(records.text, '1 payment or refund, 1 sale, 1 invoice and 1 order');
     final bookingReceipts = records.bookingReceipts.map((r) => r.uuid);
     final accountBefore = await bolaBalance();
+
+    // Deleting them too needs to be online and the delete permission for
+    // each kind: payments and the sale (Delete Sales), the invoice
+    // (Delete Invoice), the order (Delete Orders).
+    final granted = [
+      Authorizations().deleteSale,
+      Authorizations().deleteInvoice,
+      Authorizations().deleteOrders,
+    ];
+    currentUser().access.addAll(granted);
+    provider.deleteRecordsOnlineCheck = () async => true;
+    addTearDown(() {
+      granted.forEach(currentUser().access.remove);
+      provider.deleteRecordsOnlineCheck = null;
+    });
 
     final result = await provider.deleteBooking(
       hotel.booking(uuid),
