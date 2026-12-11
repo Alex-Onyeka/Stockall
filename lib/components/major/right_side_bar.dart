@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:stockall/classes/temp_notification/temp_notification.dart';
@@ -20,6 +19,8 @@ import 'package:stockall/pages/profile/profile_page.dart';
 import 'package:stockall/pages/report/sales_report_/sales_report/sales_report_page.dart';
 import 'package:stockall/pages/rooms/rooms_page.dart';
 import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
+import 'package:stockall/pages/sales/make_sales/page1/platforms/components/project_display_widget.dart';
+import 'package:stockall/pages/sales/search_receipt/search_receipt_page.dart';
 import 'package:stockall/pages/settings/components/manage_access_pin.dart';
 import 'package:stockall/pages/settings/components/view_app_logs_widget.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -40,9 +41,13 @@ class RightSideBar extends StatelessWidget {
   // final List<TempMainReceipt> receiptsLocal;
 
   bool _isWide(BuildContext context) =>
-      isMobileDrawer || screenWidth(context) > tabletScreenSmall;
+      isMobileDrawer ||
+      screenWidth(context) > tabletScreenSmall;
 
-  void _pushWaitressPage(BuildContext context, Widget page) {
+  void _pushWaitressPage(
+    BuildContext context,
+    Widget page,
+  ) {
     if (isMobileDrawer) {
       Navigator.of(context).pop();
     }
@@ -53,13 +58,18 @@ class RightSideBar extends StatelessWidget {
   }
 
   void _continueSales(BuildContext context) {
+    if (isWaitressRole()) {
+      final nav = Navigator.of(context);
+      nav.popUntil((route) => route.isFirst);
+      nav.push(
+        MaterialPageRoute(
+          builder: (_) => const MakeSalesPage(),
+        ),
+      );
+      return;
+    }
     if (isMobileDrawer) {
       Navigator.of(context).pop();
-    }
-    if (isWaitressRole()) {
-      Navigator.of(context).popUntil((route) => route.isFirst);
-      returnNavProvider(context, listen: false).navigate(0);
-      return;
     }
     if (Navigator.of(context).canPop()) {
       Navigator.of(context).pop();
@@ -125,7 +135,10 @@ class RightSideBar extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize:
-                                theme.mobileTexts.b3.fontSize,
+                                theme
+                                    .mobileTexts
+                                    .b3
+                                    .fontSize,
                             fontWeight: FontWeight.w600,
                             color: Colors.grey.shade800,
                           ),
@@ -168,16 +181,158 @@ class RightSideBar extends StatelessWidget {
     );
   }
 
+  Widget _buildWaitressProfile(
+    BuildContext context,
+    bool isWide,
+  ) {
+    final user = userGeneral(context);
+    void openProfile() {
+      if (isMobileDrawer) {
+        Navigator.of(context).pop();
+      }
+      Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => ProfilePage()),
+      );
+    }
+
+    final roleBadge = Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 5,
+        vertical: 1.5,
+      ),
+      decoration: BoxDecoration(
+        color: const Color.fromARGB(32, 255, 193, 7),
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(
+          color: theme.lightModeColor.secColor200,
+        ),
+      ),
+      child: Text(
+        user.role,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontWeight: FontWeight.bold,
+          fontSize: theme.mobileTexts.b4.fontSize,
+        ),
+      ),
+    );
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        borderRadius: BorderRadius.circular(10),
+        onTap: openProfile,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+            vertical: 20,
+            horizontal: isWide ? 5 : 5,
+          ),
+          child:
+              isWide
+                  ? Row(
+                    spacing: 10,
+                    children: [
+                      ClipOval(
+                        child: Image.asset(
+                          profileIconImage,
+                          height: 44,
+                          width: 44,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment:
+                              CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 2,
+                          children: [
+                            Text(
+                              user.name,
+                              maxLines: 1,
+                              overflow:
+                                  TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize:
+                                    theme
+                                        .mobileTexts
+                                        .b3
+                                        .fontSize,
+                              ),
+                            ),
+                            Text(
+                              user.displayContactOrUsername,
+                              maxLines: 1,
+                              overflow:
+                                  TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color:
+                                    theme
+                                        .lightModeColor
+                                        .secColor200,
+                                fontSize:
+                                    theme
+                                        .mobileTexts
+                                        .b4
+                                        .fontSize,
+                              ),
+                            ),
+                            roleBadge,
+                          ],
+                        ),
+                      ),
+                    ],
+                  )
+                  : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 3,
+                    children: [
+                      ClipOval(
+                        child: Image.asset(
+                          profileIconImage,
+                          height: 36,
+                          width: 36,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      Text(
+                        user.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize:
+                              theme.mobileTexts.b4.fontSize,
+                        ),
+                      ),
+                    ],
+                  ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildWaitressMenuList(BuildContext context) {
-    final showDownloadApp =
-        (kIsWeb &&
-            Theme.of(context).platform ==
-                TargetPlatform.android) ||
-        (kIsWeb && screenWidth(context) > tabletScreenSmall);
     return Expanded(
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
+          _buildWaitressMenuTile(
+            context: context,
+            title: 'Search Record',
+            icon: Icons.manage_search_rounded,
+            onTap: () {
+              if (isMobileDrawer) {
+                Navigator.of(context).pop();
+              }
+              showSearchReceiptPage(context);
+            },
+          ),
           _buildWaitressMenuTile(
             context: context,
             title: 'View Records',
@@ -191,10 +346,12 @@ class RightSideBar extends StatelessWidget {
                 ),
           ),
           if (authorization(
-                authorized: Authorizations().viewReceiptSalesReport,
+                authorized:
+                    Authorizations().viewReceiptSalesReport,
               ) ||
               authorization(
-                authorized: Authorizations().viewItemSalesReport,
+                authorized:
+                    Authorizations().viewItemSalesReport,
               ))
             _buildWaitressMenuTile(
               context: context,
@@ -226,7 +383,7 @@ class RightSideBar extends StatelessWidget {
               ))
             _buildWaitressMenuTile(
               context: context,
-              title: 'Next Bookings',
+              title: 'Room Bookings',
               icon: Icons.event_note_rounded,
               onTap:
                   () => _pushWaitressPage(
@@ -278,40 +435,40 @@ class RightSideBar extends StatelessWidget {
               ViewAppLogsWidget.show(context);
             },
           ),
-          if (showDownloadApp)
-            _buildWaitressMenuTile(
-              context: context,
-              title:
-                  screenWidth(context) > tabletScreen
-                      ? 'Download Desktop App'
-                      : 'Download Mobile App',
-              icon: Icons.download,
-              onTap: () {
-                if (isMobileDrawer) {
-                  Navigator.of(context).pop();
-                }
-                showDialog(
-                  context: context,
-                  builder: (dialogCtx) {
-                    return ConfirmationAlert(
-                      theme: theme,
-                      message:
-                          'You are about to download and install our official Native application, for better experience.',
-                      title:
-                          screenWidth(context) > tabletScreen
-                              ? 'Proceed to Download Desktop App'
-                              : 'Proceed to Download Mobile App',
-                      action: () async {
-                        Navigator.of(dialogCtx).pop();
-                        await downloadApkFromApp(
-                          context: context,
-                        );
-                      },
-                    );
-                  },
-                );
-              },
-            ),
+          _buildWaitressMenuTile(
+            context: context,
+            title:
+                screenWidth(context) > tabletScreenSmall
+                    ? 'Download Desktop App'
+                    : 'Download Mobile App',
+            icon: Icons.download_outlined,
+            onTap: () {
+              if (isMobileDrawer) {
+                Navigator.of(context).pop();
+              }
+              showDialog(
+                context: context,
+                builder: (dialogCtx) {
+                  return ConfirmationAlert(
+                    theme: theme,
+                    message:
+                        'You are about to download and install our official Native application, for better experience.',
+                    title:
+                        screenWidth(context) >
+                                tabletScreenSmall
+                            ? 'Proceed to Download Desktop App'
+                            : 'Proceed to Download Mobile App',
+                    action: () async {
+                      Navigator.of(dialogCtx).pop();
+                      await downloadApkFromApp(
+                        context: context,
+                      );
+                    },
+                  );
+                },
+              );
+            },
+          ),
         ],
       ),
     );
@@ -343,317 +500,323 @@ class RightSideBar extends StatelessWidget {
         ),
         child: Column(
           children: [
-            Material(
-              color: Colors.transparent,
-              child: InkWell(
-                mouseCursor: SystemMouseCursors.click,
-                borderRadius: BorderRadius.circular(20),
-                onTap: () {
-                  if (isMobileDrawer) {
-                    Navigator.of(context).pop();
-                  }
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) {
-                        return ProfilePage();
-                      },
-                    ),
-                  );
-                },
-                child: SizedBox(
-                  child: Column(
-                    children: [
-                      SizedBox(height: isMobileDrawer ? 20 : 60),
-                      Container(
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
+            isWaitress
+                ? _buildWaitressProfile(context, isWide)
+                : Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    mouseCursor: SystemMouseCursors.click,
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () {
+                      if (isMobileDrawer) {
+                        Navigator.of(context).pop();
+                      }
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) {
+                            return ProfilePage();
+                          },
                         ),
-                        clipBehavior: Clip.hardEdge,
-                        child: Image.asset(
-                          profileIconImage,
-                          height: isWide ? 70 : 50,
-                        ),
-                      ),
-                      SizedBox(height: 10),
-                      Text(
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize:
-                              isWide
-                                  ? theme.mobileTexts.b2.fontSize
-                                  : theme.mobileTexts.b4.fontSize,
-                        ),
-                        userGeneral(context).name,
-                      ),
-                      Visibility(
-                        visible: isWide,
-                        child: Text(
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontWeight: FontWeight.normal,
-                            color:
-                                theme
-                                    .lightModeColor
-                                    .secColor200,
-                            fontSize:
-                                theme
-                                    .mobileTexts
-                                    .b3
-                                    .fontSize,
+                      );
+                    },
+                    child: SizedBox(
+                      child: Column(
+                        children: [
+                          SizedBox(
+                            height:
+                                isMobileDrawer ? 20 : 60,
                           ),
-                          userGeneral(context).displayContactOrUsername,
-                        ),
-                      ),
-                      SizedBox(height: 5),
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color.fromARGB(
-                            32,
-                            255,
-                            193,
-                            7,
+                          Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                            ),
+                            clipBehavior: Clip.hardEdge,
+                            child: Image.asset(
+                              profileIconImage,
+                              height: isWide ? 70 : 50,
+                            ),
                           ),
-                          borderRadius:
-                              BorderRadius.circular(5),
-                          border: Border.all(
-                            color:
-                                theme
-                                    .lightModeColor
-                                    .secColor200,
+                          SizedBox(height: 10),
+                          Text(
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize:
+                                  isWide
+                                      ? theme
+                                          .mobileTexts
+                                          .b2
+                                          .fontSize
+                                      : theme
+                                          .mobileTexts
+                                          .b4
+                                          .fontSize,
+                            ),
+                            userGeneral(context).name,
                           ),
-                        ),
-                        child: Text(
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            // color:
-                            //     theme
-                            //         .lightModeColor
-                            //         .secColor200,
-                            fontSize:
-                                theme
-                                    .mobileTexts
-                                    .b4
-                                    .fontSize,
-                          ),
-                          userGeneral(context).role,
-                        ),
-                      ),
-                      Visibility(
-                        visible: !isWide,
-                        child: SizedBox(height: 30),
-                      ),
-                      Visibility(
-                        visible: isWide,
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            0,
-                            5,
-                            20,
-                            20,
-                          ),
-                          child: Row(
-                            mainAxisAlignment:
-                                MainAxisAlignment.end,
-                            children: [
-                              Icon(
-                                size: 15,
-                                color: Colors.grey,
-                                Icons
-                                    .arrow_forward_ios_rounded,
+                          Visibility(
+                            visible: isWide,
+                            child: Text(
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontWeight:
+                                    FontWeight.normal,
+                                color:
+                                    theme
+                                        .lightModeColor
+                                        .secColor200,
+                                fontSize:
+                                    theme
+                                        .mobileTexts
+                                        .b3
+                                        .fontSize,
                               ),
-                            ],
+                              userGeneral(
+                                context,
+                              ).displayContactOrUsername,
+                            ),
                           ),
-                        ),
+                          SizedBox(height: 5),
+                          Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color.fromARGB(
+                                32,
+                                255,
+                                193,
+                                7,
+                              ),
+                              borderRadius:
+                                  BorderRadius.circular(5),
+                              border: Border.all(
+                                color:
+                                    theme
+                                        .lightModeColor
+                                        .secColor200,
+                              ),
+                            ),
+                            child: Text(
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                // color:
+                                //     theme
+                                //         .lightModeColor
+                                //         .secColor200,
+                                fontSize:
+                                    theme
+                                        .mobileTexts
+                                        .b4
+                                        .fontSize,
+                              ),
+                              userGeneral(context).role,
+                            ),
+                          ),
+                          Visibility(
+                            visible: !isWide,
+                            child: SizedBox(height: 30),
+                          ),
+                          Visibility(
+                            visible: isWide,
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                0,
+                                5,
+                                20,
+                                20,
+                              ),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.end,
+                                children: [
+                                  Icon(
+                                    size: 15,
+                                    color: Colors.grey,
+                                    Icons
+                                        .arrow_forward_ios_rounded,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   ),
                 ),
+            if (isWaitress) ...[
+              const SizedBox(height: 8),
+              const WaitressStatusAndDeptRow(
+                centered: true,
+                compact: true,
               ),
-            ),
+            ],
             Divider(
               color: Colors.grey.shade300,
-              height: isWaitress ? 24 : 50,
+              height: isWaitress ? 16 : 50,
             ),
             if (isWaitress)
               _buildWaitressMenuList(context)
             else
               Visibility(
                 visible: authorization(
-                  authorized: Authorizations().notificationsPage,
+                  authorized:
+                      Authorizations().notificationsPage,
                 ),
-              child: Expanded(
-                child: SizedBox(
-                  child: Column(
-                    spacing: 10,
-                    children: [
-                      Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          mouseCursor:
-                              SystemMouseCursors.click,
-                          onTap: () {
-                            final nav = returnNavProvider(
-                              context,
-                              listen: false,
-                            );
-                            final prevIndex = nav.currentPage;
-                            nav.navigate(13);
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) {
-                                  return NotificationsPage();
-                                },
-                              ),
-                            ).then((_) {
-                              if (context.mounted &&
-                                  (prevIndex == 0 ||
-                                      prevIndex == 1 ||
-                                      prevIndex == 2 ||
-                                      prevIndex == 11)) {
-                                nav.navigate(prevIndex);
-                              }
-                            });
-                          },
-                          child: Padding(
-                            padding:
-                                const EdgeInsets.fromLTRB(
-                                  0,
-                                  10,
-                                  0,
-                                  10,
+                child: Expanded(
+                  child: SizedBox(
+                    child: Column(
+                      spacing: 10,
+                      children: [
+                        Material(
+                          color: Colors.transparent,
+                          child: InkWell(
+                            mouseCursor:
+                                SystemMouseCursors.click,
+                            onTap: () {
+                              final nav = returnNavProvider(
+                                context,
+                                listen: false,
+                              );
+                              final prevIndex =
+                                  nav.currentPage;
+                              nav.navigate(13);
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) {
+                                    return NotificationsPage();
+                                  },
                                 ),
-                            child: Row(
-                              mainAxisAlignment:
-                                  MainAxisAlignment
-                                      .spaceBetween,
-                              children: [
-                                Text(
-                                  style: TextStyle(
-                                    fontSize:
+                              ).then((_) {
+                                if (context.mounted &&
+                                    (prevIndex == 0 ||
+                                        prevIndex == 1 ||
+                                        prevIndex == 2 ||
+                                        prevIndex == 11)) {
+                                  nav.navigate(prevIndex);
+                                }
+                              });
+                            },
+                            child: Padding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(
+                                    0,
+                                    10,
+                                    0,
+                                    10,
+                                  ),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment
+                                        .spaceBetween,
+                                children: [
+                                  Text(
+                                    style: TextStyle(
+                                      fontSize:
+                                          screenWidth(
+                                                    context,
+                                                  ) >
+                                                  tabletScreenSmall
+                                              ? theme
+                                                  .mobileTexts
+                                                  .b2
+                                                  .fontSize
+                                              : theme
+                                                  .mobileTexts
+                                                  .b4
+                                                  .fontSize,
+                                      fontWeight:
+                                          FontWeight.bold,
+                                    ),
+                                    screenWidth(context) <
+                                            tabletScreenSmall
+                                        ? 'Notif'
+                                        : 'Notifications',
+                                  ),
+                                  Icon(
+                                    size:
                                         screenWidth(
                                                   context,
-                                                ) >
+                                                ) <=
                                                 tabletScreenSmall
-                                            ? theme
-                                                .mobileTexts
-                                                .b2
-                                                .fontSize
-                                            : theme
-                                                .mobileTexts
-                                                .b4
-                                                .fontSize,
-                                    fontWeight:
-                                        FontWeight.bold,
+                                            ? 13
+                                            : 15,
+                                    color: Colors.grey,
+                                    Icons
+                                        .arrow_forward_ios_rounded,
                                   ),
-                                  screenWidth(context) <
-                                          tabletScreenSmall
-                                      ? 'Notif'
-                                      : 'Notifications',
-                                ),
-                                Icon(
-                                  size:
-                                      screenWidth(
-                                                context,
-                                              ) <=
-                                              tabletScreenSmall
-                                          ? 13
-                                          : 15,
-                                  color: Colors.grey,
-                                  Icons
-                                      .arrow_forward_ios_rounded,
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                      // SizedBox(height: 10),
-                      Visibility(
-                        visible:
-                            screenWidth(context) >
-                            tabletScreenSmall,
-                        child: Builder(
-                          builder: (context) {
-                            if (returnNotificationProvider(
-                                  context,
-                                )
-                                .notifications()
-                                .where(
-                                  (notif) =>
-                                      !notif.isViewed,
-                                )
-                                .isEmpty) {
-                              return Expanded(
-                                child: Material(
-                                  color: Colors.transparent,
-                                  child: Center(
-                                    child: Column(
-                                      spacing: 10,
-                                      mainAxisAlignment:
-                                          MainAxisAlignment
-                                              .center,
-                                      children: [
-                                        Icon(
-                                          size: 20,
-                                          color:
-                                              Colors.grey,
-                                          Icons
-                                              .notifications_active_outlined,
-                                        ),
-                                        Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment
-                                                  .center,
-                                          children: [
-                                            Flexible(
-                                              child: Text(
-                                                style: TextStyle(
-                                                  fontSize:
-                                                      theme
-                                                          .mobileTexts
-                                                          .b3
-                                                          .fontSize,
+                        // SizedBox(height: 10),
+                        Visibility(
+                          visible:
+                              screenWidth(context) >
+                              tabletScreenSmall,
+                          child: Builder(
+                            builder: (context) {
+                              if (returnNotificationProvider(
+                                    context,
+                                  )
+                                  .notifications()
+                                  .where(
+                                    (notif) =>
+                                        !notif.isViewed,
+                                  )
+                                  .isEmpty) {
+                                return Expanded(
+                                  child: Material(
+                                    color:
+                                        Colors.transparent,
+                                    child: Center(
+                                      child: Column(
+                                        spacing: 10,
+                                        mainAxisAlignment:
+                                            MainAxisAlignment
+                                                .center,
+                                        children: [
+                                          Icon(
+                                            size: 20,
+                                            color:
+                                                Colors.grey,
+                                            Icons
+                                                .notifications_active_outlined,
+                                          ),
+                                          Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment
+                                                    .center,
+                                            children: [
+                                              Flexible(
+                                                child: Text(
+                                                  style: TextStyle(
+                                                    fontSize:
+                                                        theme.mobileTexts.b3.fontSize,
+                                                  ),
+                                                  'No New Notifications',
                                                 ),
-                                                'No New Notifications',
                                               ),
-                                            ),
-                                          ],
-                                        ),
-                                        SizedBox(
-                                          height: 20,
-                                        ),
-                                      ],
+                                            ],
+                                          ),
+                                          SizedBox(
+                                            height: 20,
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ),
-                                ),
-                              );
-                            } else {
-                              return Expanded(
-                                child: ListView.builder(
-                                  itemCount:
-                                      returnNotificationProvider(
-                                            context,
-                                          )
-                                          .notifications()
-                                          .where(
-                                            (notif) =>
-                                                !notif
-                                                    .isViewed,
-                                          )
-                                          .length,
-                                  itemBuilder: (
-                                    context,
-                                    index,
-                                  ) {
-                                    var notif =
+                                );
+                              } else {
+                                return Expanded(
+                                  child: ListView.builder(
+                                    itemCount:
                                         returnNotificationProvider(
                                               context,
                                             )
@@ -663,192 +826,207 @@ class RightSideBar extends StatelessWidget {
                                                   !notif
                                                       .isViewed,
                                             )
-                                            .toList();
-                                    notif.sort(
-                                      (a, b) =>
-                                          b.date.compareTo(
-                                            a.date,
-                                          ),
-                                    );
-                                    TempNotification?
-                                    notification =
-                                        notif[index];
-                                    return Padding(
-                                      padding:
-                                          const EdgeInsets.only(
-                                            bottom: 2,
-                                          ),
-                                      child: Material(
-                                        color:
-                                            Colors
-                                                .transparent,
-                                        child: InkWell(
-                                          mouseCursor:
-                                              SystemMouseCursors
-                                                  .click,
-                                          onTap: () {
-                                            if (context
-                                                    .mounted &&
-                                                notification
-                                                        .productUuid !=
-                                                    null) {
-                                              Navigator.push(
+                                            .length,
+                                    itemBuilder: (
+                                      context,
+                                      index,
+                                    ) {
+                                      var notif =
+                                          returnNotificationProvider(
                                                 context,
-                                                MaterialPageRoute(
-                                                  builder: (
-                                                    context,
-                                                  ) {
-                                                    return ProductDetailsPage(
-                                                      notifId:
-                                                          notification.uuid,
-                                                      productUuid:
-                                                          notification.productUuid!,
-                                                    );
-                                                  },
-                                                ),
-                                              ).then((_) {
-                                                returnNotificationProvider(
+                                              )
+                                              .notifications()
+                                              .where(
+                                                (notif) =>
+                                                    !notif
+                                                        .isViewed,
+                                              )
+                                              .toList();
+                                      notif.sort(
+                                        (a, b) => b.date
+                                            .compareTo(
+                                              a.date,
+                                            ),
+                                      );
+                                      TempNotification?
+                                      notification =
+                                          notif[index];
+                                      return Padding(
+                                        padding:
+                                            const EdgeInsets.only(
+                                              bottom: 2,
+                                            ),
+                                        child: Material(
+                                          color:
+                                              Colors
+                                                  .transparent,
+                                          child: InkWell(
+                                            mouseCursor:
+                                                SystemMouseCursors
+                                                    .click,
+                                            onTap: () {
+                                              if (context
+                                                      .mounted &&
+                                                  notification
+                                                          .productUuid !=
+                                                      null) {
+                                                Navigator.push(
                                                   context,
-                                                  listen:
-                                                      false,
-                                                ).refreshState();
-                                              });
-                                            } else if (context
-                                                    .mounted &&
-                                                notification
-                                                        .expensesUuid !=
-                                                    null) {
-                                              Navigator.push(
-                                                context,
-                                                MaterialPageRoute(
-                                                  builder: (
-                                                    context,
-                                                  ) {
-                                                    return ExpenseDetails(
-                                                      notifId:
-                                                          notification.uuid,
-                                                      expenseUuid:
-                                                          notification.expensesUuid ??
-                                                          '0',
-                                                    );
-                                                  },
-                                                ),
-                                              ).then((_) {
-                                                returnNotificationProvider(
-                                                  context,
-                                                  listen:
-                                                      false,
-                                                ).refreshState();
-                                              });
-                                            } else if (notification
-                                                        .expensesUuid ==
-                                                    null &&
-                                                notification
-                                                        .productUuid ==
-                                                    null) {
-                                              if (!notification
-                                                  .isViewed) {
-                                                showDialog(
-                                                  context:
+                                                  MaterialPageRoute(
+                                                    builder: (
                                                       context,
-                                                  builder: (
-                                                    confirmDialog,
-                                                  ) {
-                                                    return ConfirmationAlert(
-                                                      theme:
-                                                          theme,
-                                                      message:
-                                                          'Are you sure you want to mark this notification as read?',
-                                                      title:
-                                                          'Mark As Read?',
-                                                      action: () async {
-                                                        Navigator.of(
-                                                          confirmDialog,
-                                                        ).pop();
-                                                        await returnNotificationProvider(
-                                                          context,
-                                                          listen:
-                                                              false,
-                                                        ).updateNotification(
-                                                          notification.uuid!,
-                                                        );
-                                                      },
-                                                    );
-                                                  },
-                                                );
+                                                    ) {
+                                                      return ProductDetailsPage(
+                                                        notifId:
+                                                            notification.uuid,
+                                                        productUuid:
+                                                            notification.productUuid!,
+                                                      );
+                                                    },
+                                                  ),
+                                                ).then((_) {
+                                                  returnNotificationProvider(
+                                                    context,
+                                                    listen:
+                                                        false,
+                                                  ).refreshState();
+                                                });
+                                              } else if (context
+                                                      .mounted &&
+                                                  notification
+                                                          .expensesUuid !=
+                                                      null) {
+                                                Navigator.push(
+                                                  context,
+                                                  MaterialPageRoute(
+                                                    builder: (
+                                                      context,
+                                                    ) {
+                                                      return ExpenseDetails(
+                                                        notifId:
+                                                            notification.uuid,
+                                                        expenseUuid:
+                                                            notification.expensesUuid ??
+                                                            '0',
+                                                      );
+                                                    },
+                                                  ),
+                                                ).then((_) {
+                                                  returnNotificationProvider(
+                                                    context,
+                                                    listen:
+                                                        false,
+                                                  ).refreshState();
+                                                });
+                                              } else if (notification
+                                                          .expensesUuid ==
+                                                      null &&
+                                                  notification
+                                                          .productUuid ==
+                                                      null) {
+                                                if (!notification
+                                                    .isViewed) {
+                                                  showDialog(
+                                                    context:
+                                                        context,
+                                                    builder: (
+                                                      confirmDialog,
+                                                    ) {
+                                                      return ConfirmationAlert(
+                                                        theme:
+                                                            theme,
+                                                        message:
+                                                            'Are you sure you want to mark this notification as read?',
+                                                        title:
+                                                            'Mark As Read?',
+                                                        action: () async {
+                                                          Navigator.of(
+                                                            confirmDialog,
+                                                          ).pop();
+                                                          await returnNotificationProvider(
+                                                            context,
+                                                            listen:
+                                                                false,
+                                                          ).updateNotification(
+                                                            notification.uuid!,
+                                                          );
+                                                        },
+                                                      );
+                                                    },
+                                                  );
+                                                }
                                               }
-                                            }
-                                          },
-                                          child: Padding(
-                                            padding:
-                                                const EdgeInsets.symmetric(
-                                                  horizontal:
-                                                      5,
-                                                  vertical:
-                                                      11,
-                                                ),
-                                            child: Row(
-                                              spacing: 10,
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment
-                                                      .spaceBetween,
-                                              children: [
-                                                Expanded(
-                                                  flex: 7,
-                                                  child: Row(
-                                                    spacing:
-                                                        10,
-                                                    children: [
-                                                      SvgPicture.asset(
-                                                        notifIconSvg,
-                                                        color:
-                                                            Colors.grey,
-                                                        height:
-                                                            13,
-                                                      ),
-                                                      Expanded(
-                                                        child: Text(
-                                                          style: TextStyle(
-                                                            fontSize:
-                                                                theme.mobileTexts.b4.fontSize,
-                                                            fontWeight:
-                                                                FontWeight.bold,
-                                                          ),
-                                                          cutLongText(
-                                                            notification.title,
-                                                            30,
+                                            },
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal:
+                                                        5,
+                                                    vertical:
+                                                        11,
+                                                  ),
+                                              child: Row(
+                                                spacing: 10,
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment
+                                                        .spaceBetween,
+                                                children: [
+                                                  Expanded(
+                                                    flex: 7,
+                                                    child: Row(
+                                                      spacing:
+                                                          10,
+                                                      children: [
+                                                        SvgPicture.asset(
+                                                          notifIconSvg,
+                                                          color:
+                                                              Colors.grey,
+                                                          height:
+                                                              13,
+                                                        ),
+                                                        Expanded(
+                                                          child: Text(
+                                                            style: TextStyle(
+                                                              fontSize:
+                                                                  theme.mobileTexts.b4.fontSize,
+                                                              fontWeight:
+                                                                  FontWeight.bold,
+                                                            ),
+                                                            cutLongText(
+                                                              notification.title,
+                                                              30,
+                                                            ),
                                                           ),
                                                         ),
-                                                      ),
-                                                    ],
+                                                      ],
+                                                    ),
                                                   ),
-                                                ),
-                                                Icon(
-                                                  size: 15,
-                                                  color:
-                                                      Colors
-                                                          .grey,
-                                                  Icons
-                                                      .arrow_forward_ios_rounded,
-                                                ),
-                                              ],
+                                                  Icon(
+                                                    size:
+                                                        15,
+                                                    color:
+                                                        Colors.grey,
+                                                    Icons
+                                                        .arrow_forward_ios_rounded,
+                                                  ),
+                                                ],
+                                              ),
                                             ),
                                           ),
                                         ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              );
-                            }
-                          },
+                                      );
+                                    },
+                                  ),
+                                );
+                              }
+                            },
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
             if (isWaitress) ...[
               const SizedBox(height: 8),
               if (isWide) ...[
@@ -893,7 +1071,10 @@ class RightSideBar extends StatelessWidget {
                               199,
                             ),
                             fontSize:
-                                theme.mobileTexts.b4.fontSize,
+                                theme
+                                    .mobileTexts
+                                    .b4
+                                    .fontSize,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -925,7 +1106,10 @@ class RightSideBar extends StatelessWidget {
                           style: TextStyle(
                             color: Colors.red.shade700,
                             fontSize:
-                                theme.mobileTexts.b4.fontSize,
+                                theme
+                                    .mobileTexts
+                                    .b4
+                                    .fontSize,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -970,11 +1154,15 @@ class RightSideBar extends StatelessWidget {
                   color: Colors.transparent,
                   child: Ink(
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(
+                        10,
+                      ),
                     ),
                     child: InkWell(
                       mouseCursor: SystemMouseCursors.click,
-                      borderRadius: BorderRadius.circular(10),
+                      borderRadius: BorderRadius.circular(
+                        10,
+                      ),
                       onTap: () {
                         Navigator.push(
                           context,

@@ -16,6 +16,7 @@ import 'package:stockall/pages/profile/edit/edit.dart';
 import 'package:stockall/pages/rooms/rooms_page.dart';
 import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
 import 'package:stockall/pages/sales/sales_page/sales_page.dart';
+import 'package:stockall/pages/sales/total_sales/total_sales_page.dart';
 import 'package:stockall/pages/shop_setup/banner_screen/shop_banner_screen.dart';
 import 'package:stockall/providers/nav_provider.dart';
 import 'package:stockall/services/auth_service.dart';
@@ -102,7 +103,7 @@ class _HomeState extends State<Home> {
     int currentPage,
   ) {
     if (isWaitressRole()) {
-      return const MakeSalesPage(isMain: true);
+      return const TotalSalesPage(turnOff: true, isMainTab: true);
     }
     switch (currentPage) {
       case 0:

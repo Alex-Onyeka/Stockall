@@ -766,94 +766,103 @@ void setDepartment({required BuildContext context}) {
                               ),
                             );
                           } else {
-                            return Column(
-                              spacing: 5,
-                              children:
-                                  returnDepartmentProvider(
-                                        context: context,
-                                      ).departments
-                                      .map(
-                                        (dept) => Material(
-                                          color:
-                                              Colors
-                                                  .transparent,
-                                          child: InkWell(
-                                            mouseCursor:
-                                                SystemMouseCursors
-                                                    .click,
-                                            onTap: () {
-                                              setState(() {
-                                                if (selectedDept ==
-                                                    dept.uuid) {
-                                                  if (returnDepartmentProvider()
-                                                      .canUserViewAllDepartments()) {
-                                                    selectedDept =
-                                                        null;
-                                                  }
-                                                } else {
-                                                  selectedDept =
-                                                      dept.uuid;
-                                                }
-                                              });
-                                            },
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                    vertical:
-                                                        9.0,
-                                                    horizontal:
-                                                        12,
-                                                  ),
-                                              child: Row(
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment
-                                                        .spaceBetween,
-                                                children: [
-                                                  Text(
-                                                    style: TextStyle(
-                                                      fontSize:
-                                                          theme.mobileTexts.b3.fontSize,
-                                                      fontWeight:
-                                                          FontWeight.bold,
-                                                    ),
-                                                    dept.name,
-                                                  ),
-                                                  Container(
-                                                    padding:
-                                                        EdgeInsets.all(
-                                                          2,
-                                                        ),
-                                                    decoration: BoxDecoration(
-                                                      shape:
-                                                          BoxShape.circle,
-                                                      border: Border.all(
-                                                        color:
-                                                            Colors.grey,
-                                                      ),
-                                                    ),
-                                                    child: Container(
-                                                      padding:
-                                                          EdgeInsets.all(
-                                                            5,
-                                                          ),
-                                                      decoration: BoxDecoration(
-                                                        shape:
-                                                            BoxShape.circle,
-                                                        color:
-                                                            selectedDept ==
-                                                                    dept.uuid
-                                                                ? theme.lightModeColor.prColor250
-                                                                : Colors.transparent,
-                                                      ),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
+                            final userDepts =
+                                returnUserProviderSingle()
+                                    .currentUserMain
+                                    ?.departmentUuids;
+                            final showAllDepartmentsOption =
+                                (userDepts == null || userDepts.isEmpty) &&
+                                returnDepartmentProvider()
+                                    .canUserViewAllDepartments();
+                            Widget buildDeptOption({
+                              required String label,
+                              required bool isSelected,
+                              required VoidCallback onTap,
+                            }) {
+                              return Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  mouseCursor: SystemMouseCursors.click,
+                                  onTap: onTap,
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 9.0,
+                                      horizontal: 12,
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Text(
+                                          label,
+                                          style: TextStyle(
+                                            fontSize:
+                                                theme.mobileTexts.b3.fontSize,
+                                            fontWeight: FontWeight.bold,
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.all(2),
+                                          decoration: BoxDecoration(
+                                            shape: BoxShape.circle,
+                                            border: Border.all(
+                                              color: Colors.grey,
+                                            ),
+                                          ),
+                                          child: Container(
+                                            padding: const EdgeInsets.all(5),
+                                            decoration: BoxDecoration(
+                                              shape: BoxShape.circle,
+                                              color:
+                                                  isSelected
+                                                      ? theme
+                                                          .lightModeColor
+                                                          .prColor250
+                                                      : Colors.transparent,
                                             ),
                                           ),
                                         ),
-                                      )
-                                      .toList(),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
+
+                            return Column(
+                              spacing: 5,
+                              children: [
+                                if (showAllDepartmentsOption)
+                                  buildDeptOption(
+                                    label: 'All Departments',
+                                    isSelected: selectedDept == null,
+                                    onTap: () {
+                                      setState(() {
+                                        selectedDept = null;
+                                      });
+                                    },
+                                  ),
+                                ...returnDepartmentProvider(
+                                      context: context,
+                                    ).departments
+                                    .map(
+                                      (dept) => buildDeptOption(
+                                        label: dept.name,
+                                        isSelected: selectedDept == dept.uuid,
+                                        onTap: () {
+                                          setState(() {
+                                            if (selectedDept == dept.uuid) {
+                                              if (showAllDepartmentsOption) {
+                                                selectedDept = null;
+                                              }
+                                            } else {
+                                              selectedDept = dept.uuid;
+                                            }
+                                          });
+                                        },
+                                      ),
+                                    ),
+                              ],
                             );
                           }
                         },

@@ -818,6 +818,7 @@ class SalesProvider extends ChangeNotifier {
   Future<void> deleteCart({
     required String cartId,
     required BuildContext context,
+    bool deleteFromCloud = true,
   }) async {
     if (currentMainCart().cartQueue.length > 1) {
       if (getIndexOfCartItem(cartId) == 0) {
@@ -834,7 +835,9 @@ class SalesProvider extends ChangeNotifier {
         (cart) => cart.id == cartId,
       );
       await CartFunc().updateMainCart(currentMainCart());
-      await OnlineCartsProvider().enqueueDeleteCart(cartId);
+      if (deleteFromCloud) {
+        await OnlineCartsProvider().enqueueDeleteCart(cartId);
+      }
       await returnMultiDisplayProvider().closeWindow(
         cartId: cartId,
       );
@@ -845,7 +848,9 @@ class SalesProvider extends ChangeNotifier {
       currentMainCart().cartQueue.removeWhere(
         (cart) => cart.id == cartId,
       );
-      await OnlineCartsProvider().enqueueDeleteCart(cartId);
+      if (deleteFromCloud) {
+        await OnlineCartsProvider().enqueueDeleteCart(cartId);
+      }
       await addNewCart(
         context,
         TempCart(

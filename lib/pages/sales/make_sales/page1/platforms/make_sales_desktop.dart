@@ -37,7 +37,6 @@ import 'package:stockall/pages/sales/make_sales/page1/platforms/components/proje
 import 'package:stockall/pages/sales/make_sales/page1/platforms/components/right_bar_section.dart';
 import 'package:stockall/pages/sales/make_sales/page1/platforms/components/sub_staff_selection_widget.dart';
 import 'package:stockall/pages/sales/make_sales/page2/make_sales_two.dart';
-import 'package:stockall/pages/sales/total_sales/total_sales_page.dart';
 import 'package:stockall/components/drafts/drafts_list_sheet.dart';
 import 'package:stockall/pages/sales/make_sales/page1/platforms/components/cart_sections.dart';
 import 'package:stockall/pages/services/sell_service/service_sale_dialog.dart';
@@ -1034,10 +1033,12 @@ class _MakeSalesDesktopState
                   .requestFocusScanBarcode(),
       child: PopScope(
         canPop:
-            widget.isMain != true &&
             !returnSalesProviderContext(
               context,
-            ).currentCart().isReceiptEdit,
+            ).currentCart().isReceiptEdit &&
+            (widget.isMain != true ||
+                (isWaitressRole() &&
+                    Navigator.of(context).canPop())),
         onPopInvokedWithResult: (didPop, result) {
           if (didPop) return;
           if (returnSalesProvider()
@@ -1046,6 +1047,15 @@ class _MakeSalesDesktopState
             returnSalesProvider().cancelReceiptEdit(
               context,
             );
+          } else if (isWaitressRole()) {
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+            } else {
+              returnNavProvider(
+                context,
+                listen: false,
+              ).navigate(0);
+            }
           }
         },
         child: Container(
@@ -1142,12 +1152,14 @@ class _MakeSalesDesktopState
                             ),
                             child: Scaffold(
                               appBar: appBar(
-                                turnOff:
+                                backIcon:
                                     isWaitressRole() &&
-                                    widget.isMain == true &&
-                                    !returnSalesProvider()
-                                        .currentCart()
-                                        .isReceiptEdit,
+                                            !returnSalesProvider()
+                                                .currentCart()
+                                                .isReceiptEdit
+                                        ? Icons
+                                            .close_rounded
+                                        : null,
                                 backAction:
                                     returnSalesProvider()
                                             .currentCart()
@@ -1165,213 +1177,119 @@ class _MakeSalesDesktopState
                                     currentCart(
                                       context: context,
                                     ).getEditText(),
-                                widget: Row(
-                                  mainAxisSize:
-                                      MainAxisSize.min,
-                                  children: [
-                                    Visibility(
-                                      visible:
-                                          returnSalesProviderContext(
-                                                context,
-                                              )
-                                              .currentCart()
-                                              .cartItems
-                                              .isNotEmpty,
-                                      child: InkWell(
-                                        mouseCursor:
-                                            SystemMouseCursors
-                                                .click,
-                                        onTap: () {
-                                          showDialog(
-                                            context:
-                                                context,
-                                            builder: (
-                                              context,
-                                            ) {
-                                              return ConfirmationAlert(
-                                                theme:
-                                                    theme,
-                                                message:
-                                                    'You are about to clear the items in your cart, are you sure you want to proceed?',
-                                                title:
-                                                    'Are you sure?',
-                                                action: () async {
-                                                  if (returnSalesProvider()
-                                                      .currentCart()
-                                                      .cartItems
-                                                      .isNotEmpty) {
-                                                    if (returnShopProvider().userShop()?.trackCart ==
-                                                        true) {
-                                                      var res = await pinCodeActionWithComment(
-                                                        isMain:
-                                                            true,
-                                                        context:
-                                                            context,
-                                                      );
-                                                      if (res
-                                                          .verified) {
-                                                        returnSalesProvider().clearCart();
-                                                        Navigator.of(
-                                                          context,
-                                                        ).pop();
-                                                      }
-                                                    } else {
-                                                      returnSalesProvider()
-                                                          .clearCart();
-                                                      Navigator.of(
+                                widget: Visibility(
+                                  visible:
+                                      returnSalesProviderContext(
+                                            context,
+                                          )
+                                          .currentCart()
+                                          .cartItems
+                                          .isNotEmpty,
+                                  child: InkWell(
+                                    mouseCursor:
+                                        SystemMouseCursors
+                                            .click,
+                                    onTap: () {
+                                      showDialog(
+                                        context: context,
+                                        builder: (context) {
+                                          return ConfirmationAlert(
+                                            theme: theme,
+                                            message:
+                                                'You are about to clear the items in your cart, are you sure you want to proceed?',
+                                            title:
+                                                'Are you sure?',
+                                            action: () async {
+                                              if (returnSalesProvider()
+                                                  .currentCart()
+                                                  .cartItems
+                                                  .isNotEmpty) {
+                                                if (returnShopProvider()
+                                                        .userShop()
+                                                        ?.trackCart ==
+                                                    true) {
+                                                  var res = await pinCodeActionWithComment(
+                                                    isMain:
+                                                        true,
+                                                    context:
                                                         context,
-                                                      ).pop();
-                                                    }
-                                                  } else {
+                                                  );
+                                                  if (res
+                                                      .verified) {
                                                     returnSalesProvider()
                                                         .clearCart();
                                                     Navigator.of(
                                                       context,
                                                     ).pop();
                                                   }
-                                                },
-                                              );
+                                                } else {
+                                                  returnSalesProvider()
+                                                      .clearCart();
+                                                  Navigator.of(
+                                                    context,
+                                                  ).pop();
+                                                }
+                                              } else {
+                                                returnSalesProvider()
+                                                    .clearCart();
+                                                Navigator.of(
+                                                  context,
+                                                ).pop();
+                                              }
                                             },
                                           );
                                         },
-                                        child: Container(
-                                          height: 35,
-                                          margin:
-                                              EdgeInsets.only(
-                                                right: 10,
+                                      );
+                                    },
+                                    child: Container(
+                                      height: 35,
+                                      margin:
+                                          EdgeInsets.only(
+                                            right: 10,
+                                          ),
+                                      padding:
+                                          EdgeInsets.only(
+                                            // vertical: 10,
+                                            left: 10,
+                                            right: 5,
+                                          ),
+                                      decoration: BoxDecoration(
+                                        border: Border.all(
+                                          color:
+                                              Colors
+                                                  .grey
+                                                  .shade100,
+                                        ),
+                                      ),
+                                      child: Center(
+                                        child: Row(
+                                          children: [
+                                            Text(
+                                              style: TextStyle(
+                                                fontSize:
+                                                    theme
+                                                        .mobileTexts
+                                                        .b3
+                                                        .fontSize,
+                                                fontWeight:
+                                                    FontWeight
+                                                        .bold,
                                               ),
-                                          padding:
-                                              EdgeInsets.only(
-                                                // vertical: 10,
-                                                left: 10,
-                                                right: 5,
-                                              ),
-                                          decoration: BoxDecoration(
-                                            border: Border.all(
+                                              'Clear Cart',
+                                            ),
+                                            Icon(
+                                              size: 18,
                                               color:
                                                   Colors
                                                       .grey
-                                                      .shade100,
+                                                      .shade600,
+                                              Icons.clear,
                                             ),
-                                          ),
-                                          child: Center(
-                                            child: Row(
-                                              children: [
-                                                Text(
-                                                  style: TextStyle(
-                                                    fontSize:
-                                                        theme.mobileTexts.b3.fontSize,
-                                                    fontWeight:
-                                                        FontWeight.bold,
-                                                  ),
-                                                  'Clear Cart',
-                                                ),
-                                                Icon(
-                                                  size: 18,
-                                                  color:
-                                                      Colors
-                                                          .grey
-                                                          .shade600,
-                                                  Icons
-                                                      .clear,
-                                                ),
-                                              ],
-                                            ),
-                                          ),
+                                          ],
                                         ),
                                       ),
                                     ),
-                                    if (isWaitressRole())
-                                      Padding(
-                                        padding:
-                                            const EdgeInsets.only(
-                                              right: 10,
-                                            ),
-                                        child: InkWell(
-                                          mouseCursor:
-                                              SystemMouseCursors
-                                                  .click,
-                                          borderRadius:
-                                              BorderRadius.circular(
-                                                8,
-                                              ),
-                                          onTap: () {
-                                            Navigator.push(
-                                              context,
-                                              MaterialPageRoute(
-                                                builder:
-                                                    (
-                                                      _,
-                                                    ) => const TotalSalesPage(
-                                                      turnOff:
-                                                          true,
-                                                      isMainTab:
-                                                          true,
-                                                    ),
-                                              ),
-                                            );
-                                          },
-                                          child: Container(
-                                            height: 35,
-                                            padding:
-                                                const EdgeInsets.symmetric(
-                                                  horizontal:
-                                                      12,
-                                                ),
-                                            decoration: BoxDecoration(
-                                              color: theme
-                                                  .lightModeColor
-                                                  .prColor300
-                                                  .withValues(
-                                                    alpha:
-                                                        0.12,
-                                                  ),
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                    8,
-                                                  ),
-                                              border: Border.all(
-                                                color: theme
-                                                    .lightModeColor
-                                                    .prColor300
-                                                    .withValues(
-                                                      alpha:
-                                                          0.35,
-                                                    ),
-                                              ),
-                                            ),
-                                            child: Row(
-                                              mainAxisSize:
-                                                  MainAxisSize
-                                                      .min,
-                                              spacing: 6,
-                                              children: [
-                                                Icon(
-                                                  Icons
-                                                      .receipt_long_rounded,
-                                                  size: 16,
-                                                  color:
-                                                      theme
-                                                          .lightModeColor
-                                                          .prColor300,
-                                                ),
-                                                Text(
-                                                  'View Records',
-                                                  style: TextStyle(
-                                                    fontSize:
-                                                        theme.mobileTexts.b3.fontSize,
-                                                    fontWeight:
-                                                        FontWeight.bold,
-                                                    color:
-                                                        theme.lightModeColor.prColor300,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                  ],
+                                  ),
                                 ),
                               ),
                               body: Builder(

@@ -44,17 +44,36 @@ class TotalSalesMobile extends StatefulWidget {
 class _TotalSalesMobileState
     extends State<TotalSalesMobile> {
   Future<void> getMainReceipts() async {
-    await RefreshFunctions(
-      context,
-    ).refreshReceipts(context);
-    setState(() {});
+    if (isWaitressRole()) {
+      await RefreshFunctions(
+        context,
+      ).refreshWaitressCartStartup(context, isManualRefresh: true);
+    } else {
+      await RefreshFunctions(
+        context,
+      ).refreshReceipts(context);
+    }
+    if (mounted) setState(() {});
   }
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       clearDate();
+      if (isWaitressRole() &&
+          !returnReceiptProvider(context, listen: false).isLoaded) {
+        returnAppVersionProvider(
+          context,
+          listen: false,
+        ).onDashboardOpened(context);
+        await RefreshFunctions(
+          context,
+        ).refreshWaitressCartStartup(context);
+        if (mounted) {
+          returnReceiptProvider(context, listen: false).load(true);
+        }
+      }
     });
   }
 
@@ -97,7 +116,7 @@ class _TotalSalesMobileState
                 )
                 : null,
         appBar: appBar(
-          turnOff: false,
+          turnOff: isWaitressRole(),
           backAction: () {
             if (isWaitressRole()) {
               if (Navigator.of(context).canPop()) {
@@ -126,6 +145,7 @@ class _TotalSalesMobileState
           title: 'All Sales',
           widget: Row(
             children: [
+              if (!isWaitressRole())
               Material(
                 color: Colors.transparent,
                 child: InkWell(
@@ -166,7 +186,12 @@ class _TotalSalesMobileState
                   ),
                 ),
               ),
-              if (isWaitressRole())
+              if (isWaitressRole()) ...[
+                IconButton(
+                  tooltip: 'Refresh',
+                  onPressed: getMainReceipts,
+                  icon: const Icon(Icons.refresh_rounded, size: 20),
+                ),
                 Builder(
                   builder:
                       (drawerCtx) => IconButton(
@@ -179,6 +204,7 @@ class _TotalSalesMobileState
                         icon: const Icon(Icons.menu_rounded),
                       ),
                 ),
+              ],
               SizedBox(width: isWaitressRole() ? 8 : 20),
             ],
           ),
@@ -190,14 +216,14 @@ class _TotalSalesMobileState
           child: FloatingActionButtonMain(
             action: () {
               if (isWaitressRole()) {
-                if (Navigator.of(context).canPop()) {
-                  Navigator.of(context).pop();
-                } else {
-                  returnNavProvider(
-                    context,
-                    listen: false,
-                  ).navigate(0);
-                }
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const MakeSalesPage(),
+                  ),
+                ).then((_) {
+                  if (mounted) setState(() {});
+                });
                 return;
               }
               SalesAuthAction().invoiceManagementAction(
