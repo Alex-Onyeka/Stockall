@@ -11,6 +11,7 @@ PreferredSizeWidget appBar({
   Widget? widget,
   bool? main,
   Widget? titleWidget,
+  IconData? backIcon,
 }) {
   var theme = returnTheme(context);
   return AppBar(
@@ -70,7 +71,7 @@ PreferredSizeWidget appBar({
             ),
             child: Icon(
               size: 20,
-              Icons.arrow_back_ios_new_rounded,
+              backIcon ?? Icons.arrow_back_ios_new_rounded,
             ),
           ),
         ),
@@ -88,7 +89,7 @@ PreferredSizeWidget appBar({
             children: [
               Text(
                 style: TextStyle(
-                  fontSize: theme.mobileTexts.h4.fontSize,
+                  fontSize: theme.mobileTexts.b2.fontSize,
                   fontWeight: FontWeight.bold,
                 ),
                 title,
