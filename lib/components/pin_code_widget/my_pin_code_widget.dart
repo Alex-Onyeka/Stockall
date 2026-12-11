@@ -190,7 +190,7 @@ class _MyPinCodeWidgetState extends State<MyPinCodeWidget> {
                           },
                         );
                         await mainLocalLog(
-                          "Expired Access Pin Entered: $enteredPin",
+                          "Expired Access PIN entered",
                         );
                         setState(() {
                           pinController.clear();
@@ -211,7 +211,7 @@ class _MyPinCodeWidgetState extends State<MyPinCodeWidget> {
                       },
                     );
                     await mainLocalLog(
-                      "Pin Code Now: $enteredPin",
+                      "PIN check failed: incorrect PIN entered",
                     );
                     setState(() {
                       pinController.clear();

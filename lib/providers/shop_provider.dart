@@ -620,7 +620,7 @@ class ShopProvider extends ChangeNotifier {
                 .eq('shop_id', userShop()!.shopId!)
                 .select()
                 .maybeSingle();
-        await mainLocalLog("✅ Updated response: $response");
+        await mainLocalLog("✅ Shop location updated");
 
         if (response != null && response.isNotEmpty) {
           await _applyUpdatedShopResponse(response);

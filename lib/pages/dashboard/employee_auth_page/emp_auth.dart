@@ -797,7 +797,7 @@ class _EmpAuthState extends State<EmpAuth> {
                                                     },
                                                   );
                                                   await mainLocalLog(
-                                                    "Pin Code Now: ${pinController.text}",
+                                                    "PIN check failed: incorrect PIN entered",
                                                   );
                                                   setState(() {
                                                     pinController
