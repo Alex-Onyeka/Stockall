@@ -40,14 +40,17 @@ class BusinessSessionProvider extends ChangeNotifier {
 
   bool get isFeatureEnabled => _shop?.isBusinessSessionsEnabled ?? false;
 
+  bool get isPerDepartmentSessions => _shop?.isPerDepartmentSessions ?? false;
+
   bool isRecordTypeControlled(String recordType) {
     final shop = _shop;
     if (shop == null) return false;
     return shop.isRecordTypeControlled(recordType);
   }
 
-  /// Normalizes departmentUuid so Main Shop (null or empty) is consistent.
+  /// Normalizes departmentUuid so Shop-Wide / Main Shop (null or empty) is consistent.
   String? _normDept(String? departmentUuid) {
+    if (!isPerDepartmentSessions) return null;
     if (departmentUuid == null || departmentUuid.trim().isEmpty) {
       return null;
     }
@@ -581,16 +584,16 @@ class BusinessSessionProvider extends ChangeNotifier {
         }
       }
 
-      // 2. Auto-open scheduled sessions (No Department/Main Shop + each department)
+      // 2. Auto-open scheduled sessions (Shop-Wide/No Department + each department when per-dept)
       final List<(String?, String)> scopes = [
         (
           null,
           sessionScopeDisplayName(
-            manageDepartments: shop.manageDepartments == true,
+            manageDepartments: shop.isPerDepartmentSessions,
           ),
         ),
       ];
-      if (shop.manageDepartments == true) {
+      if (shop.isPerDepartmentSessions) {
         try {
           for (final d in returnDepartmentProvider().departments) {
             scopes.add((d.uuid, d.name));

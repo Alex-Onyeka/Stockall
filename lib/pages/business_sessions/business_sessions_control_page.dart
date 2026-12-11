@@ -90,7 +90,7 @@ class _BusinessSessionsControlPageState
     }
     final targetDeptKeys =
         targets.map((s) => _normDeptKey(s.departmentUuid)).toSet();
-    final manageDepts = shop.manageDepartments == true;
+    final manageDepts = shop.isPerDepartmentSessions;
 
     final onlineProvider = OnlineCartsProvider();
     if (onlineProvider.isFeatureEnabled) {
@@ -501,7 +501,7 @@ class _BusinessSessionsControlPageState
       );
     }
 
-    final manageDepts = shop.manageDepartments == true;
+    final manageDepts = shop.isPerDepartmentSessions;
     final List<DepartmentClass?> scopes = [];
     if (manageDepts && deptProvider.departments.isNotEmpty) {
       if (canUserAccessSessionDepartment(null)) {

@@ -415,8 +415,10 @@ class ExpensesProvider extends ChangeNotifier {
               returnDepartmentProvider().currentDepartment()?.uuid;
         } catch (_) {}
       }
+      final isPerDeptSessions =
+          returnShopProvider().userShop()?.isPerDepartmentSessions == true;
       final canViewAllDepts =
-          manageDepts &&
+          isPerDeptSessions &&
           activeDeptUuid == null &&
           authorization(authorized: Authorizations().viewAllDepartments);
       final singleSession =

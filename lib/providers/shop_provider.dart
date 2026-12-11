@@ -2407,6 +2407,7 @@ class ShopProvider extends ChangeNotifier {
     Map<String, dynamic>? departmentSessionSchedules,
     bool updateDepartmentSchedules = false,
     bool? allowCloseWithOpenCarts,
+    bool? sessionPerDepartment,
   }) async {
     final current = userShop();
     if (current == null || current.shopId == null) return 0;
@@ -2436,6 +2437,8 @@ class ShopProvider extends ChangeNotifier {
             : current.departmentSessionSchedules;
     final newAllowCloseWithOpenCarts =
         allowCloseWithOpenCarts ?? current.allowCloseWithOpenCarts ?? false;
+    final newSessionPerDepartment =
+        sessionPerDepartment ?? current.sessionPerDepartment ?? true;
 
     try {
       final isOnline = await connectivity.isOnline();
@@ -2453,6 +2456,7 @@ class ShopProvider extends ChangeNotifier {
                   if (updateDepartmentSchedules)
                     'department_session_schedules': newDeptSchedules,
                   'allow_close_with_open_carts': newAllowCloseWithOpenCarts,
+                  'session_per_department': newSessionPerDepartment,
                 })
                 .eq('shop_id', current.shopId!)
                 .select()
@@ -2480,6 +2484,7 @@ class ShopProvider extends ChangeNotifier {
         clearDepartmentSessionSchedules:
             updateDepartmentSchedules && newDeptSchedules == null,
         allowCloseWithOpenCarts: newAllowCloseWithOpenCarts,
+        sessionPerDepartment: newSessionPerDepartment,
       );
       final idx = userShops.indexWhere((s) => s.shopId == updated.shopId);
       if (idx != -1) {
