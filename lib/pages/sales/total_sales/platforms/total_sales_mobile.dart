@@ -17,6 +17,7 @@ import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
 import 'package:stockall/pages/sales/search_receipt/search_receipt_page.dart';
 import 'package:stockall/pages/services/sold_services/receipts_services_switch.dart';
+import 'package:stockall/pages/services/sold_services/search_sold_services_page.dart';
 import 'package:stockall/pages/services/sold_services/sold_services_view.dart';
 
 class TotalSalesMobile extends StatefulWidget {
@@ -94,6 +95,11 @@ class _TotalSalesMobileState
   bool get showsServices =>
       servicesSwitchAllowed && ReceiptsServicesSwitch.showsServicesNow();
 
+  // The switch sits in the app bar in place of the title, as the
+  // Items page's Products/Services switch does.
+  bool get servicesSwitchShown =>
+      servicesSwitchAllowed && returnShopProvider().isServicesOn();
+
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
@@ -143,6 +149,13 @@ class _TotalSalesMobileState
           },
           context: context,
           title: 'All Sales',
+          titleWidget:
+              servicesSwitchShown
+                  ? ReceiptsServicesSwitch(
+                    theme: theme,
+                    onChanged: (_) => setState(() {}),
+                  )
+                  : null,
           widget: Row(
             children: [
               if (!isWaitressRole())
@@ -152,7 +165,11 @@ class _TotalSalesMobileState
                   mouseCursor: SystemMouseCursors.click,
                   borderRadius: BorderRadius.circular(5),
                   onTap: () {
-                    showSearchReceiptPage(context);
+                    if (showsServices) {
+                      showSearchSoldServicesPage(context);
+                    } else {
+                      showSearchReceiptPage(context);
+                    }
                   },
                   child: Padding(
                     padding: EdgeInsetsGeometry.all(6.5),
@@ -347,14 +364,6 @@ class _TotalSalesMobileState
                             ),
                           ],
                         ),
-                        if (servicesSwitchAllowed)
-                          Padding(
-                            padding: const EdgeInsets.only(top: 10),
-                            child: ReceiptsServicesSwitch(
-                              theme: theme,
-                              onChanged: (_) => setState(() {}),
-                            ),
-                          ),
                         Visibility(
                           visible:
                               !authorization(
@@ -404,9 +413,7 @@ class _TotalSalesMobileState
                               ),
                               SizedBox(width: 5),
                               Expanded(
-                                child: showsServices
-                                    ? const SizedBox.shrink()
-                                    : Center(
+                                child: Center(
                                   child: SingleChildScrollView(
                                     scrollDirection:
                                         Axis.horizontal,

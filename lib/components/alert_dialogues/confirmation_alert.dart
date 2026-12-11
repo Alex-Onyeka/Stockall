@@ -10,6 +10,8 @@ class ConfirmationAlert extends StatelessWidget {
   final Function()? action;
   final ThemeProvider theme;
   final String? actionButtonText;
+  // The grey button's text; 'Cancel' when null.
+  final String? cancelButtonText;
   // Optional, under the message (e.g. a checkbox for the action).
   final Widget? content;
   const ConfirmationAlert({
@@ -19,6 +21,7 @@ class ConfirmationAlert extends StatelessWidget {
     required this.title,
     required this.action,
     this.actionButtonText,
+    this.cancelButtonText,
     this.content,
   });
 
@@ -165,7 +168,7 @@ class ConfirmationAlert extends StatelessWidget {
                                 fontWeight: FontWeight.bold,
                                 color: Colors.grey.shade800,
                               ),
-                              'Cancel',
+                              cancelButtonText ?? 'Cancel',
                             ),
                           ),
                         ),

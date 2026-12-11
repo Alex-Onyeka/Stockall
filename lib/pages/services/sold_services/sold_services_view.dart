@@ -5,7 +5,6 @@ import 'package:stockall/classes/services/sold_service_lines.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
-import 'package:stockall/pages/products/compnents/product_filter_button.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
 import 'package:stockall/pages/services/sold_services/sold_service_tile.dart';
 import 'package:stockall/providers/invoices_provider.dart';
@@ -13,11 +12,11 @@ import 'package:stockall/providers/receipts_provider.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 // The Sales page's Services view: one tile per sold service line in
-// the Sales page's date window and the current department, with a
-// search (service or customer) and a status filter. Its total is
-// the value of the services sold, unpaid invoices included: a
-// breakdown of sales, never added to the Sales page or dashboard
-// totals.
+// the Sales page's date window, payment chip and current department,
+// with a status filter. Search is the Sales page's top Search, which
+// opens Search For A Service. Its total is the value of the services
+// sold, unpaid invoices included (under All): a breakdown of sales,
+// never added to the Sales page or dashboard totals.
 class SoldServicesView extends StatefulWidget {
   final ThemeProvider theme;
   final bool isDesktop;
@@ -33,7 +32,6 @@ class SoldServicesView extends StatefulWidget {
 }
 
 class _SoldServicesViewState extends State<SoldServicesView> {
-  final TextEditingController searchController = TextEditingController();
   String? statusKey;
   late ({DateTime start, DateTime end}) window;
 
@@ -76,7 +74,6 @@ class _SoldServicesViewState extends State<SoldServicesView> {
   @override
   void dispose() {
     ReceiptsProvider().removeListener(onSalesChanged);
-    searchController.dispose();
     super.dispose();
   }
 
@@ -114,83 +111,38 @@ class _SoldServicesViewState extends State<SoldServicesView> {
       statusKey = null;
     }
     final shown = filterSoldServiceLines(
-      all,
+      filterSoldServiceLinesByPayment(
+        all,
+        paymentMethod: receipts.paymentMethod,
+        customMethod: receipts.selectedCustomPaymentMethod,
+        allReceipts: receipts.receipts,
+      ),
       statusKey: statusKey,
-      search: searchController.text,
     );
     final total = soldServicesTotal(shown);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          height: 38,
-          child: TextField(
-            key: const ValueKey('soldServicesSearch'),
-            controller: searchController,
-            onChanged: (_) => setState(() {}),
-            style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
-            decoration: InputDecoration(
-              hintText: 'Search service or customer',
-              prefixIcon: const Icon(Icons.search, size: 18),
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 10,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(5),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(5),
-                borderSide: BorderSide(color: Colors.grey.shade300),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                key: const ValueKey('soldServicesTotal'),
+                'Services sold: '
+                '${formatMoneyMid(amount: total, context: context)} · '
+                '${shown.length} sold',
+                style: TextStyle(
+                  fontSize: theme.mobileTexts.b3.fontSize,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
             ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            spacing: 6,
-            children: [
-              ProductsFilterButton(
-                key: const ValueKey('soldServicesStatusAll'),
-                action: () => setState(() => statusKey = null),
-                currentSelected:
-                    statusKey == null ? 0 : statuses.indexOf(statusKey!) + 1,
-                number: 0,
-                title: 'All',
-                theme: theme,
-              ),
-              for (var i = 0; i < statuses.length; i++)
-                ProductsFilterButton(
-                  key: ValueKey('soldServicesStatus-${statuses[i]}'),
-                  action: () => setState(() => statusKey = statuses[i]),
-                  currentSelected:
-                      statusKey == null
-                          ? 0
-                          : statuses.indexOf(statusKey!) + 1,
-                  number: i + 1,
-                  title: statusLabel(statuses[i], all),
-                  theme: theme,
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          key: const ValueKey('soldServicesTotal'),
-          'Services sold: '
-          '${formatMoneyMid(amount: total, context: context)} · '
-          '${shown.length} sold',
-          style: TextStyle(
-            fontSize: theme.mobileTexts.b3.fontSize,
-            fontWeight: FontWeight.bold,
-          ),
+            statusMenu(theme, all, statuses),
+          ],
         ),
         Text(
-          'Value of services sold, including unpaid invoices',
+          'Value of services sold, including unpaid invoices (All only)',
           style: TextStyle(
             fontSize: theme.mobileTexts.b4.fontSize,
             color: Colors.grey.shade600,
@@ -247,6 +199,63 @@ class _SoldServicesViewState extends State<SoldServicesView> {
                   ),
         ),
       ],
+    );
+  }
+
+  // A compact "Status: All ▾" button that opens the status choices,
+  // so the filter takes no row of its own on phones.
+  Widget statusMenu(
+    ThemeProvider theme,
+    List<SoldServiceLine> all,
+    List<String> statuses,
+  ) {
+    final style = TextStyle(fontSize: theme.mobileTexts.b3.fontSize);
+    // All is '' here: a null value would close the menu as a cancel.
+    return PopupMenuButton<String>(
+      key: const ValueKey('soldServicesStatusMenu'),
+      tooltip: 'Filter by status',
+      initialValue: statusKey ?? '',
+      onSelected:
+          (key) => setState(() => statusKey = key.isEmpty ? null : key),
+      itemBuilder:
+          (_) => [
+            PopupMenuItem<String>(
+              key: const ValueKey('soldServicesStatusAll'),
+              value: '',
+              child: Text('All', style: style),
+            ),
+            for (final key in statuses)
+              PopupMenuItem<String>(
+                key: ValueKey('soldServicesStatus-$key'),
+                value: key,
+                child: Text(statusLabel(key, all), style: style),
+              ),
+          ],
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          border: Border.all(color: Colors.grey.shade300),
+          borderRadius: BorderRadius.circular(5),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Status: '
+              '${statusKey == null ? 'All' : statusLabel(statusKey!, all)}',
+              style: TextStyle(
+                fontSize: theme.mobileTexts.b4.fontSize,
+                color: theme.lightModeColor.prColor300,
+              ),
+            ),
+            Icon(
+              Icons.arrow_drop_down,
+              size: 18,
+              color: theme.lightModeColor.prColor300,
+            ),
+          ],
+        ),
+      ),
     );
   }
 

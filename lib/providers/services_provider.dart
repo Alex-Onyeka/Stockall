@@ -395,6 +395,17 @@ class ServicesProvider extends ChangeNotifier {
     }
   }
 
+  // Add Service's "Add Multiple": each service is created exactly as a
+  // single one (createService). Returns the uuids that failed, so the
+  // page can keep only those for a retry.
+  Future<List<String>> createServices(List<ServiceModel> services) async {
+    final failed = <String>[];
+    for (final service in services) {
+      if (!await createService(service)) failed.add(service.uuid);
+    }
+    return failed;
+  }
+
   Future<bool> updateService(ServiceModel service) async {
     try {
       if (!service.pricingConfig.isValid) {

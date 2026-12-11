@@ -1597,45 +1597,18 @@ class ReceiptsProvider extends ChangeNotifier {
   // Filters by the amounts paid, not the saved label: Cash / Bank / Account
   // match any receipt that used that method, Split matches 2+ methods.
   List<TempMainReceipt> returnOwnReceiptsByDayOrWeek() {
-    if (selectedCustomPaymentMethod != null &&
-        paymentMethod >= 5) {
-      return returnReceiptsBasedOnPaymentMethod()
-          .where(
-            (rec) => rec.showsPaymentMethod(
-              selectedCustomPaymentMethod!,
-            ),
-          )
-          .toList();
-    } else if (paymentMethod == 3) {
-      return returnReceiptsBasedOnPaymentMethod()
-          .where((rec) => rec.paymentBreakdown().isSplit)
-          .toList();
-    } else if (paymentMethod == 1) {
-      return returnReceiptsBasedOnPaymentMethod()
-          .where(
-            (rec) =>
-                rec.showsPaymentMethod(PaymentMethods.cash),
-          )
-          .toList();
-    } else if (paymentMethod == 2) {
-      return returnReceiptsBasedOnPaymentMethod()
-          .where(
-            (rec) =>
-                rec.showsPaymentMethod(PaymentMethods.bank),
-          )
-          .toList();
-    } else if (paymentMethod == 4) {
-      return returnReceiptsBasedOnPaymentMethod()
-          .where(
-            (rec) => rec.showsPaymentMethod(
-              PaymentMethods.account,
-            ),
-          )
-          .toList();
-    } else {
-      return returnReceiptsBasedOnPaymentMethod().toList();
-    }
+    return returnReceiptsBasedOnPaymentMethod()
+        .where(matchesPaymentFilter)
+        .toList();
   }
+
+  // The payment chip's test for one receipt (always true on All).
+  bool matchesPaymentFilter(TempMainReceipt rec) => paymentFilterMatches(
+    paymentMethod: paymentMethod,
+    customMethod: selectedCustomPaymentMethod,
+    shows: rec.showsPaymentMethod,
+    isSplit: () => rec.paymentBreakdown().isSplit,
+  );
 
   List<StaffGroupReceipts> groupReceiptsByStaff() {
     final Map<String?, StaffGroupReceipts> grouped = {};
@@ -3486,5 +3459,32 @@ class ReceiptsProvider extends ChangeNotifier {
     } else {
       return _headingDepartments();
     }
+  }
+}
+
+// The Sales page's payment chip as a test: [paymentMethod] is the chip
+// (0 All, 1 Cash, 2 Bank, 3 Split, 4 Account, 5+ the custom method
+// [customMethod]); [shows] says whether the payments used a method and
+// [isSplit] whether they used 2+ methods.
+bool paymentFilterMatches({
+  required int paymentMethod,
+  required String? customMethod,
+  required bool Function(String method) shows,
+  required bool Function() isSplit,
+}) {
+  if (customMethod != null && paymentMethod >= 5) {
+    return shows(customMethod);
+  }
+  switch (paymentMethod) {
+    case 1:
+      return shows(PaymentMethods.cash);
+    case 2:
+      return shows(PaymentMethods.bank);
+    case 3:
+      return isSplit();
+    case 4:
+      return shows(PaymentMethods.account);
+    default:
+      return true;
   }
 }

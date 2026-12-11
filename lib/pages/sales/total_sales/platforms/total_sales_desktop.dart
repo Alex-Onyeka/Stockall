@@ -23,6 +23,7 @@ import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
 import 'package:stockall/pages/sales/search_receipt/search_receipt_page.dart';
 import 'package:stockall/services/auth_service.dart';
 import 'package:stockall/pages/services/sold_services/receipts_services_switch.dart';
+import 'package:stockall/pages/services/sold_services/search_sold_services_page.dart';
 import 'package:stockall/pages/services/sold_services/sold_services_view.dart';
 
 class TotalSalesDesktop extends StatefulWidget {
@@ -139,6 +140,11 @@ class _TotalSalesDesktopState
   bool get showsServices =>
       servicesSwitchAllowed && ReceiptsServicesSwitch.showsServicesNow();
 
+  // The switch sits in the app bar in place of the title, as the
+  // Items page's Products/Services switch does.
+  bool get servicesSwitchShown =>
+      servicesSwitchAllowed && returnShopProvider().isServicesOn();
+
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
@@ -209,6 +215,13 @@ class _TotalSalesDesktopState
                               : null,
                       context: context,
                       title: 'All Sales',
+                      titleWidget:
+                          servicesSwitchShown
+                              ? ReceiptsServicesSwitch(
+                                theme: theme,
+                                onChanged: (_) => setState(() {}),
+                              )
+                              : null,
                       widget: Row(
                         spacing: 15,
                         mainAxisSize: MainAxisSize.min,
@@ -224,9 +237,13 @@ class _TotalSalesDesktopState
                               borderRadius:
                                   BorderRadius.circular(5),
                               onTap: () {
-                                showSearchReceiptPage(
-                                  context,
-                                );
+                                if (showsServices) {
+                                  showSearchSoldServicesPage(context);
+                                } else {
+                                  showSearchReceiptPage(
+                                    context,
+                                  );
+                                }
                               },
                               child: Padding(
                                 padding:
@@ -256,7 +273,7 @@ class _TotalSalesDesktopState
                                                     .grey
                                                     .shade700,
                                           ),
-                                          'Search${screenWidth(context) <= tabletScreenSmall ? '' : ' Receipt'}',
+                                          'Search${screenWidth(context) <= tabletScreenSmall ? '' : showsServices ? ' Service' : ' Receipt'}',
                                         ),
                                         SizedBox(width: 3),
                                       ],
@@ -484,14 +501,6 @@ class _TotalSalesDesktopState
                                         ),
                                       ],
                                     ),
-                                    if (servicesSwitchAllowed)
-                                      Padding(
-                                        padding: const EdgeInsets.only(top: 10),
-                                        child: ReceiptsServicesSwitch(
-                                          theme: theme,
-                                          onChanged: (_) => setState(() {}),
-                                        ),
-                                      ),
                                     // SizedBox(height: 20),
                                     Padding(
                                       padding:
@@ -536,9 +545,7 @@ class _TotalSalesDesktopState
                                             width: 10,
                                           ),
                                           Flexible(
-                                            child: showsServices
-                                                ? const SizedBox.shrink()
-                                                : SingleChildScrollView(
+                                            child: SingleChildScrollView(
                                               scrollDirection:
                                                   Axis.horizontal,
                                               child: Builder(

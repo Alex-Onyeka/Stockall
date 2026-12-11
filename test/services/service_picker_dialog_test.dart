@@ -7,8 +7,10 @@ import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/classes/temp_current_department/temp_current_department.dart';
 import 'package:stockall/classes/temp_departments_class/department_class.dart';
 import 'package:stockall/constants/bottom_sheet_widgets.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/local_database/department_current/current_department_func.dart';
 import 'package:stockall/local_database/services_view_prefs/services_view_prefs.dart';
+import 'package:stockall/main.dart';
 import 'package:stockall/pages/sales/make_sales/page1/platforms/components/barcode_and_search_text_field.dart';
 import 'package:stockall/pages/sales/make_sales/page1/platforms/components/cart_sections.dart';
 import 'package:stockall/pages/sales/make_sales/page1/platforms/components/right_bar_section.dart';
@@ -25,7 +27,9 @@ import 'service_sale_fixtures.dart';
 // on the desktop pane, the list and count following it, the
 // department, unavailable services, the dialog (unit-based 2.5
 // hours, price choice, custom price, discount, live total, edit) and
-// the cart's Items/Services sections.
+// the cart's Items/Services sections. The dialog's keypad, stepper,
+// Set Custom Price and booking Order Service are in
+// service_sales_dialog_test.dart.
 //
 // Saves (Hive) run on the real clock with tester.runAsync and come
 // first: a log on the fake clock would hang every later save.
@@ -99,13 +103,48 @@ void main() {
           .widget<Text>(find.byKey(const ValueKey('serviceLineTotal')))
           .data!;
 
-  String? error(WidgetTester tester) {
-    final found = find.byKey(const ValueKey('serviceSaleError'));
-    return found.evaluate().isEmpty ? null : tester.widget<Text>(found).data;
+  // The alert the dialog shows for [message], closed after.
+  Future<void> expectError(WidgetTester tester, String message) async {
+    final alert = find.byKey(const ValueKey('serviceSaleError'));
+    expect(alert, findsOneWidget);
+    expect(find.descendant(of: alert, matching: find.text(message)),
+        findsOneWidget);
+    await tester.tap(find.descendant(of: alert, matching: find.text('Close')));
+    await settle(tester);
   }
 
-  String fieldLabel(WidgetTester tester, Finder field) =>
-      tester.widget<TextField>(field).decoration!.labelText!;
+  // The dialog's fields are the item dialog's (a title above a text
+  // field), so their text is the inner field's.
+  String fieldText(WidgetTester tester, Finder field) =>
+      tester
+          .widget<EditableText>(
+            find.descendant(of: field, matching: find.byType(EditableText)),
+          )
+          .controller
+          .text;
+
+  bool hasTitle(Finder field, String title) =>
+      find.descendant(of: field, matching: find.text(title)).evaluate()
+          .isNotEmpty;
+
+  Future<void> tapSave(WidgetTester tester) async {
+    await tester.ensureVisible(saveButton);
+    await tester.tap(saveButton);
+    await settle(tester);
+  }
+
+  // Chooses [name] in the shared price menu.
+  Future<void> choosePrice(WidgetTester tester, String name) async {
+    await tester.tap(
+      find.descendant(
+        of: find.byKey(const ValueKey('servicePriceSelection')),
+        matching: find.byWidgetPredicate((w) => w is PopupMenuButton),
+      ),
+    );
+    await settle(tester);
+    await tester.tap(find.textContaining('$name: ').last);
+    await settle(tester);
+  }
 
   List<TempCartItem> cartLines() => sales.currentCart().getCartItems();
 
@@ -126,12 +165,13 @@ void main() {
         await tester.tap(tile(consultUuid));
         await settle(tester);
 
-        expect(find.text('Add Service to Cart'), findsOneWidget);
-        expect(fieldLabel(tester, quantityField), 'Quantity (Hour)');
+        expect(find.text('Enter Service Sales'), findsOneWidget);
+        expect(hasTitle(quantityField, 'Enter Quantity (Hour)'), isTrue);
         await tester.enterText(quantityField, '2.5');
         await tester.pump();
         expect(total(tester), contains('12,500'));
 
+        await tester.ensureVisible(saveButton);
         await tapReal(tester, saveButton);
         final lines = cartLines();
         expect(lines, hasLength(1));
@@ -161,6 +201,10 @@ void main() {
 
     testWidgets('desktop pane: "Services Found", and the chosen price of '
         'Car Wash goes into the cart', (tester) async {
+      // Choosing a price needs Select Multiple Price During Sales.
+      final choose = Authorizations().selectMultiplePriceDuringSales;
+      currentUser().access.add(choose);
+      addTearDown(() => currentUser().access.remove(choose));
       await emptyCart(tester, 'pane-add');
       await showServices(tester, true);
       await pumpSales(
@@ -181,14 +225,14 @@ void main() {
 
       await tester.tap(tile(washUuid));
       await settle(tester);
-      expect(fieldLabel(tester, quantityField), 'Quantity');
-      expect(find.byKey(const ValueKey('servicePrice-wash-standard')),
+      expect(hasTitle(quantityField, 'Enter Quantity'), isTrue);
+      expect(find.byKey(const ValueKey('servicePriceSelection')),
           findsOneWidget);
       expect(total(tester), contains('3,000'));
-      await tester.tap(find.byKey(const ValueKey('servicePrice-wash-express')));
-      await tester.pump();
+      await choosePrice(tester, 'Express');
       expect(total(tester), contains('4,500'));
 
+      await tester.ensureVisible(saveButton);
       await tapReal(tester, saveButton);
       final line = cartLines().single;
       expect(line.serviceUuid, washUuid);
@@ -234,19 +278,21 @@ void main() {
           size: size,
         );
         await openDialog(tester);
-        expect(find.text('Edit Service'), findsOneWidget);
-        expect(tester.widget<TextField>(quantityField).controller!.text, '2.5');
+        expect(find.text('Enter Service Sales'), findsOneWidget);
+        expect(find.text('Save'), findsOneWidget);
+        expect(fieldText(tester, quantityField), '2.5');
         await tester.enterText(quantityField, '3');
         await tester.pump();
         expect(total(tester), contains('15,000'));
 
+        await tester.ensureVisible(saveButton);
         await tapReal(tester, saveButton);
         final lines = cartLines();
         expect(lines, hasLength(2));
         final edited = lines.singleWhere((l) => l.serviceUuid != null);
         expect(edited.uuid, 'line-edit-$where');
         expect(edited.quantity, 3);
-        expect(find.text('Edit Service'), findsNothing);
+        expect(find.text('Enter Service Sales'), findsNothing);
       });
     }
 
@@ -306,7 +352,7 @@ void main() {
         await tester.tap(tile(closedUuid));
         await settle(tester);
         expect(find.text(serviceUnavailableTitle), findsOneWidget);
-        expect(find.text('Add Service to Cart'), findsNothing);
+        expect(find.text('Enter Service Sales'), findsNothing);
         expect(sales.currentCart().getCartItems().length, before);
       });
 
@@ -324,7 +370,7 @@ void main() {
         await settle(tester);
         expect(find.text(serviceUpdateTitle), findsOneWidget);
         expect(find.text(serviceUpdateMessage), findsOneWidget);
-        expect(find.text('Add Service to Cart'), findsNothing);
+        expect(find.text('Enter Service Sales'), findsNothing);
       });
 
       testWidgets('the dialog: whole numbers for a fixed price, a required '
@@ -349,14 +395,14 @@ void main() {
 
         // Fixed price: whole numbers only, starting at 1.
         await open(carWash);
-        expect(tester.widget<TextField>(quantityField).controller!.text, '1');
+        expect(fieldText(tester, quantityField), '1');
         await tester.enterText(quantityField, '1.5');
         await tester.pump();
-        expect(tester.widget<TextField>(quantityField).controller!.text, '15');
+        await tapSave(tester);
+        await expectError(tester, 'Enter a whole number of services.');
         await tester.enterText(quantityField, '0');
-        await tester.tap(saveButton);
-        await tester.pump();
-        expect(error(tester), 'Enter a quantity greater than 0.');
+        await tapSave(tester);
+        await expectError(tester, 'Enter a quantity greater than 0.');
         // No stock, wastage, dimensions or pack units.
         expect(find.textContaining('Stock'), findsNothing);
         expect(find.textContaining('Wastage'), findsNothing);
@@ -369,10 +415,12 @@ void main() {
         final priceField = find.byKey(
           const ValueKey('serviceCustomPriceField'),
         );
-        expect(fieldLabel(tester, priceField), 'Price');
-        await tester.tap(saveButton);
-        await tester.pump();
-        expect(error(tester), 'Enter the price for this sale.');
+        expect(hasTitle(priceField, 'Individual Price'), isTrue);
+        // Custom pricing always needs a price: no Cancel Custom Price.
+        expect(find.byKey(const ValueKey('serviceCustomPriceToggle')),
+            findsNothing);
+        await tapSave(tester);
+        await expectError(tester, 'Enter the price for this sale.');
         await tester.enterText(priceField, '7000');
         await tester.pump();
         expect(total(tester), contains('7,000'));
@@ -386,6 +434,9 @@ void main() {
         );
         await tester.pump();
         expect(total(tester), contains('9,000'));
+        await tester.ensureVisible(
+          find.byKey(const ValueKey('serviceDiscountAmount')),
+        );
         await tester.tap(find.byKey(const ValueKey('serviceDiscountAmount')));
         await tester.pump();
         await tester.enterText(
@@ -398,9 +449,11 @@ void main() {
           find.byKey(const ValueKey('serviceDiscountField')),
           '20000',
         );
-        await tester.tap(saveButton);
-        await tester.pump();
-        expect(error(tester), 'The discount can\'t be more than the line total.');
+        await tapSave(tester);
+        await expectError(
+          tester,
+          'The discount can\'t be more than the line total.',
+        );
       });
     }
   });

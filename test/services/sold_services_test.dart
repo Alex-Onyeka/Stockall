@@ -17,12 +17,14 @@ import 'package:stockall/local_database/main_receipt/main_receipt_func.dart';
 import 'package:stockall/local_database/services_view_prefs/services_view_prefs.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/invoices/invoice_page/invoice_page_mobile.dart';
+import 'package:stockall/pages/products/compnents/product_filter_button.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/platforms/receipt_page_mobile.dart'
     show ReceiptPageMobile;
 import 'package:stockall/pages/sales/total_sales/platforms/total_sales_desktop.dart'
     show TotalSalesDesktop;
 import 'package:stockall/pages/sales/total_sales/platforms/total_sales_mobile.dart'
     show TotalSalesMobile;
+import 'package:stockall/pages/services/sold_services/search_sold_services_page.dart';
 import 'package:stockall/pages/services/sold_services/sold_service_tile.dart';
 import 'package:stockall/providers/department_provider.dart';
 import 'package:stockall/providers/invoices_provider.dart';
@@ -37,10 +39,11 @@ import 'service_sale_fixtures.dart';
 // view. One tile per sold service line from sale receipts (a booking's
 // cart and an order's delivery included) and invoices (unpaid ones
 // included); never from invoice payment receipts or void lines. It
-// follows the Sales page's date and department, filters by status and
-// searches by service or customer. Its total is shown only there: a
-// mixed receipt is counted once in the Sales page and dashboard
-// totals.
+// follows the Sales page's date, payment chip and department, and
+// filters by status from a compact menu. The switch sits in the app
+// bar; the top Search opens Search For A Service (service or
+// customer). Its total is shown only there: a mixed receipt is
+// counted once in the Sales page and dashboard totals.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -413,6 +416,87 @@ void main() {
       expect(all.firstWhere((s) => s.receipt == walkIn).customerName, isNull);
     });
 
+    test('the payment chips: receipt lines by their receipt, invoice '
+        'lines by their payments, unpaid invoices under All only', () {
+      final payDay = DateTime(2026, 8, 8, 12);
+      TempMainReceipt sale(String id, {double cash = 0, double bank = 0}) =>
+          docs.receiptOf(
+              cash: cash,
+              bank: bank,
+              originalCost: cash + bank,
+              uuid: id,
+              createdAt: payDay,
+            )
+            ..shopId = 1
+            ..items = lines(id, soda: 0, at: payDay, receiptUuid: id);
+      final cashSale = sale('pay-cash', cash: 10000);
+      final bankSale = sale('pay-bank', bank: 10000);
+      final splitSale = sale('pay-split', cash: 4000, bank: 6000);
+      final bankInvoice = invoiceOf(
+        'inv-bank',
+        lines('inv-bank', soda: 0, at: payDay, invoiceUuid: 'inv-bank'),
+        at: payDay,
+      );
+      // Part paid, by bank.
+      final bankPayment =
+          docs.receiptOf(
+              bank: 3000,
+              originalCost: 3000,
+              uuid: 'pay-inv-bank',
+              createdAt: payDay,
+              salesTypeIndex: 2,
+              invoiceUuid: 'inv-bank',
+            )
+            ..shopId = 1
+            ..items = const [];
+      final unpaidInvoice = invoiceOf(
+        'inv-unpaid',
+        lines('inv-unpaid', soda: 0, at: payDay, invoiceUuid: 'inv-unpaid'),
+        at: payDay,
+      );
+      final allReceipts = [cashSale, bankSale, splitSale, bankPayment];
+      final all = soldServiceLines(
+        receipts: allReceipts,
+        invoices: [bankInvoice, unpaidInvoice],
+      );
+      expect(all, hasLength(5));
+
+      List<String> shown(int chip, {String? custom}) =>
+          filterSoldServiceLinesByPayment(
+                all,
+                paymentMethod: chip,
+                customMethod: custom,
+                allReceipts: allReceipts,
+              )
+              .map((s) => s.line.uuid!.replaceAll('-svc', ''))
+              .toList()
+            ..sort();
+
+      expect(shown(0), hasLength(5));
+      expect(shown(1), ['pay-cash', 'pay-split']);
+      expect(shown(2), ['inv-bank', 'pay-bank', 'pay-split']);
+      expect(shown(3), ['pay-split']);
+      expect(shown(4), isEmpty);
+      // The unpaid invoice is under All only.
+      for (final chip in [1, 2, 3, 4]) {
+        expect(shown(chip), isNot(contains('inv-unpaid')));
+      }
+      // The receipt rule is the Receipts view's own.
+      final receipts = ReceiptsProvider();
+      for (final chip in [1, 2, 3, 4]) {
+        receipts.paymentMethod = chip;
+        expect(
+          [cashSale, bankSale, splitSale]
+              .where(receipts.matchesPaymentFilter)
+              .map((r) => r.uuid)
+              .toList()
+            ..sort(),
+          shown(chip).where((id) => id.startsWith('pay-')).toList(),
+        );
+      }
+      receipts.paymentMethod = 0;
+    });
+
     test('the date window: today, one day, a range', () {
       final today = salesWindow();
       expect(inSalesWindow(DateTime.now(), today), isTrue);
@@ -515,24 +599,46 @@ void main() {
       addTearDown(() => ServicesViewPrefs().setSalesShowsServices(1, false));
       await pumpSalesPage(tester, size);
       expect(find.byKey(const ValueKey('salesSwitchServices')), findsNothing);
-      expect(find.byKey(const ValueKey('soldServicesSearch')), findsNothing);
+      expect(find.byKey(const ValueKey('soldServicesTotal')), findsNothing);
+      // The app bar keeps its title.
+      expect(find.text('All Sales'), findsOneWidget);
       await showServices(tester, false);
     });
 
-    testWidgets('the switch is remembered ($where)', (tester) async {
+    testWidgets('the switch is at the top, in the app bar, and is '
+        'remembered ($where)', (tester) async {
+      final servicesView = find.byKey(const ValueKey('soldServicesTotal'));
       await pumpSalesPage(tester, size);
-      expect(find.byKey(const ValueKey('salesSwitchReceipts')), findsOneWidget);
-      expect(find.byKey(const ValueKey('soldServicesSearch')), findsNothing);
+      // In place of the title, as the Items page's switch.
+      for (final key in ['salesSwitchReceipts', 'salesSwitchServices']) {
+        expect(
+          find.descendant(
+            of: find.byType(AppBar),
+            matching: find.byKey(ValueKey(key)),
+          ),
+          findsOneWidget,
+        );
+      }
+      expect(find.text('All Sales'), findsNothing);
+      final switchBottom =
+          tester.getBottomLeft(find.byKey(const ValueKey('salesSwitchServices'))).dy;
+      expect(
+        tester.getTopLeft(find.text('Total Revenue')).dy,
+        greaterThan(switchBottom),
+      );
+      expect(servicesView, findsNothing);
       await tapSwitch(tester, 'salesSwitchServices');
-      expect(find.byKey(const ValueKey('soldServicesSearch')), findsOneWidget);
+      expect(servicesView, findsOneWidget);
       expect(ServicesViewPrefs().salesShowsServicesNow(), isTrue);
+      // No search of its own: the top Search is the one.
+      expect(find.byKey(const ValueKey('soldServicesSearch')), findsNothing);
 
       // Opened again: still Services.
       await tester.pumpWidget(const SizedBox());
       await pumpSalesPage(tester, size);
-      expect(find.byKey(const ValueKey('soldServicesSearch')), findsOneWidget);
+      expect(servicesView, findsOneWidget);
       await tapSwitch(tester, 'salesSwitchReceipts');
-      expect(find.byKey(const ValueKey('soldServicesSearch')), findsNothing);
+      expect(servicesView, findsNothing);
       expect(ServicesViewPrefs().salesShowsServicesNow(), isFalse);
     });
 
@@ -577,7 +683,9 @@ void main() {
         findsOneWidget,
       );
       expect(
-        find.text('Value of services sold, including unpaid invoices'),
+        find.text(
+          'Value of services sold, including unpaid invoices (All only)',
+        ),
         findsOneWidget,
       );
       expect(tile('dash-svc'), findsOneWidget);
@@ -587,7 +695,8 @@ void main() {
     });
 
     testWidgets('the Services view: an unpaid invoice and its payment give '
-        'one tile; status filter and search ($where)', (tester) async {
+        'one tile; payment chips, status menu and the top Search '
+        '($where)', (tester) async {
       await showServices(tester, true);
       addTearDown(() => ServicesViewPrefs().setSalesShowsServices(1, false));
       await pumpSalesPage(tester, size);
@@ -602,34 +711,82 @@ void main() {
       expect(servicesTotal('20,000.0 · 2 sold'), findsOneWidget);
       expect(find.textContaining('3 Hours · Ada Customer'), findsOneWidget);
 
-      await tester.enterText(
-        find.byKey(const ValueKey('soldServicesSearch')),
-        'nobody',
-      );
-      await settle(tester);
+      // The payment chips are shown and filter the lines: both were
+      // paid in cash (the invoice by its payment). The shop's bank
+      // chips are its own methods.
+      Future<void> chip(String title) async {
+        final button = find.byWidgetPredicate(
+          (w) => w is ProductsFilterButton && w.title == title,
+        );
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await settle(tester);
+      }
+
+      addTearDown(() => ReceiptsProvider().selectPaymentMethod(0));
+      await chip(gtbBank.displayName);
       expect(find.byType(SoldServiceTile), findsNothing);
-      expect(find.text('No Services Sold'), findsOneWidget);
-      // The invoice's customer is Bola Stores.
-      await tester.enterText(
-        find.byKey(const ValueKey('soldServicesSearch')),
-        'bola',
-      );
-      await settle(tester);
-      expect(find.byType(SoldServiceTile), findsOneWidget);
-      expect(tile('openinv-svc'), findsOneWidget);
-      await tester.enterText(
-        find.byKey(const ValueKey('soldServicesSearch')),
-        'consult',
-      );
-      await settle(tester);
+      expect(servicesTotal('0.0 · 0 sold'), findsOneWidget);
+      await chip('Cash');
+      expect(find.byType(SoldServiceTile), findsNWidgets(2));
+      await chip('All');
       expect(find.byType(SoldServiceTile), findsNWidgets(2));
 
+      // The status filter is a compact menu on the total's line.
+      final menu = find.byKey(const ValueKey('soldServicesStatusMenu'));
+      expect(
+        tester.getCenter(menu).dy,
+        closeTo(
+          tester.getCenter(find.byKey(const ValueKey('soldServicesTotal'))).dy,
+          12,
+        ),
+      );
+      expect(find.text('Status: All'), findsOneWidget);
+      await tester.tap(menu);
+      await settle(tester);
       await tester.tap(find.byKey(const ValueKey('soldServicesStatus-pending')));
       await settle(tester);
+      expect(find.text('Status: Pending'), findsOneWidget);
       expect(find.byType(SoldServiceTile), findsNWidgets(2));
+      await tester.tap(menu);
+      await settle(tester);
       await tester.tap(find.byKey(const ValueKey('soldServicesStatusAll')));
       await settle(tester);
+      expect(find.text('Status: All'), findsOneWidget);
       expect(find.byType(SoldServiceTile), findsNWidgets(2));
+
+      // The top Search opens Search For A Service.
+      await tester.tap(find.text(size == desktop ? 'Search Service' : 'Search'));
+      await settle(tester);
+      expect(find.byType(SearchSoldServicesPage), findsOneWidget);
+      expect(find.text('Search For A Service'), findsOneWidget);
+      final search = find.byKey(const ValueKey('soldServicesSearch'));
+      Finder found(String line) => find.descendant(
+        of: find.byType(SearchSoldServicesPage),
+        matching: tile(line),
+      );
+      // Empty: the Sales page's day.
+      expect(found('openinv-svc'), findsOneWidget);
+      expect(found('openrec-svc'), findsOneWidget);
+      expect(found('dash-svc'), findsNothing);
+      await tester.enterText(search, 'nobody');
+      await settle(tester);
+      expect(find.text('No Services Found'), findsOneWidget);
+      // The invoice's customer is Bola Stores.
+      await tester.enterText(search, 'bola');
+      await settle(tester);
+      expect(found('openinv-svc'), findsOneWidget);
+      expect(found('openrec-svc'), findsNothing);
+      // By service, on any loaded day.
+      await tester.enterText(search, 'consult');
+      await settle(tester);
+      expect(found('openinv-svc'), findsOneWidget);
+      expect(found('openrec-svc'), findsOneWidget);
+      expect(found('dash-svc'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      Navigator.of(tester.element(search)).pop();
+      await settle(tester);
+      expect(find.byType(SearchSoldServicesPage), findsNothing);
       await showServices(tester, false);
     });
   }

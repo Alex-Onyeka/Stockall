@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/services/temp_service.dart';
@@ -21,6 +23,8 @@ import 'package:stockall/pages/products/add_product_one/platforms/components/all
 import 'package:stockall/pages/products/add_product_one/platforms/components/markup_margin_fields.dart';
 import 'package:stockall/pages/products/add_product_one/platforms/components/use_multiple_toggle_add_item_page.dart';
 import 'package:stockall/pages/products/add_product_one/product_prices_page/product_prices_page.dart';
+import 'package:stockall/pages/services/add_service/components/multi_service_form.dart';
+import 'package:stockall/pages/services/add_service/components/service_draft.dart';
 
 class AddServicePage extends StatefulWidget {
   final ServiceModel? service;
@@ -51,9 +55,24 @@ class _AddServicePageState extends State<AddServicePage> {
   final List<ServiceStatusDefinition> _selectedStatuses =
       [];
   bool _isLoading = false;
+  String _loadingMessage = 'Saving Service...';
   bool _isUnitSheetOpen = false;
   bool _isCategorySheetOpen = false;
   late final String _serviceUuid;
+
+  // The form as it was once set up (first frame); null before that.
+  // Leaving with a different form asks first.
+  String? _initialSnapshot;
+  bool _wasDirty = false;
+
+  // "Add Multiple" (adding only): one card per service, as on Add
+  // Room. The single form's fields are kept meanwhile, so switching
+  // back restores them.
+  bool _addMultiple = false;
+  List<ServiceDraft> _drafts = [];
+  final ScrollController _draftsScroll = ScrollController();
+
+  bool get _isEditing => widget.service != null;
 
   static const List<int> _customColorOptions = [
     0xFF2E7D32,
@@ -96,14 +115,10 @@ class _AddServicePageState extends State<AddServicePage> {
 
       _selectedStatuses.addAll(existing.allowedStatuses);
     } else {
-      _selectedStatuses.addAll([
-        ServiceStatusCatalog.available,
-        ServiceStatusCatalog.unavailable,
-        ServiceStatusCatalog.booked,
-        ServiceStatusCatalog.inProgress,
-        ServiceStatusCatalog.completed,
-        ServiceStatusCatalog.cancelled,
-      ]);
+      _selectedStatuses.addAll(defaultNewServiceStatuses());
+    }
+    for (final controller in _formControllers) {
+      controller.addListener(_onFormChanged);
     }
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -151,6 +166,7 @@ class _AddServicePageState extends State<AddServicePage> {
           returnData().initDepartments(departments: []);
         }
       }
+      _initialSnapshot = _snapshot();
     });
   }
 
@@ -161,15 +177,270 @@ class _AddServicePageState extends State<AddServicePage> {
     _priceController.dispose();
     _costController.dispose();
     _unitNameController.dispose();
+    _draftsScroll.dispose();
+    for (final draft in _drafts) {
+      draft.dispose();
+    }
     super.dispose();
   }
 
-  bool get _hasUnsavedChanges {
-    if (widget.service != null) return false;
-    return _nameController.text.isNotEmpty ||
-        _descriptionController.text.isNotEmpty ||
-        _priceController.text.isNotEmpty ||
-        _costController.text.isNotEmpty;
+  List<TextEditingController> get _formControllers => [
+    _nameController,
+    _descriptionController,
+    _priceController,
+    _costController,
+    _unitNameController,
+  ];
+
+  //
+  // Unsaved changes
+  //
+
+  // Everything the form saves, as one comparable string. Prices are
+  // compared as numbers, so formatting alone isn't a change.
+  String _snapshot() {
+    final data = returnData();
+    return jsonEncode({
+      'name': _nameController.text.trim(),
+      'description': _descriptionController.text.trim(),
+      'price': _parseMoney(_priceController),
+      'cost': _parseMoney(_costController),
+      'unit': _unitNameController.text.trim(),
+      'method': _pricingMethod.value,
+      'status': _catalogStatus.value,
+      'scheduling': _enableScheduling,
+      'statuses': _selectedStatuses.map((s) => s.key).toList(),
+      'customPrice': data.setCustomPrice,
+      'multiplePrices': data.useMultiplePrices,
+      'prices':
+          data.useMultiplePrices
+              ? data.tempPricesList
+                  .map((p) => [p.name, p.priceValue, p.isPrimary])
+                  .toList()
+              : const [],
+      'categories': [...data.selectedCategories]..sort(),
+      'departments': [...data.selectedDepartments]..sort(),
+    });
+  }
+
+  bool get _isDirty {
+    if (_drafts.any((d) => d.hasContent)) return true;
+    final initial = _initialSnapshot;
+    return initial != null && _snapshot() != initial;
+  }
+
+  // Typing doesn't rebuild the page by itself: rebuild when the
+  // answer to "changed?" flips, so PopScope's canPop follows it.
+  void _onFormChanged() {
+    if (!mounted) return;
+    final dirty = _isDirty;
+    if (dirty != _wasDirty) setState(() => _wasDirty = dirty);
+  }
+
+  Future<bool> _confirm({
+    required String title,
+    required String message,
+    String? actionButtonText,
+    String? cancelButtonText,
+  }) async {
+    final theme = returnTheme(context, listen: false);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder:
+          (confirmContext) => ConfirmationAlert(
+            theme: theme,
+            title: title,
+            message: message,
+            actionButtonText: actionButtonText,
+            cancelButtonText: cancelButtonText,
+            action: () => Navigator.of(confirmContext).pop(true),
+          ),
+    );
+    return ok == true;
+  }
+
+  // Back (app bar, system back, any pop): leaves at once when nothing
+  // changed, otherwise asks first.
+  Future<void> _handleExit() async {
+    if (_isLoading) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (_isDirty) {
+      final discard = await _confirm(
+        title: 'Discard changes?',
+        message: 'Your changes will not be saved.',
+        actionButtonText: 'Discard',
+        cancelButtonText: 'Keep editing',
+      );
+      if (!discard || !mounted) return;
+    }
+    if (mounted) Navigator.of(context).pop();
+  }
+
+  //
+  // Add Multiple
+  //
+
+  String _servicesCount(int n) => '$n ${n == 1 ? 'service' : 'services'}';
+
+  ServiceDraft _newDraft() {
+    final draft = ServiceDraft();
+    for (final controller in [
+      draft.nameController,
+      draft.priceController,
+      draft.costController,
+    ]) {
+      controller.addListener(_onFormChanged);
+    }
+    return draft;
+  }
+
+  // Cards leave the tree this frame; their controllers go after it.
+  void _disposeDraftsLater(Iterable<ServiceDraft> removed) {
+    final list = removed.toList();
+    if (list.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      for (final draft in list) {
+        draft.dispose();
+      }
+    });
+  }
+
+  Future<void> _toggleAddMultiple() async {
+    FocusManager.instance.primaryFocus?.unfocus();
+    if (_isLoading) return;
+    if (!_addMultiple) {
+      setState(() {
+        _addMultiple = true;
+        if (_drafts.isEmpty) _drafts = [_newDraft()];
+      });
+      return;
+    }
+    final filled = _drafts.where((d) => d.hasContent).length;
+    if (filled > 0) {
+      final ok = await _confirm(
+        title: 'Add a Single Service?',
+        message:
+            'The ${_servicesCount(filled)} you\'ve entered will be cleared. Are you sure you want to switch to adding a single service?',
+      );
+      if (!ok || !mounted || !_addMultiple) return;
+    }
+    final removed = _drafts;
+    setState(() {
+      _addMultiple = false;
+      _drafts = [];
+    });
+    _disposeDraftsLater(removed);
+    _onFormChanged();
+  }
+
+  // The "+" under the last card: collapses previous cards, adds an
+  // empty expanded card, scrolls to it and puts the cursor in its name.
+  void _addDraft() {
+    for (final d in _drafts) {
+      d.isExpanded = false;
+    }
+    final draft = _newDraft();
+    setState(() => _drafts = [..._drafts, draft]);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted || !_draftsScroll.hasClients) return;
+      await _draftsScroll.animateTo(
+        _draftsScroll.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+      if (mounted && _drafts.contains(draft)) draft.nameFocus.requestFocus();
+    });
+  }
+
+  Future<void> _removeDraft(ServiceDraft draft) async {
+    if (_drafts.length <= 1 || _isLoading) return;
+    if (draft.hasContent) {
+      final number = _drafts.indexOf(draft) + 1;
+      final ok = await _confirm(
+        title: 'Remove Entry $number?',
+        message:
+            'Are you sure you want to remove Entry $number? What you entered for it will be lost.',
+      );
+      if (!ok || !mounted || !_drafts.contains(draft)) return;
+    }
+    if (draft.nameFocus.hasFocus) draft.nameFocus.unfocus();
+    setState(() => _drafts = _drafts.where((d) => d != draft).toList());
+    _disposeDraftsLater([draft]);
+    _onFormChanged();
+  }
+
+  // Checks Add Services, validates every card, confirms, then creates
+  // the filled ones (blank cards are skipped) one by one, each as a
+  // single add would. New services start available, in the current
+  // department, with no categories.
+  Future<void> _createServices() async {
+    if (_isLoading) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    final theme = returnTheme(context, listen: false);
+    void info(String title, String message) {
+      showDialog(
+        context: context,
+        builder:
+            (_) => InfoAlert(theme: theme, title: title, message: message),
+      );
+    }
+
+    if (!authorization(authorized: Authorizations().addServices)) {
+      info(
+        'Not Allowed',
+        'You need the Add Services permission to add a service.',
+      );
+      return;
+    }
+    final provider = returnServicesProvider();
+    final error = validateServiceBatch(
+      entries: _drafts.map((d) => d.toEntry()).toList(),
+      existingNames: provider.services.map((s) => s.name),
+    );
+    if (error != null) {
+      info('Check the Services', error);
+      return;
+    }
+    final filled = _drafts.where((d) => d.hasContent).toList();
+    final ok = await _confirm(
+      title: 'Create Services?',
+      message:
+          'Are you sure you want to create ${_servicesCount(filled.length)}?',
+    );
+    if (!ok || !mounted || _isLoading) return;
+    setState(() {
+      _loadingMessage = 'Creating Services...';
+      _isLoading = true;
+    });
+    final dept = returnDepartmentProvider().currentDepartment()?.uuid;
+    final now = DateTime.now();
+    final services = [
+      for (final draft in filled)
+        draft.toService(
+          shopId: shopId(),
+          departments: dept == null ? [] : [dept],
+          now: now,
+        ),
+    ];
+    final failed = await provider.createServices(services);
+    if (!mounted) return;
+    if (failed.isEmpty) {
+      setState(() => _isLoading = false);
+      Navigator.of(context).pop(true);
+      return;
+    }
+    // Keep only the services that failed, so trying again doesn't
+    // create the others twice.
+    final split = splitFailedDrafts(_drafts, failed);
+    setState(() {
+      _isLoading = false;
+      _drafts = split.keep;
+    });
+    _disposeDraftsLater(split.drop);
+    info(
+      'An Error Occurred',
+      '${_servicesCount(failed.length)} of ${services.length} could not be created. They are still on this page so you can try again.',
+    );
   }
 
   double _parseMoney(TextEditingController c) {
@@ -375,6 +646,7 @@ class _AddServicePageState extends State<AddServicePage> {
     final servicesProvider = returnServicesProvider();
 
     setState(() {
+      _loadingMessage = 'Saving Service...';
       _isLoading = true;
     });
 
@@ -1279,14 +1551,41 @@ class _AddServicePageState extends State<AddServicePage> {
     final theme = returnTheme(context);
     final isDesktop = screenWidth(context) >= mobileScreen;
 
-    final body = Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 20.0,
-        vertical: 10.0,
-      ),
-      child: SingleChildScrollView(
-        child: _buildFormContent(),
-      ),
+    final formBody =
+        _addMultiple
+            ? MultiServiceList(
+              theme: theme,
+              drafts: _drafts,
+              controller: _draftsScroll,
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
+              isSaving: _isLoading,
+              onAdd: _addDraft,
+              onRemove: _removeDraft,
+              onCreate: _createServices,
+            )
+            : Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 20.0,
+                vertical: 10.0,
+              ),
+              child: SingleChildScrollView(
+                child: _buildFormContent(),
+              ),
+            );
+    final body = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!_isEditing)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: AddMultipleServicesSwitch(
+              theme: theme,
+              value: _addMultiple,
+              onToggle: _toggleAddMultiple,
+            ),
+          ),
+        Expanded(child: formBody),
+      ],
     );
 
     return GestureDetector(
@@ -1294,23 +1593,11 @@ class _AddServicePageState extends State<AddServicePage> {
           () =>
               FocusManager.instance.primaryFocus?.unfocus(),
       child: PopScope(
-        canPop: !_hasUnsavedChanges,
+        // Nothing changed: back simply leaves (iOS swipe included).
+        // Changed: every pop comes here first and asks.
+        canPop: !_isDirty && !_isLoading,
         onPopInvokedWithResult: (didPop, _) {
-          if (didPop) return;
-          showDialog(
-            context: context,
-            builder:
-                (dialogContext) => ConfirmationAlert(
-                  theme: theme,
-                  title: 'Discard Changes?',
-                  message:
-                      'You have unsaved service details. Leave this page?',
-                  action: () {
-                    Navigator.of(dialogContext).pop();
-                    Navigator.of(context).pop();
-                  },
-                ),
-          );
+          if (!didPop) _handleExit();
         },
         child: Stack(
           children: [
@@ -1324,8 +1611,10 @@ class _AddServicePageState extends State<AddServicePage> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          widget.service != null
+                          _isEditing
                               ? 'Edit Service'
+                              : _addMultiple
+                              ? 'New Services'
                               : 'New Service',
                           style: TextStyle(
                             fontSize:
@@ -1338,8 +1627,10 @@ class _AddServicePageState extends State<AddServicePage> {
                         ),
                         const SizedBox(height: 3),
                         Text(
-                          widget.service != null
+                          _isEditing
                               ? 'Edit service details'
+                              : _addMultiple
+                              ? 'Add new services to your store.'
                               : 'Add a new service to your store.',
                           style: TextStyle(
                             fontSize:
@@ -1365,7 +1656,7 @@ class _AddServicePageState extends State<AddServicePage> {
               returnCompProvider(
                 context,
                 listen: false,
-              ).showLoader(message: 'Saving Service...'),
+              ).showLoader(message: _loadingMessage),
           ],
         ),
       ),

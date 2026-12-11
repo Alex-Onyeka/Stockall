@@ -1,18 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:stockall/classes/services/service_cart_mapper.dart';
 import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/services/temp_service.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
-import 'package:stockall/components/buttons/main_button_p.dart';
+import 'package:stockall/components/buttons/small_button_main.dart';
+import 'package:stockall/components/discount_setter.dart/discount_setter_widget.dart';
+import 'package:stockall/components/on_screen_keyboard_pin.dart/on_screen_keyboard_pin.dart';
 import 'package:stockall/components/pin_code_widget/my_pin_code_widget.dart';
 import 'package:stockall/constants/app_version_compare.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
+import 'package:stockall/components/text_fields/edit_cart_text_field.dart';
+import 'package:stockall/components/text_fields/money_textfield.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/products/product_details/platforms/components/price_selection_widget.dart';
 import 'package:stockall/pages/services/sell_service/service_tile_cart_search.dart';
 
 const String serviceUnavailableTitle = 'Service Unavailable';
@@ -94,7 +98,10 @@ Future<void> editServiceLine({
 // Sells a service: price choice, quantity (whole for a fixed
 // price, decimals in the unit for unit-based), custom price when
 // allowed, discount, and the live total. No stock, wastage,
-// dimensions or pack units.
+// dimensions or pack units. Laid out as the item dialog
+// (selectProductSales): fields on the left and, on screens wider
+// than tabletScreenSmall, the on-screen keypad on the right, typing
+// into the field last tapped.
 class ServiceSaleDialog extends StatefulWidget {
   // The live service; null when editing a line whose service was
   // deleted (the line's own snapshot is used).
@@ -123,10 +130,19 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
   final quantityController = TextEditingController();
   final customPriceController = TextEditingController();
   final discountController = TextEditingController();
+  final quantityNode = FocusNode();
   String? priceUuid;
   bool isPercentDiscount = true;
-  String? error;
+  // Set Custom Price is on (always, when the service needs a price
+  // per sale).
+  late bool customPriceOn;
   bool isSaving = false;
+
+  // The field the keypad types into.
+  _KeypadTarget keypadTarget = _KeypadTarget.quantity;
+  // The keypad's first digit replaces the field's text, as in the
+  // item dialog; later digits are added to it.
+  bool keypadTyping = false;
 
   bool get isEdit => widget.editLine != null;
 
@@ -166,6 +182,9 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
     } else if (base.discount != null) {
       discountController.text = formatDimension(base.discount!);
     }
+    customPriceOn =
+        allowsCustomPrice &&
+        (requiresCustomPrice || base.customPrice != null);
   }
 
   @override
@@ -173,6 +192,7 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
     quantityController.dispose();
     customPriceController.dispose();
     discountController.dispose();
+    quantityNode.dispose();
     super.dispose();
   }
 
@@ -190,7 +210,7 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
     final discountValue =
         allowsDiscount ? _parse(discountController) : null;
     final customPrice =
-        allowsCustomPrice ? _parse(customPriceController) : null;
+        customPriceOn ? _parse(customPriceController) : null;
     return TempCartItem(
       item: base.item,
       itemUuid: base.itemUuid,
@@ -218,31 +238,62 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
     );
   }
 
-  String? validate(TempCartItem line) {
+  // What stops [line] being saved, titled as the item dialog's
+  // alerts are, or null.
+  ({String title, String message})? validate(TempCartItem line) {
+    const quantityTitle = 'Invalid Quantity';
+    const priceTitle = 'Custom Price Not Set';
+    const discountTitle = 'Invalid Discount';
     final quantity = _parse(quantityController);
     if (quantity == null || quantity <= 0) {
-      return 'Enter a quantity greater than 0.';
+      return (
+        title: quantityTitle,
+        message: 'Enter a quantity greater than 0.',
+      );
     }
     if (!isUnitBased && quantity != quantity.roundToDouble()) {
-      return 'Enter a whole number of services.';
+      return (
+        title: quantityTitle,
+        message: 'Enter a whole number of services.',
+      );
     }
     if (requiresCustomPrice && line.customPrice == null) {
-      return 'Enter the price for this sale.';
+      return (title: priceTitle, message: 'Enter the price for this sale.');
+    }
+    if (customPriceOn && line.customPrice == null) {
+      return (
+        title: priceTitle,
+        message:
+            'Enter the custom price, or tap Cancel Custom Price to '
+            'use the service\'s price.',
+      );
     }
     if (line.customPrice != null && line.customPrice! < 0) {
-      return 'The price can\'t be negative.';
+      return (
+        title: 'Invalid Price',
+        message: 'The price can\'t be negative.',
+      );
     }
     final discountValue = _parse(discountController);
     if (discountValue != null) {
       if (discountValue < 0) {
-        return 'The discount can\'t be negative.';
+        return (
+          title: discountTitle,
+          message: 'The discount can\'t be negative.',
+        );
       }
       if (isPercentDiscount && discountValue > 100) {
-        return 'A percentage discount can\'t be more than 100.';
+        return (
+          title: discountTitle,
+          message: 'A percentage discount can\'t be more than 100.',
+        );
       }
       if (!isPercentDiscount &&
           discountValue > line.totalCost() + 1e-9) {
-        return 'The discount can\'t be more than the line total.';
+        return (
+          title: discountTitle,
+          message: 'The discount can\'t be more than the line total.',
+        );
       }
     }
     return null;
@@ -252,13 +303,19 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
     final line = currentLine();
     final problem = validate(line);
     if (problem != null) {
-      setState(() => error = problem);
+      await showDialog(
+        context: context,
+        builder:
+            (_) => InfoAlert(
+              key: const ValueKey('serviceSaleError'),
+              theme: returnTheme(context, listen: false),
+              title: problem.title,
+              message: problem.message,
+            ),
+      );
       return;
     }
-    setState(() {
-      error = null;
-      isSaving = true;
-    });
+    setState(() => isSaving = true);
     final sales = returnSalesProvider();
     String result;
     if (isEdit) {
@@ -306,33 +363,118 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
     }
   }
 
-  Widget numberField({
+  TextEditingController keypadController() {
+    switch (keypadTarget) {
+      case _KeypadTarget.customPrice:
+        return customPriceController;
+      case _KeypadTarget.discount:
+        return discountController;
+      case _KeypadTarget.quantity:
+        return quantityController;
+    }
+  }
+
+  // Tapping a field points the keypad at it.
+  void target(_KeypadTarget field) {
+    setState(() {
+      keypadTarget = field;
+      keypadTyping = false;
+    });
+  }
+
+  // The keypad: digits, '.' and '00' (backspace), as the item
+  // dialog's keypad sends them.
+  void onKeypad(String value) {
+    // A field that is hidden now can't be typed into.
+    if ((keypadTarget == _KeypadTarget.customPrice && !customPriceOn) ||
+        (keypadTarget == _KeypadTarget.discount && !allowsDiscount)) {
+      keypadTarget = _KeypadTarget.quantity;
+    }
+    final controller = keypadController();
+    var text = controller.text.replaceAll(',', '');
+    if (value == '00') {
+      if (text.isNotEmpty) text = text.substring(0, text.length - 1);
+    } else if (value == '.') {
+      // Whole services take no decimal point.
+      final wholeOnly =
+          keypadTarget == _KeypadTarget.quantity && !isUnitBased;
+      if (wholeOnly) return;
+      if (!keypadTyping) {
+        text = '0.';
+      } else if (!text.contains('.')) {
+        text = text.isEmpty ? '0.' : '$text.';
+      }
+    } else {
+      text = keypadTyping ? '$text$value' : value;
+    }
+    keypadTyping = true;
+    controller.text = text;
+    setState(() {});
+  }
+
+  void step(double by) {
+    final next = (_parse(quantityController) ?? 0) + by;
+    if (next < 0) return;
+    setState(() {
+      quantityController.text = formatDimension(next);
+      keypadTyping = false;
+    });
+  }
+
+  void toggleCustomPrice() {
+    setState(() {
+      customPriceOn = !customPriceOn;
+      customPriceController.clear();
+      keypadTarget =
+          customPriceOn
+              ? _KeypadTarget.customPrice
+              : _KeypadTarget.quantity;
+      keypadTyping = false;
+    });
+  }
+
+  Widget stepButton({
     required Key key,
-    required TextEditingController controller,
+    required IconData icon,
+    required Function() onTap,
+  }) {
+    return Ink(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(5),
+        color: Colors.grey.shade100,
+      ),
+      child: InkWell(
+        key: key,
+        mouseCursor: SystemMouseCursors.click,
+        borderRadius: BorderRadius.circular(5),
+        onTap: onTap,
+        child: SizedBox(height: 30, width: 50, child: Icon(icon)),
+      ),
+    );
+  }
+
+  Widget totalRow({
     required String label,
-    String? hint,
-    bool decimals = true,
+    required String value,
+    Key? valueKey,
   }) {
     final theme = returnTheme(context, listen: false);
-    return TextField(
-      key: key,
-      controller: controller,
-      keyboardType: TextInputType.numberWithOptions(
-        decimal: decimals,
-      ),
-      inputFormatters: [
-        FilteringTextInputFormatter.allow(
-          RegExp(decimals ? r'[0-9.,]' : r'[0-9,]'),
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+        ),
+        Text(
+          value,
+          key: valueKey,
+          style: TextStyle(
+            fontSize: theme.mobileTexts.b3.fontSize,
+            fontWeight: theme.mobileTexts.b2.fontWeightBold,
+          ),
         ),
       ],
-      onChanged: (_) => setState(() => error = null),
-      style: TextStyle(fontSize: theme.mobileTexts.b2.fontSize),
-      decoration: InputDecoration(
-        labelText: label,
-        hintText: hint,
-        border: const OutlineInputBorder(),
-        isDense: true,
-      ),
     );
   }
 
@@ -341,202 +483,290 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
     final theme = returnTheme(context);
     final line = currentLine();
     final total = line.revenue();
-    final maxWidth =
-        screenWidth(context) < mobileScreen ? double.infinity : 460.0;
+    final wide = screenWidth(context) > tabletScreenSmall;
+    final quantity = _parse(quantityController) ?? 0;
+    // As the item dialog: choosing among prices needs Select Multiple
+    // Price During Sales. Without it the menu is hidden and the line
+    // keeps its price (the primary price for a new line).
+    final canChoosePrice = authorization(
+      authorized: Authorizations().selectMultiplePriceDuringSales,
+    );
+    final quantityText =
+        '${formatLargeNumberDouble(quantity)}'
+        '${isUnitBased ? ' $unitName' : ''}';
+
+    final fields = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (prices.length > 1 && canChoosePrice)
+          KeyedSubtree(
+            key: const ValueKey('servicePriceSelection'),
+            child: PriceSelectionWidget(
+              priceList: prices,
+              conversion: 1,
+              theme: theme,
+              priceUuid:
+                  prices.any((price) => price.uuid == priceUuid)
+                      ? priceUuid
+                      : (prices
+                              .where((price) => price.isPrimary)
+                              .firstOrNull ??
+                          prices.first)
+                          .uuid,
+              setPriceUuid:
+                  (uuid) => setState(() {
+                    if (uuid != null) priceUuid = uuid;
+                  }),
+            ),
+          ),
+        EditCartTextField(
+          key: const ValueKey('serviceQuantityField'),
+          focusNode: quantityNode,
+          autoFocus: wide,
+          onTap: () => target(_KeypadTarget.quantity),
+          onChanged: (_) => setState(() => keypadTyping = true),
+          title:
+              isUnitBased
+                  ? 'Enter Quantity ($unitName)'
+                  : 'Enter Quantity',
+          hint: isUnitBased ? 'e.g. 2.5' : 'Quantity',
+          controller: quantityController,
+          theme: theme,
+        ),
+        const SizedBox(height: 10),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 15,
+          children: [
+            stepButton(
+              key: const ValueKey('serviceQuantityMinus'),
+              icon: Icons.remove,
+              onTap: () => step(-1),
+            ),
+            Text(
+              formatLargeNumberDouble(quantity),
+              style: TextStyle(
+                fontSize: theme.mobileTexts.h4.fontSize,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            stepButton(
+              key: const ValueKey('serviceQuantityPlus'),
+              icon: Icons.add,
+              onTap: () => step(1),
+            ),
+          ],
+        ),
+        if (customPriceOn) ...[
+          const SizedBox(height: 20),
+          MoneyTextfield(
+            key: const ValueKey('serviceCustomPriceField'),
+            autoFocus: false,
+            onTap: () => target(_KeypadTarget.customPrice),
+            onChanged: (_) => setState(() => keypadTyping = true),
+            title:
+                isUnitBased
+                    ? 'Price per $unitName'
+                    : 'Individual Price',
+            hint: 'Enter Price',
+            controller: customPriceController,
+            theme: theme,
+          ),
+        ],
+        if (allowsCustomPrice && !requiresCustomPrice) ...[
+          const SizedBox(height: 10),
+          Center(
+            child: InkWell(
+              key: const ValueKey('serviceCustomPriceToggle'),
+              mouseCursor: SystemMouseCursors.click,
+              onTap: toggleCustomPrice,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: 5,
+                  horizontal: 10,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 5,
+                  children: [
+                    Text(
+                      customPriceOn
+                          ? 'Cancel Custom Price'
+                          : 'Set Custom Price',
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b1.fontSize,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    Icon(
+                      customPriceOn ? Icons.clear : Icons.edit_outlined,
+                      size: 20,
+                      color: theme.lightModeColor.secColor200,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+        if (allowsDiscount) ...[
+          const SizedBox(height: 20),
+          Row(
+            children: [
+              Expanded(
+                child: DiscountSelectionTab(
+                  key: const ValueKey('serviceDiscountPercent'),
+                  genNum: isPercentDiscount ? 0 : 1,
+                  myNum: 0,
+                  title: 'Discount %',
+                  theme: theme,
+                  action: () => setState(() => isPercentDiscount = true),
+                ),
+              ),
+              Expanded(
+                child: DiscountSelectionTab(
+                  key: const ValueKey('serviceDiscountAmount'),
+                  genNum: isPercentDiscount ? 0 : 1,
+                  myNum: 1,
+                  title: 'Discount Amount',
+                  theme: theme,
+                  action: () => setState(() => isPercentDiscount = false),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          EditCartTextField(
+            key: const ValueKey('serviceDiscountField'),
+            autoFocus: false,
+            discount: isPercentDiscount,
+            showTitle: false,
+            onTap: () => target(_KeypadTarget.discount),
+            onChanged: (_) => setState(() => keypadTyping = true),
+            title: '',
+            hint:
+                isPercentDiscount
+                    ? 'Enter Discount Percent (optional)'
+                    : 'Enter Discount Amount (optional)',
+            controller: discountController,
+            theme: theme,
+          ),
+        ],
+        const SizedBox(height: 20),
+        Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            color: Colors.grey.shade100,
+          ),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 10,
+          ),
+          child: Column(
+            children: [
+              totalRow(label: 'Total Quantity:', value: quantityText),
+              const Divider(height: 5),
+              totalRow(
+                label: 'Total Price',
+                value: formatMoneyMid(amount: total, context: context),
+                valueKey: const ValueKey('serviceLineTotal'),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 5,
+          children: [
+            MaterialButton(
+              key: const ValueKey('serviceSaleCancel'),
+              mouseCursor: SystemMouseCursors.click,
+              onPressed:
+                  isSaving ? null : () => Navigator.of(context).pop(false),
+              child: const Text('Cancel'),
+            ),
+            SmallButtonMain(
+              key: const ValueKey('serviceSaleSave'),
+              theme: theme,
+              action: isSaving ? null : save,
+              buttonText: isEdit ? 'Save' : 'Add To Cart',
+            ),
+          ],
+        ),
+      ],
+    );
+
     return AlertDialog(
-      insetPadding: const EdgeInsets.symmetric(
+      insetPadding: const EdgeInsets.symmetric(horizontal: 15),
+      contentPadding: const EdgeInsets.symmetric(
         horizontal: 15,
         vertical: 20,
       ),
       backgroundColor: Colors.white,
       title: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: 2,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            isEdit ? 'Edit Service' : 'Add Service to Cart',
+            'Enter Service Sales',
+            textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: theme.mobileTexts.b1.fontSize,
+              fontSize: theme.mobileTexts.h4.fontSize,
               fontWeight: FontWeight.bold,
             ),
           ),
           Text(
             base.item.name,
+            key: const ValueKey('serviceSaleName'),
+            textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: theme.mobileTexts.b3.fontSize,
               color: Colors.grey.shade700,
             ),
           ),
+          const SizedBox(height: 10),
+          Divider(color: Colors.grey.shade300),
         ],
       ),
-      content: ConstrainedBox(
-        constraints: BoxConstraints(maxWidth: maxWidth),
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 14,
+      content: SingleChildScrollView(
+        child: SizedBox(
+          width: screenWidth(context) * (wide ? 0.7 : 0.85),
+          child: Row(
             children: [
-              if (prices.length > 1)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 6,
-                  children: [
-                    Text(
-                      'Price',
-                      style: TextStyle(
-                        fontSize: theme.mobileTexts.b3.fontSize,
-                        fontWeight: FontWeight.bold,
+              Expanded(child: fields),
+              if (wide)
+                Expanded(
+                  child: Row(
+                    children: [
+                      Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 15),
+                        color: Colors.grey.shade400,
+                        width: 1,
+                        height: 400,
                       ),
-                    ),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children:
-                          prices.map((price) {
-                            return ChoiceChip(
-                              key: ValueKey(
-                                'servicePrice-${price.uuid}',
-                              ),
-                              selected: price.uuid == priceUuid,
-                              label: Text(
-                                '${price.name}: ${formatMoneyMid(amount: price.priceValue, context: context)}',
-                              ),
-                              onSelected:
-                                  (_) => setState(() {
-                                    priceUuid = price.uuid;
-                                    error = null;
-                                  }),
-                            );
-                          }).toList(),
-                    ),
-                  ],
-                ),
-              numberField(
-                key: const ValueKey('serviceQuantityField'),
-                controller: quantityController,
-                decimals: isUnitBased,
-                label:
-                    isUnitBased
-                        ? 'Quantity ($unitName)'
-                        : 'Quantity',
-                hint: isUnitBased ? 'e.g. 2.5' : '1',
-              ),
-              if (allowsCustomPrice)
-                numberField(
-                  key: const ValueKey('serviceCustomPriceField'),
-                  controller: customPriceController,
-                  label:
-                      requiresCustomPrice
-                          ? (isUnitBased
-                              ? 'Price per $unitName'
-                              : 'Price')
-                          : (isUnitBased
-                              ? 'Custom price per $unitName (optional)'
-                              : 'Custom price (optional)'),
-                ),
-              if (allowsDiscount)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 6,
-                  children: [
-                    // Wraps on a narrow dialog.
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        ChoiceChip(
-                          key: const ValueKey(
-                            'serviceDiscountPercent',
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.all(15),
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(10),
+                            color: Colors.white,
                           ),
-                          selected: isPercentDiscount,
-                          label: const Text('Discount %'),
-                          onSelected:
-                              (_) => setState(() {
-                                isPercentDiscount = true;
-                                error = null;
-                              }),
-                        ),
-                        ChoiceChip(
-                          key: const ValueKey(
-                            'serviceDiscountAmount',
+                          child: OnScreenKeyboardPin(
+                            key: const ValueKey('serviceSaleKeypad'),
+                            action: onKeypad,
                           ),
-                          selected: !isPercentDiscount,
-                          label: const Text('Discount amount'),
-                          onSelected:
-                              (_) => setState(() {
-                                isPercentDiscount = false;
-                                error = null;
-                              }),
                         ),
-                      ],
-                    ),
-                    numberField(
-                      key: const ValueKey('serviceDiscountField'),
-                      controller: discountController,
-                      label:
-                          isPercentDiscount
-                              ? 'Discount (%) (optional)'
-                              : 'Discount amount (optional)',
-                    ),
-                  ],
-                ),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade100,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Total',
-                      style: TextStyle(
-                        fontSize: theme.mobileTexts.b2.fontSize,
-                        fontWeight: FontWeight.bold,
                       ),
-                    ),
-                    Text(
-                      formatMoneyMid(amount: total, context: context),
-                      key: const ValueKey('serviceLineTotal'),
-                      style: TextStyle(
-                        fontSize: theme.mobileTexts.b2.fontSize,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (error != null)
-                Text(
-                  error!,
-                  key: const ValueKey('serviceSaleError'),
-                  style: TextStyle(
-                    color: Colors.red.shade700,
-                    fontSize: theme.mobileTexts.b3.fontSize,
+                    ],
                   ),
                 ),
             ],
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed:
-              isSaving ? null : () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        SizedBox(
-          width: 160,
-          child: MainButtonP(
-            key: const ValueKey('serviceSaleSave'),
-            themeProvider: theme,
-            text: isEdit ? 'Save' : 'Add To Cart',
-            action: isSaving ? null : save,
-          ),
-        ),
-      ],
     );
   }
 }
+
+enum _KeypadTarget { quantity, customPrice, discount }

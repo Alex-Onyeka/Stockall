@@ -64,6 +64,77 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
     }
   }
 
+  // The app's "Are you sure…?" dialog. True only when Proceed is tapped.
+  Future<bool> _confirm({
+    required String title,
+    required String message,
+    String? actionButtonText,
+  }) async {
+    final theme = returnTheme(context, listen: false);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder:
+          (confirmContext) => ConfirmationAlert(
+            theme: theme,
+            title: title,
+            message: message,
+            actionButtonText: actionButtonText,
+            action: () => Navigator.of(confirmContext).pop(true),
+          ),
+    );
+    return ok == true;
+  }
+
+  // "Booked", "Booked and Paid", "Booked, Paid and Done".
+  String _labelList(List<ServiceStatusDefinition> statuses) {
+    final labels = statuses.map((s) => s.label).toList();
+    if (labels.length <= 1) return labels.join();
+    return '${labels.sublist(0, labels.length - 1).join(', ')} and ${labels.last}';
+  }
+
+  Future<void> _toggleAvailability(
+    ServiceModel service,
+    int shopI,
+    bool isAvailable,
+  ) async {
+    final ok = await _confirm(
+      title:
+          isAvailable
+              ? 'Make Service Unavailable?'
+              : 'Make Service Available?',
+      message:
+          isAvailable
+              ? 'Are you sure you want to make "${service.name}" unavailable? It can\'t be added to a cart while it is unavailable.'
+              : 'Are you sure you want to make "${service.name}" available?',
+    );
+    if (!ok || !mounted) return;
+    await returnServicesProvider().updateServiceCatalogStatus(
+      serviceUuid: service.uuid,
+      shopId: shopI,
+      status:
+          isAvailable ? ServiceStatus.unavailable : ServiceStatus.available,
+    );
+  }
+
+  Future<void> _removeSaleStatus(
+    ServiceModel service,
+    int shopI,
+    ServiceStatusDefinition status,
+  ) async {
+    final ok = await _confirm(
+      title: 'Remove Status?',
+      message:
+          'Are you sure you want to remove "${status.label}" from this service\'s sale statuses?',
+      actionButtonText: 'Remove',
+    );
+    if (!ok || !mounted) return;
+    await _saveSaleStatuses(
+      service,
+      shopI,
+      service.saleStatuses.where((x) => x.key != status.key).toList(),
+    );
+  }
+
   // Saves the sale statuses; Available/Unavailable entries are kept.
   Future<void> _saveSaleStatuses(
     ServiceModel service,
@@ -141,6 +212,13 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
               action: () async {
                 if (picked.isEmpty) return;
                 Navigator.of(dialogContext).pop();
+                final ok = await _confirm(
+                  title: 'Add Statuses?',
+                  message:
+                      'Are you sure you want to add ${_labelList(picked)} to this service\'s sale statuses?',
+                  actionButtonText: 'Add',
+                );
+                if (!ok || !mounted) return;
                 await _saveSaleStatuses(service, shopI, [
                   ...current,
                   ...picked,
@@ -219,6 +297,7 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                   color: Colors.transparent,
                   child: InkWell(
                     mouseCursor: SystemMouseCursors.click,
+                    key: const ValueKey('addSaleStatus'),
                     onTap: () => _showAddStatusDialog(service, shopI),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -302,15 +381,9 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                     ),
                   if (canUpdate)
                     InkWell(
+                      key: ValueKey('removeSaleStatus-${s.key}'),
                       mouseCursor: SystemMouseCursors.click,
-                      onTap:
-                          () => _saveSaleStatuses(
-                            service,
-                            shopI,
-                            statuses
-                                .where((x) => x.key != s.key)
-                                .toList(),
-                          ),
+                      onTap: () => _removeSaleStatus(service, shopI, s),
                       child: Padding(
                         padding: const EdgeInsets.all(4.0),
                         child: Icon(
@@ -540,20 +613,18 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                                   ),
                                 ),
                                 MyToggleButton(
+                                  key: const ValueKey(
+                                    'serviceAvailableToggle',
+                                  ),
                                   theme: theme,
                                   isSmall: true,
                                   boolValue: isAvailable,
-                                  toggle: () async {
-                                    final nextStatus = isAvailable
-                                        ? ServiceStatus.unavailable
-                                        : ServiceStatus.available;
-                                    await returnServicesProvider()
-                                        .updateServiceCatalogStatus(
-                                      serviceUuid: service.uuid,
-                                      shopId: shopI,
-                                      status: nextStatus,
-                                    );
-                                  },
+                                  toggle:
+                                      () => _toggleAvailability(
+                                        service,
+                                        shopI,
+                                        isAvailable,
+                                      ),
                                 ),
                               ],
                             ),

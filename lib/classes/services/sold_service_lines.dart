@@ -1,3 +1,4 @@
+import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/services/service_line_status.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
@@ -6,6 +7,8 @@ import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/generate_barcode.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/providers/receipts_provider.dart'
+    show paymentFilterMatches;
 import 'package:stockall/services/documents/document_mappers.dart'
     show receiptKindOf;
 import 'package:stockall/services/documents/document_model.dart'
@@ -110,6 +113,40 @@ List<SoldServiceLine> filterSoldServiceLines(
   }).toList();
 }
 
+// [lines] whose payment matches the Sales page's payment chip
+// ([paymentMethod] as ReceiptsProvider numbers it: 0 All, 1 Cash,
+// 2 Bank, 3 Split, 4 Account, 5+ the custom [customMethod]). A
+// receipt line goes by its receipt's payments. An invoice line goes
+// by the invoice's payment receipts in [allReceipts] (those with its
+// invoiceUuid): it matches a method any payment used, and Split when
+// the payments together used 2+ methods. An unpaid invoice has no
+// payments, so its lines show only under All.
+List<SoldServiceLine> filterSoldServiceLinesByPayment(
+  List<SoldServiceLine> lines, {
+  required int paymentMethod,
+  String? customMethod,
+  required Iterable<TempMainReceipt> allReceipts,
+}) {
+  if (paymentMethod == 0) return lines;
+  bool matches(List<TempMainReceipt> payments) => paymentFilterMatches(
+    paymentMethod: paymentMethod,
+    customMethod: customMethod,
+    shows: (method) => payments.any((r) => r.showsPaymentMethod(method)),
+    isSplit: () => PaymentBreakdown([
+      for (final r in payments) ...r.paymentBreakdown().entries,
+    ]).isSplit,
+  );
+  final byInvoice = <String, List<TempMainReceipt>>{};
+  for (final r in allReceipts) {
+    final id = r.invoiceUuid;
+    if (id != null) byInvoice.putIfAbsent(id, () => []).add(r);
+  }
+  return lines.where((sold) {
+    if (sold.receipt != null) return matches([sold.receipt!]);
+    return matches(byInvoice[sold.invoice!.uuid] ?? const []);
+  }).toList();
+}
+
 // The statuses present on [lines], each once, in first-seen order.
 List<String> soldServiceStatuses(List<SoldServiceLine> lines) {
   final keys = <String>[];
@@ -160,14 +197,20 @@ bool inSalesWindow(
 List<TempInvoice> salesWindowInvoices(
   Iterable<TempInvoice> invoices,
   ({DateTime start, DateTime end}) window,
-) {
+) => visibleSalesInvoices(
+  invoices.where((invoice) => inSalesWindow(invoice.createdAt, window)),
+);
+
+// [invoices] the Sales page may show, any date: the current
+// department when the shop manages departments, otherwise the
+// user's own invoices unless they can view all transaction records.
+List<TempInvoice> visibleSalesInvoices(Iterable<TempInvoice> invoices) {
   final manageDepartments =
       returnShopProvider().userShop()?.manageDepartments == true;
   final viewAll = authorization(
     authorized: Authorizations().viewAllTransactionRecords,
   );
   return invoices.where((invoice) {
-    if (!inSalesWindow(invoice.createdAt, window)) return false;
     if (manageDepartments) {
       return returnDepartmentProvider().matchesCurrentDepartment(
         departmentUuid: invoice.departmentUuidNew,
