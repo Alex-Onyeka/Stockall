@@ -210,7 +210,7 @@ class TempShopClass {
   @HiveField(63)
   bool? useItemImages;
 
-  // Field 62 is accessPinExpiresAt; field 79 is manageServices.
+  // Field 62 is accessPinExpiresAt; field 80 is manageServices.
   @HiveField(64)
   bool? manageHotel;
 
@@ -265,6 +265,9 @@ class TempShopClass {
   bool? allowCloseWithOpenCarts;
 
   @HiveField(79)
+  bool? sessionPerDepartment;
+
+  @HiveField(80)
   bool? manageServices;
 
   TempShopClass({
@@ -347,6 +350,7 @@ class TempShopClass {
     this.departmentSessionSchedules,
     this.manageOnlineCart,
     this.allowCloseWithOpenCarts,
+    this.sessionPerDepartment,
     this.manageServices,
   });
 
@@ -356,6 +360,9 @@ class TempShopClass {
           : 0.0;
 
   bool get isBusinessSessionsEnabled => enableBusinessSessions ?? false;
+
+  bool get isPerDepartmentSessions =>
+      manageDepartments == true && (sessionPerDepartment ?? true);
 
   String get effectiveBusinessOpenRule => businessOpenRule ?? 'manual';
 
@@ -569,6 +576,7 @@ class TempShopClass {
       manageOnlineCart: json['manage_online_cart'] as bool?,
       allowCloseWithOpenCarts:
           json['allow_close_with_open_carts'] as bool?,
+      sessionPerDepartment: json['session_per_department'] as bool?,
       manageServices: json['manage_services'] as bool?,
     );
   }
@@ -679,6 +687,8 @@ class TempShopClass {
       if (manageOnlineCart != null) 'manage_online_cart': manageOnlineCart,
       if (allowCloseWithOpenCarts != null)
         'allow_close_with_open_carts': allowCloseWithOpenCarts,
+      if (sessionPerDepartment != null)
+        'session_per_department': sessionPerDepartment,
       if (manageServices != null)
         'manage_services': manageServices,
     };
@@ -765,6 +775,7 @@ class TempShopClass {
     bool clearDepartmentSessionSchedules = false,
     bool? manageOnlineCart,
     bool? allowCloseWithOpenCarts,
+    bool? sessionPerDepartment,
     bool? manageServices,
   }) {
     return TempShopClass(
@@ -882,6 +893,7 @@ class TempShopClass {
       manageOnlineCart: manageOnlineCart ?? this.manageOnlineCart,
       allowCloseWithOpenCarts:
           allowCloseWithOpenCarts ?? this.allowCloseWithOpenCarts,
+      sessionPerDepartment: sessionPerDepartment ?? this.sessionPerDepartment,
       manageServices:
           manageServices ?? this.manageServices,
     );

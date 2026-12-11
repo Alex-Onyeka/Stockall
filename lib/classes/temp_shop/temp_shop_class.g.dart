@@ -117,14 +117,15 @@ class TempShopClassAdapter
           ),
       manageOnlineCart: fields[77] as bool?,
       allowCloseWithOpenCarts: fields[78] as bool?,
-      manageServices: fields[79] as bool?,
+      sessionPerDepartment: fields[79] as bool?,
+      manageServices: fields[80] as bool?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempShopClass obj) {
     writer
-      ..writeByte(77)
+      ..writeByte(78)
       ..writeByte(0)
       ..write(obj.shopId)
       ..writeByte(1)
@@ -278,6 +279,8 @@ class TempShopClassAdapter
       ..writeByte(78)
       ..write(obj.allowCloseWithOpenCarts)
       ..writeByte(79)
+      ..write(obj.sessionPerDepartment)
+      ..writeByte(80)
       ..write(obj.manageServices);
   }
 

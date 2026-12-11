@@ -38,8 +38,8 @@ bool canUserManageBusinessSessionSettings() {
 /// (`null` = No Department / Main Shop).
 bool canUserAccessSessionDepartment(String? departmentUuid) {
   final shop = returnShopProvider().userShop();
-  final manageDepts = shop?.manageDepartments == true;
-  if (!manageDepts) {
+  final perDept = shop?.isPerDepartmentSessions == true;
+  if (!perDept) {
     return departmentUuid == null || departmentUuid.isEmpty;
   }
   final deptProvider = returnDepartmentProvider();
@@ -71,7 +71,7 @@ String sessionScopeDisplayName({
   }
   final enabled =
       manageDepartments ??
-      (returnShopProvider().userShop()?.manageDepartments == true);
+      (returnShopProvider().userShop()?.isPerDepartmentSessions == true);
   return enabled ? 'No Department' : 'Main Shop';
 }
 

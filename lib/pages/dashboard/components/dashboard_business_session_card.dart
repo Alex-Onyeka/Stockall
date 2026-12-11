@@ -26,7 +26,7 @@ class DashboardBusinessSessionCard extends StatelessWidget {
         context.watch<BusinessSessionProvider>();
     final deptProvider =
         context.watch<DepartmentProvider>();
-    final manageDepts = shop.manageDepartments == true;
+    final manageDepts = shop.isPerDepartmentSessions;
     final currentDept =
         manageDepts
             ? deptProvider.currentDepartment()

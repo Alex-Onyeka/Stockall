@@ -40,6 +40,7 @@ class _BusinessSessionsSettingsPageState
   String? _selectedScheduleDeptUuid; // null = General (Shop-Wide)
   late Map<String, DepartmentSessionSchedule> _deptSchedules;
   late bool _allowCloseWithOpenCarts;
+  late bool _sessionPerDepartment;
 
   late bool _initialEnabled;
   late String _initialOpenRule;
@@ -49,6 +50,7 @@ class _BusinessSessionsSettingsPageState
   late Set<String> _initialControlledRecords;
   late Map<String, DepartmentSessionSchedule> _initialDeptSchedules;
   late bool _initialAllowCloseWithOpenCarts;
+  late bool _initialSessionPerDepartment;
 
   bool _saving = false;
 
@@ -88,6 +90,7 @@ class _BusinessSessionsSettingsPageState
       });
     }
     _allowCloseWithOpenCarts = shop?.allowCloseWithOpenCarts ?? false;
+    _sessionPerDepartment = shop?.sessionPerDepartment ?? true;
     _syncInitialSnapshots();
   }
 
@@ -100,11 +103,13 @@ class _BusinessSessionsSettingsPageState
     _initialControlledRecords = Set<String>.from(_controlledRecords);
     _initialDeptSchedules = _deptSchedules.map((k, v) => MapEntry(k, v));
     _initialAllowCloseWithOpenCarts = _allowCloseWithOpenCarts;
+    _initialSessionPerDepartment = _sessionPerDepartment;
   }
 
   bool get _hasUnsavedChanges {
     if (_enabled != _initialEnabled) return true;
     if (_allowCloseWithOpenCarts != _initialAllowCloseWithOpenCarts) return true;
+    if (_sessionPerDepartment != _initialSessionPerDepartment) return true;
     if (_openRule != _initialOpenRule) return true;
     if (_closeRule != _initialCloseRule) return true;
     if (_openRule == BusinessOpenRule.autoScheduled &&
@@ -266,6 +271,8 @@ class _BusinessSessionsSettingsPageState
     final sessionProvider = returnBusinessSessionProviderSingle();
     final wasEnabled =
         shopProvider.userShop()?.isBusinessSessionsEnabled ?? false;
+    final wasPerDept =
+        shopProvider.userShop()?.sessionPerDepartment ?? true;
 
     if (_enabled && _controlledRecords.isEmpty) {
       final proceedEmpty = await showDialog<bool>(
@@ -284,7 +291,10 @@ class _BusinessSessionsSettingsPageState
     }
 
     bool shouldCloseActive = false;
-    if (wasEnabled && !_enabled && sessionProvider.openSessions.isNotEmpty) {
+    if (((wasEnabled && !_enabled) ||
+            (wasEnabled && _enabled && wasPerDept != _sessionPerDepartment)) &&
+        sessionProvider.openSessions.isNotEmpty) {
+      final isDisabling = !_enabled;
       final confirm = await showDialog<bool>(
         context: context,
         builder:
@@ -293,7 +303,7 @@ class _BusinessSessionsSettingsPageState
               title: 'Close Active Sessions?',
               message:
                   'There ${sessionProvider.openSessions.length == 1 ? 'is 1 open session' : 'are ${sessionProvider.openSessions.length} open sessions'}. '
-                  'Disabling Business Open & Close will close all active sessions and revert to the standard 12:00 AM – 11:59 PM day.',
+                  '${isDisabling ? 'Disabling Business Open & Close will close all active sessions and revert to the standard 12:00 AM – 11:59 PM day.' : 'Switching between Shop-Wide and Per-Department session management will close all currently open sessions first.'}',
               action: () => Navigator.of(ctx).pop(true),
             ),
       );
@@ -323,6 +333,7 @@ class _BusinessSessionsSettingsPageState
               : _deptSchedules.map((k, v) => MapEntry(k, v.toJson())),
       updateDepartmentSchedules: true,
       allowCloseWithOpenCarts: _allowCloseWithOpenCarts,
+      sessionPerDepartment: _sessionPerDepartment,
     );
 
     if (res == 1 && shouldCloseActive) {
@@ -569,19 +580,68 @@ class _BusinessSessionsSettingsPageState
                   Builder(
                     builder: (context) {
                       final deptProvider = context.watch<DepartmentProvider>();
+                      final manageDepts = shop?.manageDepartments == true;
                       final showScopePicker =
-                          shop?.manageDepartments == true &&
+                          manageDepts &&
+                          _sessionPerDepartment &&
                           deptProvider.departments.isNotEmpty;
-                      final isDeptSelected = _selectedScheduleDeptUuid != null;
+                      final effectiveSelectedDeptUuid =
+                          showScopePicker ? _selectedScheduleDeptUuid : null;
+                      final isDeptSelected = effectiveSelectedDeptUuid != null;
                       final hasCustomDeptSchedule =
                           isDeptSelected &&
-                          _deptSchedules.containsKey(_selectedScheduleDeptUuid);
+                          _deptSchedules.containsKey(effectiveSelectedDeptUuid);
                       final rulesDisabled =
                           isDeptSelected && !hasCustomDeptSchedule;
 
                       return Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
+                          if (manageDepts) ...[
+                            _sectionLabel(
+                              theme,
+                              'Session Management Mode',
+                              subtitle:
+                                  'Choose whether sessions are opened and closed once for the entire shop or separately per department.',
+                            ),
+                            Row(
+                              spacing: 10,
+                              children: [
+                                Expanded(
+                                  child: _modeOptionCard(
+                                    theme: theme,
+                                    selected: !_sessionPerDepartment,
+                                    icon: Icons.storefront_rounded,
+                                    title: 'Shop-Wide',
+                                    subtitle:
+                                        'One session controls the whole shop',
+                                    onTap: () {
+                                      setState(() {
+                                        _sessionPerDepartment = false;
+                                        _selectedScheduleDeptUuid = null;
+                                      });
+                                    },
+                                  ),
+                                ),
+                                Expanded(
+                                  child: _modeOptionCard(
+                                    theme: theme,
+                                    selected: _sessionPerDepartment,
+                                    icon: Icons.apartment_rounded,
+                                    title: 'Per Department',
+                                    subtitle:
+                                        'Each department opens & closes separately',
+                                    onTap: () {
+                                      setState(() {
+                                        _sessionPerDepartment = true;
+                                      });
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 18),
+                          ],
                           if (showScopePicker) ...[
                             _sectionLabel(
                               theme,
@@ -1202,6 +1262,83 @@ class _BusinessSessionsSettingsPageState
         ),
         body: SafeArea(
           child: _buildBody(context, theme, sessionProvider, false),
+        ),
+      ),
+    );
+  }
+
+  Widget _modeOptionCard({
+    required ThemeProvider theme,
+    required bool selected,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    final prColor = theme.lightModeColor.prColor300;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color:
+                selected
+                    ? prColor.withValues(alpha: 0.08)
+                    : Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color:
+                  selected
+                      ? prColor.withValues(alpha: 0.65)
+                      : Colors.grey.shade300,
+              width: selected ? 1.4 : 1,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Icon(
+                    icon,
+                    size: 18,
+                    color: selected ? prColor : Colors.grey.shade600,
+                  ),
+                  Icon(
+                    selected
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    size: 18,
+                    color: selected ? prColor : Colors.grey.shade400,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                title,
+                style: TextStyle(
+                  fontSize: theme.mobileTexts.b3.fontSize,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey.shade900,
+                ),
+              ),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  fontSize: theme.mobileTexts.b4.fontSize,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

@@ -72,7 +72,9 @@ class WaitressStatusAndDeptRow extends StatelessWidget {
           context: context,
         ).currentDepartment();
     final String? deptUuid =
-        manageDepartments ? currentDept?.uuid : null;
+        shop?.isPerDepartmentSessions == true
+            ? currentDept?.uuid
+            : null;
     final bool showSessionStatus =
         sessionProv.isFeatureEnabled;
     final bool isBusinessOpen =
@@ -90,10 +92,19 @@ class WaitressStatusAndDeptRow extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(bottom: compact ? 0 : 10),
       child: Align(
-        alignment: centered ? Alignment.center : Alignment.centerRight,
+        alignment:
+            centered
+                ? Alignment.center
+                : Alignment.centerRight,
         child: Wrap(
-          alignment: centered ? WrapAlignment.center : WrapAlignment.end,
-          runAlignment: centered ? WrapAlignment.center : WrapAlignment.end,
+          alignment:
+              centered
+                  ? WrapAlignment.center
+                  : WrapAlignment.end,
+          runAlignment:
+              centered
+                  ? WrapAlignment.center
+                  : WrapAlignment.end,
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 8,
           runSpacing: 6,
@@ -194,7 +205,12 @@ class WaitressStatusAndDeptRow extends StatelessWidget {
                         ),
                         ConstrainedBox(
                           constraints: BoxConstraints(
-                            maxWidth: compact ? 100 : (isMobile ? 120 : 160),
+                            maxWidth:
+                                compact
+                                    ? 100
+                                    : (isMobile
+                                        ? 120
+                                        : 160),
                           ),
                           child: Text(
                             currentDept != null
