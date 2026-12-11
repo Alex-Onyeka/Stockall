@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/checkout_response.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
@@ -10,10 +11,14 @@ import 'package:stockall/classes/temp_main_cart/temp_main_cart.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
+import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
+import 'package:stockall/classes/services/service_cart_mapper.dart';
+import 'package:stockall/classes/temp_sub_staff/temp_sub_staff.dart';
 import 'package:stockall/local_database/cart_func/cart_func.dart';
 import 'package:stockall/local_database/orders_func/orders_func.dart';
 import 'package:stockall/providers/booking_records_provider.dart';
+import 'package:stockall/providers/business_session_provider.dart';
 import 'package:stockall/providers/data_provider.dart';
 import 'package:stockall/providers/invoices_provider.dart';
 import 'package:stockall/providers/nav_provider.dart';
@@ -24,6 +29,7 @@ import 'package:stockall/providers/subscription_provider.dart';
 import 'package:stockall/services/auth_service.dart';
 
 import 'hotel_screen_harness.dart';
+import 'services/service_sale_fixtures.dart' as fx;
 
 // SalesProvider with booking carts (Booking Details' New Order).
 //
@@ -150,18 +156,25 @@ Future<void> storeCarts(List<TempMainCart> carts) async {
 }
 
 // A booking's cart as startBookingCart saves it, stored directly.
+// [kind]: BookingCartKind; null as saved before service orders.
 TempMainCart storedBookingCart(
   String bookingUuid, {
   List<TempCartItem>? items,
+  int? kind,
 }) {
-  final c = cart('bk-cart-$bookingUuid', items: items)
+  final c = cart('bk-cart-$bookingUuid-$kind', items: items)
     ..bookingUuid = bookingUuid;
   return TempMainCart(
-    mainCartId: 'bk-main-$bookingUuid',
+    mainCartId: 'bk-main-$bookingUuid-$kind',
     bookingUuid: bookingUuid,
+    bookingCartKind: kind,
     cartQueue: [c],
   );
 }
+
+// A 1-hour Consultation (a service line).
+TempCartItem serviceLine() =>
+    serviceCartLine(service: fx.consultation(), quantity: 1);
 
 List<String?> tabIds() => sales.mainCartQueue.map((m) => m.mainCartId).toList();
 
@@ -644,6 +657,362 @@ void main() {
   // so items left in its cart would stay for good (holding stock and
   // blocking logout). Check Out and Cancel wait until it's checked out or
   // discarded.
+  // Extra Services' Order Service: a second cart per booking, services
+  // only (Pay Now or Add to Bill), with its own Open & Close type.
+  group('Order Service carts', () {
+    const booking = 'bk-test-2';
+
+    test('a booking has a New Order cart and an Order Service cart, kept '
+        'apart', () async {
+      await storeCarts([
+        mainCart('m1', [cart('c1')]),
+      ]);
+      await sales.startBookingCart(bookingUuid: booking);
+      expect(sales.isServiceBookingCartActive, isFalse);
+      sales.currentCart().cartItems.add(sodaLine(2));
+      final itemsCartId = sales.currentCart().id;
+      sales.endBookingCart();
+
+      await sales.startBookingCart(
+        bookingUuid: booking,
+        customerUuid: adaUuid,
+        kind: BookingCartKind.services,
+      );
+      expect(sales.isBookingCartActive, isTrue);
+      expect(sales.isServiceBookingCartActive, isTrue);
+      expect(sales.currentCart().id, isNot(itemsCartId));
+      expect(sales.currentCart().cartItems, isEmpty);
+      expect(sales.currentCart().bookingUuid, booking);
+      expect(sales.currentCart().selectedCustomer, adaUuid);
+      sales.currentCart().cartItems.add(serviceLine());
+      sales.endBookingCart();
+      expect(sales.isServiceBookingCartActive, isFalse);
+
+      expect(sales.bookingMainCarts, hasLength(2));
+      expect(sales.bookingCartItemCount(booking), 1);
+      expect(
+        sales.bookingCartItemCount(booking, kind: BookingCartKind.services),
+        1,
+      );
+      // Both survive a reload, each still its own kind, never a tab.
+      await sales.fetchMainCart();
+      expect(tabIds(), ['m1']);
+      expect(
+        sales.bookingMainCartFor(booking)!.cartQueue.single.id,
+        itemsCartId,
+      );
+      expect(
+        sales
+            .bookingMainCartFor(booking, kind: BookingCartKind.services)!
+            .bookingCartKind,
+        BookingCartKind.services,
+      );
+      // New Order opens its own cart again, with its items.
+      await sales.startBookingCart(bookingUuid: booking);
+      expect(sales.currentCart().id, itemsCartId);
+      expect(sales.currentCart().cartItems, hasLength(1));
+      sales.endBookingCart();
+    });
+
+    test(
+      'a booking cart saved before service orders is New Order\'s',
+      () async {
+        await storeCarts([
+          mainCart('m1', [cart('c1')]),
+          storedBookingCart(booking, items: [sodaLine(1)]),
+        ]);
+        expect(sales.bookingMainCartFor(booking), isNotNull);
+        expect(
+          sales.bookingMainCartFor(booking, kind: BookingCartKind.services),
+          isNull,
+        );
+        expect(sales.bookingCartItemCount(booking), 1);
+      },
+    );
+
+    test('Delete Booking discards both carts', () async {
+      await storeCarts([
+        mainCart('m1', [cart('c1')]),
+        storedBookingCart(booking, items: [sodaLine(1)]),
+        storedBookingCart(
+          booking,
+          items: [serviceLine()],
+          kind: BookingCartKind.services,
+        ),
+        storedBookingCart('bk-other', items: [sodaLine(1)]),
+      ]);
+      await sales.discardBookingCart(booking);
+      expect(sales.bookingMainCarts.map((c) => c.bookingUuid), ['bk-other']);
+      expect(
+        CartFunc().getMainCart().where((c) => c.bookingUuid == booking),
+        isEmpty,
+      );
+      expect(tabIds(), ['m1']);
+    });
+
+    testWidgets('a checkout ending closes only the Order Service cart', (
+      tester,
+    ) async {
+      final context = await pumpHost(tester);
+      await real(
+        tester,
+        () => storeCarts([
+          mainCart('m1', [cart('c1')]),
+          storedBookingCart(booking, items: [sodaLine(1)]),
+        ]),
+      );
+      await real(
+        tester,
+        () => sales.startBookingCart(
+          bookingUuid: booking,
+          kind: BookingCartKind.services,
+        ),
+      );
+      await real(
+        tester,
+        () => sales.endCheckoutCart(context: context, reload: () async {}),
+      );
+      expect(sales.isBookingCartActive, isFalse);
+      expect(
+        sales.bookingMainCartFor(booking, kind: BookingCartKind.services),
+        isNull,
+      );
+      expect(sales.bookingCartItemCount(booking), 1);
+      expect(sales.currentCart().id, 'c1');
+    });
+
+    test(
+      'Check Out and Cancel are refused while Order Service has lines',
+      () async {
+        final uuid = hotel.activeBookingUuid;
+        await storeCarts([
+          mainCart('m1', [cart('c1')]),
+          storedBookingCart(
+            uuid,
+            items: [serviceLine()],
+            kind: BookingCartKind.services,
+          ),
+        ]);
+        final provider = BookingRecordsProvider();
+        final refused = await provider.checkOut(hotel.booking(uuid));
+        expect(refused.isOk, isFalse);
+        expect(refused.error, 'Finish or clear the Service Order first.');
+        final cancel = await provider.cancelWithRefund(
+          booking: hotel.booking(uuid),
+        );
+        expect(cancel.error, 'Finish or clear the Service Order first.');
+        // Both carts with lines.
+        await storeCarts([
+          mainCart('m1', [cart('c1')]),
+          storedBookingCart(uuid, items: [sodaLine(1)]),
+          storedBookingCart(
+            uuid,
+            items: [serviceLine()],
+            kind: BookingCartKind.services,
+          ),
+        ]);
+        final both = await provider.checkOut(hotel.booking(uuid));
+        expect(
+          both.error,
+          'Finish or clear the New Order and Service Order first.',
+        );
+        expect(hotel.booking(uuid).holdsRoom, isTrue);
+        await sales.discardBookingCart(uuid);
+      },
+    );
+
+    // Starts [booking]'s cart of [kind] with [lines] as [type].
+    Future<void> startWith(
+      WidgetTester tester,
+      int kind,
+      List<TempCartItem> lines, {
+      int type = 1,
+    }) async {
+      await real(
+        tester,
+        () => storeCarts([
+          mainCart('m1', [cart('c1')]),
+        ]),
+      );
+      await real(
+        tester,
+        () => sales.startBookingCart(
+          bookingUuid: booking,
+          customerUuid: adaUuid,
+          customerName: longCustomerName,
+          kind: kind,
+        ),
+      );
+      sales.currentCart()
+        ..cartItems.addAll(lines)
+        ..cartItemTypeIndex = type;
+    }
+
+    for (final (kind, lines, type, why) in [
+      (BookingCartKind.items, 'service', 1, 'New Order with a service'),
+      (BookingCartKind.services, 'item', 1, 'Order Service with an item'),
+      (BookingCartKind.services, 'service', 3, 'Order Service as an Order'),
+    ]) {
+      testWidgets('checkout refuses $why: nothing saved', (tester) async {
+        final context = await pumpHost(tester);
+        await startWith(tester, kind, [
+          lines == 'service' ? serviceLine() : sodaLine(1),
+        ], type: type);
+        final receipts = ReceiptsProvider().receipts.length;
+        final res = await checkout(tester, context, payments: cash(5000));
+        expect(res, isNull);
+        expect(ReceiptsProvider().receipts.length, receipts);
+        // The cart is kept, still current.
+        expect(sales.isBookingCartActive, isTrue);
+        expect(sales.currentCart().cartItems, hasLength(1));
+        sales.endBookingCart();
+      });
+    }
+
+    for (final (type, label) in [(1, 'Pay Now'), (2, 'Add to Bill')]) {
+      testWidgets('$label: a service order linked to the booking', (
+        tester,
+      ) async {
+        final context = await pumpHost(tester);
+        await startWith(tester, BookingCartKind.services, [
+          serviceLine(),
+        ], type: type);
+        final res = await checkout(
+          tester,
+          context,
+          payments: type == 1 ? cash(5000) : const [],
+        );
+        expect(res, isNotNull);
+        final lines = type == 1 ? res!.receipt!.items : res!.invoice!.items;
+        expect(isServiceOrderLines(lines), isTrue);
+        expect(lines!.single.serviceUuid, fx.consultUuid);
+        expect(
+          type == 1 ? res.receipt!.bookingUuid : res.invoice!.bookingUuid,
+          booking,
+        );
+        expect(sales.isBookingCartActive, isFalse);
+        expect(
+          sales.bookingMainCartFor(booking, kind: BookingCartKind.services),
+          isNull,
+        );
+      });
+    }
+
+    testWidgets('who did the service: the cart\'s sub-staff, recorded on '
+        'the sale', (tester) async {
+      final context = await pumpHost(tester);
+      await startWith(tester, BookingCartKind.services, [serviceLine()]);
+      await real(
+        tester,
+        () => sales.setBookingCartSubStaff(
+          TempSubStaff(
+            uuid: 'sub-1',
+            staffName: 'Chi',
+            phone: '0801',
+            createdAt: DateTime.utc(2026),
+            shopId: 1,
+            departmentName: null,
+            departmentUuid: null,
+          ),
+        ),
+      );
+      expect(sales.currentMainCart().subStaff?.staffName, 'Chi');
+      // Make Sales' carts are untouched.
+      expect(sales.mainCartQueue.single.subStaff, isNull);
+      final res = await checkout(tester, context, payments: cash(5000));
+      expect(res!.receipt!.subStaffName, 'Chi');
+    });
+
+    group('Open & Close', () {
+      // Read inside the tests: it needs Supabase, which setUpAll starts.
+      BusinessSessionProvider sessions() => BusinessSessionProvider();
+      late bool? enabled;
+      late List<String>? controlled;
+
+      setUp(() {
+        final shop = ShopProvider().userShops.first;
+        enabled = shop.enableBusinessSessions;
+        controlled = shop.sessionControlledRecords;
+      });
+      tearDown(() {
+        ShopProvider().userShops.first
+          ..enableBusinessSessions = enabled
+          ..sessionControlledRecords = controlled;
+        sessions().clearSessions();
+      });
+
+      void control(List<String> types) {
+        ShopProvider().userShops.first
+          ..enableBusinessSessions = true
+          ..sessionControlledRecords = types;
+      }
+
+      // A context whose page is gone: the Open Business dialog can't be
+      // shown, so only an open business lets checkout through.
+      Future<BuildContext> goneContext(WidgetTester tester) async {
+        final context = await pumpHost(tester);
+        await tester.pumpWidget(const SizedBox());
+        return context;
+      }
+
+      testWidgets('closed for Extra Service Orders: a service order is not '
+          'saved', (tester) async {
+        control([BusinessSessionRecordTypes.extraServiceOrders]);
+        final context = await goneContext(tester);
+        await startWith(tester, BookingCartKind.services, [serviceLine()]);
+        final receipts = ReceiptsProvider().receipts.length;
+        expect(await checkout(tester, context, payments: cash(5000)), isNull);
+        expect(ReceiptsProvider().receipts.length, receipts);
+        sales.endBookingCart();
+      });
+
+      testWidgets('booking orders need only their own type, not Sales & '
+          'Receipts or Invoices', (tester) async {
+        // Sales & Receipts and Invoices closed; the booking types not
+        // controlled.
+        control([
+          BusinessSessionRecordTypes.receipts,
+          BusinessSessionRecordTypes.invoices,
+        ]);
+        final context = await goneContext(tester);
+        await startWith(tester, BookingCartKind.services, [serviceLine()]);
+        final service = await checkout(tester, context, payments: cash(5000));
+        expect(service, isNotNull);
+        expect(service!.receipt!.sessionUuid, isNull);
+        await startWith(tester, BookingCartKind.items, [sodaLine(1)], type: 2);
+        final invoice = await checkout(tester, context);
+        expect(invoice, isNotNull);
+        expect(invoice!.invoice!.sessionUuid, isNull);
+        // Room Booking Orders closed: New Order's sale is refused too,
+        // not only its Orders.
+        control([BusinessSessionRecordTypes.bookingOrders]);
+        await startWith(tester, BookingCartKind.items, [sodaLine(1)]);
+        expect(await checkout(tester, context, payments: cash(500)), isNull);
+        sales.endBookingCart();
+      });
+
+      testWidgets('open: each booking order is stamped with its own '
+          'type\'s session', (tester) async {
+        control([
+          BusinessSessionRecordTypes.extraServiceOrders,
+          BusinessSessionRecordTypes.bookingOrders,
+        ]);
+        final session = await real(
+          tester,
+          () => sessions().openSession(shopId: 1),
+        );
+        expect(session, isNotNull);
+        final context = await goneContext(tester);
+        await startWith(tester, BookingCartKind.services, [serviceLine()]);
+        final service = await checkout(tester, context, payments: cash(5000));
+        expect(service!.receipt!.sessionUuid, session!.uuid);
+        await startWith(tester, BookingCartKind.items, [sodaLine(1)], type: 2);
+        final invoice = await checkout(tester, context);
+        expect(invoice!.invoice!.sessionUuid, session.uuid);
+      });
+    });
+  });
+
   group('Check Out and Cancel with a New Order not checked out', () {
     const blocked = 'Finish or clear the New Order first.';
     // Read inside the tests: it needs Supabase, which setUpAll starts.

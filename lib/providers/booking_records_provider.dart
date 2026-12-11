@@ -7,6 +7,7 @@ import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart'
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_booking_records/booking_room_service.dart';
 import 'package:stockall/classes/temp_customer_account_receipts/customer_account_receipts.dart';
+import 'package:stockall/classes/temp_main_cart/temp_main_cart.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/classes/temp_rooms/room_class.dart';
@@ -459,13 +460,21 @@ class BookingRecordsProvider extends ChangeNotifier {
     return BookingResult.ok(booking: edited);
   }
 
-  // Check Out and Cancel wait until the booking's New Order is checked out
-  // or discarded: once the booking stops holding the room, New Order can't
-  // be opened, so its items would stay in the cart for good.
-  String? _newOrderPendingError(String bookingUuid) =>
-      returnSalesProvider().bookingCartItemCount(bookingUuid) > 0
-          ? 'Finish or clear the New Order first.'
-          : null;
+  // Check Out and Cancel wait until the booking's New Order and Order
+  // Service carts are checked out or discarded: once the booking stops
+  // holding the room, neither can be opened, so their lines would stay in
+  // the carts for good.
+  String? _newOrderPendingError(String bookingUuid) {
+    final sales = returnSalesProvider();
+    final pending = pendingBookingCartText(
+      items: sales.bookingCartItemCount(bookingUuid),
+      services: sales.bookingCartItemCount(
+        bookingUuid,
+        kind: BookingCartKind.services,
+      ),
+    );
+    return pending == null ? null : '${pending.title}.';
+  }
 
   // Ends the booking now (never later than the booked end) and frees the
   // room. When money is still owed, the amount is worked out again for
@@ -1805,19 +1814,20 @@ class BookingRecordsProvider extends ChangeNotifier {
     return bookingsMain;
   }
 
-  // New Order carts whose booking is no longer on this device (deleted on
-  // another device) are discarded, so their items stop counting in stock
-  // across carts. Returns how many.
+  // Booking carts (New Order's and Order Service's) whose booking is no
+  // longer on this device (deleted on another device) are discarded, so
+  // their items stop counting in stock across carts. Returns how many
+  // bookings' carts.
   @visibleForTesting
   Future<int> discardOrphanBookingCarts() async {
     final sales = returnSalesProvider();
     final kept = {for (final booking in bookingsMain) booking.uuid};
-    final orphans = [
+    final orphans = {
       for (final mainCart in sales.bookingMainCarts)
         if (mainCart.bookingUuid != null &&
             !kept.contains(mainCart.bookingUuid))
           mainCart.bookingUuid!,
-    ];
+    };
     for (final bookingUuid in orphans) {
       await sales.discardBookingCart(bookingUuid);
     }

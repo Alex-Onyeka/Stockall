@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
+import 'package:stockall/classes/services/service_line_status.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
@@ -76,6 +77,21 @@ String _bookingDurationText(BookingRecord booking) {
 // The booking summary's A4 sections. The header and the closing remark
 // are the Booking A4 template's ([template]), as on booking receipts:
 // the remark once, at the end.
+// An extra service's name for the documents: with its quantity and
+// order ("Laundry, 2 Services, Service Invoice #ABCDE"), or marked as
+// recorded before Services.
+String _extraServiceName(BookingExtraServiceLine es) {
+  final order = es.order;
+  if (order == null) return '${es.name} (recorded before Services)';
+  return '${es.name}, ${serviceQuantityLabel(es.quantity, es.unit)}, ${order.label} #${order.number}';
+}
+
+String _extraServiceStatus(BookingExtraServiceLine es) {
+  final status = es.status;
+  if (status == null) return '-';
+  return serviceStatusDefinition(status, es.line?.serviceUuid).label;
+}
+
 DocLayout bookingDetailsLayout({
   required BookingRecord booking,
   required BookingMoney money,
@@ -91,6 +107,10 @@ DocLayout bookingDetailsLayout({
   final ref = _shortBookingRef(booking);
   final statusText = _bookingStatusText(booking, now);
   final statusTone = _bookingStatusTone(booking, now);
+  // ORDERS lists New Order's records; service orders are under EXTRA
+  // SERVICES, with the extra services recorded before Services.
+  final itemOrders = bookingItemOrders(orders);
+  final extraServices = bookingExtraServiceLines(booking, orders);
 
   final infoFields = <DocField>[
     DocField('Room', booking.roomName),
@@ -122,9 +142,12 @@ DocLayout bookingDetailsLayout({
         '- ${fmt.money(booking.subtotal - booking.amount)}',
       ),
     DocTotalRow('Room Total', fmt.money(money.room)),
-    if (money.extraServices > 0)
-      DocTotalRow('Extra Services Total', fmt.money(money.extraServices)),
-    if (orders.isNotEmpty)
+    if (money.extraServicesTotal > 0)
+      DocTotalRow(
+        'Extra Services Total',
+        fmt.money(money.extraServicesTotal),
+      ),
+    if (itemOrders.isNotEmpty)
       DocTotalRow('Orders Total', fmt.money(money.items)),
     DocTotalRow(
       'Grand Total',
@@ -160,7 +183,7 @@ DocLayout bookingDetailsLayout({
   ];
 
   final orderRows = <DocRow>[
-    for (final o in orders)
+    for (final o in itemOrders)
       DocRow([
         '#${o.number}',
         o.kind.label,
@@ -170,15 +193,15 @@ DocLayout bookingDetailsLayout({
       ]),
   ];
 
-  final extraServices = extraServicesNewestFirst(booking);
   final extraServiceRows = <DocRow>[
     for (final es in extraServices)
       DocRow([
         formatDateWithTime(es.time),
-        es.note ?? 'Extra Service',
-        es.subStaffName ?? 'No attendant',
+        _extraServiceName(es),
+        _extraServiceStatus(es),
+        es.doneBy ?? 'No attendant',
         es.staffName ?? '-',
-        fmt.money(es.amount ?? 0),
+        fmt.money(es.total),
       ]),
   ];
 
@@ -247,6 +270,7 @@ DocLayout bookingDetailsLayout({
         const [
           DocColumn('Time', flex: 3),
           DocColumn('Service', flex: 3),
+          DocColumn('Status', flex: 2),
           DocColumn('Attendant', flex: 2),
           DocColumn('Staff', flex: 2),
           DocColumn('Amount', flex: 2, align: DocAlign.right),
@@ -320,6 +344,8 @@ Future<Uint8List> buildBookingDetailsRollPdf({
   final now = DateTime.now();
   final ref = _shortBookingRef(booking);
   final statusText = _bookingStatusText(booking, now);
+  final itemOrders = bookingItemOrders(orders);
+  final extraServices = bookingExtraServiceLines(booking, orders);
 
   pw.Widget text(
     String value, {
@@ -390,7 +416,9 @@ Future<Uint8List> buildBookingDetailsRollPdf({
                 row('Staff:', booking.staffName!),
               divider(),
               row('Room Total:', fmt.money(money.room)),
-              if (orders.isNotEmpty)
+              if (money.extraServicesTotal > 0)
+                row('Extra Services:', fmt.money(money.extraServicesTotal)),
+              if (itemOrders.isNotEmpty)
                 row('Orders Total:', fmt.money(money.items)),
               row('Grand Total:', fmt.money(money.total), bold: true),
               row('Paid:', fmt.money(money.paid)),
@@ -411,14 +439,24 @@ Future<Uint8List> buildBookingDetailsRollPdf({
                   text(formatDateWithTime(p.createdAt)),
                 ],
               ],
-              if (orders.isNotEmpty) ...[
+              if (itemOrders.isNotEmpty) ...[
                 divider(),
                 text('ORDERS', bold: true),
-                for (final o in orders)
+                for (final o in itemOrders)
                   row(
                     '${o.kind.label} #${o.number} (${o.itemCount})',
                     fmt.money(o.total),
                   ),
+              ],
+              if (extraServices.isNotEmpty) ...[
+                divider(),
+                text('EXTRA SERVICES', bold: true),
+                for (final es in extraServices) ...[
+                  row(_extraServiceName(es), fmt.money(es.total)),
+                  text(
+                    '${formatDateWithTime(es.time)} | ${es.doneBy ?? 'No attendant'}${es.status == null ? '' : ' | ${_extraServiceStatus(es)}'}',
+                  ),
+                ],
               ],
               if (services.isNotEmpty) ...[
                 divider(),

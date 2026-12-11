@@ -21,16 +21,35 @@ class TempMainCart extends HiveObject {
   @HiveField(3)
   String? bookingUuid;
 
+  // On a booking's cart: what it orders (BookingCartKind). A booking has
+  // one items cart (New Order) and one services cart (Order Service).
+  // Null on carts saved before service orders, which are items carts.
+  @HiveField(4)
+  int? bookingCartKind;
+
   TempMainCart({
     required this.cartQueue,
     required this.mainCartId,
     this.subStaff,
     this.bookingUuid,
+    this.bookingCartKind,
   });
 
   bool get isBookingCart => bookingUuid != null;
 
+  bool get isServiceBookingCart =>
+      isBookingCart && bookingCartKind == BookingCartKind.services;
+
   String? cartName() {
     return subStaff?.staffName;
   }
+}
+
+// TempMainCart.bookingCartKind values.
+class BookingCartKind {
+  static const int items = 0;
+  static const int services = 1;
+
+  // Null (a cart saved before service orders) reads as items.
+  static int of(int? kind) => kind == services ? services : items;
 }

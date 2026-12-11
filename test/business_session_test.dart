@@ -104,7 +104,7 @@ void main() {
       );
     });
 
-    test('treats legacy 6-item all-selected list as all 14 selected', () {
+    test('treats legacy 6-item all-selected list as all selected', () {
       final shop = _makeShop(
         enableBusinessSessions: true,
         sessionControlledRecords: const [
@@ -119,6 +119,98 @@ void main() {
       for (final type in BusinessSessionRecordTypes.all) {
         expect(shop.isRecordTypeControlled(type), isTrue);
       }
+    });
+
+    // The 14 keys saved before Extra Service Orders was added.
+    const before = [
+      BusinessSessionRecordTypes.receipts,
+      BusinessSessionRecordTypes.invoices,
+      BusinessSessionRecordTypes.orders,
+      BusinessSessionRecordTypes.bookingOrders,
+      BusinessSessionRecordTypes.drafts,
+      BusinessSessionRecordTypes.expenses,
+      BusinessSessionRecordTypes.purchases,
+      BusinessSessionRecordTypes.customerAccountReceipts,
+      BusinessSessionRecordTypes.bookings,
+      BusinessSessionRecordTypes.inventoryUpdates,
+      BusinessSessionRecordTypes.productions,
+      BusinessSessionRecordTypes.materialUsages,
+      BusinessSessionRecordTypes.materialQuantityUpdates,
+      BusinessSessionRecordTypes.productionItemQuantityUpdates,
+    ];
+
+    test('a shop that ticked every earlier box controls Extra Service '
+        'Orders too', () {
+      final shop = _makeShop(
+        enableBusinessSessions: true,
+        sessionControlledRecords: before,
+      );
+      for (final type in BusinessSessionRecordTypes.all) {
+        expect(shop.isRecordTypeControlled(type), isTrue, reason: type);
+      }
+    });
+
+    test('a shop that left any earlier box off keeps Extra Service Orders '
+        'off until ticked', () {
+      final partial = [
+        for (final k in before)
+          if (k != BusinessSessionRecordTypes.drafts) k,
+      ];
+      final off = _makeShop(
+        enableBusinessSessions: true,
+        sessionControlledRecords: partial,
+      );
+      expect(
+        off.isRecordTypeControlled(
+          BusinessSessionRecordTypes.extraServiceOrders,
+        ),
+        isFalse,
+      );
+      expect(
+        off.isRecordTypeControlled(BusinessSessionRecordTypes.bookingOrders),
+        isTrue,
+      );
+      final ticked = _makeShop(
+        enableBusinessSessions: true,
+        sessionControlledRecords: [
+          ...partial,
+          BusinessSessionRecordTypes.extraServiceOrders,
+        ],
+      );
+      expect(
+        ticked.isRecordTypeControlled(
+          BusinessSessionRecordTypes.extraServiceOrders,
+        ),
+        isTrue,
+      );
+      // Ticked on its own, it controls only itself.
+      final only = _makeShop(
+        enableBusinessSessions: true,
+        sessionControlledRecords: const [
+          BusinessSessionRecordTypes.extraServiceOrders,
+        ],
+      );
+      expect(
+        only.isRecordTypeControlled(
+          BusinessSessionRecordTypes.extraServiceOrders,
+        ),
+        isTrue,
+      );
+      expect(
+        only.isRecordTypeControlled(BusinessSessionRecordTypes.receipts),
+        isFalse,
+      );
+    });
+
+    test('controlledKeys: null stays null, the list itself is not changed', () {
+      expect(BusinessSessionRecordTypes.controlledKeys(null), isNull);
+      final saved = [...before];
+      final keys = BusinessSessionRecordTypes.controlledKeys(saved)!;
+      expect(keys, contains(BusinessSessionRecordTypes.extraServiceOrders));
+      expect(
+        saved,
+        isNot(contains(BusinessSessionRecordTypes.extraServiceOrders)),
+      );
     });
   });
 
@@ -171,8 +263,8 @@ void main() {
   });
 
   group('BusinessSessionRecordTypes', () {
-    test('exposes all 14 distinct record types with readable labels', () {
-      expect(BusinessSessionRecordTypes.all.length, 14);
+    test('exposes all 15 distinct record types with readable labels', () {
+      expect(BusinessSessionRecordTypes.all.length, 15);
       expect(
         BusinessSessionRecordTypes.all.toSet().length,
         BusinessSessionRecordTypes.all.length,
@@ -184,6 +276,7 @@ void main() {
           BusinessSessionRecordTypes.invoices,
           BusinessSessionRecordTypes.orders,
           BusinessSessionRecordTypes.bookingOrders,
+          BusinessSessionRecordTypes.extraServiceOrders,
           BusinessSessionRecordTypes.drafts,
           BusinessSessionRecordTypes.expenses,
           BusinessSessionRecordTypes.purchases,
@@ -195,6 +288,12 @@ void main() {
           BusinessSessionRecordTypes.materialQuantityUpdates,
           BusinessSessionRecordTypes.productionItemQuantityUpdates,
         ]),
+      );
+      expect(
+        BusinessSessionRecordTypes.labelFor(
+          BusinessSessionRecordTypes.extraServiceOrders,
+        ),
+        'Extra Service Orders',
       );
       for (final key in BusinessSessionRecordTypes.all) {
         final label = BusinessSessionRecordTypes.labelFor(key);

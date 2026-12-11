@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/checkout_response.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
+import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/classes/temp_customer_account_receipts/customer_account_receipts.dart';
 import 'package:stockall/classes/temp_main_receipt/receipt_queue_rules.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
@@ -131,9 +132,11 @@ class ReceiptsProvider extends ChangeNotifier {
   ) async {
     try {
       await mainLocalLog('Inner Receipt Creation Started');
+      // A sale from a booking is stamped with its own type (Room Booking
+      // Orders or Extra Service Orders).
       receipt.sessionUuid ??= returnBusinessSessionProviderSingle()
           .activeSessionUuidForNewRecord(
-            BusinessSessionRecordTypes.receipts,
+            receiptSessionRecordType(receipt),
             receipt.departmentUuidNew,
           );
       var barcode = returnOnlyDigits(uuidGen());

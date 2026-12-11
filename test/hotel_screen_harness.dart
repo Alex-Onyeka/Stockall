@@ -43,6 +43,7 @@ import 'package:stockall/providers/receipts_provider.dart';
 import 'package:stockall/providers/room_categories_provider.dart';
 import 'package:stockall/providers/rooms_provider.dart';
 import 'package:stockall/providers/sales_provider.dart';
+import 'package:stockall/providers/services_provider.dart';
 import 'package:stockall/providers/shop_provider.dart';
 import 'package:stockall/providers/sub_staff_provider.dart';
 import 'package:stockall/providers/subscription_provider.dart';
@@ -646,6 +647,10 @@ Future<void> pumpHotel(
           value: InvoicesProvider(),
         ),
         ChangeNotifierProvider<OrdersProvider>.value(value: OrdersProvider()),
+        // Extra Services' Order Service picker.
+        ChangeNotifierProvider<ServicesProvider>.value(
+          value: ServicesProvider(),
+        ),
         ChangeNotifierProvider<DataProvider>.value(value: DataProvider()),
         ChangeNotifierProvider<SubscriptionProvider>.value(
           value: SubscriptionProvider(),

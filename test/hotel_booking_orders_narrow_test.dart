@@ -3,7 +3,11 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
+import 'package:stockall/classes/temp_booking_records/booking_room_service.dart';
+import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
+import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
@@ -21,10 +25,13 @@ import 'package:stockall/pages/bookings/booking_details/components/booking_order
 import 'package:stockall/pages/bookings/booking_details/components/booking_order_tile.dart';
 import 'package:stockall/pages/products/compnents/cart_item_main.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
+import 'package:stockall/local_database/services_view_prefs/services_view_prefs.dart';
 import 'package:stockall/providers/data_provider.dart';
+import 'package:stockall/providers/receipts_provider.dart';
 import 'package:stockall/providers/sales_provider.dart';
 
 import 'hotel_screen_harness.dart';
+import 'services/service_sale_fixtures.dart' as fx;
 
 // Booking Details' Orders and the New Order dialog at phone width
 // (360 x 740). Layout errors fail the test (takeException).
@@ -169,6 +176,86 @@ Future<void> openNewOrder(WidgetTester tester, String bookingUuid) async {
   expect(find.byType(BookingOrderDialog), findsOneWidget);
 }
 
+// Opens Order Service (Extra Services) on the real clock.
+Future<void> openOrderService(WidgetTester tester, String bookingUuid) async {
+  final context = tester.element(find.text('open'));
+  await tester.runAsync(() async {
+    unawaited(
+      showBookingOrderDialog(
+        context: context,
+        booking: hotel.booking(bookingUuid),
+        services: true,
+      ),
+    );
+    for (var i = 0; i < 20 && !sales.isBookingCartActive; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+  });
+  await settle(tester);
+  expect(find.byType(BookingOrderDialog), findsOneWidget);
+}
+
+// A service sale from [bookingUuid]'s Order Service: 2 Laundry at 2,000,
+// Pending. Kept in memory only (Booking Details' on-open logging would
+// hold up a save), and taken out again by the test.
+TempMainReceipt serviceSale(String bookingUuid) => TempMainReceipt(
+  uuid: 'c0ffee01-0000-0000-0000-000000000001',
+  barcode: '987654321098',
+  createdAt: DateTime.now().subtract(const Duration(minutes: 5)),
+  shopId: 1,
+  staffId: 'staff-a',
+  staffName: 'Ada',
+  paymentMethod: PaymentMethods.cash,
+  bank: 0,
+  cashAlt: 4000,
+  customerAccount: 0,
+  isInvoice: false,
+  salesTypeIndex: 1,
+  departmentName: null,
+  departmentUuidNew: null,
+  cartName: null,
+  subStaffName: longAttendantName,
+  comment: null,
+  bookingUuid: bookingUuid,
+  items: [
+    TempProductSaleRecord(
+      createdAt: DateTime.now(),
+      productId: 0,
+      productUuid: 'svc-laundry',
+      productName: 'Laundry',
+      shopId: 1,
+      staffId: 'staff-a',
+      staffName: 'Ada',
+      recepitId: 0,
+      quantity: 2,
+      revenue: 4000,
+      discountedAmount: 0,
+      originalCost: 4000,
+      discount: null,
+      customPriceSet: false,
+      departmentName: null,
+      departmentUuid: null,
+      isProductManaged: false,
+      useGroupQuantity: false,
+      qttyPerGroup: null,
+      isVoid: false,
+      unitsList: const [],
+      unitUuid: null,
+      pricesList: const [],
+      priceUuid: null,
+      widthDimension: null,
+      heightDimension: null,
+      quantityType: 1,
+      manageSalesWastage: null,
+      isPercentageWastage: null,
+      wastageAmount: null,
+      unit: 'Service',
+      serviceUuid: 'svc-laundry',
+      serviceStatus: 'pending',
+    ),
+  ],
+);
+
 Finder inDialog(Finder finder) =>
     find.descendant(of: find.byType(BookingOrderDialog), matching: finder);
 
@@ -294,6 +381,63 @@ void main() {
   // Booking Details' Check Out and Cancel wait while the New Order has
   // items. The cart is filled on the real clock first (the last save in
   // this file); the dialog is closed with Cancel, so nothing else saves.
+  group('Order Service at 360px', () {
+    testWidgets('services only: Pay Now and Add to Bill, who did it', (
+      tester,
+    ) async {
+      await pumpHost(tester);
+      await openOrderService(tester, hotel.activeBookingUuid);
+      expect(inDialog(find.text('Order Service')), findsOneWidget);
+      expect(inDialog(find.text('Pay Now')), findsOneWidget);
+      expect(inDialog(find.text('Add to Bill')), findsOneWidget);
+      for (final label in ['Real Sale', 'Invoice', 'Order', 'Draft']) {
+        expect(inDialog(find.text(label)), findsNothing);
+      }
+      expect(inDialog(find.text('No services yet')), findsOneWidget);
+      expect(inDialog(find.text('Add Service')), findsOneWidget);
+      expect(sales.isServiceBookingCartActive, isTrue);
+      expect(sales.currentCart().bookingUuid, hotel.activeBookingUuid);
+      // The shop has sub-staff: who did the service can be set.
+      expect(inDialog(find.text('Done by: not set')), findsOneWidget);
+      await tester.tap(inDialog(find.text('Set')));
+      await settle(tester);
+      expect(find.text('Done By'), findsOneWidget);
+      expect(find.text(longAttendantName), findsOneWidget);
+      expect(find.text('Tunde Bello'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      Navigator.of(tester.element(find.text('Done By'))).pop();
+      await settle(tester);
+      // The picker is locked to services: no Items/Services switch.
+      await tester.tap(inDialog(find.text('Add Service')));
+      await settle(tester);
+      expect(find.text('Search For services'), findsOneWidget);
+      expect(find.byKey(const ValueKey('itemsSwitchItems')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('New Order\'s picker shows items only, even with Services '
+        'chosen on Make Sales', (tester) async {
+      fx.setServicesOn(true);
+      addTearDown(() => fx.setServicesOn(false));
+      await tester.runAsync(
+        () => ServicesViewPrefs().setItemsShowsServices(1, true),
+      );
+      addTearDown(
+        () => tester.runAsync(
+          () => ServicesViewPrefs().setItemsShowsServices(1, false),
+        ),
+      );
+      await pumpHost(tester);
+      await prefill(tester, hotel.activeBookingUuid);
+      await openNewOrder(tester, hotel.activeBookingUuid);
+      await tester.tap(inDialog(find.text('Add Item')));
+      await settle(tester);
+      expect(find.text('Search For items'), findsOneWidget);
+      expect(find.byKey(const ValueKey('itemsSwitchItems')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   group('Check Out and Cancel with a New Order at 360px', () {
     testWidgets('both ask to finish or discard it first', (tester) async {
       final uuid = hotel.activeBookingUuid;
@@ -384,6 +528,101 @@ void main() {
       final page = tester.widget<ReceiptPage>(find.byType(ReceiptPage));
       expect(page.response.receipt?.uuid, hotel.bookingSaleUuid);
       expect(page.isMain, isFalse);
+    });
+  });
+
+  group('Extra Services at 360px', () {
+    // Order Service needs Manage Booking Extra Services (Make Sale the
+    // user has).
+    void grant() {
+      final granted = Authorizations().manageBookingExtraServices;
+      currentUser().access.add(granted);
+      addTearDown(() => currentUser().access.remove(granted));
+    }
+
+    // A service sale and an extra service recorded before Services on
+    // the active booking, in memory for this test only.
+    void seed(WidgetTester tester) {
+      grant();
+      final uuid = hotel.activeBookingUuid;
+      final sale = serviceSale(uuid);
+      ReceiptsProvider().receipts.add(sale);
+      final booking = hotel.booking(uuid);
+      final before = booking.roomServices;
+      booking.roomServices = [
+        ...?before,
+        BookingRoomService(
+          uuid: 'extra-ironing',
+          time: DateTime.now().subtract(const Duration(minutes: 90)),
+          note: 'Ironing',
+          createdAt: DateTime.now().subtract(const Duration(minutes: 90)),
+          amount: 1500,
+          isExtra: true,
+        ),
+      ];
+      addTearDown(() {
+        ReceiptsProvider().receipts.remove(sale);
+        booking.roomServices = before;
+      });
+    }
+
+    for (final (label, size) in [
+      ('360px', phone),
+      ('desktop', const Size(1280, 900)),
+    ]) {
+      testWidgets('$label: service orders and older extra services, apart '
+          'from Orders', (tester) async {
+        seed(tester);
+        await pumpHotel(
+          tester,
+          BookingDetailsPage(bookingUuid: hotel.activeBookingUuid),
+          size: size,
+        );
+        await settle(tester);
+        await tester.ensureVisible(find.text('Extra Services').first);
+        await settle(tester);
+        expect(find.text('Order Service'), findsOneWidget);
+        expect(find.text('Laundry'), findsOneWidget);
+        expect(find.textContaining('2 Services'), findsOneWidget);
+        expect(find.textContaining('Service Sale #C0FFE'), findsOneWidget);
+        expect(find.textContaining(longAttendantName), findsWidgets);
+        expect(find.text('Pending'), findsOneWidget);
+        expect(find.text('Ironing'), findsOneWidget);
+        expect(find.textContaining('Recorded before Services'), findsOneWidget);
+        // Orders keeps New Order's sale, invoice and order only.
+        expect(find.byType(BookingOrderTile), findsNWidgets(3));
+        await expectClean(tester);
+      });
+    }
+
+    testWidgets('a service order opens its page', (tester) async {
+      seed(tester);
+      await showDetails(tester, hotel.activeBookingUuid);
+      await tester.ensureVisible(find.text('Laundry'));
+      await settle(tester);
+      await tester.tap(find.text('Laundry'));
+      await settle(tester);
+      final page = tester.widget<ReceiptPage>(find.byType(ReceiptPage));
+      expect(page.response.receipt?.uuid, serviceSale('').uuid);
+    });
+
+    testWidgets('without Manage Booking Extra Services: no Order Service', (
+      tester,
+    ) async {
+      await showDetails(tester, hotel.activeBookingUuid);
+      await tester.ensureVisible(find.text('Extra Services').first);
+      await settle(tester);
+      expect(find.text('Order Service'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('checked out: no Order Service', (tester) async {
+      grant();
+      await showDetails(tester, hotel.checkedOutBookingUuid);
+      await tester.ensureVisible(find.text('Extra Services').first);
+      await settle(tester);
+      expect(find.text('Order Service'), findsNothing);
+      expect(tester.takeException(), isNull);
     });
   });
 

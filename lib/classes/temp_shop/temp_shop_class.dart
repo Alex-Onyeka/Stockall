@@ -410,13 +410,10 @@ class TempShopClass {
 
   bool isRecordTypeControlled(String recordType) {
     if (!isBusinessSessionsEnabled) return false;
-    if (sessionControlledRecords == null ||
-        BusinessSessionRecordTypes.isLegacyAllSelected(
-          sessionControlledRecords,
-        )) {
-      return true;
-    }
-    return sessionControlledRecords!.contains(recordType);
+    final keys = BusinessSessionRecordTypes.controlledKeys(
+      sessionControlledRecords,
+    );
+    return keys == null || keys.contains(recordType);
   }
 
   static TimeOfDay? _parseTimeString(String? raw) {

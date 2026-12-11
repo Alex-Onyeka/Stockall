@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
+import 'package:stockall/classes/temp_main_cart/temp_main_cart.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
@@ -24,16 +25,26 @@ Future<bool?> confirmDeleteBooking({
       authorization(authorized: Authorizations().deleteSale) &&
       authorization(authorized: Authorizations().deleteInvoice) &&
       authorization(authorized: Authorizations().deleteOrders);
-  // Items still in its New Order, not checked out.
-  final cart = returnSalesProvider().bookingMainCartFor(booking.uuid);
-  final cartItems =
-      cart == null
-          ? 0
-          : cart.cartQueue.fold<int>(0, (n, c) => n + c.cartItems.length);
+  // Lines still in its New Order and Order Service, not checked out.
+  int lines(int kind) {
+    final cart = returnSalesProvider().bookingMainCartFor(
+      booking.uuid,
+      kind: kind,
+    );
+    return cart == null
+        ? 0
+        : cart.cartQueue.fold<int>(0, (n, c) => n + c.cartItems.length);
+  }
+
+  final cartItems = lines(BookingCartKind.items);
+  final cartServices = lines(BookingCartKind.services);
   final cartNote =
-      cartItems == 0
-          ? ''
-          : ' Its New Order has $cartItems item${cartItems == 1 ? '' : 's'} not checked out; they will be discarded.';
+      [
+        if (cartItems > 0)
+          ' Its New Order has $cartItems item${cartItems == 1 ? '' : 's'} not checked out; they will be discarded.',
+        if (cartServices > 0)
+          ' Its Service Order has $cartServices service${cartServices == 1 ? '' : 's'} not checked out; they will be discarded.',
+      ].join();
   var alsoDelete = false;
   return showDialog<bool>(
     context: context,

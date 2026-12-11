@@ -1,6 +1,7 @@
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/pages/report/components/session_filter_button.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
@@ -95,7 +96,9 @@ class _BookingsReportAnalysisViewState
         bookings: bookingsProvider.bookings(),
         roomsByUuid: roomsByUuid,
         moneyOf: (b) => bookingsProvider.bookingMoneyFor(b, index: orderIdx),
-        ordersCountOf: (uuid) => (orderIdx[uuid] ?? const []).length,
+        // New Order's records; service orders are extra services.
+        ordersCountOf:
+            (uuid) => bookingItemOrders(orderIdx[uuid] ?? const []).length,
         attendantNames: _attendantNames,
         departmentNames: _departmentNames,
         now: DateTime.now(),

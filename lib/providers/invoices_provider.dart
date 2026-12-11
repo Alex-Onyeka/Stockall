@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
 import 'package:stockall/classes/services/service_cart_mapper.dart';
+import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
@@ -125,9 +125,11 @@ class InvoicesProvider extends ChangeNotifier {
     await mainLocalLog('Inner Invoice Creation Started');
     var barcode = returnOnlyDigits(uuidGen());
     invoice.barcode = barcode;
+    // An invoice from a booking is stamped with its own type (Room
+    // Booking Orders or Extra Service Orders).
     invoice.sessionUuid ??= returnBusinessSessionProviderSingle()
         .activeSessionUuidForNewRecord(
-          BusinessSessionRecordTypes.invoices,
+          invoiceSessionRecordType(invoice),
           invoice.departmentUuidNew,
         );
     await InvoicesFunc().createInvoices(invoice);

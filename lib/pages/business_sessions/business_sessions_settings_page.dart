@@ -67,12 +67,15 @@ class _BusinessSessionsSettingsPageState
         shop?.autoCloseTimeString != null
             ? parseTimeOfDay(shop!.autoCloseTimeString!)
             : const TimeOfDay(hour: 22, minute: 0);
-    final savedControlled = shop?.sessionControlledRecords;
-    _controlledRecords =
-        (savedControlled == null ||
-                BusinessSessionRecordTypes.isLegacyAllSelected(savedControlled))
-            ? Set<String>.from(BusinessSessionRecordTypes.all)
-            : Set<String>.from(savedControlled);
+    // As TempShopClass.isRecordTypeControlled reads the saved list: none
+    // or the legacy 6 is every type, and a list with every earlier type
+    // has the types added since (Extra Service Orders) too.
+    _controlledRecords = Set<String>.from(
+      BusinessSessionRecordTypes.controlledKeys(
+            shop?.sessionControlledRecords,
+          ) ??
+          BusinessSessionRecordTypes.all,
+    );
     _deptSchedules = {};
     final rawDeptSchedules = shop?.departmentSessionSchedules;
     if (rawDeptSchedules != null) {

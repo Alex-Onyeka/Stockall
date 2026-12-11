@@ -4,6 +4,8 @@ import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
+import 'package:stockall/classes/temp_main_cart/temp_main_cart.dart';
+import 'package:stockall/classes/temp_sub_staff/temp_sub_staff.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
@@ -20,6 +22,7 @@ import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
 import 'package:stockall/pages/sales/make_sales/page1/platforms/components/cart_sections.dart';
 import 'package:stockall/pages/services/sell_service/service_sale_dialog.dart';
+import 'package:stockall/providers/sales_provider.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 // Booking Details' New Order: a cart for [booking] built from the Make
@@ -29,15 +32,23 @@ import 'package:stockall/providers/theme_provider.dart';
 // customer is used. The booking's cart is current while this is open
 // (SalesProvider.startBookingCart) and keeps its items when closed.
 // Returns what checkout saved, or null.
+//
+// With [services]: Extra Services' Order Service, on the booking's
+// second cart. The picker shows services only, the types are Pay Now
+// (Real Sale) and Add to Bill (Invoice), and who did the service can be
+// set from the shop's sub-staff. New Order's picker shows items only, so
+// each booking sale or invoice is items or services (isServiceOrderLines).
 Future<CheckoutResponse?> showBookingOrderDialog({
   required BuildContext context,
   required BookingRecord booking,
+  bool services = false,
 }) async {
   final sales = returnSalesProvider();
   await sales.startBookingCart(
     bookingUuid: booking.uuid,
     customerUuid: booking.customerUuid,
     customerName: booking.customerName,
+    kind: services ? BookingCartKind.services : BookingCartKind.items,
   );
   if (!context.mounted) {
     sales.endBookingCart();
@@ -46,7 +57,7 @@ Future<CheckoutResponse?> showBookingOrderDialog({
   final res = await showDialog<CheckoutResponse>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => BookingOrderDialog(booking: booking),
+    builder: (_) => BookingOrderDialog(booking: booking, services: services),
   );
   // Make Sales' cart is current again (already, after a checkout).
   sales.endBookingCart();
@@ -55,8 +66,14 @@ Future<CheckoutResponse?> showBookingOrderDialog({
 
 class BookingOrderDialog extends StatefulWidget {
   final BookingRecord booking;
+  // Order Service rather than New Order.
+  final bool services;
 
-  const BookingOrderDialog({super.key, required this.booking});
+  const BookingOrderDialog({
+    super.key,
+    required this.booking,
+    this.services = false,
+  });
 
   @override
   State<BookingOrderDialog> createState() => _BookingOrderDialogState();
@@ -85,6 +102,10 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _projectOrder();
     });
+    // Who did the service is picked from the sub-staff on this device.
+    if (services && returnSubStaffProvider().subStaffsMain.isEmpty) {
+      returnSubStaffProvider().getSubStaffsOffline();
+    }
   }
 
   @override
@@ -103,16 +124,24 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
   }
 
   BookingRecord get booking => widget.booking;
+  bool get services => widget.services;
 
   void _projectOrder() {
     if (!mounted) return;
     final sales = returnSalesProvider();
+    // Between a checkout closing the booking's cart and this closing.
+    if (!_isOwnCart(sales)) return;
     final cart = sales.currentCart();
-    final typeLabel = switch (cart.cartItemTypeIndex) {
-      2 => 'Booking Invoice',
-      3 => 'Booking Order',
-      _ => 'Booking Sale',
-    };
+    final typeLabel =
+        services
+            ? (cart.cartItemTypeIndex == 2
+                ? 'Booking Service Invoice'
+                : 'Booking Service Sale')
+            : switch (cart.cartItemTypeIndex) {
+              2 => 'Booking Invoice',
+              3 => 'Booking Order',
+              _ => 'Booking Sale',
+            };
     final payload = <String, dynamic>{
       'mode': 'booking_order',
       'window_title': '$typeLabel - ${booking.roomName}',
@@ -150,12 +179,19 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
   // Cart
   //
 
+  // This dialog's cart is the current one.
+  bool _isOwnCart(SalesProvider sales) =>
+      sales.isBookingCartActive &&
+      sales.activeBookingUuid == booking.uuid &&
+      sales.isServiceBookingCartActive == services;
+
   void _addItem() {
     showGeneralDialog(
       context: context,
       pageBuilder:
           (panelContext, animation, secondaryAnimation) => CustomBottomPanel(
             searchController: searchController,
+            servicesOnly: services,
             close: () {
               Navigator.of(panelContext).pop();
               searchController.clear();
@@ -229,7 +265,9 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
       theme: theme,
       title: 'Clear Order?',
       message:
-          'All items will be removed from this order. Are you sure you want to proceed?',
+          services
+              ? 'All services will be removed from this order. Are you sure you want to proceed?'
+              : 'All items will be removed from this order. Are you sure you want to proceed?',
     );
     if (!ok) return;
     await returnSalesProvider().clearCart(keepCustomer: true);
@@ -277,7 +315,14 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
     if (roomBlocked != null) return roomBlocked;
     final sales = returnSalesProvider();
     final type = sales.currentCart().cartItemTypeIndex ?? 1;
-    return bookingOrderTypeBlockedReason(
+    return bookingCartCheckoutError(
+          isServiceCart: services,
+          cartType: type,
+          lineIsService: sales.currentCart().getCartItems().map(
+            (item) => item.isServiceLine,
+          ),
+        ) ??
+        bookingOrderTypeBlockedReason(
           cartType: type,
           customerUuid: booking.customerUuid,
         ) ??
@@ -302,13 +347,24 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
       setState(() => isPaying = true);
       return;
     }
+    final total = formatMoneyMid(
+      amount: sales.calcFinalTotal(),
+      context: context,
+    );
     final ok = await confirmHotelAction(
       context: context,
       theme: theme,
-      title: type == 2 ? 'Create Invoice?' : 'Create Order?',
+      title:
+          services
+              ? 'Add to Bill?'
+              : type == 2
+              ? 'Create Invoice?'
+              : 'Create Order?',
       message:
-          type == 2
-              ? 'An invoice for ${formatMoneyMid(amount: sales.calcFinalTotal(), context: context)} will be added to this booking for ${bookingCustomerText(booking)}. Are you sure you want to proceed?'
+          services
+              ? 'An invoice for these services ($total) will be added to this booking\'s bill for ${bookingCustomerText(booking)}. Are you sure you want to proceed?'
+              : type == 2
+              ? 'An invoice for $total will be added to this booking for ${bookingCustomerText(booking)}. Are you sure you want to proceed?'
               : 'An order will be added to this booking for ${bookingCustomerText(booking)}; its items are delivered later. Are you sure you want to proceed?',
     );
     if (!ok) return;
@@ -331,9 +387,9 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
     final ok = await confirmHotelAction(
       context: context,
       theme: theme,
-      title: 'Record Sale?',
+      title: services ? 'Record Service Sale?' : 'Record Sale?',
       message:
-          'A sale of ${formatMoneyMid(amount: sales.calcFinalTotal(), context: context)} will be added to this booking. Are you sure you want to proceed?',
+          'A ${services ? 'service sale' : 'sale'} of ${formatMoneyMid(amount: sales.calcFinalTotal(), context: context)} will be added to this booking. Are you sure you want to proceed?',
     );
     if (!ok) return;
     await _save(theme, payments);
@@ -370,7 +426,7 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
     final theme = returnTheme(context);
     final sales = returnSalesProviderContext(context);
     // Between a checkout closing the booking's cart and this closing.
-    if (!sales.isBookingCartActive || sales.activeBookingUuid != booking.uuid) {
+    if (!_isOwnCart(sales)) {
       return const SizedBox.shrink();
     }
     final isMobile = screenWidth(context) < mobileScreen;
@@ -438,7 +494,11 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isPaying ? 'Select Payment Method' : 'New Order',
+                  isPaying
+                      ? 'Select Payment Method'
+                      : services
+                      ? 'Order Service'
+                      : 'New Order',
                   style: TextStyle(
                     fontSize: theme.mobileTexts.b1.fontSize,
                     fontWeight: FontWeight.bold,
@@ -468,7 +528,10 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
   }
 
   Widget _typeSwitch(ThemeProvider theme, int current) {
-    const types = [(1, 'Real Sale'), (2, 'Invoice'), (3, 'Order')];
+    final types =
+        services
+            ? const [(1, 'Pay Now'), (2, 'Add to Bill')]
+            : const [(1, 'Real Sale'), (2, 'Invoice'), (3, 'Order')];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Row(
@@ -515,10 +578,12 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
     final sales = returnSalesProviderContext(context);
     final cart = sales.currentCart();
     final items = cart.getCartItems();
+    final addLabel = services ? 'Add Service' : 'Add Item';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _typeSwitch(theme, cart.cartItemTypeIndex ?? 1),
+        if (services) _subStaffRow(theme),
         Expanded(
           child:
               items.isEmpty
@@ -535,14 +600,16 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
                             color: Colors.grey.shade400,
                           ),
                           Text(
-                            'No items yet',
+                            services ? 'No services yet' : 'No items yet',
                             style: TextStyle(
                               fontSize: theme.mobileTexts.b1.fontSize,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                           Text(
-                            'Add items as on Make Sales: pick an item, then set the quantity, unit and price.',
+                            services
+                                ? 'Pick a service from your Services list, then set the quantity and price.'
+                                : 'Add items as on Make Sales: pick an item, then set the quantity, unit and price.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: theme.mobileTexts.b3.fontSize,
@@ -554,7 +621,7 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
                             width: 200,
                             child: MainButtonP(
                               themeProvider: theme,
-                              text: 'Add Item',
+                              text: addLabel,
                               action: isBusy ? null : _addItem,
                             ),
                           ),
@@ -571,7 +638,7 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
                           onPressed: isBusy ? null : _addItem,
                           icon: const Icon(Icons.add, size: 18),
                           label: Text(
-                            'Add Item',
+                            addLabel,
                             style: TextStyle(
                               fontSize: theme.mobileTexts.b3.fontSize,
                             ),
@@ -597,6 +664,84 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
         ),
       ],
     );
+  }
+
+  // Order Service: who did the service, from the shop's sub-staff (as a
+  // Make Sales cart's sub-staff); recorded on the sale or invoice. Only
+  // when the shop has sub-staff.
+  Widget _subStaffRow(ThemeProvider theme) {
+    final staffList = returnSubStaffProvider(context: context).subStaffs();
+    if (staffList.isEmpty) return const SizedBox.shrink();
+    final current =
+        returnSalesProviderContext(context).currentMainCart().subStaff;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Row(
+        children: [
+          Icon(Icons.person_outline, size: 18, color: Colors.grey.shade700),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              current?.staffName == null
+                  ? 'Done by: not set'
+                  : 'Done by: ${current!.staffName}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+            ),
+          ),
+          if (current != null)
+            IconButton(
+              tooltip: 'Remove',
+              mouseCursor: SystemMouseCursors.click,
+              onPressed:
+                  isBusy
+                      ? null
+                      : () =>
+                          returnSalesProvider().setBookingCartSubStaff(null),
+              icon: const Icon(Icons.close, size: 18),
+            ),
+          TextButton(
+            onPressed: isBusy ? null : () => _pickSubStaff(theme, staffList),
+            child: Text(
+              current == null ? 'Set' : 'Change',
+              style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _pickSubStaff(
+    ThemeProvider theme,
+    List<TempSubStaff> staffList,
+  ) async {
+    final picked = await showDialog<TempSubStaff>(
+      context: context,
+      builder:
+          (pickContext) => SimpleDialog(
+            title: Text(
+              'Done By',
+              style: TextStyle(
+                fontSize: theme.mobileTexts.b1.fontSize,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            children: [
+              for (final staff in staffList)
+                SimpleDialogOption(
+                  onPressed: () => Navigator.of(pickContext).pop(staff),
+                  child: Text(
+                    staff.staffName ?? 'Sub-staff',
+                    style: TextStyle(fontSize: theme.mobileTexts.b2.fontSize),
+                  ),
+                ),
+            ],
+          ),
+    );
+    if (picked == null || !mounted) return;
+    await returnSalesProvider().setBookingCartSubStaff(picked);
   }
 
   Widget _paymentStep(ThemeProvider theme) {
@@ -706,7 +851,7 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
                       isPaying
                           ? 'Check Out'
                           : (cart.cartItemTypeIndex ?? 1) == 2
-                          ? 'Create Invoice'
+                          ? (services ? 'Add to Bill' : 'Create Invoice')
                           : (cart.cartItemTypeIndex ?? 1) == 3
                           ? 'Create Order'
                           : 'Check Out',

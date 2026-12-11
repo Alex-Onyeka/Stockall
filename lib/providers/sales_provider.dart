@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/checkout_response.dart';
 import 'package:stockall/classes/online_cart/online_cart.dart';
+import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/providers/online_carts_provider.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
@@ -85,8 +86,9 @@ class SalesProvider extends ChangeNotifier {
   // Make Sales' carts (its tabs). Booking carts are never in it.
   List<TempMainCart> mainCartQueue = [];
 
-  // Room bookings' carts (Booking Details' New Order), one per booking,
-  // kept in the same Hive box but apart from Make Sales' carts. They count
+  // Room bookings' carts, kept in the same Hive box but apart from Make
+  // Sales' carts: per booking, one for New Order (items) and one for
+  // Order Service (services), by TempMainCart.bookingCartKind. They count
   // in the stock-across-carts checks.
   List<TempMainCart> bookingMainCarts = [];
 
@@ -161,21 +163,41 @@ class SalesProvider extends ChangeNotifier {
 
   // The booking whose cart is current, else null.
   String? activeBookingUuid;
+  // Which of its carts is current (BookingCartKind).
+  int activeBookingCartKind = BookingCartKind.items;
   String _returnMainCartId = '';
   String _returnCartId = '';
 
   bool get isBookingCartActive => activeBookingUuid != null;
 
-  TempMainCart? bookingMainCartFor(String bookingUuid) {
+  // Order Service's cart is current.
+  bool get isServiceBookingCartActive =>
+      isBookingCartActive &&
+      activeBookingCartKind == BookingCartKind.services;
+
+  // [bookingUuid]'s New Order cart, or its Order Service cart with
+  // [kind] BookingCartKind.services. Carts saved before service orders
+  // have no kind and are New Order's.
+  TempMainCart? bookingMainCartFor(
+    String bookingUuid, {
+    int kind = BookingCartKind.items,
+  }) {
     for (final mainCart in bookingMainCarts) {
-      if (mainCart.bookingUuid == bookingUuid) return mainCart;
+      if (mainCart.bookingUuid == bookingUuid &&
+          BookingCartKind.of(mainCart.bookingCartKind) == kind) {
+        return mainCart;
+      }
     }
     return null;
   }
 
-  // Items in [bookingUuid]'s New Order not checked out (0 without a cart).
-  int bookingCartItemCount(String bookingUuid) {
-    final mainCart = bookingMainCartFor(bookingUuid);
+  // Lines in [bookingUuid]'s New Order (or, with [kind], Order Service)
+  // not checked out (0 without a cart).
+  int bookingCartItemCount(
+    String bookingUuid, {
+    int kind = BookingCartKind.items,
+  }) {
+    final mainCart = bookingMainCartFor(bookingUuid, kind: kind);
     if (mainCart == null) return 0;
     return mainCart.cartQueue.fold<int>(
       0,
@@ -185,25 +207,29 @@ class SalesProvider extends ChangeNotifier {
 
   void _clearBookingSession() {
     activeBookingUuid = null;
+    activeBookingCartKind = BookingCartKind.items;
     _returnMainCartId = '';
     _returnCartId = '';
   }
 
-  // Makes [bookingUuid]'s cart current, creating it (a Real Sale) the
-  // first time. Its customer is set from the booking each time, so a
-  // customer changed on the booking is used.
+  // Makes [bookingUuid]'s New Order cart (or, with [kind], its Order
+  // Service cart) current, creating it (a Real Sale) the first time. Its
+  // customer is set from the booking each time, so a customer changed on
+  // the booking is used.
   Future<void> startBookingCart({
     required String bookingUuid,
     String? customerUuid,
     String? customerName,
+    int kind = BookingCartKind.items,
   }) async {
     if (isBookingCartActive) endBookingCart();
-    var mainCart = bookingMainCartFor(bookingUuid);
+    var mainCart = bookingMainCartFor(bookingUuid, kind: kind);
     if (mainCart == null || mainCart.cartQueue.isEmpty) {
       if (mainCart != null) bookingMainCarts.remove(mainCart);
       mainCart = TempMainCart(
         mainCartId: uuidGen(),
         bookingUuid: bookingUuid,
+        bookingCartKind: kind,
         cartQueue: [
           TempCart(
             tempCartItems: null,
@@ -233,6 +259,7 @@ class SalesProvider extends ChangeNotifier {
     _returnMainCartId = mainCartIdCache;
     _returnCartId = cartIdCache;
     activeBookingUuid = bookingUuid;
+    activeBookingCartKind = kind;
     mainCartIdCache = mainCart.mainCartId!;
     cartIdCache = cart.id!;
     notifyListeners();
@@ -249,11 +276,15 @@ class SalesProvider extends ChangeNotifier {
   }
 
   // After a checkout from a booking's cart: the cart is deleted (the next
-  // New Order starts empty) and Make Sales' cart is current again.
+  // New Order or Order Service starts empty) and Make Sales' cart is
+  // current again.
   Future<void> closeBookingCart() async {
     final bookingUuid = activeBookingUuid;
     if (bookingUuid == null) return;
-    final mainCart = bookingMainCartFor(bookingUuid);
+    final mainCart = bookingMainCartFor(
+      bookingUuid,
+      kind: activeBookingCartKind,
+    );
     endBookingCart();
     if (mainCart != null) {
       bookingMainCarts.remove(mainCart);
@@ -262,15 +293,45 @@ class SalesProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Delete Booking: [bookingUuid]'s cart goes too, so its items no
-  // longer count in stock across carts. Make Sales' carts are untouched.
+  // Delete Booking: [bookingUuid]'s carts (New Order's and Order
+  // Service's) go too, so their items no longer count in stock across
+  // carts. Make Sales' carts are untouched.
   Future<void> discardBookingCart(String bookingUuid) async {
     if (activeBookingUuid == bookingUuid) endBookingCart();
-    final mainCart = bookingMainCartFor(bookingUuid);
-    if (mainCart == null) return;
-    bookingMainCarts.remove(mainCart);
-    await CartFunc().deleteMainCart(mainCart.mainCartId!);
+    final carts =
+        bookingMainCarts.where((c) => c.bookingUuid == bookingUuid).toList();
+    if (carts.isEmpty) return;
+    for (final mainCart in carts) {
+      bookingMainCarts.remove(mainCart);
+      await CartFunc().deleteMainCart(mainCart.mainCartId!);
+    }
     notifyListeners();
+  }
+
+  // Order Service: who did the service (a sub-staff), kept on the
+  // current booking cart like Make Sales' cart sub-staff, so checkout
+  // records it on the sale or invoice. Null removes it.
+  Future<void> setBookingCartSubStaff(TempSubStaff? staff) async {
+    if (!isBookingCartActive) return;
+    final mainCart = currentMainCart();
+    mainCart.subStaff = staff;
+    for (final cart in mainCart.cartQueue) {
+      cart.subStaffUuid = staff?.uuid;
+      cart.subStaffName = staff?.staffName;
+    }
+    await CartFunc().updateMainCart(mainCart);
+    notifyListeners();
+  }
+
+  // The Open & Close record type a checkout from the current booking cart
+  // needs: Extra Service Orders for Order Service, Room Booking Orders for
+  // New Order (Real Sale, Invoice and Order alike). Null for Make Sales'
+  // carts.
+  String? bookingCheckoutRecordType() {
+    if (!isBookingCartActive) return null;
+    return isServiceBookingCartActive
+        ? BusinessSessionRecordTypes.extraServiceOrders
+        : BusinessSessionRecordTypes.bookingOrders;
   }
 
   // The end of every checkout. Make Sales (as before): the cart is
@@ -1972,6 +2033,48 @@ class SalesProvider extends ChangeNotifier {
       return null;
     }
 
+    // A booking's order (New Order or Order Service) is governed by its
+    // own Open & Close type only: Room Booking Orders or Extra Service
+    // Orders, never also Sales & Receipts or Invoices. Checked here, where
+    // every checkout starts, before anything is written.
+    final bookingRecordType = bookingCheckoutRecordType();
+    if (bookingRecordType != null) {
+      final linesError = bookingCartCheckoutError(
+        isServiceCart: isServiceBookingCartActive,
+        cartType: currentCart().cartItemTypeIndex ?? 1,
+        lineIsService: currentCart().getCartItems().map(
+          (item) => item.isServiceLine,
+        ),
+      );
+      if (linesError != null) {
+        await mainLocalLog(
+          'Checkout Blocked, Booking Cart: $linesError',
+        );
+        return null;
+      }
+      final deptUuid = departmentUuid();
+      final sessions = returnBusinessSessionProviderSingle();
+      var isOpen = sessions.canCreateRecord(bookingRecordType, deptUuid);
+      if (!isOpen && context.mounted) {
+        // Closed: the dialog can open it; checked again after it, so
+        // nothing is saved while closed.
+        isOpen =
+            await ensureBusinessOpenForRecord(
+              context,
+              recordType: bookingRecordType,
+              departmentUuid: deptUuid,
+              departmentName: departmentName(),
+            ) &&
+            sessions.canCreateRecord(bookingRecordType, deptUuid);
+      }
+      if (!isOpen) {
+        await mainLocalLog(
+          'Checkout Blocked, Business Closed For $bookingRecordType',
+        );
+        return null;
+      }
+    }
+
     final currentActorUuid = currentUser().userId;
     final currentActorName =
         '${currentUser().name} ${currentUser().lastName}'.trim();
@@ -1980,7 +2083,8 @@ class SalesProvider extends ChangeNotifier {
     final breakdown = PaymentBreakdown(payments);
 
     if (currentCart().cartItemTypeIndex == 1) {
-      if (currentCart().receiptUuidEdit == null) {
+      if (bookingRecordType == null &&
+          currentCart().receiptUuidEdit == null) {
         final String? deptUuid = departmentUuid();
         final String? deptName = departmentName();
         final isOpen = await ensureBusinessOpenForRecord(
@@ -2658,7 +2762,8 @@ class SalesProvider extends ChangeNotifier {
       }
     } else if (currentCart().cartItemTypeIndex == 2) {
       await mainLocalLog('Current Sale is Invoice');
-      if (currentCart().invoiceUuidEdit == null) {
+      if (bookingRecordType == null &&
+          currentCart().invoiceUuidEdit == null) {
         final isOpenForInvoice = await ensureBusinessOpenForRecord(
           context,
           recordType: BusinessSessionRecordTypes.invoices,
@@ -2667,7 +2772,8 @@ class SalesProvider extends ChangeNotifier {
         );
         if (!isOpenForInvoice) return null;
       }
-      if (partPayment != null &&
+      if (bookingRecordType == null &&
+          partPayment != null &&
           partPayment > 0 &&
           currentCart().invoiceUuidEdit == null) {
         final isOpen = await ensureBusinessOpenForRecord(
@@ -3396,7 +3502,8 @@ class SalesProvider extends ChangeNotifier {
       }
     } else {
       await mainLocalLog('Order Creation Begin');
-      if (currentCart().orderUuidEdit == null) {
+      if (bookingRecordType == null &&
+          currentCart().orderUuidEdit == null) {
         final orderRecordType = currentCart().bookingUuid != null
             ? BusinessSessionRecordTypes.bookingOrders
             : BusinessSessionRecordTypes.orders;

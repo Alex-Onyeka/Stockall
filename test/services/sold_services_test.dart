@@ -7,6 +7,7 @@ import 'package:stockall/classes/services/sold_service_lines.dart';
 import 'package:stockall/classes/temp_current_department/temp_current_department.dart';
 import 'package:stockall/classes/temp_departments_class/department_class.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
+import 'package:stockall/classes/temp_main_cart/temp_main_cart.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/constants/functions.dart';
@@ -252,10 +253,12 @@ void main() {
     );
     await tester.runAsync(() async {
       await storeCart(cart('bk-cart-0000-0000-0000-000000000001'));
+      // Extra Services' Order Service: the booking's services cart.
       await sales.startBookingCart(
         bookingUuid: 'booking-svc',
         customerUuid: adaUuid,
         customerName: 'Ada Customer',
+        kind: BookingCartKind.services,
       );
     });
     sales.currentCart().cartItems.add(

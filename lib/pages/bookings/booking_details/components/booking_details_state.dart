@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/checkout_response.dart';
+import 'package:stockall/classes/services/service_quantity_label.dart';
+import 'package:stockall/classes/temp_main_cart/temp_main_cart.dart';
 import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
@@ -33,6 +35,7 @@ import 'package:stockall/pages/bookings/components/booking_customer_picker.dart'
 import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
+import 'package:stockall/pages/services/components/service_status_control.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 // Body and actions shared by booking_details_mobile.dart and
@@ -79,7 +82,7 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
       'booking_type_label':
           '${BookingType.label(booking.bookingType)} • ${billedTimeText(bookingPriceOf(booking), booking.bookingType)}',
       'room_amount': money.room,
-      'extra_services_amount': money.extraServices,
+      'extra_services_amount': money.extraServicesTotal,
       'items_amount': money.items,
       'total': money.total,
       'paid': money.paid,
@@ -88,15 +91,18 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
       'payment_status_label':
           booking.isCancelled ? '' : bookingPaymentStatusLabel(money.status),
       'extra_services': [
-        for (final es in extraServicesNewestFirst(booking).take(6))
+        for (final es in bookingExtraServiceLines(booking, orders).take(6))
           {
-            'title': es.note?.trim().isNotEmpty == true ? es.note!.trim() : 'Extra Service',
-            'subtitle': formatDateWithTime(es.time),
-            'total': es.amount ?? 0,
+            'title': es.name,
+            'subtitle':
+                es.line == null
+                    ? formatDateWithTime(es.time)
+                    : '${serviceQuantityLabel(es.quantity, es.unit)} • ${formatDateWithTime(es.time)}',
+            'total': es.total,
           },
       ],
       'orders': [
-        for (final o in orders.take(6))
+        for (final o in bookingItemOrders(orders).take(6))
           {
             'title': '${o.kind.label} #${o.number}',
             'subtitle': formatDateWithTime(o.createdAt),
@@ -374,6 +380,73 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
           : res.order != null
           ? 'Order saved.'
           : 'Sale saved.',
+    );
+  }
+
+  // Whether Order Service is offered: as New Order (the booking holds the
+  // room, hasn't ended, the room isn't restricted), and the user
+  // may manage the booking's extra services and make sales (a service
+  // order is a sale or an invoice, and Make Sales makes both under Make
+  // Sale).
+  bool canOrderService(BookingRecord booking) {
+    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
+    return newOrderBlockedReason(
+              holdsRoom: booking.holdsRoom,
+              isCancelled: booking.isCancelled,
+              isEnded:
+                  booking.holdsRoom && !booking.end.isAfter(DateTime.now()),
+              isRoomRestricted: room?.ordersRestricted == true,
+              restrictedReason: room?.restrictedReason,
+            ) ==
+            null &&
+        authorization(
+          authorized: Authorizations().manageBookingExtraServices,
+        ) &&
+        authorization(authorized: Authorizations().makeSale);
+  }
+
+  // Order Service: the booking's services cart (Pay Now or Add to Bill);
+  // what it saves is a real service sale or invoice, shown under Extra
+  // Services and in Sales > Services. Business must be open for Extra
+  // Service Orders (checkout checks again).
+  Future<void> orderService(BookingRecord booking) async {
+    final theme = returnTheme(context, listen: false);
+    final now = DateTime.now();
+    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
+    final blocked = newOrderBlockedReason(
+      holdsRoom: booking.holdsRoom,
+      isCancelled: booking.isCancelled,
+      isEnded: booking.holdsRoom && !booking.end.isAfter(now),
+      isRoomRestricted: room?.ordersRestricted == true,
+      restrictedReason: room?.restrictedReason,
+    );
+    if (blocked != null) {
+      _info(theme, 'Not Allowed', blocked);
+      return;
+    }
+    final sales = returnSalesProvider();
+    final sessionOpen = await ensureBusinessOpenForRecord(
+      context,
+      recordType: BusinessSessionRecordTypes.extraServiceOrders,
+      departmentUuid: sales.departmentUuid(),
+      departmentName: sales.departmentName(),
+    );
+    if (!sessionOpen || !mounted) return;
+    final res = await showBookingOrderDialog(
+      context: context,
+      booking: booking,
+      services: true,
+    );
+    _lastAltKey = null;
+    if (mounted) {
+      final latest = returnBookingRecordsProvider().bookingByUuid(bookingUuid);
+      if (latest != null) _projectBookingDetails(latest);
+    }
+    if (res == null) return;
+    _snack(
+      res.invoice != null
+          ? 'Service order added to the bill.'
+          : 'Service sale saved.',
     );
   }
 
@@ -701,6 +774,9 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
+  // The extra-service note dialog from before Services. Not offered any
+  // more (Order Service replaces it); kept for extra services already
+  // recorded, which are read-only.
   Future<void> saveExtraService(
     ThemeProvider theme,
     BookingRecord booking, {
@@ -878,25 +954,30 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     return 'The amount is recalculated for the time stayed: ${money(out.amount)} (was ${money(booking.amount)}).';
   }
 
-  // Check Out and Cancel wait while the booking's New Order has items not
-  // checked out (New Order can't be opened afterwards). True when there
-  // are none, or once Discard Order has discarded them.
+  // Check Out and Cancel wait while the booking's New Order or Order
+  // Service has lines not checked out (neither can be opened afterwards).
+  // True when there are none, or once Discard Order has discarded them.
   Future<bool> _newOrderCleared(
     ThemeProvider theme,
     BookingRecord booking,
   ) async {
     final sales = returnSalesProvider();
-    final items = sales.bookingCartItemCount(booking.uuid);
-    if (items == 0) return true;
+    final pending = pendingBookingCartText(
+      items: sales.bookingCartItemCount(booking.uuid),
+      services: sales.bookingCartItemCount(
+        booking.uuid,
+        kind: BookingCartKind.services,
+      ),
+    );
+    if (pending == null) return true;
     var discard = false;
     await showDialog(
       context: context,
       builder: (confirmContext) {
         return ConfirmationAlert(
           theme: theme,
-          title: 'Finish or clear the New Order first',
-          message:
-              'This booking\'s New Order has $items item${items == 1 ? '' : 's'} not checked out. Check it out from New Order, or discard it to continue.',
+          title: pending.title,
+          message: pending.message,
           actionButtonText: 'Discard Order',
           action: () {
             discard = true;
@@ -1572,8 +1653,8 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     final overpaid = status == BookingPaymentStatus.overpaid;
     final rows = <(String, String, Color?)>[
       ('Room', money(totals.room), null),
-      if (totals.extraServices > 0)
-        ('Extra Services', money(totals.extraServices), null),
+      if (totals.extraServicesTotal > 0)
+        ('Extra Services', money(totals.extraServicesTotal), null),
       ('Items', money(totals.items), null),
       ('Total', money(totals.total), null),
       ('Paid', money(totals.paid), null),
@@ -1825,9 +1906,11 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
+  // New Order's sales, invoices and orders; service orders are under
+  // Extra Services.
   Widget _ordersSection(ThemeProvider theme, BookingRecord booking) {
-    final entries = returnBookingRecordsProvider().ordersForBooking(
-      booking.uuid,
+    final entries = bookingItemOrders(
+      returnBookingRecordsProvider().ordersForBooking(booking.uuid),
     );
     final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
     final canOrder =
@@ -1897,8 +1980,14 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
+  // Extra services recorded before Services (notes kept on the booking)
+  // are read-only here: they can only be removed. New ones are ordered
+  // with Order Service.
   Widget _extraServicesSection(ThemeProvider theme, BookingRecord booking) {
-    final records = extraServicesNewestFirst(booking);
+    final rows = bookingExtraServiceLines(
+      booking,
+      returnBookingRecordsProvider().ordersForBooking(booking.uuid),
+    );
     final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
     final canChange =
         roomServiceBlockedReason(
@@ -1908,6 +1997,7 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
             ) ==
             null &&
         authorization(authorized: Authorizations().manageBookingExtraServices);
+    final canOrder = canOrderService(booking);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1915,13 +2005,12 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
           theme,
           'Extra Services',
           trailing:
-              canChange
+              canOrder
                   ? TextButton.icon(
-                    onPressed:
-                        isBusy ? null : () => saveExtraService(theme, booking),
+                    onPressed: isBusy ? null : () => orderService(booking),
                     icon: const Icon(Icons.add, size: 18),
                     label: Text(
-                      'Add',
+                      'Order Service',
                       style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
                     ),
                   )
@@ -1935,7 +2024,7 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
             border: Border.all(color: Colors.grey.shade300),
           ),
           child:
-              records.isEmpty
+              rows.isEmpty
                   ? Padding(
                     padding: const EdgeInsets.all(15),
                     child: Text(
@@ -1948,10 +2037,18 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
                   )
                   : Column(
                     children: [
-                      for (var i = 0; i < records.length; i++) ...[
+                      for (var i = 0; i < rows.length; i++) ...[
                         if (i > 0)
                           Divider(height: 1, color: Colors.grey.shade300),
-                        _extraServiceRow(theme, booking, records[i], canChange),
+                        if (rows[i].legacy != null)
+                          _extraServiceRow(
+                            theme,
+                            booking,
+                            rows[i].legacy!,
+                            canChange,
+                          )
+                        else
+                          _serviceOrderLineRow(theme, rows[i]),
                       ],
                     ],
                   ),
@@ -1960,6 +2057,81 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     );
   }
 
+  // A line of a service order: the service, its quantity, the order it
+  // is on and where that stands (Paid / Balance), and its status (changed
+  // here as on the receipt and invoice pages). Tapping opens the order.
+  Widget _serviceOrderLineRow(ThemeProvider theme, BookingExtraServiceLine row) {
+    final entry = row.order!;
+    String money(double v) => formatMoneyMid(amount: v, context: context);
+    final doneBy = row.doneBy != null ? '  |  ${row.doneBy}' : '';
+    return InkWell(
+      mouseCursor: SystemMouseCursors.click,
+      onTap: isBusy ? null : () => openOrder(entry),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        child: Row(
+          spacing: 10,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  Text(
+                    row.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: theme.mobileTexts.b2.fontSize,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    '${serviceQuantityLabel(row.quantity, row.unit)}  |  ${entry.label} #${entry.number}  |  ${bookingOrderStatusText(entry, money)}\n${formatDateWithTime(row.time)}$doneBy',
+                    style: TextStyle(
+                      fontSize: theme.mobileTexts.b4.fontSize,
+                      color: Colors.grey.shade700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 130),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                spacing: 4,
+                children: [
+                  Text(
+                    money(row.total),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: theme.mobileTexts.b2.fontSize,
+                      fontWeight: FontWeight.bold,
+                      color: theme.lightModeColor.prColor300,
+                    ),
+                  ),
+                  ServiceStatusControl(
+                    line: row.line!,
+                    receiptUuid: entry.receipt?.uuid,
+                    invoiceUuid: entry.invoice?.uuid,
+                    theme: theme,
+                    onChanged: (_) {
+                      if (mounted) setState(() {});
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // An extra service recorded before Services: read-only, can be removed.
   Widget _extraServiceRow(
     ThemeProvider theme,
     BookingRecord booking,
@@ -1974,11 +2146,6 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
         record.subStaffName != null ? '  |  ${record.subStaffName}' : '';
     return ListTile(
       dense: true,
-      mouseCursor: canChange ? SystemMouseCursors.click : null,
-      onTap:
-          canChange && !isBusy
-              ? () => saveExtraService(theme, booking, editing: record)
-              : null,
       title: Text(
         record.note ?? 'Extra service',
         maxLines: 2,
@@ -1989,7 +2156,7 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
         ),
       ),
       subtitle: Text(
-        '${formatDateWithTime(record.time)}$staffPart',
+        '${formatDateWithTime(record.time)}$staffPart\nRecorded before Services',
         style: TextStyle(fontSize: theme.mobileTexts.b4.fontSize),
       ),
       trailing: Row(

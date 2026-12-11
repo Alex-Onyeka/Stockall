@@ -5036,10 +5036,15 @@ class WastageTypeButton extends StatelessWidget {
 class CustomBottomPanel extends StatefulWidget {
   final TextEditingController searchController;
   final Function() close;
+  // Locks the picker to services (true) or items (false), with
+  // no Items/Services switch: a booking's Order Service and New
+  // Order. Null: the switch, as on Make Sales.
+  final bool? servicesOnly;
   const CustomBottomPanel({
     super.key,
     required this.searchController,
     required this.close,
+    this.servicesOnly,
   });
 
   @override
@@ -5064,6 +5069,10 @@ class _CustomBottomPanelState
   FocusNode mainSearchNode = FocusNode();
 
   CategoryClass? selectedCat;
+
+  bool get _showsServices =>
+      widget.servicesOnly ??
+      ItemsServicesSwitch.showsServicesNow();
 
   // Services in the current department, by the search text and
   // the chosen category, when the switch is on Services.
@@ -5235,7 +5244,7 @@ class _CustomBottomPanelState
                                       ),
                                     ),
                                     Text(
-                                      ItemsServicesSwitch.showsServicesNow()
+                                      _showsServices
                                           ? 'Search For services'
                                           : 'Search For items',
                                       style: TextStyle(
@@ -5284,21 +5293,23 @@ class _CustomBottomPanelState
                             ),
                           ),
                           SizedBox(height: 10),
-                          // Items/Services, when Services is on.
-                          Padding(
-                            padding:
-                                const EdgeInsets.fromLTRB(
-                                  20,
-                                  0,
-                                  20,
-                                  10,
-                                ),
-                            child: ItemsServicesSwitch(
-                              theme: theme,
-                              onChanged:
-                                  (_) => setState(() {}),
+                          // Items/Services, when Services is on
+                          // and the picker isn't locked to one.
+                          if (widget.servicesOnly == null)
+                            Padding(
+                              padding:
+                                  const EdgeInsets.fromLTRB(
+                                    20,
+                                    0,
+                                    20,
+                                    10,
+                                  ),
+                              child: ItemsServicesSwitch(
+                                theme: theme,
+                                onChanged:
+                                    (_) => setState(() {}),
+                              ),
                             ),
-                          ),
                           Padding(
                             padding:
                                 const EdgeInsets.symmetric(
@@ -5609,7 +5620,7 @@ class _CustomBottomPanelState
                                     children: [
                                       Builder(
                                         builder: (context) {
-                                          if (ItemsServicesSwitch.showsServicesNow()) {
+                                          if (_showsServices) {
                                             return servicesList(
                                               context,
                                               theme,

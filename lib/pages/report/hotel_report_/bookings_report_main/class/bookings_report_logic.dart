@@ -319,7 +319,7 @@ class BookingsReportBuilder {
           attendantUuids: attIds,
           departmentName: deptName,
           roomAmount: m.room,
-          extraServicesAmount: m.extraServices,
+          extraServicesAmount: m.extraServicesTotal,
           ordersAmount: m.items,
           totalAmount: m.total,
           amountPaid: m.paid,

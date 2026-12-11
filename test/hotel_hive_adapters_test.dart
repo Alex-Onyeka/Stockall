@@ -298,6 +298,43 @@ void main() {
       expect(c.comment, 'Room 101');
     });
 
+    test('TempMainCart.bookingCartKind (4) survives, with the fields '
+        'before it', () async {
+      final read =
+          (await roundTrip(
+            'mainCartServices',
+            TempMainCart(
+              mainCartId: 'main-3',
+              bookingUuid: 'bk-1',
+              bookingCartKind: BookingCartKind.services,
+              cartQueue: [cart(bookingUuid: 'bk-1')],
+            ),
+          ))!;
+      expect(read.bookingCartKind, BookingCartKind.services);
+      expect(read.isServiceBookingCart, isTrue);
+      expect(read.bookingUuid, 'bk-1');
+      expect(read.mainCartId, 'main-3');
+      expect(read.cartQueue.single.selectedBankName, 'GTBank');
+    });
+
+    test(
+      'a booking cart saved without bookingCartKind is an items cart',
+      () async {
+        final read =
+            (await roundTrip(
+              'mainCartNoKind',
+              TempMainCart(
+                mainCartId: 'main-4',
+                bookingUuid: 'bk-1',
+                cartQueue: [cart(bookingUuid: 'bk-1')],
+              ),
+            ))!;
+        expect(read.bookingCartKind, isNull);
+        expect(BookingCartKind.of(read.bookingCartKind), BookingCartKind.items);
+        expect(read.isServiceBookingCart, isFalse);
+      },
+    );
+
     test('Make Sales carts read as not linked', () async {
       final read =
           (await roundTrip(

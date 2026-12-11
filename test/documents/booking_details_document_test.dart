@@ -15,6 +15,7 @@ import 'package:stockall/services/documents/document_downloads.dart';
 import 'package:stockall/services/documents/document_sections.dart';
 import 'package:stockall/services/documents/document_template_rules.dart';
 
+import '../hotel_booking_orders_test.dart' as orders_test show line, receipt;
 import 'document_fixtures.dart';
 
 // The Booking Details summary (printed or downloaded from a booking's
@@ -229,6 +230,126 @@ void main() {
           }
         }
       }
+    });
+  });
+
+  // Extra Services' Order Service: service sales and invoices show under
+  // EXTRA SERVICES (with the extra services recorded before Services),
+  // not ORDERS.
+  group('service orders', () {
+    final withExtras =
+        _booking()
+          ..roomServices = [
+            ..._booking().roomServices!,
+            BookingRoomService(
+              uuid: 'extra-1',
+              time: DateTime(2026, 12, 3, 20),
+              note: 'Ironing',
+              subStaffName: 'Bola',
+              createdAt: DateTime(2026, 12, 3, 20),
+              staffName: 'Ada',
+              amount: 1500,
+              isExtra: true,
+            ),
+          ];
+    final laundry = orders_test.line().copy(
+      productName: 'Laundry',
+      quantity: 2,
+      revenue: 4000,
+      unit: 'Service',
+      serviceUuid: 'svc-laundry',
+      serviceStatus: 'pending',
+    );
+    final entries = bookingOrderEntries(
+      bookingUuid: _bookingUuid,
+      receipts: [
+        orders_test.receipt(
+          '81112222-0000-0000-0000-000000000001',
+          cash: 4000,
+          bookingUuid: _bookingUuid,
+          items: [laundry],
+          at: DateTime(2026, 12, 4, 10),
+        )..subStaffName = 'Chi',
+        orders_test.receipt(
+          '91112222-0000-0000-0000-000000000001',
+          cash: 1000,
+          bookingUuid: _bookingUuid,
+          items: [orders_test.line()],
+          at: DateTime(2026, 12, 4, 11),
+        ),
+      ],
+      invoices: const [],
+      orders: const [],
+    );
+    final money = bookingMoneyOf(withExtras, entries);
+
+    List<DocSection> sections() =>
+        bookingDetailsLayout(
+          booking: withExtras,
+          money: money,
+          payments: payments,
+          orders: entries,
+          services: roomServicesNewestFirst(withExtras),
+          shop: shop,
+          assets: assets,
+          template: template(TemplateFormat.a4),
+        ).sections;
+
+    DocTableSection tableAfter(String band) {
+      final all = sections();
+      final at = all.indexWhere((s) => s is DocBandSection && s.text == band);
+      return all.skip(at).whereType<DocTableSection>().first;
+    }
+
+    test('EXTRA SERVICES: the service order\'s lines and the older '
+        'ones, newest first', () {
+      final table = tableAfter('EXTRA SERVICES');
+      expect(table.columns.map((c) => c.title), [
+        'Time',
+        'Service',
+        'Status',
+        'Attendant',
+        'Staff',
+        'Amount',
+      ]);
+      final rows = table.rows.map((r) => r.cells).toList();
+      expect(rows, hasLength(2));
+      expect(rows[0][1], 'Laundry, 2 Services, Service Sale #81112');
+      expect(rows[0][2], 'Pending');
+      expect(rows[0][3], 'Chi');
+      expect(rows[1][1], 'Ironing (recorded before Services)');
+      expect(rows[1][2], '-');
+      expect(rows[1][3], 'Bola');
+    });
+
+    test('ORDERS lists the item sale only', () {
+      final rows = tableAfter('ORDERS (SALES, INVOICES & ORDERS)').rows;
+      expect(rows.map((r) => r.cells.first), ['#91112']);
+    });
+
+    test('totals: Extra Services Total has both kinds; Orders Total the '
+        'items', () {
+      final totals = sections().whereType<DocTotalsSection>().single.rows;
+      String? value(String label) =>
+          totals.where((r) => r.label == label).firstOrNull?.value;
+      expect(value('Extra Services Total'), contains('5,500'));
+      expect(value('Orders Total'), contains('1,000'));
+    });
+
+    test('the roll PDF builds with them', () async {
+      final bytes = await buildBookingDetailsRollPdf(
+        booking: withExtras,
+        money: money,
+        payments: payments,
+        orders: entries,
+        services: roomServicesNewestFirst(withExtras),
+        shop: shop,
+        assets: assets,
+        template: template(TemplateFormat.roll),
+        printerType: 1,
+        fonts: appFonts(),
+      );
+      expect(String.fromCharCodes(bytes.take(4)), '%PDF');
     });
   });
 

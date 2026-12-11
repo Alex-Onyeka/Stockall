@@ -247,8 +247,12 @@ class RoomsReportBuilder {
             b.status != BookingStatus.noShow) {
           hours += b.billedHours;
           roomRev += m.room;
+          // Recorded before Services: billed with the room.
           extraRev += m.extraServices;
         }
+        // Service orders are sales and invoices of their own, kept like
+        // orders whatever happens to the booking.
+        extraRev += m.services;
         ordersRev += m.items;
         paid += m.paid;
         if (m.unpaidBalance > 0) balance += m.unpaidBalance;
