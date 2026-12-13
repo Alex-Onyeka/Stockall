@@ -8,7 +8,7 @@ import 'package:stockall/services/documents/document_sections.dart';
 
 enum DocType { receipt, invoice, order, purchase }
 
-enum DocPaymentStatus { unpaid, partPaid, paid }
+enum DocPaymentStatus { unpaid, partPaid, paid, cancelled }
 
 extension DocPaymentStatusLabel on DocPaymentStatus {
   String get label {
@@ -19,6 +19,8 @@ extension DocPaymentStatusLabel on DocPaymentStatus {
         return 'Part-paid';
       case DocPaymentStatus.paid:
         return 'Paid';
+      case DocPaymentStatus.cancelled:
+        return 'Cancelled';
     }
   }
 }

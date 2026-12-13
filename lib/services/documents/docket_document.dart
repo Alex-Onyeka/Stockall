@@ -36,12 +36,16 @@ class DocketLine {
   final bool isService;
   final String? unit;
 
+  // A service's time and staff, printed under the name.
+  final List<String> notes;
+
   const DocketLine({
     required this.name,
     required this.quantity,
     required this.amount,
     this.isService = false,
     this.unit,
+    this.notes = const [],
   });
 
   // "2" for an item, as before; "2.5 Hours" for a service.
@@ -100,7 +104,7 @@ DocLayout docketA4Layout({
                 line.name,
                 line.quantityText(fmt),
                 if (withTotals) fmt.money(line.amount),
-              ]),
+              ], notes: line.notes),
           ],
           emptyText: 'No items',
         ),

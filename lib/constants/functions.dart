@@ -19,6 +19,7 @@ import 'package:stockall/services/documents/booking_roll_pdf.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
 import 'package:stockall/services/documents/roll_pdf_header.dart';
 import 'package:stockall/services/documents/document_line_groups.dart';
+import 'package:stockall/classes/services/service_appointments.dart';
 import 'package:stockall/classes/services/service_quantity_label.dart';
 import 'package:stockall/services/pos_printing/pos_print_dispatcher.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
@@ -1265,7 +1266,7 @@ Future<Uint8List> _buildPdfRoll(
                               style: pw.TextStyle(
                                 fontSize: parText,
                               ),
-                              '${record.productName}${record.dimensionsLabel()} ${record.wastageNote().isEmpty ? '' : '\n${record.wastageNote()}'}',
+                              '${record.productName}${record.dimensionsLabel()} ${record.wastageNote().isEmpty ? '' : '\n${record.wastageNote()}'}${serviceLineNotes(record).map((note) => '\n$note').join()}',
                             ),
                           ),
                           pw.Expanded(

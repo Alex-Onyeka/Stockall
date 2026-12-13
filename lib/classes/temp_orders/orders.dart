@@ -317,6 +317,19 @@ class Orders extends HiveObject {
       orderItems.isNotEmpty &&
       orderItems.every((item) => item.chargedShare == 0);
 
+  // The order's fixed discount without the part of it on lines that
+  // were called off: that part left with them.
+  double? get chargedFixedDiscount {
+    final fixed = fixedDiscount;
+    if (fixed == null) return null;
+    final calledOff = orderItems.fold<double>(
+      0,
+      (total, item) =>
+          total + (item.discountedAmount ?? 0) * (1 - item.chargedShare),
+    );
+    return (fixed - calledOff).clamp(0.0, double.infinity);
+  }
+
   // The total, subtotal and balance for the lines charged now, after
   // an appointment is called off or booked again. [before]: the lines
   // [total] was worked out for. The discount is already in each line's

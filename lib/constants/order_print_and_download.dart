@@ -16,6 +16,7 @@ import 'package:stockall/classes/document_templates/document_template.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
 import 'package:stockall/services/documents/roll_pdf_header.dart';
 import 'package:stockall/services/documents/document_line_groups.dart';
+import 'package:stockall/classes/services/service_appointments.dart';
 import 'package:stockall/classes/services/service_quantity_label.dart';
 import 'package:stockall/services/pos_printing/pos_print_dispatcher.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
@@ -298,14 +299,26 @@ Future<Uint8List> _buildPdfRollOrder({
                                 '${record.productName}${record.dimensionsLabel()} ',
                               ),
                               // Partly delivered, as flagged on the order item tile.
-                              if ((record.remainingQuantity ??
-                                      record.quantity) <
-                                  record.quantity)
+                              if (!record.isCalledOff &&
+                                  (record.remainingQuantity ??
+                                          record.quantity) <
+                                      record.quantity)
                                 pw.Text(
                                   style: pw.TextStyle(
                                     fontSize: parTextAlt,
                                   ),
                                   'Remaining: ${record.isServiceLine ? serviceQuantityLabel(record.remainingQuantity ?? record.quantity, record.getUnit()) : '${formatLargeNumberDouble(record.remainingQuantity ?? record.quantity)} ${record.getUnit()}'}',
+                                ),
+                              for (final note in orderLineNotes(
+                                record,
+                                amount: record.getTotalRevenue(),
+                                money: money,
+                              ))
+                                pw.Text(
+                                  style: pw.TextStyle(
+                                    fontSize: parTextAlt,
+                                  ),
+                                  note,
                                 ),
                             ],
                           ),
@@ -326,7 +339,10 @@ Future<Uint8List> _buildPdfRollOrder({
                               font: fontRegular,
                               fontSize: parText,
                             ),
-                            money(record.getTotalRevenue()),
+                            money(
+                              record.getTotalRevenue() *
+                                  record.chargedShare,
+                            ),
                           ),
                         ),
                       ],

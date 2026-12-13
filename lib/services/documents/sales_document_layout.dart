@@ -222,6 +222,7 @@ DocRow _paymentRow(DocType type, DocPayment payment, DocFormat fmt) {
 DocBadgeTone _tone(DocPaymentStatus? status) {
   switch (status) {
     case DocPaymentStatus.unpaid:
+    case DocPaymentStatus.cancelled:
       return DocBadgeTone.alert;
     case DocPaymentStatus.partPaid:
       return DocBadgeTone.warning;

@@ -1824,7 +1824,7 @@ class OrdersProvider extends ChangeNotifier {
     if (sub <= 0) return 0;
     double raw;
     if (order.fixedDiscount != null) {
-      raw = order.fixedDiscount ?? 0;
+      raw = order.chargedFixedDiscount ?? 0;
     } else if (order.generalDiscount != null) {
       final pct = (order.generalDiscount ?? 0).clamp(0.0, 100.0);
       raw = sub * (pct / 100);
@@ -1929,7 +1929,8 @@ class OrdersProvider extends ChangeNotifier {
     if (discount <= 0) {
       discount = order.orderItems.fold<double>(
         0.0,
-        (sum, item) => sum + (item.discountedAmount ?? 0),
+        (sum, item) =>
+            sum + (item.discountedAmount ?? 0) * item.chargedShare,
       );
     }
     final taxableBase = (subtotal - discount).clamp(0.0, double.infinity);

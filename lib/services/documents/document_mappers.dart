@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:stockall/classes/document_templates/document_template.dart';
+import 'package:stockall/classes/services/service_appointments.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
 import 'package:stockall/classes/temp_item_purchase_record/temp_item_purchase_record.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
@@ -498,7 +499,7 @@ SalesDocument orderDocument({
   final subtotal = order.originalCost ?? _sumAmounts(lines);
   final discount = _discount(
     fmt: fmt,
-    fixed: order.fixedDiscount,
+    fixed: order.chargedFixedDiscount,
     rate: order.generalDiscount,
     subtotal: subtotal,
   );
@@ -509,7 +510,10 @@ SalesDocument orderDocument({
     order.uuid,
   );
   final paid = _sum(linked.map((receipt) => receipt.getTotalRevenue()));
-  final status = docPaymentStatus(total: total, paid: paid);
+  final status =
+      order.isCancelled
+          ? DocPaymentStatus.cancelled
+          : docPaymentStatus(total: total, paid: paid);
   final number = _documentNumber(order.barcode, order.uuid);
 
   final info = <DocField>[];
@@ -521,7 +525,11 @@ SalesDocument orderDocument({
   _add(info, 'Cart', order.cartName);
   _add(info, 'Department', order.departmentName);
   _add(info, 'Payment', status.label);
-  _add(info, 'Delivery', orderDeliveryLabel(lines));
+  _add(
+    info,
+    'Delivery',
+    order.isCancelled ? status.label : orderDeliveryLabel(lines),
+  );
 
   return SalesDocument(
     type: DocType.order,
@@ -540,7 +548,9 @@ SalesDocument orderDocument({
       vatRate: order.vat,
       vat: cartVat(
         subtotal: subtotal,
-        lineDiscounts: orderItems.map((i) => i.discountedAmount),
+        lineDiscounts: orderItems.map(
+          (i) => (i.discountedAmount ?? 0) * i.chargedShare,
+        ),
         docDiscount: discount.$1,
         rate: order.vat,
       ),
@@ -650,6 +660,7 @@ DocLine saleDocLine(
     );
     if (note != null) notes.add(note);
   }
+  notes.addAll(serviceLineNotes(record));
 
   return DocLine(
     name: '${record.productName.trim()}${record.dimensionsLabel()}',
@@ -669,7 +680,8 @@ DocLine saleDocLine(
 }
 
 // One order line, in the unit it was ordered in, with what has been
-// delivered and what is still outstanding.
+// delivered and what is still outstanding. A service that was called
+// off counts only what was delivered before that.
 DocLine orderDocLine(
   OrderItems item, {
   required DocFormat fmt,
@@ -694,13 +706,14 @@ DocLine orderDocLine(
   }
   final discount = _ownDiscount(
     documentDiscount: documentDiscount,
-    discounted: item.discountedAmount,
+    discounted: (item.discountedAmount ?? 0) * item.chargedShare,
   );
+  final charged = amount * item.chargedShare;
 
-  final outstanding = (item.remainingQuantity ?? quantity)
+  final remaining = (item.remainingQuantity ?? quantity)
       .clamp(0.0, math.max(0.0, quantity))
       .toDouble();
-  final delivered = math.max(0.0, quantity - outstanding);
+  final delivered = math.max(0.0, quantity - remaining);
 
   final notes = <String>[];
   if (hasUnits && sized) {
@@ -724,22 +737,23 @@ DocLine orderDocLine(
       // A unit without a usable conversion: no equivalent to show.
     }
   }
+  notes.addAll(orderLineNotes(item, amount: amount, money: fmt.money));
 
   return DocLine(
     name: '${item.productName.trim()}${item.dimensionsLabel()}',
     quantity: quantity,
     unit: unit,
     unitPrice: quantity > 0 ? amount / quantity : null,
-    amount: amount,
+    amount: charged,
     discount: discount,
     discountRate: _discountRate(
       discount: discount,
-      amount: amount,
+      amount: charged,
       rate: item.fixedDiscount == null ? item.discount : null,
     ),
     notes: notes,
     delivered: delivered,
-    outstanding: outstanding,
+    outstanding: item.isCalledOff ? 0 : remaining,
     isService: item.isServiceLine,
   );
 }

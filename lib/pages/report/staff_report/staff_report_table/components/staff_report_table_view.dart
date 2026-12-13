@@ -38,6 +38,7 @@ import 'package:stockall/pages/report/staff_report/staff_analysis/staff_analysis
 import 'package:stockall/pages/report/staff_report/staff_expenses/staff_expenses_page.dart';
 import 'package:stockall/pages/report/staff_report/staff_report_table/class/staff_report_export_spec.dart';
 import 'package:stockall/pages/report/staff_report/staff_report_table/class/staff_report_table_logic.dart';
+import 'package:stockall/pages/report/staff_report/staff_services/staff_services_page.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
@@ -142,6 +143,13 @@ class StaffReportEnv {
   )
   openExpensesTable;
 
+  /// Opens Services by Staff on [period]. Null hides its button.
+  final Future<void> Function(BuildContext context, ReceiptsReportPeriod period)?
+  openServices;
+
+  /// Whether the shop sells services.
+  final bool Function()? usesServices;
+
   const StaffReportEnv({
     required this.access,
     required this.source,
@@ -161,6 +169,8 @@ class StaffReportEnv {
     required this.openOrderTable,
     required this.openPurchaseTable,
     required this.openExpensesTable,
+    this.openServices,
+    this.usesServices,
   });
 
   factory StaffReportEnv.live() {
@@ -478,6 +488,10 @@ class StaffReportEnv {
             context,
             expensesPage(staffKey: staffKey, period: period),
           ),
+      openServices:
+          (context, period) =>
+              _push(context, StaffServicesPage(initialPeriod: period)),
+      usesServices: () => returnServicesProvider().getIsService(),
     );
   }
 
@@ -1038,6 +1052,16 @@ class _StaffReportTableViewState extends State<StaffReportTableView> {
               buildSpec: _exportSpec,
             ),
           ),
+          if (_env.openServices != null && _env.usesServices?.call() == true)
+            Padding(
+              padding: const EdgeInsets.only(right: 5),
+              child: ReportPill(
+                theme: theme,
+                icon: Icons.miscellaneous_services_outlined,
+                label: 'Services by Staff',
+                onTap: () => _env.openServices!(context, _period),
+              ),
+            ),
           if (_filters.hasAnything)
             ReportPill(
               theme: theme,

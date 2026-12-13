@@ -10,6 +10,7 @@ import 'package:stockall/classes/temp_orders/order_items.dart';
 import 'package:stockall/classes/temp_orders/orders.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
+import 'package:stockall/classes/services/service_appointments.dart';
 import 'package:stockall/classes/services/service_quantity_label.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
@@ -139,6 +140,9 @@ EscPosBuilder buildReceiptEscPos({
         _itemFlex,
         0,
       );
+    }
+    for (final note in serviceLineNotes(record)) {
+      b.smallUnderColumn(note, _itemFlex, 0);
     }
   }
 
@@ -316,6 +320,9 @@ EscPosBuilder buildInvoiceEscPos({
         0,
       );
     }
+    for (final note in serviceLineNotes(record)) {
+      b.smallUnderColumn(note, _itemFlex, 0);
+    }
     // The PDF strikes through the original price; ESC/POS can't.
     if (record.discount != null &&
         !record.customPriceSet &&
@@ -431,16 +438,24 @@ EscPosBuilder buildOrderEscPos({
       b,
       '${record.productName}${record.dimensionsLabel()}',
       '(${record.isServiceLine ? serviceQuantityLabel(record.quantity, record.getUnit()) : '${formatLargeNumberDouble(record.quantity)} ${record.getUnit()}'})',
-      money(record.getTotalRevenue()),
+      money(record.getTotalRevenue() * record.chargedShare),
     );
     // Partly delivered, as flagged on the order item tile.
-    if ((record.remainingQuantity ?? record.quantity) <
-        record.quantity) {
+    if (!record.isCalledOff &&
+        (record.remainingQuantity ?? record.quantity) <
+            record.quantity) {
       b.smallUnderColumn(
         'Remaining: ${record.isServiceLine ? serviceQuantityLabel(record.remainingQuantity ?? record.quantity, record.getUnit()) : '${formatLargeNumberDouble(record.remainingQuantity ?? record.quantity)} ${record.getUnit()}'}',
         _itemFlex,
         0,
       );
+    }
+    for (final note in orderLineNotes(
+      record,
+      amount: record.getTotalRevenue(),
+      money: money,
+    )) {
+      b.smallUnderColumn(note, _itemFlex, 0);
     }
   }
 
@@ -465,7 +480,7 @@ EscPosBuilder buildOrderEscPos({
       money(orderDiscountAmt),
     );
   } else if (noOrderDiscount) {
-    final itemDiscounts = records.fold<double>(0.0, (sum, r) => sum + (r.discountedAmount ?? 0));
+    final itemDiscounts = records.fold<double>(0.0, (sum, r) => sum + (r.discountedAmount ?? 0) * r.chargedShare);
     if (itemDiscounts > 0.0005) {
       _totalRow(b, 'Item Discounts:', money(itemDiscounts));
     }

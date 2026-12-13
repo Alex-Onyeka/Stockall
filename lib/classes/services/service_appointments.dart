@@ -53,6 +53,43 @@ String serviceLineDetailsText(ServiceLineDetails line) {
   ].join(' · ');
 }
 
+// What documents print under a service: its time, with the year as
+// documents are kept, then who does it. Empty for a walk-in with no
+// one assigned.
+List<String> serviceLineNotes(ServiceLineDetails line) => serviceNotes(
+  start: line.scheduledStart,
+  staffName: line.assignedStaff == null ? null : line.assignedStaffName,
+);
+
+List<String> serviceNotes({DateTime? start, String? staffName}) {
+  final staff = staffName?.trim() ?? '';
+  return [
+    if (start != null)
+      DateFormat('EEE d MMM yyyy, h:mm a').format(start.toLocal()),
+    if (staff.isNotEmpty) 'Staff: $staff',
+  ];
+}
+
+// The same for an order line, after "Cancelled - N8,000 not charged"
+// when it was called off. [amount]: the line's full value, in the same
+// terms as the price printed beside it.
+List<String> orderLineNotes(
+  OrderItems line, {
+  required double amount,
+  required String Function(double amount) money,
+}) {
+  final uncharged = amount * (1 - line.chargedShare);
+  return [
+    if (line.isCalledOff)
+      [
+        ServiceStatusCatalog.findByKey(line.serviceStatus)?.label ??
+            'Cancelled',
+        if (uncharged >= 0.005) '${money(uncharged)} not charged',
+      ].join(' - '),
+    ...serviceLineNotes(line),
+  ];
+}
+
 DateTime appointmentEnd(ServiceLineDetails line) {
   final start = line.scheduledStart!;
   final end = line.scheduledEnd;

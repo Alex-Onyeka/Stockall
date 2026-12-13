@@ -10,6 +10,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:stockall/services/documents/docket_document.dart';
 import 'package:stockall/services/documents/document_line_groups.dart';
+import 'package:stockall/classes/services/service_appointments.dart';
 import 'package:stockall/classes/services/service_quantity_label.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
 import 'package:stockall/services/documents/document_model.dart';
@@ -254,6 +255,7 @@ DocketLine docketLineOf(TempCartItem record) => DocketLine(
   amount: record.revenue(),
   isService: record.isServiceLine,
   unit: record.isServiceLine ? record.getSelectedUnit().name : null,
+  notes: serviceLineNotes(record),
 );
 
 // The docket PDF without printing it: the A4 page, or the roll at
@@ -755,7 +757,7 @@ Future<Uint8List> _buildPdfRoll({
                             style: pw.TextStyle(
                               fontSize: parText,
                             ),
-                            '${record.getItem()?.name ?? 'Item Name'} ',
+                            '${record.getItem()?.name ?? 'Item Name'} ${serviceLineNotes(record).map((note) => '\n$note').join()}',
                           ),
                         ),
                         pw.Expanded(

@@ -4,6 +4,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:stockall/classes/document_templates/document_template.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
+import 'package:stockall/classes/services/service_appointments.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
@@ -27,6 +28,12 @@ final DateTime _sampleDate = DateTime(2026, 12, 4, 14, 35);
 const String _sampleNumber = '000124';
 
 const String expenseDocumentTitle = 'EXPENSE';
+
+// The time and staff a sample service shows.
+final List<String> _sampleServiceNotes = serviceNotes(
+  start: DateTime(2026, 12, 5, 10),
+  staffName: 'Amaka Eze',
+);
 
 // [service]: receipts, invoices and orders also sell a service, so
 // the preview shows the Items and Services sections.
@@ -67,6 +74,7 @@ List<DocLine> _sampleLines({bool order = false, bool service = false}) => [
       amount: 10000,
       delivered: order ? 1 : null,
       outstanding: order ? 1.5 : null,
+      notes: _sampleServiceNotes,
       isService: true,
     ),
 ];
@@ -224,14 +232,22 @@ DocLayout sampleA4Layout(
           ticketNo: '3F2A1',
           date: _sampleDate,
         ),
-        lines: const [
-          DocketLine(name: 'Jollof rice', quantity: 2, amount: 7000),
-          DocketLine(name: 'Grilled chicken', quantity: 2, amount: 9000),
-          DocketLine(name: 'Chapman', quantity: 3, amount: 4500),
+        lines: [
+          const DocketLine(name: 'Jollof rice', quantity: 2, amount: 7000),
+          const DocketLine(name: 'Grilled chicken', quantity: 2, amount: 9000),
+          const DocketLine(name: 'Chapman', quantity: 3, amount: 4500),
+          DocketLine(
+            name: 'Hair braiding',
+            quantity: 1,
+            amount: 8000,
+            isService: true,
+            unit: 'Session',
+            notes: _sampleServiceNotes,
+          ),
         ],
         totals: [
-          DocTotalRow('Subtotal', fmt.money(20500)),
-          DocTotalRow('Total', fmt.money(20500), emphasize: true),
+          DocTotalRow('Subtotal', fmt.money(28500)),
+          DocTotalRow('Total', fmt.money(28500), emphasize: true),
         ],
         remark: remark,
         fmt: fmt,
@@ -323,11 +339,15 @@ Future<Uint8List> sampleRollPdf(
         row('Ticket No.', '3F2A1'),
         row('Date', '4 Dec 2026, 02:35 PM'),
         divider(),
+        pw.Text('ITEMS', style: boldStyle),
         row('2 x Jollof rice', fmt.money(7000)),
         row('2 x Grilled chicken', fmt.money(9000)),
         row('3 x Chapman', fmt.money(4500)),
+        pw.Text('SERVICES', style: boldStyle),
+        row('1 Session x Hair braiding', fmt.money(8000)),
+        for (final note in _sampleServiceNotes) pw.Text(note, style: regular),
         divider(),
-        row('TOTAL', fmt.money(20500), style: totalStyle),
+        row('TOTAL', fmt.money(28500), style: totalStyle),
       ];
     case TemplateDocType.report:
       title = 'GENERAL REPORT';
@@ -353,6 +373,7 @@ Future<Uint8List> sampleRollPdf(
             pw.Text(group.heading!.toUpperCase(), style: boldStyle),
           for (final line in group.lines) ...[
             pw.Text(line.name, style: boldStyle),
+            for (final note in line.notes) pw.Text(note, style: regular),
             row(
               '${line.isService ? line.quantityText(fmt) : fmt.number(line.quantity)} x ${fmt.money(line.unitPrice ?? 0)}',
               fmt.money(line.amount),
