@@ -83,48 +83,53 @@ class _InvoiceListDesktopState
     var theme = returnTheme(context);
     return Scaffold(
       key: _scaffoldKey,
-      drawer: MyDrawerWidgetDesktopMain(
-        action: () {
-          var safeContext = context;
-          showDialog(
-            context: context,
-            builder: (context) {
-              return ConfirmationAlert(
-                theme: theme,
-                message: 'You are about to Logout',
-                title: 'Are you Sure?',
-                action: () async {
-                  Navigator.of(context).pop();
-                  setState(() {
-                    isLoading = true;
-                  });
-                  if (safeContext.mounted) {
-                    var res = await AuthService().signOut(
-                      context: safeContext,
-                      allowLogout: false,
-                    );
-                    if (res == 0 && safeContext.mounted) {
-                      setState(() {
-                        isLoading = false;
-                      });
-                    }
-                  }
+      drawer:
+          isWaitressRole()
+              ? null
+              : MyDrawerWidgetDesktopMain(
+                action: () {
+                  var safeContext = context;
+                  showDialog(
+                    context: context,
+                    builder: (context) {
+                      return ConfirmationAlert(
+                        theme: theme,
+                        message: 'You are about to Logout',
+                        title: 'Are you Sure?',
+                        action: () async {
+                          Navigator.of(context).pop();
+                          setState(() {
+                            isLoading = true;
+                          });
+                          if (safeContext.mounted) {
+                            var res = await AuthService()
+                                .signOut(
+                                  context: safeContext,
+                                  allowLogout: false,
+                                );
+                            if (res == 0 &&
+                                safeContext.mounted) {
+                              setState(() {
+                                isLoading = false;
+                              });
+                            }
+                          }
+                        },
+                      );
+                    },
+                  );
                 },
-              );
-            },
-          );
-        },
-        theme: theme,
-        notifications:
-            returnNotificationProvider(
-                  context,
-                ).notifications().isEmpty
-                ? []
-                : returnNotificationProvider(
-                  context,
-                ).notifications(),
-        globalKey: _scaffoldKey,
-      ),
+                theme: theme,
+                notifications:
+                    returnNotificationProvider(
+                          context,
+                        ).notifications().isEmpty
+                        ? []
+                        : returnNotificationProvider(
+                          context,
+                        ).notifications(),
+                globalKey: _scaffoldKey,
+              ),
       body: Stack(
         children: [
           Row(

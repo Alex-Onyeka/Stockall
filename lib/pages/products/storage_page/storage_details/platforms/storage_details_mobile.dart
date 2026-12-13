@@ -56,43 +56,48 @@ class _StorageDetailsMobileState extends State<StorageDetailsMobile> {
             appBar: appBar(
               context: context,
               title: 'Details',
-              widget: InkWell(
-                mouseCursor: SystemMouseCursors.click,
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) {
-                        return StorageItemHistoryPage(
-                          productUuid: product.uuid,
-                          fromItemDetails: true,
-                        );
-                      },
+              widget: Visibility(
+                visible: authorization(
+                  authorized: Authorizations().viewItemsHistory,
+                ),
+                child: InkWell(
+                  mouseCursor: SystemMouseCursors.click,
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) {
+                          return StorageItemHistoryPage(
+                            productUuid: product.uuid,
+                            fromItemDetails: true,
+                          );
+                        },
+                      ),
+                    );
+                  },
+                  child: Container(
+                    padding: EdgeInsets.symmetric(vertical: 5, horizontal: 5),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(3),
                     ),
-                  );
-                },
-                child: Container(
-                  padding: EdgeInsets.symmetric(vertical: 5, horizontal: 5),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                  child: Row(
-                    spacing: 3,
-                    children: [
-                      Text(
-                        style: TextStyle(
-                          fontSize: widget.theme.mobileTexts.b3.fontSize,
-                          fontWeight: FontWeight.bold,
+                    child: Row(
+                      spacing: 3,
+                      children: [
+                        Text(
+                          style: TextStyle(
+                            fontSize: widget.theme.mobileTexts.b3.fontSize,
+                            fontWeight: FontWeight.bold,
+                          ),
+                          'History',
                         ),
-                        'History',
-                      ),
-                      Icon(
-                        size: 16,
-                        color: Colors.grey.shade600,
-                        Icons.history,
-                      ),
-                      SizedBox(width: 10),
-                    ],
+                        Icon(
+                          size: 16,
+                          color: Colors.grey.shade600,
+                          Icons.history,
+                        ),
+                        SizedBox(width: 10),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -137,31 +142,39 @@ class _StorageDetailsMobileState extends State<StorageDetailsMobile> {
                                     : null,
                           ),
                           SizedBox(height: 20),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: TabContainer(
-                                  isMoney: true,
-                                  text: 'Cost Price',
-                                  price: product.costPrice ?? 0,
-                                  theme: widget.theme,
-                                  backGround: const Color.fromARGB(
-                                    24,
-                                    240,
-                                    206,
-                                    104,
-                                  ),
-                                  border: const Color.fromARGB(
-                                    71,
-                                    228,
-                                    225,
-                                    41,
+                          if (authorization(
+                                authorized: Authorizations().manageCostPrice,
+                              ) ||
+                              authorization(
+                                authorized:
+                                    Authorizations().viewStorageFinance,
+                              )) ...[
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TabContainer(
+                                    isMoney: true,
+                                    text: 'Cost Price',
+                                    price: product.costPrice ?? 0,
+                                    theme: widget.theme,
+                                    backGround: const Color.fromARGB(
+                                      24,
+                                      240,
+                                      206,
+                                      104,
+                                    ),
+                                    border: const Color.fromARGB(
+                                      71,
+                                      228,
+                                      225,
+                                      41,
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: 20),
+                              ],
+                            ),
+                            SizedBox(height: 20),
+                          ],
                           quantityInStockWidgetStorageItem(context, product),
                           SizedBox(height: 20),
                           Divider(height: 15, color: Colors.grey.shade200),

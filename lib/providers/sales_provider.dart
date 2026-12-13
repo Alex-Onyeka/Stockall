@@ -2086,6 +2086,10 @@ class SalesProvider extends ChangeNotifier {
 
     final createdAt = currentCart().returnDate();
     final breakdown = PaymentBreakdown(payments);
+    final activeCartLines = currentCart().getCartItems();
+    final isServicesOnlyCart =
+        activeCartLines.isNotEmpty &&
+        activeCartLines.every((i) => i.isServiceLine);
 
     if (currentCart().cartItemTypeIndex == 1) {
       if (bookingRecordType == null &&
@@ -2094,7 +2098,10 @@ class SalesProvider extends ChangeNotifier {
         final String? deptName = departmentName();
         final isOpen = await ensureBusinessOpenForRecord(
           context,
-          recordType: BusinessSessionRecordTypes.receipts,
+          recordType:
+              isServicesOnlyCart
+                  ? BusinessSessionRecordTypes.services
+                  : BusinessSessionRecordTypes.receipts,
           departmentUuid: deptUuid,
           departmentName: deptName,
         );
@@ -2575,14 +2582,13 @@ class SalesProvider extends ChangeNotifier {
                               record.productName,
                         )
                         .isEmpty) {
+                  final double safeQty =
+                      record.quantity > 0 ? record.quantity : 1.0;
                   final double costPrice =
                       (record.costPrice == null ||
                               record.costPrice == 0)
                           ? 0
-                          : record.costPrice!;
-
-                  final double safeQty =
-                      record.quantity > 0 ? record.quantity : 1.0;
+                          : record.costPrice! / safeQty;
                   final double sellingPrice =
                       record.discount == null
                           ? record.revenue / safeQty
@@ -2660,35 +2666,28 @@ class SalesProvider extends ChangeNotifier {
                     updatedAt: DateTime.now(),
                     uuid: productUuid,
                   );
-                  if (context.mounted) {
-                    ItemHistory itemHistory = ItemHistory(
-                      event:
-                          ItemHistoryEventClass.itemCreated,
-                      isManaged: false,
-                      source:
-                          ItemHistoryEventClass
-                              .receiptSource,
-                      destination:
-                          ItemHistoryEventClass
-                              .productDestination,
-                      shopId: shopId,
-                      title: 'Item Created',
-                      quantityChange: 0,
-                      newValue: '0',
-                      desc: 'Item Created Now',
-                      isIncreased: true,
-                      oldValue: '0',
-                    );
-                    await returnData().createProduct(
-                      isMultiple: true,
-                      itemHistory: itemHistory,
-                      product: product,
-                    );
-                  } else {
-                    await mainLocalLog(
-                      'Context Not Mounted to Created New Product',
-                    );
-                  }
+                  final ItemHistory itemHistory = ItemHistory(
+                    event:
+                        ItemHistoryEventClass.itemCreated,
+                    isManaged: false,
+                    source:
+                        ItemHistoryEventClass.receiptSource,
+                    destination:
+                        ItemHistoryEventClass
+                            .productDestination,
+                    shopId: shopId,
+                    title: 'Item Created',
+                    quantityChange: 0,
+                    newValue: '0',
+                    desc: 'Item Created Now',
+                    isIncreased: true,
+                    oldValue: '0',
+                  );
+                  await returnData().createProduct(
+                    isMultiple: true,
+                    itemHistory: itemHistory,
+                    product: product,
+                  );
                 }
               }
               if (creditExcessToCustomerAmount != null &&
@@ -2779,7 +2778,10 @@ class SalesProvider extends ChangeNotifier {
           currentCart().invoiceUuidEdit == null) {
         final isOpenForInvoice = await ensureBusinessOpenForRecord(
           context,
-          recordType: BusinessSessionRecordTypes.invoices,
+          recordType:
+              isServicesOnlyCart
+                  ? BusinessSessionRecordTypes.services
+                  : BusinessSessionRecordTypes.invoices,
           departmentUuid: departmentUuid(),
           departmentName: departmentName(),
         );
@@ -2791,7 +2793,10 @@ class SalesProvider extends ChangeNotifier {
           currentCart().invoiceUuidEdit == null) {
         final isOpen = await ensureBusinessOpenForRecord(
           context,
-          recordType: BusinessSessionRecordTypes.receipts,
+          recordType:
+              isServicesOnlyCart
+                  ? BusinessSessionRecordTypes.services
+                  : BusinessSessionRecordTypes.receipts,
           departmentUuid: departmentUuid(),
           departmentName: departmentName(),
         );
@@ -3385,14 +3390,13 @@ class SalesProvider extends ChangeNotifier {
                               record.productName,
                         )
                         .isEmpty) {
+                  final double safeQty =
+                      record.quantity > 0 ? record.quantity : 1.0;
                   final double costPrice =
                       (record.costPrice == null ||
                               record.costPrice == 0)
                           ? 0
-                          : record.costPrice!;
-
-                  final double safeQty =
-                      record.quantity > 0 ? record.quantity : 1.0;
+                          : record.costPrice! / safeQty;
                   final double sellingPrice =
                       record.discount == null
                           ? record.revenue / safeQty
@@ -3564,7 +3568,9 @@ class SalesProvider extends ChangeNotifier {
           currentCart().orderUuidEdit == null) {
         final orderRecordType = currentCart().bookingUuid != null
             ? BusinessSessionRecordTypes.bookingOrders
-            : BusinessSessionRecordTypes.orders;
+            : (isServicesOnlyCart
+                ? BusinessSessionRecordTypes.services
+                : BusinessSessionRecordTypes.orders);
         final isOpen = await ensureBusinessOpenForRecord(
           context,
           recordType: orderRecordType,
@@ -4238,6 +4244,7 @@ class SalesProvider extends ChangeNotifier {
   Future<void> openOnlineCart(OnlineCart onlineCart) async {
     final restored = onlineCart.toTempCart();
     if (restored.id == null || restored.id!.isEmpty) return;
+    OnlineCartsProvider().rememberCartSnapshot(restored);
 
     OnlineCartsProvider.suppressSync = true;
     try {

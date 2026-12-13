@@ -753,7 +753,25 @@ class AuthService extends ChangeNotifier {
         return 0;
       } else if (!returnSalesProvider().isEmptyCart() &&
           !allowLogout &&
-          !OnlineCartsProvider().isFeatureEnabled) {
+          (!OnlineCartsProvider().isFeatureEnabled ||
+              await () async {
+                await OnlineCartsProvider().flushPendingDebounces();
+                final hasLocalOnlyEdit = returnSalesProvider()
+                    .mainCartQueue
+                    .expand((m) => m.cartQueue)
+                    .any(
+                      (cart) =>
+                          cart.getCartItemsAll().isNotEmpty &&
+                          (cart.bookingUuid != null ||
+                              cart.isReceiptEdit ||
+                              cart.invoiceUuidEdit != null ||
+                              cart.orderUuidEdit != null),
+                    );
+                final isOnlineNow = await ConnectivityProvider().isOnline();
+                return hasLocalOnlyEdit ||
+                    (!isOnlineNow &&
+                        OnlineCartsProvider().hasUnsyncedOnlineCarts);
+              }())) {
         final sales = returnSalesProvider();
         final blocking = sales.firstNonEmptyCart()!;
         final cartNumber =
@@ -861,26 +879,20 @@ class AuthService extends ChangeNotifier {
         nav.navigate(0);
         nav.resetSessionValidation();
 
-        // Navigate to AuthLanding with LoginPage on top before clearing
-        // shop/user providers so Home never rebuilds ShopBannerScreen while
-        // logout cleanup runs, and Back from LoginPage reveals AuthLanding.
+        // Unmount Home immediately with a neutral loading screen so
+        // ShopBannerScreen never flashes during cleanup, and only push
+        // LoginPage after cleanup finishes so a fast PIN login cannot race.
         rootNav.pushAndRemoveUntil(
           MaterialPageRoute(
-            builder: (context) {
-              return const AuthScreensPage();
-            },
+            builder:
+                (_) => const Scaffold(
+                  backgroundColor: Colors.white,
+                  body: Center(
+                    child: CircularProgressIndicator(),
+                  ),
+                ),
           ),
           (_) => false,
-        );
-        rootNav.push(
-          MaterialPageRoute(
-            builder: (context) {
-              return LoginPage(
-                useDemoLogin: false,
-                initialIsPinLogin: wasWaitress,
-              );
-            },
-          ),
         );
 
         await returnShopProvider().clearAll(
@@ -900,6 +912,25 @@ class AuthService extends ChangeNotifier {
         }
         returnShopProvider().clearShop();
         returnUserProviderSingle().clearUsers();
+
+        rootNav.pushAndRemoveUntil(
+          MaterialPageRoute(
+            builder: (context) {
+              return const AuthScreensPage();
+            },
+          ),
+          (_) => false,
+        );
+        rootNav.push(
+          MaterialPageRoute(
+            builder: (context) {
+              return LoginPage(
+                useDemoLogin: false,
+                initialIsPinLogin: wasWaitress,
+              );
+            },
+          ),
+        );
 
         notifyListeners();
         return 1;

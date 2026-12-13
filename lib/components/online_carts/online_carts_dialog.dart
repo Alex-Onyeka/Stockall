@@ -189,10 +189,21 @@ class _OnlineCartsDialogState extends State<OnlineCartsDialog> {
     );
     final manageDepts = shop?.manageDepartments == true;
     final myUserId = currentUser().userId;
+    final canViewAllDepts = deptProvider.canUserViewAllDepartments();
+    final allowedDeptUuids =
+        deptProvider.departments
+            .map((d) => d.uuid)
+            .whereType<String>()
+            .toSet();
 
     final baseCarts =
         canViewAll
-            ? onlineProvider.onlineCarts
+            ? onlineProvider.onlineCarts.where((c) {
+              if (!manageDepts || canViewAllDepts) return true;
+              if (c.staffId == myUserId) return true;
+              return c.departmentUuid != null &&
+                  allowedDeptUuids.contains(c.departmentUuid);
+            }).toList()
             : onlineProvider.onlineCarts
                 .where((c) => c.staffId == myUserId)
                 .toList();
@@ -479,6 +490,51 @@ class _OnlineCartTile extends StatelessWidget {
                         color: Colors.grey.shade600,
                       ),
                     ),
+                    if (cart.editedBy.isNotEmpty ||
+                        (cart.lastEditedByName?.isNotEmpty == true)) ...[
+                      const SizedBox(height: 4),
+                      Builder(
+                        builder: (_) {
+                          final names = <String>[];
+                          for (final entry in cart.editedBy) {
+                            final n = (entry['staff_name'] as String?)?.trim();
+                            if (n != null && n.isNotEmpty && !names.contains(n)) {
+                              names.add(n);
+                            }
+                          }
+                          if (names.isEmpty &&
+                              cart.lastEditedByName?.isNotEmpty == true) {
+                            names.add(cart.lastEditedByName!.trim());
+                          }
+                          final editedTime =
+                              cart.lastEditedAt != null
+                                  ? ' (${DateFormat('MMM d, h:mm a').format(cart.lastEditedAt!)})'
+                                  : '';
+                          return Row(
+                            children: [
+                              Icon(
+                                Icons.edit_note_rounded,
+                                size: 14,
+                                color: Colors.orange.shade700,
+                              ),
+                              const SizedBox(width: 4),
+                              Expanded(
+                                child: Text(
+                                  'Edited by ${names.join(', ')}$editedTime',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: theme.mobileTexts.b4.fontSize,
+                                    fontWeight: FontWeight.w600,
+                                    color: Colors.orange.shade800,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
                   ],
                 ),
               ),

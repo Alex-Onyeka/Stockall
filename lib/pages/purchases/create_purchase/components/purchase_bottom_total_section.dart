@@ -66,159 +66,174 @@ class _PurchaseBottomTotalSectionState
                   .totalPurchaseAmount()
                   .toString();
           return StatefulBuilder(
-            builder:
-                (newContext, setStatee) => DialogTemplate(
-                  theme: returnTheme(context, listen: false),
-                  message:
-                      widget.purchase != null
-                          ? "Click on the button below to confirm to create purchase."
-                          : 'Set the payment amount below',
-                  title:
-                      widget.purchase != null
-                          ? "Proceed with action"
-                          : 'Set Payment Amount',
-                  action: () async {
-                    showDialog(
-                      context: context,
-                      builder: (confirmDialog) {
-                        return ConfirmationAlert(
-                          theme: returnTheme(
-                            context,
-                            listen: false,
-                          ),
-                          message:
-                              'You are about to record a purchase and update the items, are you sure you want to proceed?',
-                          title: 'Proceed With Action',
-                          action: () async {
-                            final rawPaymentText =
-                                widget.priceController.text.replaceAll(',', '').trim();
-                            final parsedPayment =
-                                rawPaymentText.isEmpty
-                                    ? null
-                                    : double.tryParse(rawPaymentText);
-                            final capturedPaymentAmount =
-                                (parsedPayment != null && parsedPayment > 0)
-                                    ? parsedPayment
-                                    : null;
-                            final capturedPaymentMethod =
-                                PurchasePaymentChannelSelector.resolvePaymentMethod(
-                                  paymentOption: paymentChannelOption,
-                                  selectedBankName: selectedBankName,
-                                );
-
-                            Navigator.of(firstDialog).pop();
-                            Navigator.of(
-                              confirmDialog,
-                            ).pop();
-
-                            {
-                              String? deptUuid;
-                              String? deptName;
-                              if (returnShopProvider()
-                                      .userShop()
-                                      ?.manageDepartments ==
-                                  true) {
-                                try {
-                                  final d =
-                                      returnDepartmentProvider()
-                                          .currentDepartment();
-                                  deptUuid =
-                                      widget.purchase?.departmentUuid ?? d?.uuid;
-                                  deptName =
-                                      widget.purchase?.departmentName ?? d?.name;
-                                } catch (_) {}
-                              }
-                              final canProceed =
-                                  await ensureBusinessOpenForRecord(
-                                    context,
-                                    recordType:
-                                        BusinessSessionRecordTypes.purchases,
-                                    departmentUuid: deptUuid,
-                                    departmentName: deptName,
+            builder: (newContext, setStatee) {
+              final theme = returnTheme(context, listen: false);
+              final prColor = theme.lightModeColor.prColor300;
+              return DialogTemplate(
+                theme: theme,
+                message:
+                    widget.purchase != null
+                        ? "Click on the button below to confirm and update this purchase."
+                        : 'Set the payment amount and channel below.',
+                title:
+                    widget.purchase != null
+                        ? "Confirm Purchase Update"
+                        : 'Purchase Payment',
+                action: () async {
+                  showDialog(
+                    context: context,
+                    builder: (confirmDialog) {
+                      return ConfirmationAlert(
+                        theme: returnTheme(
+                          context,
+                          listen: false,
+                        ),
+                        message:
+                            'You are about to record a purchase and update the items, are you sure you want to proceed?',
+                        title: 'Proceed With Action',
+                        action: () async {
+                          final rawPaymentText =
+                              widget.priceController.text
+                                  .replaceAll(',', '')
+                                  .trim();
+                          final parsedPayment =
+                              rawPaymentText.isEmpty
+                                  ? null
+                                  : double.tryParse(
+                                    rawPaymentText,
                                   );
-                              if (!canProceed) return;
-                            }
-
-                            widget.toggleIsLoading(true);
-
-                            final purchaseProvider =
-                                returnPurchaseActionProvider();
-                            var res = await purchaseProvider
-                                .createPurchaseAction(
-                                  purchase: widget.purchase,
-                                  updateInventory: true,
-                                  paymentMethod: capturedPaymentMethod,
-                                  paymentAmount: capturedPaymentAmount,
-                                );
-                            widget.toggleIsLoading(false);
-                            if (res == 0) {
-                              showDialog(
-                                context: context,
-                                builder: (context) {
-                                  return InfoAlert(
-                                    theme: returnTheme(
-                                      context,
-                                      listen: false,
-                                    ),
-                                    message:
-                                        'An Error Occoured while Creating this purchase. Please try again later.',
-                                    title:
-                                        'An Error Occoured',
-                                  );
-                                },
+                          final capturedPaymentAmount =
+                              (parsedPayment != null &&
+                                      parsedPayment > 0)
+                                  ? parsedPayment
+                                  : null;
+                          final capturedPaymentMethod =
+                              PurchasePaymentChannelSelector.resolvePaymentMethod(
+                                paymentOption:
+                                    paymentChannelOption,
+                                selectedBankName:
+                                    selectedBankName,
                               );
-                              return;
-                            }
-                            widget.showSuccess(true);
 
-                            Future.delayed(
-                              Duration(seconds: 2),
-                              () {
-                                if (context.mounted) {
-                                  Navigator.of(
+                          Navigator.of(firstDialog).pop();
+                          Navigator.of(confirmDialog).pop();
+
+                          {
+                            String? deptUuid;
+                            String? deptName;
+                            if (returnShopProvider()
+                                    .userShop()
+                                    ?.manageDepartments ==
+                                true) {
+                              try {
+                                final d =
+                                    returnDepartmentProvider()
+                                        .currentDepartment();
+                                deptUuid =
+                                    widget
+                                        .purchase
+                                        ?.departmentUuid ??
+                                    d?.uuid;
+                                deptName =
+                                    widget
+                                        .purchase
+                                        ?.departmentName ??
+                                    d?.name;
+                              } catch (_) {}
+                            }
+                            final canProceed =
+                                await ensureBusinessOpenForRecord(
+                                  context,
+                                  recordType:
+                                      BusinessSessionRecordTypes
+                                          .purchases,
+                                  departmentUuid: deptUuid,
+                                  departmentName: deptName,
+                                );
+                            if (!canProceed) return;
+                          }
+
+                          widget.toggleIsLoading(true);
+
+                          final purchaseProvider =
+                              returnPurchaseActionProvider();
+                          var res = await purchaseProvider
+                              .createPurchaseAction(
+                                purchase: widget.purchase,
+                                updateInventory: true,
+                                paymentMethod:
+                                    capturedPaymentMethod,
+                                paymentAmount:
+                                    capturedPaymentAmount,
+                              );
+                          widget.toggleIsLoading(false);
+                          if (res == 0) {
+                            showDialog(
+                              context: context,
+                              builder: (context) {
+                                return InfoAlert(
+                                  theme: returnTheme(
                                     context,
-                                  ).pop();
-                                }
+                                    listen: false,
+                                  ),
+                                  message:
+                                      'An Error Occoured while Creating this purchase. Please try again later.',
+                                  title: 'An Error Occoured',
+                                );
                               },
                             );
-                          },
-                        );
-                      },
-                    );
-                  },
-                  widget: Visibility(
-                    visible: widget.purchase == null,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 5,
-                      children: [
-                        Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment
-                                  .spaceBetween,
-                          spacing: 4,
-                          children: [
-                            Text(
-                              style: TextStyle(
-                                fontSize:
-                                    returnTheme(
-                                          context,
-                                          listen: false,
-                                        )
-                                        .mobileTexts
-                                        .b3
-                                        .fontSize,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              'Make Payment',
+                            return;
+                          }
+                          widget.showSuccess(true);
+
+                          Future.delayed(
+                            const Duration(seconds: 2),
+                            () {
+                              if (context.mounted) {
+                                Navigator.of(context).pop();
+                              }
+                            },
+                          );
+                        },
+                      );
+                    },
+                  );
+                },
+                widget: Visibility(
+                  visible: widget.purchase == null,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 8,
+                    children: [
+                      Row(
+                        mainAxisAlignment:
+                            MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text(
+                            'Payment Type',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: Colors.black87,
                             ),
-                            Row(
-                              spacing: 5,
+                          ),
+                          Container(
+                            padding: const EdgeInsets.all(2),
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade100,
+                              borderRadius:
+                                  BorderRadius.circular(8),
+                              border: Border.all(
+                                color: Colors.grey.shade200,
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                InkWell(
-                                  mouseCursor:
-                                      SystemMouseCursors
-                                          .click,
+                                _buildPayPill(
+                                  label: 'Part',
+                                  selected: paymentSelected == 1,
+                                  color: prColor,
                                   onTap: () {
                                     setStatee(() {
                                       paymentSelected = 1;
@@ -226,79 +241,11 @@ class _PurchaseBottomTotalSectionState
                                           .clear();
                                     });
                                   },
-                                  child: Padding(
-                                    padding:
-                                        const EdgeInsets.all(
-                                          4,
-                                        ),
-                                    child: Row(
-                                      spacing: 4,
-                                      children: [
-                                        Text(
-                                          style: TextStyle(
-                                            fontSize:
-                                                returnTheme(
-                                                      context,
-                                                      listen:
-                                                          false,
-                                                    )
-                                                    .mobileTexts
-                                                    .b3
-                                                    .fontSize,
-                                            fontWeight:
-                                                paymentSelected ==
-                                                        1
-                                                    ? FontWeight
-                                                        .bold
-                                                    : null,
-                                          ),
-                                          'Part',
-                                        ),
-                                        Container(
-                                          padding:
-                                              EdgeInsets.all(
-                                                2,
-                                              ),
-                                          decoration: BoxDecoration(
-                                            shape:
-                                                BoxShape
-                                                    .circle,
-                                            border: Border.all(
-                                              color:
-                                                  Colors
-                                                      .grey
-                                                      .shade400,
-                                            ),
-                                          ),
-                                          child: Container(
-                                            padding:
-                                                EdgeInsets.all(
-                                                  3.5,
-                                                ),
-                                            decoration: BoxDecoration(
-                                              shape:
-                                                  BoxShape
-                                                      .circle,
-                                              color:
-                                                  paymentSelected ==
-                                                          1
-                                                      ? returnTheme(
-                                                        context,
-                                                        listen:
-                                                            false,
-                                                      ).lightModeColor.prColor250
-                                                      : null,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
                                 ),
-                                InkWell(
-                                  mouseCursor:
-                                      SystemMouseCursors
-                                          .click,
+                                _buildPayPill(
+                                  label: 'Full',
+                                  selected: paymentSelected == 2,
+                                  color: prColor,
                                   onTap: () {
                                     setStatee(() {
                                       paymentSelected = 2;
@@ -310,143 +257,63 @@ class _PurchaseBottomTotalSectionState
                                               .toString();
                                     });
                                   },
-                                  child: Padding(
-                                    padding:
-                                        const EdgeInsets.all(
-                                          6,
-                                        ),
-                                    child: Row(
-                                      spacing: 4,
-                                      children: [
-                                        Text(
-                                          style: TextStyle(
-                                            fontSize:
-                                                returnTheme(
-                                                      context,
-                                                      listen:
-                                                          false,
-                                                    )
-                                                    .mobileTexts
-                                                    .b3
-                                                    .fontSize,
-                                            fontWeight:
-                                                paymentSelected ==
-                                                        2
-                                                    ? FontWeight
-                                                        .bold
-                                                    : null,
-                                          ),
-                                          'Full',
-                                        ),
-                                        Container(
-                                          padding:
-                                              EdgeInsets.all(
-                                                2,
-                                              ),
-                                          decoration: BoxDecoration(
-                                            shape:
-                                                BoxShape
-                                                    .circle,
-                                            border: Border.all(
-                                              color:
-                                                  Colors
-                                                      .grey
-                                                      .shade400,
-                                            ),
-                                          ),
-                                          child: Container(
-                                            padding:
-                                                EdgeInsets.all(
-                                                  3.5,
-                                                ),
-                                            decoration: BoxDecoration(
-                                              shape:
-                                                  BoxShape
-                                                      .circle,
-                                              color:
-                                                  paymentSelected ==
-                                                          2
-                                                      ? returnTheme(
-                                                        context,
-                                                        listen:
-                                                            false,
-                                                      ).lightModeColor.prColor250
-                                                      : null,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
                                 ),
                               ],
                             ),
-                          ],
-                        ),
-                        MoneyTextfield(
-                          onChanged: (value) {
-                            if ((double.tryParse(
-                                      value.replaceAll(
-                                        ',',
-                                        '',
-                                      ),
-                                    ) ??
-                                    0) <
-                                returnPurchaseActionProvider()
-                                    .totalPurchaseAmount()) {
-                              setStatee(() {
-                                paymentSelected = 1;
-                              });
-                            }
-                            if ((double.tryParse(
-                                      value.replaceAll(
-                                        ',',
-                                        '',
-                                      ),
-                                    ) ??
-                                    0) >=
-                                returnPurchaseActionProvider()
-                                    .totalPurchaseAmount()) {
-                              widget.priceController.text =
-                                  returnPurchaseActionProvider()
-                                      .totalPurchaseAmount()
-                                      .toStringAsFixed(0);
-                              setStatee(() {
-                                paymentSelected = 2;
-                              });
-                            }
-                          },
-                          showTitle: false,
-                          title: 'Amount',
-                          hint: 'Enter Amount',
-                          controller:
-                              widget.priceController,
-                          theme: returnTheme(
-                            context,
-                            listen: false,
                           ),
-                        ),
-                        PurchasePaymentChannelSelector(
-                          paymentOption: paymentChannelOption,
-                          selectedBankName: selectedBankName,
-                          onOptionChanged: (val) {
+                        ],
+                      ),
+                      MoneyTextfield(
+                        onChanged: (value) {
+                          final parsed =
+                              double.tryParse(
+                                value.replaceAll(',', ''),
+                              ) ??
+                              0;
+                          final total =
+                              returnPurchaseActionProvider()
+                                  .totalPurchaseAmount();
+                          if (parsed < total) {
                             setStatee(() {
-                              paymentChannelOption = val;
-                              if (val == 0) {
-                                selectedBankName = null;
-                              }
+                              paymentSelected = 1;
                             });
-                          },
-                          onBankSelected: (bank) {
+                          }
+                          if (parsed >= total) {
+                            widget.priceController.text = total
+                                .toStringAsFixed(0);
                             setStatee(() {
-                              selectedBankName = bank;
+                              paymentSelected = 2;
                             });
-                          },
-                        ),
-                      ],
-                    ),
+                          }
+                        },
+                        showTitle: false,
+                        title: 'Amount',
+                        hint: 'Enter Amount',
+                        controller: widget.priceController,
+                        theme: theme,
+                      ),
+                      PurchasePaymentChannelSelector(
+                        paymentOption: paymentChannelOption,
+                        selectedBankName: selectedBankName,
+                        onOptionChanged: (val) {
+                          setStatee(() {
+                            paymentChannelOption = val;
+                            if (val == 0) {
+                              selectedBankName = null;
+                            }
+                          });
+                        },
+                        onBankSelected: (bank) {
+                          setStatee(() {
+                            selectedBankName = bank;
+                          });
+                        },
+                      ),
+                    ],
                   ),
                 ),
+              );
+            },
           );
         },
       ).then((_) {
@@ -455,196 +322,254 @@ class _PurchaseBottomTotalSectionState
     }
   }
 
+  Widget _buildPayPill({
+    required String label,
+    required bool selected,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      mouseCursor: SystemMouseCursors.click,
+      borderRadius: BorderRadius.circular(6),
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 5,
+        ),
+        decoration: BoxDecoration(
+          color: selected ? color : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w700,
+            color:
+                selected ? Colors.white : Colors.grey.shade700,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    var theme = returnTheme(context);
+    final theme = returnTheme(context);
+    final prColor = theme.lightModeColor.prColor300;
+    final purchaseAction = returnPurchaseActionProvider(
+      context: context,
+    );
+    final itemCount = purchaseAction.purchaseListItems.length;
+    final isCustomTotal =
+        purchaseAction.customTotalAmount != null;
+
     return Container(
-      color: Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.only(
-          bottom: 10.0,
-          top: 10,
-          left: 20,
-          right: 20,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        border: Border(
+          top: BorderSide(color: Colors.grey.shade200),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, -2),
+          ),
+        ],
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
         child: Column(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            Padding(
-              padding: const EdgeInsets.all(6.0),
-              child: Row(
-                mainAxisAlignment:
-                    MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    style: TextStyle(
-                      fontSize:
-                          theme.mobileTexts.b2.fontSize,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    'Total:',
-                  ),
-                  Row(
-                    spacing: 3,
-                    children: [
-                      Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          mouseCursor:
-                              SystemMouseCursors.click,
-                          onTap: () {
-                            widget.priceController.text =
-                                returnPurchaseActionProvider()
-                                    .totalPurchaseAmount()
-                                    .toString();
-                            showDialog(
-                              context: context,
-                              builder: (context) {
-                                return DialogTemplate(
-                                  theme: theme,
-                                  message:
-                                      'Enter a custom total Value to set.',
-                                  title: 'Set Custom Total',
-                                  action: () {
-                                    if (widget
-                                        .priceController
-                                        .text
-                                        .isNotEmpty) {
-                                      returnPurchaseActionProvider()
-                                          .setCustomTotalAmount(
-                                            double.tryParse(
-                                                  widget
-                                                      .priceController
-                                                      .text
-                                                      .replaceAll(
-                                                        ',',
-                                                        '',
-                                                      ),
-                                                ) ??
-                                                0,
-                                          );
-                                      Navigator.of(
-                                        context,
-                                      ).pop();
-                                    }
-                                  },
-                                  widget: MoneyTextfield(
-                                    title: 'Total',
-                                    hint: 'Enter Total',
-                                    controller:
-                                        widget
-                                            .priceController,
-                                    theme: theme,
-                                  ),
-                                );
-                              },
-                            ).then((_) {
-                              widget.priceController
-                                  .clear();
-                            });
-                          },
-                          child: Padding(
-                            padding:
-                                const EdgeInsets.fromLTRB(
-                                  10.0,
-                                  4,
-                                  4,
-                                  4,
-                                ),
-                            child: Row(
-                              spacing: 5,
-                              children: [
-                                Text(
-                                  style: TextStyle(
-                                    fontSize:
-                                        theme
-                                            .mobileTexts
-                                            .b1
-                                            .fontSize,
-                                    fontWeight:
-                                        FontWeight.bold,
-                                  ),
-                                  formatMoneyBig(
-                                    amount:
-                                        returnPurchaseActionProvider(
-                                          context: context,
-                                        ).totalPurchaseAmount(),
-                                    context: context,
-                                  ),
-                                ),
-                                Padding(
-                                  padding:
-                                      const EdgeInsets.all(
-                                        8.0,
-                                      ),
-                                  child: Icon(
-                                    size: 20,
-                                    color:
-                                        Colors
-                                            .grey
-                                            .shade700,
-                                    Icons
-                                        .mode_edit_outlined,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Total Amount',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey.shade600,
                       ),
-                      Visibility(
-                        visible:
-                            returnPurchaseActionProvider(
-                              context: context,
-                            ).customTotalAmount !=
-                            null,
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            mouseCursor:
-                                SystemMouseCursors.click,
-                            onTap: () {
-                              showDialog(
-                                context: context,
-                                builder: (confirmContext) {
-                                  return ConfirmationAlert(
-                                    theme: theme,
-                                    message:
-                                        'You are about to cancel the custom total price, and return to the original total price. Are you sure you want to proceed?',
-                                    title:
-                                        'Reset Total Price',
-                                    action: () {
-                                      returnPurchaseActionProvider()
-                                          .setCustomTotalAmount(
-                                            null,
-                                          );
-                                      Navigator.of(
-                                        context,
-                                      ).pop();
-                                    },
-                                  );
+                    ),
+                    Text(
+                      '$itemCount ${itemCount == 1 ? 'item' : 'items'} selected',
+                      style: TextStyle(
+                        fontSize: 10,
+                        color: Colors.grey.shade500,
+                      ),
+                    ),
+                  ],
+                ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 4,
+                  children: [
+                    Material(
+                      color:
+                          isCustomTotal
+                              ? Colors.purple.shade50
+                              : const Color(0xFFF5F6F8),
+                      borderRadius: BorderRadius.circular(8),
+                      child: InkWell(
+                        mouseCursor: SystemMouseCursors.click,
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () {
+                          widget.priceController.text =
+                              returnPurchaseActionProvider()
+                                  .totalPurchaseAmount()
+                                  .toString();
+                          showDialog(
+                            context: context,
+                            builder: (dialogContext) {
+                              return DialogTemplate(
+                                theme: theme,
+                                message:
+                                    'Enter a custom total value to override the calculated total.',
+                                title: 'Set Custom Total',
+                                action: () {
+                                  if (widget
+                                      .priceController
+                                      .text
+                                      .isNotEmpty) {
+                                    returnPurchaseActionProvider()
+                                        .setCustomTotalAmount(
+                                          double.tryParse(
+                                                widget
+                                                    .priceController
+                                                    .text
+                                                    .replaceAll(
+                                                      ',',
+                                                      '',
+                                                    ),
+                                              ) ??
+                                              0,
+                                        );
+                                    Navigator.of(
+                                      dialogContext,
+                                    ).pop();
+                                  }
                                 },
+                                widget: MoneyTextfield(
+                                  title: 'Total',
+                                  hint: 'Enter Total',
+                                  controller:
+                                      widget.priceController,
+                                  theme: theme,
+                                ),
                               );
                             },
-                            borderRadius:
-                                BorderRadius.circular(20),
-                            child: Padding(
-                              padding: const EdgeInsets.all(
-                                8.0,
+                          ).then((_) {
+                            widget.priceController.clear();
+                          });
+                        },
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            spacing: 6,
+                            children: [
+                              if (isCustomTotal)
+                                Container(
+                                  padding:
+                                      const EdgeInsets.symmetric(
+                                        horizontal: 5,
+                                        vertical: 1.5,
+                                      ),
+                                  decoration: BoxDecoration(
+                                    color:
+                                        Colors.purple.shade100,
+                                    borderRadius:
+                                        BorderRadius.circular(4),
+                                  ),
+                                  child: Text(
+                                    'Custom',
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight:
+                                          FontWeight.w700,
+                                      color:
+                                          Colors.purple.shade800,
+                                    ),
+                                  ),
+                                ),
+                              Text(
+                                formatMoneyBig(
+                                  amount:
+                                      purchaseAction
+                                          .totalPurchaseAmount(),
+                                  context: context,
+                                ),
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  color: prColor,
+                                ),
                               ),
-                              child: Icon(
-                                size: 20,
-                                Icons.clear,
+                              Icon(
+                                Icons.mode_edit_outlined,
+                                size: 15,
+                                color: Colors.grey.shade600,
                               ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (isCustomTotal)
+                      Material(
+                        color: Colors.red.shade50,
+                        borderRadius: BorderRadius.circular(8),
+                        child: InkWell(
+                          mouseCursor: SystemMouseCursors.click,
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () {
+                            showDialog(
+                              context: context,
+                              builder: (confirmContext) {
+                                return ConfirmationAlert(
+                                  theme: theme,
+                                  message:
+                                      'You are about to cancel the custom total price, and return to the original total price. Are you sure you want to proceed?',
+                                  title: 'Reset Total Price',
+                                  action: () {
+                                    returnPurchaseActionProvider()
+                                        .setCustomTotalAmount(
+                                          null,
+                                        );
+                                    Navigator.of(
+                                      confirmContext,
+                                    ).pop();
+                                  },
+                                );
+                              },
+                            );
+                          },
+                          child: Padding(
+                            padding: const EdgeInsets.all(6.5),
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 16,
+                              color: Colors.red.shade600,
                             ),
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ),
-            SizedBox(height: 10),
+            const SizedBox(height: 10),
             MainButtonP(
               themeProvider: theme,
               action: () {

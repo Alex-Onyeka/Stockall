@@ -74,7 +74,7 @@ class _PurchaseListDesktopState
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
     return Scaffold(
-      drawer: MyDrawerWidgetDesktopMain(
+      drawer: isWaitressRole() ? null : MyDrawerWidgetDesktopMain(
         action: () {
           var safeContext = context;
           showDialog(

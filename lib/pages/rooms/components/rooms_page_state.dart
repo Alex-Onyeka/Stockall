@@ -234,11 +234,20 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
                 PopupMenuItem(
                   onTap: () {
                     cancelSelection();
-                    // The Room Bookings tab.
-                    returnNavProvider(
-                      context,
-                      listen: false,
-                    ).navigate(bookingsNavIndex);
+                    if (isWaitressRole() || Navigator.of(context).canPop()) {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const BookingsPage(),
+                        ),
+                      );
+                    } else {
+                      // The Room Bookings tab.
+                      returnNavProvider(
+                        context,
+                        listen: false,
+                      ).navigate(bookingsNavIndex);
+                    }
                   },
                   child: menuRow('Bookings'),
                 ),

@@ -69,7 +69,7 @@ class _OrderListDesktopState
     var theme = returnTheme(context);
     return Scaffold(
       key: _scaffoldKey,
-      drawer: MyDrawerWidgetDesktopMain(
+      drawer: isWaitressRole() ? null : MyDrawerWidgetDesktopMain(
         action: () {
           var safeContext = context;
           showDialog(

@@ -9,6 +9,7 @@ class BusinessSessionRecordTypes {
   static const String orders = 'orders';
   static const String bookingOrders = 'booking_orders';
   static const String extraServiceOrders = 'extra_service_orders';
+  static const String services = 'services';
   static const String drafts = 'drafts';
   static const String expenses = 'expenses';
   static const String purchases = 'purchases';
@@ -27,6 +28,7 @@ class BusinessSessionRecordTypes {
     orders,
     bookingOrders,
     extraServiceOrders,
+    services,
     drafts,
     expenses,
     purchases,
@@ -78,6 +80,26 @@ class BusinessSessionRecordTypes {
     productionItemQuantityUpdates,
   };
 
+  // The keys there were before services was added. A shop that saved all of
+  // them had ticked every box, so Services is controlled for it too.
+  static const Set<String> _keysBeforeServices = {
+    receipts,
+    invoices,
+    orders,
+    bookingOrders,
+    extraServiceOrders,
+    drafts,
+    expenses,
+    purchases,
+    customerAccountReceipts,
+    bookings,
+    inventoryUpdates,
+    productions,
+    materialUsages,
+    materialQuantityUpdates,
+    productionItemQuantityUpdates,
+  };
+
   /// The record types [saved] controls, with the types added since it was
   /// saved filled in as described above. Null when [saved] is null (every
   /// type is controlled); the legacy 6-item list reads as every type.
@@ -87,6 +109,9 @@ class BusinessSessionRecordTypes {
     final keys = saved.toSet();
     if (keys.containsAll(_keysBeforeExtraServiceOrders)) {
       keys.add(extraServiceOrders);
+    }
+    if (keys.containsAll(_keysBeforeServices)) {
+      keys.add(services);
     }
     return keys;
   }
@@ -103,6 +128,8 @@ class BusinessSessionRecordTypes {
         return 'Room Booking Orders';
       case extraServiceOrders:
         return 'Extra Service Orders';
+      case services:
+        return 'Services';
       case drafts:
         return 'Drafts';
       case expenses:

@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/svg.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
 import 'package:stockall/classes/temp_purchase/purchase_list_item/purchase_list_item.dart';
@@ -8,9 +7,7 @@ import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/small_button_main.dart';
 import 'package:stockall/components/text_fields/edit_cart_text_field.dart';
 import 'package:stockall/components/text_fields/money_textfield.dart';
-import 'package:stockall/components/text_fields/general_textfield_only.dart';
 import 'package:stockall/constants/calculations.dart';
-import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/product_details/platforms/components/unit_selection_widget.dart';
 import 'package:stockall/pages/suppliers/supplier_list/supplier_list.dart';
@@ -23,7 +20,8 @@ void selectProductPurchase({
   required PurchaseListItem purchaseItem,
   required bool isEdit,
 }) {
-  var theme = returnTheme(context, listen: false);
+  final theme = returnTheme(context, listen: false);
+  final prColor = theme.lightModeColor.prColor300;
   bool setCustomPrice = false;
 
   final TempProductClass? product =
@@ -40,11 +38,11 @@ void selectProductPurchase({
                 listen: false,
               ).storageProductListMain
               .where(
-                (s) =>
-                    s.uuid == purchaseItem.storageItemUuid,
+                (s) => s.uuid == purchaseItem.storageItemUuid,
               )
               .firstOrNull
           : null;
+  final bool isStorage = purchaseItem.storageItemUuid != null;
   final bool is2D =
       (product?.quantityType == 2) ||
       (storageProduct?.quantityType == 2);
@@ -52,24 +50,25 @@ void selectProductPurchase({
       (product?.hasDimensions ?? false) ||
       (storageProduct?.hasDimensions ?? false);
   final double? originalWidth =
-      product?.widthDimension ??
-      storageProduct?.widthDimension;
+      product?.widthDimension ?? storageProduct?.widthDimension;
   final double? originalHeight =
       product?.heightDimension ??
       storageProduct?.heightDimension;
   final String? dimensionUnit =
-      product?.dimensionUnit ??
-      storageProduct?.dimensionUnit;
+      product?.dimensionUnit ?? storageProduct?.dimensionUnit;
 
   final trackingNumberController = TextEditingController(
     text: purchaseItem.trackingNumber ?? '',
   );
   String? selectedSupplierId = purchaseItem.supplierId;
   String? selectedSupplierName = purchaseItem.supplierName;
-  if (selectedSupplierName == null && selectedSupplierId != null) {
+  if (selectedSupplierName == null &&
+      selectedSupplierId != null) {
     selectedSupplierName =
-        returnSuppliersProvider(context: context, listen: false)
-            .suppliers
+        returnSuppliersProvider(
+              context: context,
+              listen: false,
+            ).suppliers
             .where((s) => s.uuid == selectedSupplierId)
             .firstOrNull
             ?.name;
@@ -125,9 +124,7 @@ void selectProductPurchase({
       (item) => item.uuid == unitUuid,
     );
     if (items.isEmpty) {
-      var items = tempUnitList.where(
-        (item) => item.isPrimary,
-      );
+      var items = tempUnitList.where((item) => item.isPrimary);
       if (items.isNotEmpty) {
         return items.first;
       } else {
@@ -150,8 +147,7 @@ void selectProductPurchase({
   bool isAreaUnit() => is2D && getPrimaryUnit().isAreaUnit;
 
   if (purchaseItem.customPrice != null) {
-    priceController.text =
-        '${purchaseItem.customPrice ?? ''}';
+    priceController.text = '${purchaseItem.customPrice ?? ''}';
     setCustomPrice = true;
   }
   quantityController.text =
@@ -203,592 +199,761 @@ void selectProductPurchase({
 
   showDialog(
     context: context,
-    builder: (context) {
+    builder: (dialogContext) {
       return GestureDetector(
         onTap:
             () =>
-                FocusManager.instance.primaryFocus
-                    ?.unfocus(),
+                FocusManager.instance.primaryFocus?.unfocus(),
         child: StatefulBuilder(
           builder: (context, setState) {
             return AlertDialog(
-              insetPadding: EdgeInsets.symmetric(
-                horizontal: 15,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
               ),
-              contentPadding: EdgeInsets.symmetric(
-                horizontal: 15,
+              insetPadding: const EdgeInsets.symmetric(
+                horizontal: 16,
                 vertical: 20,
+              ),
+              titlePadding: const EdgeInsets.fromLTRB(
+                16,
+                14,
+                16,
+                0,
+              ),
+              contentPadding: const EdgeInsets.fromLTRB(
+                16,
+                10,
+                16,
+                16,
               ),
               backgroundColor: Colors.white,
               title: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Enter Item Purchase Details',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize:
-                          theme.mobileTexts.h4.fontSize,
-                      fontWeight: FontWeight.bold,
-                    ),
+                  Row(
+                    children: [
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          color:
+                              isStorage
+                                  ? Colors.amber.shade50
+                                  : prColor.withValues(
+                                    alpha: 0.1,
+                                  ),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(
+                          isStorage
+                              ? Icons.warehouse_outlined
+                              : Icons.inventory_2_outlined,
+                          size: 16,
+                          color:
+                              isStorage
+                                  ? Colors.amber.shade800
+                                  : prColor,
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment:
+                              CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              isEdit
+                                  ? 'Edit Purchase Item'
+                                  : 'Item Purchase Details',
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.black87,
+                              ),
+                            ),
+                            Text(
+                              purchaseItem.itemName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.grey.shade600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      InkWell(
+                        mouseCursor: SystemMouseCursors.click,
+                        borderRadius: BorderRadius.circular(16),
+                        onTap:
+                            () =>
+                                Navigator.of(
+                                  dialogContext,
+                                ).pop(),
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: Icon(
+                            Icons.close_rounded,
+                            size: 18,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                  SizedBox(height: 10),
-                  Divider(color: Colors.grey.shade300),
+                  const SizedBox(height: 10),
+                  Divider(
+                    height: 1,
+                    color: Colors.grey.shade200,
+                  ),
                 ],
               ),
-
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      width: 450,
-                      child: EditCartTextField(
-                        title: 'Enter Item Quantity',
-                        hint: 'Quantity',
+              content: SizedBox(
+                width: 420,
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment:
+                        CrossAxisAlignment.stretch,
+                    children: [
+                      EditCartTextField(
+                        title: 'Item Quantity',
+                        hint: 'Enter quantity',
                         controller: quantityController,
                         theme: theme,
                         onChanged: (value) {
                           setState(() {});
                         },
                       ),
-                    ),
-                    UnitSelectionWidget(
-                      unitList: tempUnitList,
-                      product: null,
-                      storageProduct: null,
-                      productionItem: null,
-                      material: null,
-                      theme: theme,
-                      unitUuid: getPrimaryUnit().uuid,
-                      setUnitUuid: (d) {
-                        setState(() {
-                          selectUnit(d ?? '');
-                        });
-                        // quantityController.text = '0';
-                      },
-                    ),
-                    if (is2D && !isAreaUnit())
-                      Padding(
-                        padding: const EdgeInsets.only(
-                          top: 10.0,
-                        ),
-                        child: Row(
-                          spacing: 10,
-                          children: [
-                            Expanded(
-                              child: EditCartTextField(
-                                onChanged: (value) {
-                                  setState(() {});
-                                },
-                                title:
-                                    '${dimensionUnit ?? getPrimaryUnit().name} Width',
-                                hint:
-                                    originalWidth != null
-                                        ? 'Max ${formatDimension(originalWidth)}${dimensionUnit != null ? ' $dimensionUnit' : ''}'
-                                        : 'Enter Width',
-                                controller: widthController,
-                                theme: theme,
-                              ),
-                            ),
-                            Expanded(
-                              child: EditCartTextField(
-                                onChanged: (value) {
-                                  setState(() {});
-                                },
-                                title:
-                                    '${dimensionUnit ?? getPrimaryUnit().name} Height',
-                                hint:
-                                    originalHeight != null
-                                        ? 'Max ${formatDimension(originalHeight)}${dimensionUnit != null ? ' $dimensionUnit' : ''}'
-                                        : 'Enter Height',
-                                controller:
-                                    heightController,
-                                theme: theme,
-                              ),
-                            ),
-                          ],
-                        ),
+                      const SizedBox(height: 6),
+                      UnitSelectionWidget(
+                        unitList: tempUnitList,
+                        product: null,
+                        storageProduct: null,
+                        productionItem: null,
+                        material: null,
+                        theme: theme,
+                        unitUuid: getPrimaryUnit().uuid,
+                        setUnitUuid: (d) {
+                          setState(() {
+                            selectUnit(d ?? '');
+                          });
+                        },
                       ),
-                    SizedBox(height: 20),
-                    Builder(
-                      builder: (context) {
-                        if (setCustomPrice) {
-                          return Column(
+                      if (is2D && !isAreaUnit())
+                        Padding(
+                          padding: const EdgeInsets.only(
+                            top: 10.0,
+                          ),
+                          child: Row(
+                            spacing: 10,
                             children: [
-                              Row(
-                                spacing: 10,
-                                crossAxisAlignment:
-                                    CrossAxisAlignment.end,
+                              Expanded(
+                                child: EditCartTextField(
+                                  onChanged: (value) {
+                                    setState(() {});
+                                  },
+                                  title:
+                                      '${dimensionUnit ?? getPrimaryUnit().name} Width',
+                                  hint:
+                                      originalWidth != null
+                                          ? 'Max ${formatDimension(originalWidth)}${dimensionUnit != null ? ' $dimensionUnit' : ''}'
+                                          : 'Enter Width',
+                                  controller: widthController,
+                                  theme: theme,
+                                ),
+                              ),
+                              Expanded(
+                                child: EditCartTextField(
+                                  onChanged: (value) {
+                                    setState(() {});
+                                  },
+                                  title:
+                                      '${dimensionUnit ?? getPrimaryUnit().name} Height',
+                                  hint:
+                                      originalHeight != null
+                                          ? 'Max ${formatDimension(originalHeight)}${dimensionUnit != null ? ' $dimensionUnit' : ''}'
+                                          : 'Enter Height',
+                                  controller: heightController,
+                                  theme: theme,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      const SizedBox(height: 12),
+                      if (setCustomPrice) ...[
+                        MoneyTextfield(
+                          title: 'Custom Price',
+                          hint: 'Enter Price',
+                          controller: priceController,
+                          theme: theme,
+                          onChanged: (value) {
+                            setState(() {});
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                      ],
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Material(
+                          color:
+                              setCustomPrice
+                                  ? Colors.red.shade50
+                                  : prColor.withValues(
+                                    alpha: 0.08,
+                                  ),
+                          borderRadius: BorderRadius.circular(7),
+                          child: InkWell(
+                            mouseCursor:
+                                SystemMouseCursors.click,
+                            borderRadius: BorderRadius.circular(
+                              7,
+                            ),
+                            onTap: () {
+                              setState(() {
+                                setCustomPrice = !setCustomPrice;
+                              });
+                              priceController.clear();
+                            },
+                            child: Padding(
+                              padding:
+                                  const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 6,
+                                  ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                spacing: 5,
                                 children: [
-                                  Expanded(
-                                    child: MoneyTextfield(
-                                      title: 'Custom Price',
-                                      hint: 'Enter Price',
-                                      controller:
-                                          priceController,
-                                      theme: theme,
-                                      onChanged: (value) {
-                                        setState(() {});
-                                      },
+                                  Icon(
+                                    setCustomPrice
+                                        ? Icons.close_rounded
+                                        : Icons
+                                            .mode_edit_outlined,
+                                    size: 13,
+                                    color:
+                                        setCustomPrice
+                                            ? Colors.red.shade600
+                                            : prColor,
+                                  ),
+                                  Text(
+                                    setCustomPrice
+                                        ? 'Cancel Custom Price'
+                                        : 'Set Custom Price',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight:
+                                          FontWeight.w700,
+                                      color:
+                                          setCustomPrice
+                                              ? Colors
+                                                  .red
+                                                  .shade700
+                                              : prColor,
                                     ),
                                   ),
                                 ],
                               ),
-                              SizedBox(height: 20),
-                            ],
-                          );
-                        } else {
-                          return Container();
-                        }
-                      },
-                    ),
-                    // SizedBox(height: 20),
-                    InkWell(
-                      mouseCursor: SystemMouseCursors.click,
-                      onTap: () {
-                        setState(() {
-                          setCustomPrice = !setCustomPrice;
-                        });
-                        priceController.clear();
-                      },
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                          vertical: 5,
-                          horizontal: 10,
+                            ),
+                          ),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          mainAxisAlignment:
-                              MainAxisAlignment.center,
-                          spacing: 5,
+                      ),
+                      const SizedBox(height: 12),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFAFAFB),
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(
+                            color: Colors.grey.shade200,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment:
+                              CrossAxisAlignment.start,
                           children: [
                             Text(
+                              'OPTIONAL DETAILS',
                               style: TextStyle(
-                                fontSize:
-                                    theme
-                                        .mobileTexts
-                                        .b1
-                                        .fontSize,
-                                fontWeight: FontWeight.bold,
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 0.5,
+                                color: Colors.grey.shade600,
                               ),
-                              setCustomPrice
-                                  ? 'Cancel Custom Price'
-                                  : 'Set Custom Price',
                             ),
-                            Stack(
-                              children: [
-                                Visibility(
-                                  visible:
-                                      setCustomPrice ==
-                                      false,
-                                  child: SvgPicture.asset(
-                                    editIconSvg,
-                                    height: 20,
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              height: 36,
+                              child: TextField(
+                                controller:
+                                    trackingNumberController,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  color: Colors.black87,
+                                ),
+                                decoration: InputDecoration(
+                                  filled: true,
+                                  fillColor: Colors.white,
+                                  hintText:
+                                      'Tracking Number (Optional)',
+                                  hintStyle: TextStyle(
+                                    fontSize: 11.5,
+                                    color: Colors.grey.shade500,
+                                  ),
+                                  prefixIcon: Icon(
+                                    Icons.tag_rounded,
+                                    size: 14,
+                                    color: Colors.grey.shade500,
+                                  ),
+                                  prefixIconConstraints:
+                                      const BoxConstraints(
+                                        minWidth: 32,
+                                        minHeight: 32,
+                                      ),
+                                  contentPadding:
+                                      const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 6,
+                                      ),
+                                  enabledBorder:
+                                      OutlineInputBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(
+                                              7,
+                                            ),
+                                        borderSide: BorderSide(
+                                          color:
+                                              Colors
+                                                  .grey
+                                                  .shade300,
+                                        ),
+                                      ),
+                                  focusedBorder:
+                                      OutlineInputBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(
+                                              7,
+                                            ),
+                                        borderSide: BorderSide(
+                                          color: prColor,
+                                          width: 1.2,
+                                        ),
+                                      ),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            InkWell(
+                              mouseCursor:
+                                  SystemMouseCursors.click,
+                              borderRadius:
+                                  BorderRadius.circular(7),
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) {
+                                      return SupplierList(
+                                        isPurchase: true,
+                                        onSelectSupplier: (
+                                          supplier,
+                                        ) {
+                                          setState(() {
+                                            selectedSupplierId =
+                                                supplier.uuid;
+                                            selectedSupplierName =
+                                                supplier.name;
+                                          });
+                                        },
+                                      );
+                                    },
+                                  ),
+                                );
+                              },
+                              child: Container(
+                                height: 36,
+                                padding: const EdgeInsets.only(
+                                  left: 9,
+                                  right: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius:
+                                      BorderRadius.circular(7),
+                                  border: Border.all(
+                                    color:
+                                        selectedSupplierName !=
+                                                null
+                                            ? prColor.withValues(
+                                              alpha: 0.45,
+                                            )
+                                            : Colors
+                                                .grey
+                                                .shade300,
                                   ),
                                 ),
-                                Visibility(
-                                  visible:
-                                      setCustomPrice ==
-                                      true,
-                                  child: Icon(Icons.clear),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons
+                                          .local_shipping_outlined,
+                                      size: 14,
+                                      color:
+                                          selectedSupplierName !=
+                                                  null
+                                              ? prColor
+                                              : Colors
+                                                  .grey
+                                                  .shade500,
+                                    ),
+                                    const SizedBox(width: 7),
+                                    Expanded(
+                                      child: Text(
+                                        selectedSupplierName ??
+                                            'Select Item Supplier (Optional)',
+                                        overflow:
+                                            TextOverflow
+                                                .ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight:
+                                              selectedSupplierName !=
+                                                      null
+                                                  ? FontWeight
+                                                      .w700
+                                                  : FontWeight
+                                                      .normal,
+                                          color:
+                                              selectedSupplierName !=
+                                                      null
+                                                  ? Colors
+                                                      .black87
+                                                  : Colors
+                                                      .grey
+                                                      .shade600,
+                                        ),
+                                      ),
+                                    ),
+                                    InkWell(
+                                      mouseCursor:
+                                          SystemMouseCursors
+                                              .click,
+                                      borderRadius:
+                                          BorderRadius.circular(
+                                            14,
+                                          ),
+                                      onTap: () {
+                                        if (selectedSupplierId !=
+                                            null) {
+                                          setState(() {
+                                            selectedSupplierId =
+                                                null;
+                                            selectedSupplierName =
+                                                null;
+                                          });
+                                        } else {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (
+                                                context,
+                                              ) {
+                                                return SupplierList(
+                                                  isPurchase:
+                                                      true,
+                                                  onSelectSupplier: (
+                                                    supplier,
+                                                  ) {
+                                                    setState(() {
+                                                      selectedSupplierId =
+                                                          supplier
+                                                              .uuid;
+                                                      selectedSupplierName =
+                                                          supplier
+                                                              .name;
+                                                    });
+                                                  },
+                                                );
+                                              },
+                                            ),
+                                          );
+                                        }
+                                      },
+                                      child: Padding(
+                                        padding:
+                                            const EdgeInsets.all(
+                                              5,
+                                            ),
+                                        child: Icon(
+                                          selectedSupplierId ==
+                                                  null
+                                              ? Icons
+                                                  .chevron_right_rounded
+                                              : Icons
+                                                  .close_rounded,
+                                          size: 16,
+                                          color:
+                                              Colors
+                                                  .grey
+                                                  .shade600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ],
+                              ),
                             ),
                           ],
                         ),
                       ),
-                    ),
-                    SizedBox(height: 10),
-                    GeneralTextfieldOnly(
-                      hint: 'Tracking Number (Optional)',
-                      controller: trackingNumberController,
-                      lines: 1,
-                      theme: theme,
-                    ),
-                    SizedBox(height: 10),
-                    InkWell(
-                      mouseCursor: SystemMouseCursors.click,
-                      borderRadius: BorderRadius.circular(5),
-                      onTap: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) {
-                              return SupplierList(
-                                isPurchase: true,
-                                onSelectSupplier: (supplier) {
-                                  setState(() {
-                                    selectedSupplierId = supplier.uuid;
-                                    selectedSupplierName = supplier.name;
-                                  });
-                                },
-                              );
-                            },
-                          ),
-                        );
-                      },
-                      child: Container(
-                        height: 40,
-                        padding: const EdgeInsets.only(left: 15, right: 5),
+                      const SizedBox(height: 12),
+                      Container(
                         decoration: BoxDecoration(
-                          borderRadius: BorderRadius.circular(4),
+                          borderRadius: BorderRadius.circular(9),
+                          color: prColor.withValues(alpha: 0.07),
                           border: Border.all(
-                            color: Colors.grey,
-                            width: 1,
+                            color: prColor.withValues(
+                              alpha: 0.2,
+                            ),
                           ),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 10,
                         ),
                         child: Row(
                           mainAxisAlignment:
                               MainAxisAlignment.spaceBetween,
                           children: [
-                            Expanded(
-                              child: Text(
-                                selectedSupplierName ??
-                                    'Select Item Supplier (Optional)',
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: theme.mobileTexts.b3.fontSize,
-                                  fontWeight:
-                                      selectedSupplierName != null
-                                          ? FontWeight.bold
-                                          : FontWeight.normal,
-                                  color:
-                                      selectedSupplierName != null
-                                          ? Colors.black87
-                                          : Colors.grey.shade600,
-                                ),
+                            Text(
+                              'Item Total',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.grey.shade700,
                               ),
                             ),
-                            InkWell(
-                              mouseCursor: SystemMouseCursors.click,
-                              onTap: () {
-                                if (selectedSupplierId != null) {
-                                  setState(() {
-                                    selectedSupplierId = null;
-                                    selectedSupplierName = null;
-                                  });
-                                } else {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) {
-                                        return SupplierList(
-                                          isPurchase: true,
-                                          onSelectSupplier: (supplier) {
-                                            setState(() {
-                                              selectedSupplierId =
-                                                  supplier.uuid;
-                                              selectedSupplierName =
-                                                  supplier.name;
-                                            });
-                                          },
-                                        );
-                                      },
-                                    ),
-                                  );
-                                }
-                              },
-                              child: Padding(
-                                padding: const EdgeInsets.all(7),
-                                child: Icon(
-                                  size: 18,
-                                  selectedSupplierId == null
-                                      ? Icons.arrow_forward_ios_rounded
-                                      : Icons.clear,
-                                ),
+                            Text(
+                              formatMoneyMid(
+                                amount: amount(),
+                                context: context,
+                              ),
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                                color: prColor,
                               ),
                             ),
                           ],
                         ),
                       ),
-                    ),
-                    SizedBox(height: 15),
-                    Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(
-                          10,
-                        ),
-                        color: Colors.grey.shade100,
-                      ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20.0,
-                        vertical: 10,
-                      ),
-                      child: Row(
-                        mainAxisAlignment:
-                            MainAxisAlignment.spaceBetween,
+                      const SizedBox(height: 14),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        spacing: 8,
                         children: [
-                          Text(
-                            style: TextStyle(
-                              fontSize:
-                                  theme
-                                      .mobileTexts
-                                      .b1
-                                      .fontSize,
+                          OutlinedButton(
+                            style: OutlinedButton.styleFrom(
+                              side: BorderSide(
+                                color: Colors.grey.shade300,
+                              ),
+                              padding:
+                                  const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 10,
+                                  ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(8),
+                              ),
                             ),
-                            'Total',
+                            onPressed: () {
+                              Navigator.of(dialogContext).pop();
+                            },
+                            child: Text(
+                              'Cancel',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.grey.shade700,
+                              ),
+                            ),
                           ),
-                          Text(
-                            style: TextStyle(
-                              fontSize:
-                                  theme
-                                      .mobileTexts
-                                      .b1
-                                      .fontSize,
-                              fontWeight:
-                                  theme
-                                      .mobileTexts
-                                      .b1
-                                      .fontWeightBold,
-                            ),
-                            formatMoneyMid(
-                              amount: amount(),
-                              context: context,
-                            ),
+                          SmallButtonMain(
+                            theme: theme,
+                            action: () {
+                              if (quantityController
+                                  .text
+                                  .isNotEmpty) {
+                                if (!setCustomPrice ||
+                                    (setCustomPrice &&
+                                        priceController
+                                            .text
+                                            .isNotEmpty)) {
+                                  if (is2D && !isAreaUnit()) {
+                                    final w = double.tryParse(
+                                      widthController.text
+                                          .replaceAll(',', '')
+                                          .trim(),
+                                    );
+                                    final h = double.tryParse(
+                                      heightController.text
+                                          .replaceAll(',', '')
+                                          .trim(),
+                                    );
+                                    if (w == null ||
+                                        h == null ||
+                                        w <= 0 ||
+                                        h <= 0 ||
+                                        (originalWidth != null &&
+                                            w > originalWidth) ||
+                                        (originalHeight !=
+                                                null &&
+                                            h >
+                                                originalHeight)) {
+                                      showDialog(
+                                        context: context,
+                                        builder:
+                                            (
+                                              context,
+                                            ) => InfoAlert(
+                                              theme: theme,
+                                              message:
+                                                  itemHasDimensions
+                                                      ? 'Enter positive dimensions no larger than the original slab / sheet.'
+                                                      : 'Enter positive Width and Height for this item.',
+                                              title:
+                                                  'Invalid Dimensions',
+                                            ),
+                                      );
+                                      return;
+                                    }
+                                  }
+
+                                  final double? customW =
+                                      is2D && !isAreaUnit()
+                                          ? (double.tryParse(
+                                                widthController
+                                                    .text
+                                                    .replaceAll(
+                                                      ',',
+                                                      '',
+                                                    )
+                                                    .trim(),
+                                              ) ??
+                                              (itemHasDimensions
+                                                  ? originalWidth
+                                                  : null))
+                                          : null;
+                                  final double? customH =
+                                      is2D && !isAreaUnit()
+                                          ? (double.tryParse(
+                                                heightController
+                                                    .text
+                                                    .replaceAll(
+                                                      ',',
+                                                      '',
+                                                    )
+                                                    .trim(),
+                                              ) ??
+                                              (itemHasDimensions
+                                                  ? originalHeight
+                                                  : null))
+                                          : null;
+
+                                  final updatedItem =
+                                      PurchaseListItem(
+                                        unitUuid: unitUuid,
+                                        unitsList:
+                                            getUnitListFinal(),
+                                        unit:
+                                            getPrimaryUnit()
+                                                .name,
+                                        qttyPerGroup:
+                                            purchaseItem
+                                                .qttyPerGroup,
+                                        storageItemUuid:
+                                            purchaseItem
+                                                .storageItemUuid,
+                                        originalPrice:
+                                            purchaseItem
+                                                .originalPrice,
+                                        itemName:
+                                            purchaseItem
+                                                .itemName,
+                                        customPrice:
+                                            double.tryParse(
+                                              priceController
+                                                  .text
+                                                  .replaceAll(
+                                                    ',',
+                                                    '',
+                                                  ),
+                                            ),
+                                        itemUuid:
+                                            purchaseItem
+                                                .itemUuid,
+                                        totalPrice: amount(),
+                                        quantity:
+                                            (double.tryParse(
+                                                  quantityController
+                                                      .text
+                                                      .replaceAll(
+                                                        ',',
+                                                        '',
+                                                      ),
+                                                ) ??
+                                                0),
+                                        isGroup:
+                                            getPrimaryUnit()
+                                                .conversion !=
+                                            1,
+                                        widthDimension: customW,
+                                        heightDimension: customH,
+                                        trackingNumber:
+                                            trackingNumberController
+                                                    .text
+                                                    .trim()
+                                                    .isEmpty
+                                                ? null
+                                                : trackingNumberController
+                                                    .text
+                                                    .trim(),
+                                        supplierId:
+                                            selectedSupplierId,
+                                        supplierName:
+                                            selectedSupplierName,
+                                      );
+
+                                  if (isEdit) {
+                                    returnPurchaseActionProvider()
+                                        .updateItem(
+                                          item: updatedItem,
+                                        );
+                                  } else {
+                                    returnPurchaseActionProvider()
+                                        .addItemToList(
+                                          item: updatedItem,
+                                        );
+                                    Navigator.of(context).pop();
+                                  }
+                                  Navigator.of(context).pop();
+                                }
+                              }
+                            },
+                            buttonText:
+                                isEdit
+                                    ? 'Update Item'
+                                    : 'Add Item',
                           ),
                         ],
                       ),
-                    ),
-                    SizedBox(height: 20),
-                    Row(
-                      mainAxisAlignment:
-                          MainAxisAlignment.center,
-                      spacing: 5,
-                      children: [
-                        MaterialButton(
-                          mouseCursor:
-                              SystemMouseCursors.click,
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                          },
-                          child: Text('Cancel'),
-                        ),
-                        SmallButtonMain(
-                          theme: theme,
-                          action: () {
-                            if (quantityController
-                                .text
-                                .isNotEmpty) {
-                              if (!setCustomPrice ||
-                                  (setCustomPrice &&
-                                      priceController
-                                          .text
-                                          .isNotEmpty)) {
-                                if (is2D && !isAreaUnit()) {
-                                  final w = double.tryParse(
-                                    widthController.text
-                                        .replaceAll(',', '')
-                                        .trim(),
-                                  );
-                                  final h = double.tryParse(
-                                    heightController.text
-                                        .replaceAll(',', '')
-                                        .trim(),
-                                  );
-                                  if (w == null ||
-                                      h == null ||
-                                      w <= 0 ||
-                                      h <= 0 ||
-                                      (originalWidth !=
-                                              null &&
-                                          w > originalWidth) ||
-                                      (originalHeight !=
-                                              null &&
-                                          h > originalHeight)) {
-                                    showDialog(
-                                      context: context,
-                                      builder:
-                                          (
-                                            context,
-                                          ) => InfoAlert(
-                                            theme: theme,
-                                            message:
-                                                itemHasDimensions
-                                                    ? 'Enter positive dimensions no larger than the original slab / sheet.'
-                                                    : 'Enter positive Width and Height for this item.',
-                                            title:
-                                                'Invalid Dimensions',
-                                          ),
-                                    );
-                                    return;
-                                  }
-                                }
-
-                                final double? customW =
-                                    is2D && !isAreaUnit()
-                                        ? (double.tryParse(
-                                              widthController
-                                                  .text
-                                                  .replaceAll(
-                                                    ',',
-                                                    '',
-                                                  )
-                                                  .trim(),
-                                            ) ??
-                                            (itemHasDimensions
-                                                ? originalWidth
-                                                : null))
-                                        : null;
-                                final double? customH =
-                                    is2D && !isAreaUnit()
-                                        ? (double.tryParse(
-                                              heightController
-                                                  .text
-                                                  .replaceAll(
-                                                    ',',
-                                                    '',
-                                                  )
-                                                  .trim(),
-                                            ) ??
-                                            (itemHasDimensions
-                                                ? originalHeight
-                                                : null))
-                                        : null;
-
-                                if (isEdit) {
-                                  returnPurchaseActionProvider().updateItem(
-                                    item: PurchaseListItem(
-                                      unitUuid: unitUuid,
-                                      unitsList:
-                                          getUnitListFinal(),
-                                      unit:
-                                          getPrimaryUnit()
-                                              .name,
-                                      qttyPerGroup:
-                                          purchaseItem
-                                              .qttyPerGroup,
-                                      storageItemUuid:
-                                          purchaseItem
-                                              .storageItemUuid,
-                                      originalPrice:
-                                          purchaseItem
-                                              .originalPrice,
-                                      itemName:
-                                          purchaseItem
-                                              .itemName,
-                                      customPrice:
-                                          double.tryParse(
-                                            priceController
-                                                .text
-                                                .replaceAll(
-                                                  ',',
-                                                  '',
-                                                ),
-                                          ),
-                                      itemUuid:
-                                          purchaseItem
-                                              .itemUuid,
-                                      totalPrice: amount(),
-                                      quantity:
-                                          (double.tryParse(
-                                                quantityController
-                                                    .text
-                                                    .replaceAll(
-                                                      ',',
-                                                      '',
-                                                    ),
-                                              ) ??
-                                              0),
-                                      isGroup:
-                                          getPrimaryUnit()
-                                              .conversion !=
-                                          1,
-                                      widthDimension:
-                                          customW,
-                                      heightDimension:
-                                          customH,
-                                      trackingNumber:
-                                          trackingNumberController
-                                                  .text
-                                                  .trim()
-                                                  .isEmpty
-                                              ? null
-                                              : trackingNumberController
-                                                  .text
-                                                  .trim(),
-                                      supplierId: selectedSupplierId,
-                                      supplierName: selectedSupplierName,
-                                    ),
-                                  );
-                                } else {
-                                  returnPurchaseActionProvider().addItemToList(
-                                    item: PurchaseListItem(
-                                      unitUuid: unitUuid,
-                                      unitsList:
-                                          getUnitListFinal(),
-                                      unit:
-                                          getPrimaryUnit()
-                                              .name,
-                                      qttyPerGroup:
-                                          purchaseItem
-                                              .qttyPerGroup,
-                                      storageItemUuid:
-                                          purchaseItem
-                                              .storageItemUuid,
-                                      originalPrice:
-                                          purchaseItem
-                                              .originalPrice,
-                                      itemName:
-                                          purchaseItem
-                                              .itemName,
-                                      customPrice:
-                                          double.tryParse(
-                                            priceController
-                                                .text
-                                                .replaceAll(
-                                                  ',',
-                                                  '',
-                                                ),
-                                          ),
-                                      itemUuid:
-                                          purchaseItem
-                                              .itemUuid,
-                                      totalPrice: amount(),
-                                      quantity:
-                                          (double.tryParse(
-                                                quantityController
-                                                    .text
-                                                    .replaceAll(
-                                                      ',',
-                                                      '',
-                                                    ),
-                                              ) ??
-                                              0),
-                                      isGroup:
-                                          getPrimaryUnit()
-                                              .conversion !=
-                                          1,
-                                      widthDimension:
-                                          customW,
-                                      heightDimension:
-                                          customH,
-                                      trackingNumber:
-                                          trackingNumberController
-                                                  .text
-                                                  .trim()
-                                                  .isEmpty
-                                              ? null
-                                              : trackingNumberController
-                                                  .text
-                                                  .trim(),
-                                      supplierId: selectedSupplierId,
-                                      supplierName: selectedSupplierName,
-                                    ),
-                                  );
-                                  Navigator.of(
-                                    context,
-                                  ).pop();
-                                }
-                                Navigator.of(context).pop();
-                              }
-                            }
-                          },
-                          buttonText: 'Add Item',
-                        ),
-                      ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             );
@@ -800,5 +965,7 @@ void selectProductPurchase({
     quantityController.clear();
     priceController.clear();
     trackingNumberController.dispose();
+    widthController.dispose();
+    heightController.dispose();
   });
 }

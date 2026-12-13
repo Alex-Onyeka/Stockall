@@ -88,46 +88,51 @@ class _StorageDetailsDesktopState extends State<StorageDetailsDesktop> {
                       appBar: appBar(
                         context: context,
                         title: 'Item Details',
-                        widget: InkWell(
-                          mouseCursor: SystemMouseCursors.click,
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) {
-                                  return StorageItemHistoryPage(
-                                    productUuid: product.uuid,
-                                    fromItemDetails: true,
-                                  );
-                                },
+                        widget: Visibility(
+                          visible: authorization(
+                            authorized: Authorizations().viewItemsHistory,
+                          ),
+                          child: InkWell(
+                            mouseCursor: SystemMouseCursors.click,
+                            onTap: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) {
+                                    return StorageItemHistoryPage(
+                                      productUuid: product.uuid,
+                                      fromItemDetails: true,
+                                    );
+                                  },
+                                ),
+                              );
+                            },
+                            child: Container(
+                              padding: EdgeInsets.symmetric(
+                                vertical: 5,
+                                horizontal: 5,
                               ),
-                            );
-                          },
-                          child: Container(
-                            padding: EdgeInsets.symmetric(
-                              vertical: 5,
-                              horizontal: 5,
-                            ),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                            child: Row(
-                              spacing: 3,
-                              children: [
-                                Text(
-                                  style: TextStyle(
-                                    fontSize:
-                                        widget.theme.mobileTexts.b3.fontSize,
-                                    fontWeight: FontWeight.bold,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(3),
+                              ),
+                              child: Row(
+                                spacing: 3,
+                                children: [
+                                  Text(
+                                    style: TextStyle(
+                                      fontSize:
+                                          widget.theme.mobileTexts.b3.fontSize,
+                                      fontWeight: FontWeight.bold,
+                                    ),
+                                    'History',
                                   ),
-                                  'History',
-                                ),
-                                Icon(
-                                  size: 16,
-                                  color: Colors.grey.shade600,
-                                  Icons.history,
-                                ),
-                              ],
+                                  Icon(
+                                    size: 16,
+                                    color: Colors.grey.shade600,
+                                    Icons.history,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
@@ -185,31 +190,41 @@ class _StorageDetailsDesktopState extends State<StorageDetailsDesktop> {
                                               : null,
                                     ),
                                     SizedBox(height: 20),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: TabContainer(
-                                            isMoney: true,
-                                            text: 'Cost Price',
-                                            price: product.costPrice ?? 0,
-                                            theme: widget.theme,
-                                            backGround: const Color.fromARGB(
-                                              24,
-                                              240,
-                                              206,
-                                              104,
-                                            ),
-                                            border: const Color.fromARGB(
-                                              71,
-                                              228,
-                                              225,
-                                              41,
+                                    if (authorization(
+                                          authorized:
+                                              Authorizations().manageCostPrice,
+                                        ) ||
+                                        authorization(
+                                          authorized:
+                                              Authorizations()
+                                                  .viewStorageFinance,
+                                        )) ...[
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: TabContainer(
+                                              isMoney: true,
+                                              text: 'Cost Price',
+                                              price: product.costPrice ?? 0,
+                                              theme: widget.theme,
+                                              backGround: const Color.fromARGB(
+                                                24,
+                                                240,
+                                                206,
+                                                104,
+                                              ),
+                                              border: const Color.fromARGB(
+                                                71,
+                                                228,
+                                                225,
+                                                41,
+                                              ),
                                             ),
                                           ),
-                                        ),
-                                      ],
-                                    ),
-                                    SizedBox(height: 20),
+                                        ],
+                                      ),
+                                      SizedBox(height: 20),
+                                    ],
                                     quantityInStockWidgetStorageItem(
                                       context,
                                       product,
@@ -381,10 +396,12 @@ class _StorageDetailsDesktopState extends State<StorageDetailsDesktop> {
                                                     );
                                                 await provider
                                                     .getStorageProducts(shopId);
-                                                setState(() {
-                                                  isLoading = false;
-                                                  showSuccess = true;
-                                                });
+                                                if (mounted) {
+                                                  setState(() {
+                                                    isLoading = false;
+                                                    showSuccess = true;
+                                                  });
+                                                }
                                                 Future.delayed(
                                                   Duration(seconds: 2),
                                                   () {

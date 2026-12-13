@@ -83,7 +83,7 @@ class _CalculatorPageState extends State<CalculatorPage> {
                       : null,
             ),
             body: const SafeArea(
-              child: MyCalculatorDesktop(),
+              child: MyCalculatorDesktop(showHeader: false),
             ),
           );
         }

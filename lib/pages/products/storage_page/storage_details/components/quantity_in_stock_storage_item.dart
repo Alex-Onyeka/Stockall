@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
 import 'package:stockall/classes/temp_storage_product/temp_storage_products.dart';
 import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/product_details/platforms/components/edit_button.dart';
 import 'package:stockall/pages/products/storage_page/storage_details/components/update_storage_item_quantity.dart';
@@ -34,25 +35,30 @@ Widget quantityInStockWidgetStorageItem(
           ],
         ),
         UnitsGridSectionWidgetStorage(product: product),
-        Row(
-          children: [
-            Expanded(
-              child: Material(
-                child: EditButton(
-                  theme: theme,
-                  action: () {
-                    updateStorageItemQuantity(
-                      context: context,
-                      storageProduct: product,
-                      theme: theme,
-                      action: () {},
-                    );
-                  },
-                  text: 'Edit Unit Qtty',
+        Visibility(
+          visible: authorization(
+            authorized: Authorizations().updateItemQuantity,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Material(
+                  child: EditButton(
+                    theme: theme,
+                    action: () {
+                      updateStorageItemQuantity(
+                        context: context,
+                        storageProduct: product,
+                        theme: theme,
+                        action: () {},
+                      );
+                    },
+                    text: 'Edit Unit Qtty',
+                  ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     ),

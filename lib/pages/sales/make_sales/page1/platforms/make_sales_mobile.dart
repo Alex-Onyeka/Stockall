@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/pages/home/home.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
@@ -131,7 +132,8 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
         double existingQtty = editCartItem.quantity;
         var theme = returnTheme(context, listen: false);
         TempCartItem cartItem = editCartItem.copyWith();
-        if (returnData()
+        final bool isExistingInCart =
+            returnData()
                 .productList()
                 .where(
                   (product) =>
@@ -143,15 +145,21 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                 .cartItems
                 .where(
                   (item) =>
+                      item.uuid == cartItem.uuid ||
                       item.item.uuid == cartItem.item.uuid,
                 )
-                .isNotEmpty) {
+                .isNotEmpty;
+        if (isExistingInCart) {
           isNormalEdit = false;
           nameC.text = cartItem.item.name;
           qqty = cartItem.quantity;
           pQuantity.text = cartItem.quantity.toString();
           sellingPriceC.text =
               (cartItem.customPrice ?? 0).toString();
+          costPriceC.text =
+              cartItem.item.costPrice > 0
+                  ? cartItem.item.costPrice.toString()
+                  : '';
           returnSalesProvider().toggleAddToStock(
             cartItem.addToStock,
             context,
@@ -159,6 +167,18 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
           returnSalesProvider().toggleSetTotalPrice(
             cartItem.setTotalPrice,
           );
+        } else {
+          isNormalEdit = true;
+          nameC.text = cartItem.item.name;
+          qqty = cartItem.quantity > 0 ? cartItem.quantity : 1;
+          pQuantity.text = qqty.toString();
+          sellingPriceC.clear();
+          costPriceC.clear();
+          returnSalesProvider().toggleAddToStock(
+            cartItem.addToStock,
+            context,
+          );
+          returnSalesProvider().toggleSetTotalPrice(false);
         }
         showDialog(
           context: context,
@@ -379,7 +399,7 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                         showDialog(
                                           context: context,
                                           builder: (
-                                            context,
+                                            confirmCtx,
                                           ) {
                                             return ConfirmationAlert(
                                               theme: theme,
@@ -395,15 +415,13 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                       : 'Are you Sure?',
                                               action: () async {
                                                 Navigator.of(
-                                                  context,
+                                                  confirmCtx,
                                                 ).pop();
                                                 salesProvider.toggleAddToStock(
-                                                  salesProvider
-                                                          .addToStock
-                                                      ? false
-                                                      : true,
+                                                  !salesProvider.addToStock,
                                                   context,
                                                 );
+                                                setState(() {});
                                               },
                                             );
                                           },
@@ -726,221 +744,81 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                             },
                                           );
                                         } else {
-                                          if (existingQtty >
-                                              qqty) {
-                                            if (returnSalesProvider()
-                                                .currentCart()
-                                                .cartItems
-                                                .isEmpty) {
-                                              cartItem
-                                                  .customPrice = double.tryParse(
-                                                sellingPriceC
-                                                    .text
-                                                    .replaceAll(
-                                                      ',',
-                                                      '',
-                                                    ),
-                                              );
-                                              cartItem.quantity =
-                                                  qqty.toDouble();
-                                              cartItem.setCustomPrice =
-                                                  true;
-                                              cartItem.setTotalPrice =
-                                                  returnSalesProvider()
-                                                      .setTotalPrice;
-                                              cartItem
-                                                      .item
-                                                      .name =
-                                                  nameC
-                                                      .text;
-                                              cartItem
-                                                      .item
-                                                      .costPrice =
-                                                  (double.tryParse(
-                                                        costPriceC.text.replaceAll(
-                                                          ',',
-                                                          '',
-                                                        ),
-                                                      ) ??
-                                                      0);
-                                              // cartItem.item.uuid =
-                                              //     uuidGen();
-                                              cartItem.addToStock =
-                                                  returnSalesProvider()
-                                                      .addToStock;
+                                          final parsedPrice = double.tryParse(
+                                            sellingPriceC.text.replaceAll(',', ''),
+                                          );
+                                          final parsedCost =
+                                              double.tryParse(
+                                                costPriceC.text.replaceAll(',', ''),
+                                              ) ??
+                                              0;
+                                          cartItem.customPrice = parsedPrice;
+                                          cartItem.quantity = qqty.toDouble();
+                                          cartItem.setCustomPrice = true;
+                                          cartItem.setTotalPrice =
+                                              returnSalesProvider().setTotalPrice;
+                                          cartItem.item.name = nameC.text.trim();
+                                          cartItem.item.costPrice = parsedCost;
+                                          cartItem.item.sellingPrice = parsedPrice;
+                                          cartItem.addToStock =
+                                              returnSalesProvider().addToStock;
 
-                                              returnSalesProvider().addItemToCart(
-                                                // isEdit:
-                                                //     false,
-                                                context:
-                                                    context,
-                                                newItem:
-                                                    cartItem,
-                                                isCustomEdit:
-                                                    returnData()
-                                                        .productList()
-                                                        .where(
-                                                          (
-                                                            product,
-                                                          ) =>
-                                                              product.uuid ==
-                                                              cartItem.item.uuid,
-                                                        )
-                                                        .isEmpty,
-                                              );
+                                          if (isNormalEdit == true) {
+                                            await returnSalesProvider().addItemToCart(
+                                              context: context,
+                                              newItem: cartItem,
+                                              isCustomEdit: true,
+                                            );
+                                            costPriceC.clear();
+                                            nameC.clear();
+                                            sellingPriceC.clear();
+                                            pQuantity.clear();
+                                            qqty = 0;
+                                            closeAction();
+                                          } else if (existingQtty > qqty) {
+                                            var res = await pinCodeActionWithComment(
+                                              isMain: false,
+                                              context: context,
+                                            );
+                                            if (res.verified) {
+                                              editCartItem.item.name =
+                                                  cartItem.item.name;
+                                              editCartItem.item.costPrice =
+                                                  cartItem.item.costPrice;
+                                              editCartItem.addToStock =
+                                                  cartItem.addToStock;
+                                              await returnSalesProvider()
+                                                  .editCartItemQuantity(
+                                                    cartItem: editCartItem,
+                                                    number: cartItem.quantity,
+                                                    customPrice:
+                                                        cartItem.customPrice,
+                                                    setTotalPrice:
+                                                        cartItem.setTotalPrice,
+                                                    setCustomPrice:
+                                                        cartItem.setCustomPrice,
+                                                    voidReason: res.comment,
+                                                  );
                                               closeAction();
-                                            } else {
-                                              var res = await pinCodeActionWithComment(
-                                                isMain:
-                                                    false,
-                                                context:
-                                                    context,
-                                              );
-                                              if (res
-                                                  .verified) {
-                                                cartItem
-                                                    .customPrice = double.tryParse(
-                                                  sellingPriceC
-                                                      .text
-                                                      .replaceAll(
-                                                        ',',
-                                                        '',
-                                                      ),
-                                                );
-                                                cartItem.quantity =
-                                                    qqty.toDouble();
-                                                cartItem.setCustomPrice =
-                                                    true;
-                                                cartItem.setTotalPrice =
-                                                    returnSalesProvider()
-                                                        .setTotalPrice;
-                                                cartItem
-                                                        .item
-                                                        .name =
-                                                    nameC
-                                                        .text;
-                                                cartItem
-                                                        .item
-                                                        .costPrice =
-                                                    (double.tryParse(
-                                                          costPriceC.text.replaceAll(
-                                                            ',',
-                                                            '',
-                                                          ),
-                                                        ) ??
-                                                        0);
-                                                // cartItem.item.uuid =
-                                                //     uuidGen();
-                                                cartItem.addToStock =
-                                                    returnSalesProvider()
-                                                        .addToStock;
-
-                                                editCartItem
-                                                        .item
-                                                        .name =
-                                                    cartItem
-                                                        .item
-                                                        .name;
-                                                editCartItem
-                                                        .item
-                                                        .costPrice =
-                                                    cartItem
-                                                        .item
-                                                        .costPrice;
-                                                editCartItem
-                                                        .addToStock =
-                                                    cartItem
-                                                        .addToStock;
-                                                await returnSalesProvider().editCartItemQuantity(
-                                                  cartItem:
-                                                      editCartItem,
-                                                  number:
-                                                      cartItem
-                                                          .quantity,
-                                                  customPrice:
-                                                      cartItem
-                                                          .customPrice,
-                                                  setTotalPrice:
-                                                      cartItem
-                                                          .setTotalPrice,
-                                                  setCustomPrice:
-                                                      cartItem
-                                                          .setCustomPrice,
-                                                  voidReason:
-                                                      res.comment,
-                                                );
-                                                closeAction();
-                                              }
                                             }
                                           } else {
-                                            cartItem.customPrice =
-                                                double.tryParse(
-                                                  sellingPriceC
-                                                      .text
-                                                      .replaceAll(
-                                                        ',',
-                                                        '',
-                                                      ),
+                                            editCartItem.item.name =
+                                                cartItem.item.name;
+                                            editCartItem.item.costPrice =
+                                                cartItem.item.costPrice;
+                                            editCartItem.addToStock =
+                                                cartItem.addToStock;
+                                            await returnSalesProvider()
+                                                .editCartItemQuantity(
+                                                  cartItem: editCartItem,
+                                                  number: cartItem.quantity,
+                                                  customPrice:
+                                                      cartItem.customPrice,
+                                                  setTotalPrice:
+                                                      cartItem.setTotalPrice,
+                                                  setCustomPrice:
+                                                      cartItem.setCustomPrice,
                                                 );
-                                            cartItem.quantity =
-                                                qqty.toDouble();
-                                            cartItem.setCustomPrice =
-                                                true;
-                                            cartItem.setTotalPrice =
-                                                returnSalesProvider()
-                                                    .setTotalPrice;
-                                            cartItem
-                                                    .item
-                                                    .name =
-                                                nameC.text;
-                                            cartItem
-                                                    .item
-                                                    .costPrice =
-                                                (double.tryParse(
-                                                      costPriceC.text.replaceAll(
-                                                        ',',
-                                                        '',
-                                                      ),
-                                                    ) ??
-                                                    0);
-                                            // cartItem.item.uuid =
-                                            //     uuidGen();
-                                            cartItem.addToStock =
-                                                returnSalesProvider()
-                                                    .addToStock;
-
-                                            editCartItem
-                                                    .item
-                                                    .name =
-                                                cartItem
-                                                    .item
-                                                    .name;
-                                            editCartItem
-                                                    .item
-                                                    .costPrice =
-                                                cartItem
-                                                    .item
-                                                    .costPrice;
-                                            editCartItem
-                                                    .addToStock =
-                                                cartItem
-                                                    .addToStock;
-                                            await returnSalesProvider().editCartItemQuantity(
-                                              cartItem:
-                                                  editCartItem,
-                                              number:
-                                                  cartItem
-                                                      .quantity,
-                                              customPrice:
-                                                  cartItem
-                                                      .customPrice,
-                                              setTotalPrice:
-                                                  cartItem
-                                                      .setTotalPrice,
-                                              setCustomPrice:
-                                                  cartItem
-                                                      .setCustomPrice,
-                                            );
                                             closeAction();
                                           }
                                         }
@@ -1029,10 +907,11 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
             if (Navigator.of(context).canPop()) {
               Navigator.of(context).pop();
             } else {
-              returnNavProvider(
-                context,
-                listen: false,
-              ).navigate(0);
+              Navigator.of(context).pushReplacement(
+                MaterialPageRoute(
+                  builder: (_) => const Home(),
+                ),
+              );
             }
           }
         },
@@ -1992,16 +1871,21 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                   children: [
                                                     Column(
                                                       children:
-                                                          cartSectionEntries(items).map((
+                                                          cartSectionEntries(
+                                                            items,
+                                                          ).map((
                                                             entry,
                                                           ) {
                                                             if (entry.isHeading) {
                                                               return CartSectionHeading(
-                                                                title: entry.heading!,
-                                                                theme: theme,
+                                                                title:
+                                                                    entry.heading!,
+                                                                theme:
+                                                                    theme,
                                                               );
                                                             }
-                                                            final item = entry.line!;
+                                                            final item =
+                                                                entry.line!;
                                                             return CartItemMain(
                                                               deleteCartItem: () async {
                                                                 showDialog(
@@ -2057,8 +1941,10 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                                 // never the custom-item dialog.
                                                                 if (item.isServiceLine) {
                                                                   editServiceLine(
-                                                                    context: context,
-                                                                    line: item,
+                                                                    context:
+                                                                        context,
+                                                                    line:
+                                                                        item,
                                                                   );
                                                                   return;
                                                                 }

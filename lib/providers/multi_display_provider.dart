@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:desktop_multi_window/desktop_multi_window.dart';
 import 'package:flutter/material.dart';
 import 'package:screen_retriever/screen_retriever.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/alt_display/alt_display.dart';
 
@@ -18,7 +19,7 @@ class MultiDisplayProvider extends ChangeNotifier {
 
   Future<bool> isAllowed() async {
     if (returnShopProvider().isDesktop() &&
-        currentUser().role != 'Store Keeper') {
+        authorization(authorized: Authorizations().makeSale)) {
       final screen = await getAltDisplay();
       return screen != null;
     }

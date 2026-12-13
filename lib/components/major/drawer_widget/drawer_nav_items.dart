@@ -179,7 +179,11 @@ class DrawerNavItems extends StatelessWidget {
           icon: Icons.book,
         ),
         Visibility(
-          visible: manageStorage,
+          visible:
+              manageStorage &&
+              authorization(
+                authorized: Authorizations().viewStorageItems,
+              ),
           child: buildTile(
             itemIndex: 11,
             height: 14,
@@ -315,13 +319,18 @@ class DrawerNavItems extends StatelessWidget {
             icon: Icons.all_inclusive_sharp,
           ),
         ),
-        buildTile(
-          itemIndex: 8,
-          height: 14,
-          action:
-              () => _pushPage(context, const ReportPage()),
-          title: 'Report',
-          svg: reportIconSvg,
+        Visibility(
+          visible: authorization(
+            authorized: Authorizations().viewReports,
+          ),
+          child: buildTile(
+            itemIndex: 8,
+            height: 14,
+            action:
+                () => _pushPage(context, const ReportPage()),
+            title: 'Report',
+            svg: reportIconSvg,
+          ),
         ),
         buildTile(
           itemIndex: 9,

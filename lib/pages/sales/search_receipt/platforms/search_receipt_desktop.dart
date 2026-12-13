@@ -55,30 +55,36 @@ class _SearchReceiptDesktopState
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
+    final canViewAll = authorization(
+      authorized: Authorizations().viewAllTransactionRecords,
+    );
+    final currentUid = currentUser().userId;
     List<TempMainReceipt> receipts =
         widget.searchController.text.isNotEmpty
             ? returnReceiptProvider(context)
                 .departmentReceipts()
                 .where(
                   (receipt) =>
-                      receipt.customerName
-                              ?.toLowerCase()
-                              .contains(
-                                widget.searchController.text
-                                    .toLowerCase(),
+                      (canViewAll ||
+                          receipt.staffId == currentUid) &&
+                      (receipt.customerName
+                                  ?.toLowerCase()
+                                  .contains(
+                                    widget.searchController.text
+                                        .toLowerCase(),
+                                  ) ==
+                              true ||
+                          receipt.staffName
+                                  ?.toLowerCase()
+                                  .contains(
+                                    widget.searchController.text
+                                        .toLowerCase(),
+                                  ) ==
+                              true ||
+                          receipt.barcode?.contains(
+                                widget.searchController.text,
                               ) ==
-                          true ||
-                      receipt.staffName
-                              ?.toLowerCase()
-                              .contains(
-                                widget.searchController.text
-                                    .toLowerCase(),
-                              ) ==
-                          true ||
-                      receipt.barcode?.contains(
-                            widget.searchController.text,
-                          ) ==
-                          true,
+                              true),
                 )
                 .toList()
             : returnReceiptProvider(

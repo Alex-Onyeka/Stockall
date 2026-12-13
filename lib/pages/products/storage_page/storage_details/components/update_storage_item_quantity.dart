@@ -86,6 +86,7 @@ class _StorageQuantityUpdateWidgetState
   int currentIndex = 0;
   String? productUuid;
   String? staffUuid;
+  String? departmentUuid;
   String? unitUuid;
 
   // Entered quantity in getActualQuantity units (area for 2D).
@@ -114,12 +115,17 @@ class _StorageQuantityUpdateWidgetState
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // if (widget.storageProduct.useGroupUnit == true) {
-      //   returnStorageProductProvider().toggleGroupUnit(
-      //     value: true,
-      //   );
-      // }
+    departmentUuid = returnDepartmentProvider().currentDepartment()?.uuid;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (returnUserProviderSingle().usersMain.isEmpty) {
+        await returnUserProviderSingle().fetchUsersByShop();
+        if (mounted) setState(() {});
+      }
+      if (returnShopProvider().userShop()?.manageDepartments == true &&
+          returnDepartmentProvider().departments.isEmpty) {
+        await returnDepartmentProvider().getDepartments();
+        if (mounted) setState(() {});
+      }
     });
   }
 
@@ -144,60 +150,155 @@ class _StorageQuantityUpdateWidgetState
       }
     }
 
-    return Column(
-      spacing: 10,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          spacing: 5,
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            ToggleButton(
-              theme: theme,
-              currentIndex: currentIndex,
-              myIndex: 0,
-              title: 'Stock-In',
-              action: () {
-                setState(() {
-                  currentIndex = 0;
-                  productUuid = null;
-                  staffUuid = null;
-                  unitUuid = null;
-                });
-              },
+    final currentStockDisplay = formatLargeNumberDouble(
+      widget.storageProduct
+          .getProductUnit()
+          .getQuantityEquivDivided(
+            index: 4,
+            newQuantity:
+                widget.storageProduct.getActualQuantity() ?? 0,
+          ),
+    );
+    final primaryUnitLabel =
+        widget.storageProduct.getProductUnit().name;
+    final manageDepts =
+        returnShopProvider().userShop()?.manageDepartments ==
+        true;
+    final selectedDept =
+        departmentUuid == null
+            ? null
+            : returnDepartmentProvider()
+                .departments
+                .where((d) => d.uuid == departmentUuid)
+                .firstOrNull;
+
+    return SingleChildScrollView(
+      child: Column(
+        spacing: 8,
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Compact current stock summary banner
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 6,
             ),
-            ToggleButton(
-              theme: theme,
-              currentIndex: currentIndex,
-              myIndex: 1,
-              title: 'Stock-Out',
-              action: () {
-                setState(() {
-                  currentIndex = 1;
-                  productUuid = null;
-                  staffUuid = null;
-                  unitUuid = null;
-                });
-                setState(() {
-                  quantityController.text = '0';
-                });
-              },
+            decoration: BoxDecoration(
+              color: theme.lightModeColor.prColor300.withValues(
+                alpha: 0.06,
+              ),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: theme.lightModeColor.prColor300.withValues(
+                  alpha: 0.18,
+                ),
+              ),
             ),
-            ToggleButton(
-              theme: theme,
-              currentIndex: currentIndex,
-              myIndex: 2,
-              title: 'Update',
-              action: () {
-                setState(() {
-                  currentIndex = 2;
-                  productUuid = null;
-                  staffUuid = null;
-                  unitUuid = null;
-                });
-              },
+            child: Row(
+              children: [
+                Icon(
+                  Icons.inventory_2_outlined,
+                  size: 14,
+                  color: theme.lightModeColor.prColor300,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    widget.storageProduct.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.grey.shade900,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: Colors.grey.shade300,
+                    ),
+                  ),
+                  child: Text(
+                    'In Stock: $currentStockDisplay $primaryUnitLabel',
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w700,
+                      color: theme.lightModeColor.prColor300,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
+        // Segmented mode selector
+        Container(
+          padding: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            color: Colors.grey.shade100,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.grey.shade200),
+          ),
+          child: Row(
+            spacing: 4,
+            children: [
+              ToggleButton(
+                theme: theme,
+                currentIndex: currentIndex,
+                myIndex: 0,
+                title: 'Stock-In',
+                icon: Icons.south_west_rounded,
+                action: () {
+                  setState(() {
+                    currentIndex = 0;
+                    productUuid = null;
+                    staffUuid = null;
+                    unitUuid = null;
+                  });
+                },
+              ),
+              ToggleButton(
+                theme: theme,
+                currentIndex: currentIndex,
+                myIndex: 1,
+                title: 'Stock-Out',
+                icon: Icons.north_east_rounded,
+                action: () {
+                  setState(() {
+                    currentIndex = 1;
+                    productUuid = null;
+                    staffUuid = null;
+                    unitUuid = null;
+                    quantityController.text = '0';
+                  });
+                },
+              ),
+              ToggleButton(
+                theme: theme,
+                currentIndex: currentIndex,
+                myIndex: 2,
+                title: 'Set Stock',
+                icon: Icons.tune_rounded,
+                action: () {
+                  setState(() {
+                    currentIndex = 2;
+                    productUuid = null;
+                    staffUuid = null;
+                    unitUuid = null;
+                  });
+                },
+              ),
+            ],
+          ),
         ),
         UnitSelectionWidget(
           material: null,
@@ -252,13 +353,29 @@ class _StorageQuantityUpdateWidgetState
         ),
         Visibility(
           visible: currentIndex != 2,
-          child: Column(
-            children: [
-              SizedBox(height: 5),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                spacing: 10,
-                children: [
+          child: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.grey.shade50,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: Colors.grey.shade200),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Assignment & Routing (Optional)',
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
                   SelectProductButton(
                     icon:
                         returnData().productListMain
@@ -720,10 +837,136 @@ class _StorageQuantityUpdateWidgetState
                           );
                     },
                   ),
+                  if (manageDepts)
+                    SelectProductButton(
+                      icon:
+                          selectedDept != null
+                              ? Icons.clear
+                              : Icons.business_outlined,
+                      isBold: selectedDept != null,
+                      theme: theme,
+                      title: selectedDept?.name ?? 'Select Department',
+                      action: () {
+                        if (selectedDept != null) {
+                          setState(() {
+                            departmentUuid = null;
+                          });
+                          return;
+                        }
+                        showDialog(
+                          context: context,
+                          builder: (deptCtx) {
+                            final depts =
+                                returnDepartmentProvider().departments;
+                            return DialogTemplate(
+                              showBottomActionButtons: false,
+                              theme: theme,
+                              message:
+                                  'Select the department for this stock movement.',
+                              title: 'Select Department',
+                              action: () {},
+                              widget:
+                                  depts.isEmpty
+                                      ? Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 16,
+                                        ),
+                                        child: Text(
+                                          'No departments available.',
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            color: Colors.grey.shade600,
+                                          ),
+                                        ),
+                                      )
+                                      : Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children:
+                                            depts
+                                                .map(
+                                                  (dept) => InkWell(
+                                                    mouseCursor:
+                                                        SystemMouseCursors
+                                                            .click,
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          6,
+                                                        ),
+                                                    onTap: () {
+                                                      setState(() {
+                                                        departmentUuid =
+                                                            dept.uuid;
+                                                      });
+                                                      Navigator.of(
+                                                        deptCtx,
+                                                      ).pop();
+                                                    },
+                                                    child: Container(
+                                                      padding:
+                                                          const EdgeInsets.symmetric(
+                                                            horizontal: 10,
+                                                            vertical: 10,
+                                                          ),
+                                                      decoration: BoxDecoration(
+                                                        border: Border(
+                                                          bottom: BorderSide(
+                                                            color:
+                                                                Colors
+                                                                    .grey
+                                                                    .shade200,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                      child: Row(
+                                                        mainAxisAlignment:
+                                                            MainAxisAlignment
+                                                                .spaceBetween,
+                                                        children: [
+                                                          Expanded(
+                                                            child: Text(
+                                                              dept.name,
+                                                              style:
+                                                                  const TextStyle(
+                                                                    fontSize:
+                                                                        12,
+                                                                    fontWeight:
+                                                                        FontWeight
+                                                                            .w600,
+                                                                  ),
+                                                            ),
+                                                          ),
+                                                          Icon(
+                                                            departmentUuid ==
+                                                                    dept.uuid
+                                                                ? Icons.check
+                                                                : Icons.add,
+                                                            size: 16,
+                                                            color:
+                                                                departmentUuid ==
+                                                                        dept.uuid
+                                                                    ? theme
+                                                                        .lightModeColor
+                                                                        .prColor300
+                                                                    : Colors
+                                                                        .grey,
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ),
+                                                )
+                                                .toList(),
+                                      ),
+                            );
+                          },
+                        );
+                      },
+                    ),
                 ],
               ),
             ],
           ),
+        ),
         ),
         ItemCommentWidget(
           commentController: commentController,
@@ -753,8 +996,7 @@ class _StorageQuantityUpdateWidgetState
                     child: Center(
                       child: Text(
                         style: TextStyle(
-                          fontSize:
-                              theme.mobileTexts.b3.fontSize,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.bold,
                           color: Colors.grey.shade800,
                         ),
@@ -1040,14 +1282,14 @@ class _StorageQuantityUpdateWidgetState
                                   product: newPr,
                                 );
                               }
+                              final targetDeptUuid =
+                                  departmentUuid ?? newPr?.departmentUuid;
                               var depts =
                                   returnDepartmentProvider()
                                       .departments
                                       .where(
                                         (dept) =>
-                                            dept.uuid ==
-                                            newPr
-                                                ?.departmentUuid,
+                                            dept.uuid == targetDeptUuid,
                                       );
 
                               DepartmentClass? department =
@@ -1353,8 +1595,7 @@ class _StorageQuantityUpdateWidgetState
                     child: Center(
                       child: Text(
                         style: TextStyle(
-                          fontSize:
-                              theme.mobileTexts.b3.fontSize,
+                          fontSize: 10.5,
                           fontWeight: FontWeight.bold,
                           color: Colors.white,
                         ),
@@ -1368,6 +1609,7 @@ class _StorageQuantityUpdateWidgetState
           ],
         ),
       ],
+      ),
     );
   }
 }
@@ -1390,26 +1632,57 @@ class SelectProductButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      mouseCursor: SystemMouseCursors.click,
-      onTap: action,
-      child: Padding(
-        padding: EdgeInsetsGeometry.symmetric(
-          vertical: 10,
-          horizontal: 20,
-        ),
-        child: Center(
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        mouseCursor: SystemMouseCursors.click,
+        borderRadius: BorderRadius.circular(7),
+        onTap: action,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            vertical: 5,
+            horizontal: 8,
+          ),
+          decoration: BoxDecoration(
+            color:
+                isBold
+                    ? theme.lightModeColor.prColor300.withValues(
+                      alpha: 0.08,
+                    )
+                    : Colors.white,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color:
+                  isBold
+                      ? theme.lightModeColor.prColor300.withValues(
+                        alpha: 0.45,
+                      )
+                      : Colors.grey.shade300,
+            ),
+          ),
           child: Row(
-            spacing: 5,
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
             children: [
-              Icon(size: 16, color: Colors.grey, icon),
+              Icon(
+                icon,
+                size: 12.5,
+                color:
+                    isBold
+                        ? theme.lightModeColor.prColor300
+                        : Colors.grey.shade600,
+              ),
               Text(
-                style: TextStyle(
-                  fontSize: theme.mobileTexts.b3.fontSize,
-                  fontWeight:
-                      isBold ? FontWeight.bold : null,
-                ),
                 title,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight:
+                      isBold ? FontWeight.w700 : FontWeight.w500,
+                  color:
+                      isBold
+                          ? theme.lightModeColor.prColor300
+                          : Colors.grey.shade800,
+                ),
               ),
             ],
           ),
@@ -1426,6 +1699,7 @@ class ToggleButton extends StatelessWidget {
     required this.myIndex,
     required this.currentIndex,
     required this.title,
+    this.icon,
     this.action,
   });
 
@@ -1433,54 +1707,71 @@ class ToggleButton extends StatelessWidget {
   final int currentIndex;
   final int myIndex;
   final String title;
+  final IconData? icon;
   final Function()? action;
 
   @override
   Widget build(BuildContext context) {
+    final isSelected = currentIndex == myIndex;
     return Expanded(
       child: Material(
         color: Colors.transparent,
-        child: Ink(
-          decoration: BoxDecoration(
-            color:
-                currentIndex == myIndex
-                    ? const Color.fromARGB(20, 255, 127, 7)
-                    : null,
-            border: Border(
-              bottom: BorderSide(
-                color:
-                    currentIndex == myIndex
-                        ? const Color.fromARGB(
-                          255,
-                          255,
-                          139,
-                          7,
-                        )
-                        : Colors.grey.shade500,
-                width: currentIndex == myIndex ? 1 : 0,
-              ),
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          borderRadius: BorderRadius.circular(6),
+          onTap: action,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 6,
+              vertical: 6,
             ),
-          ),
-          child: InkWell(
-            mouseCursor: SystemMouseCursors.click,
-            onTap: action,
-            child: Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 10,
-              ),
-              child: Center(
-                child: Text(
-                  style: TextStyle(
-                    fontSize: theme.mobileTexts.b4.fontSize,
-                    fontWeight:
-                        currentIndex == myIndex
-                            ? FontWeight.bold
-                            : null,
+            decoration: BoxDecoration(
+              color: isSelected ? Colors.white : Colors.transparent,
+              borderRadius: BorderRadius.circular(6),
+              boxShadow:
+                  isSelected
+                      ? [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.06),
+                          blurRadius: 4,
+                          offset: const Offset(0, 1),
+                        ),
+                      ]
+                      : null,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 3,
+              children: [
+                if (icon != null)
+                  Icon(
+                    icon,
+                    size: 12,
+                    color:
+                        isSelected
+                            ? theme.lightModeColor.prColor300
+                            : Colors.grey.shade600,
                   ),
-                  title,
+                Flexible(
+                  child: Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight:
+                          isSelected
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                      color:
+                          isSelected
+                              ? theme.lightModeColor.prColor300
+                              : Colors.grey.shade700,
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ),

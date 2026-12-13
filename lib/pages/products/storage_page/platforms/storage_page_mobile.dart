@@ -6,7 +6,6 @@ import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/date_picker_function.dart';
 import 'package:stockall/constants/functions.dart';
-import 'package:stockall/constants/refresh_functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/product_details/platforms/components/tab_container.dart';
 import 'package:stockall/pages/products/storage_page/add_storage_item/add_storage_item.dart';
@@ -37,9 +36,9 @@ class _StoragePageMobileState
   bool viewUpdateSummary = false;
 
   Future<void> getProducts() async {
-    await RefreshFunctions(
-      context,
-    ).refreshProducts(context);
+    await returnStorageProductProvider().getStorageProducts(
+      shopId(),
+    );
   }
 
   int start = 0;
@@ -104,59 +103,39 @@ class _StoragePageMobileState
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
-    var products =
+    final allStorageProducts =
+        returnStorageProductProvider(
+          context: context,
+        ).storageProductListMain;
+    final filteredStorageProducts =
         searchController.text.isNotEmpty
-            ? returnStorageProductProvider(context: context)
-                .storageProductListMain
+            ? allStorageProducts
                 .where(
                   (pr) => pr.name.toLowerCase().contains(
                     searchController.text.toLowerCase(),
                   ),
                 )
                 .toList()
-                .sublist(
-                  0,
-                  returnStorageProductProvider(
-                                context: context,
-                              ).storageProductListMain
-                              .where(
-                                (pr) => pr.name
-                                    .toLowerCase()
-                                    .contains(
-                                      searchController.text
-                                          .toLowerCase(),
-                                    ),
-                              )
-                              .toList()
-                              .length >
-                          100
-                      ? 100
-                      : returnStorageProductProvider(
-                            context: context,
-                          ).storageProductListMain
-                          .where(
-                            (pr) => pr.name
-                                .toLowerCase()
-                                .contains(
-                                  searchController.text
-                                      .toLowerCase(),
-                                ),
-                          )
-                          .toList()
-                          .length,
+            : allStorageProducts;
+    final safeStart =
+        filteredStorageProducts.isEmpty
+            ? 0
+            : start.clamp(0, filteredStorageProducts.length - 1);
+    final safeEnd =
+        searchController.text.isNotEmpty
+            ? filteredStorageProducts.length.clamp(0, 100)
+            : (filteredStorageProducts.length > 50
+                ? end.clamp(
+                  safeStart,
+                  filteredStorageProducts.length,
                 )
-            : returnStorageProductProvider(
-              context: context,
-            ).storageProductListMain.sublist(
-              start,
-              returnStorageProductProvider(
-                        context: context,
-                      ).storageProductListMain.length >
-                      50
-                  ? end
-                  : returnStorageProductProvider(
-                    context: context,
-                  ).storageProductListMain.length,
+                : filteredStorageProducts.length);
+    var products =
+        searchController.text.isNotEmpty
+            ? filteredStorageProducts.sublist(0, safeEnd)
+            : filteredStorageProducts.sublist(
+              safeStart,
+              safeEnd,
             );
 
     return Stack(
@@ -227,11 +206,20 @@ class _StoragePageMobileState
                         ),
                       ),
                       PopupMenuItem(
-                        enabled: authorization(
-                          authorized:
-                              Authorizations()
-                                  .viewAllTransactionRecords,
-                        ),
+                        enabled:
+                            authorization(
+                              authorized:
+                                  Authorizations().viewItemsSummary,
+                            ) ||
+                            authorization(
+                              authorized:
+                                  Authorizations().viewStorageFinance,
+                            ) ||
+                            authorization(
+                              authorized:
+                                  Authorizations()
+                                      .viewAllTransactionRecords,
+                            ),
                         onTap: () {
                           setState(() {
                             sortIndex = 2;
@@ -673,7 +661,12 @@ class _StoragePageMobileState
                           MainAxisAlignment.end,
                       children: [
                         Visibility(
-                          visible: sortIndex == 1,
+                          visible:
+                              sortIndex == 1 &&
+                              authorization(
+                                authorized:
+                                    Authorizations().addProduct,
+                              ),
                           child: Material(
                             color: Colors.transparent,
                             child: InkWell(
@@ -767,21 +760,18 @@ class _StoragePageMobileState
                             height: 30,
                             width: 150,
                             child: TextField(
-                              focusNode:
-                                  returnData().searchNode,
                               controller: searchController,
                               onChanged: (value) async {
                                 setState(() {
+                                  final storageLen =
+                                      returnStorageProductProvider()
+                                          .storageProductListMain
+                                          .length;
                                   start = 0;
                                   end =
-                                      returnData()
-                                                  .productList()
-                                                  .length >
-                                              50
+                                      storageLen > 50
                                           ? 50
-                                          : returnData()
-                                              .productList()
-                                              .length;
+                                          : storageLen;
                                   count = 1;
                                 });
                               },

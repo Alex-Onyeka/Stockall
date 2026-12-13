@@ -619,7 +619,12 @@ class _TotalProductsDesktopState
                                             returnShopProvider()
                                                 .userShop()
                                                 ?.manageInventoryStorage ==
-                                            true)
+                                            true &&
+                                            authorization(
+                                              authorized:
+                                                  Authorizations()
+                                                      .viewStorageItems,
+                                            ))
                                           PopupMenuItem(
                                             onTap: () {
                                               ItemsAuthAction().manageInventoryStorageAction(

@@ -14,7 +14,6 @@ import 'package:stockall/pages/products/products_page.dart';
 import 'package:stockall/pages/products/storage_page/storage_page.dart';
 import 'package:stockall/pages/profile/edit/edit.dart';
 import 'package:stockall/pages/rooms/rooms_page.dart';
-import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
 import 'package:stockall/pages/sales/sales_page/sales_page.dart';
 import 'package:stockall/pages/sales/total_sales/total_sales_page.dart';
 import 'package:stockall/pages/shop_setup/banner_screen/shop_banner_screen.dart';
@@ -127,11 +126,9 @@ class _HomeState extends State<Home> {
           isMainTab: true,
         );
       default:
-        return isWaitressRole()
-            ? const MakeSalesPage(isMain: true)
-            : Dashboard(
-              shopId: shop(context)?.shopId!,
-            );
+        return Dashboard(
+          shopId: shop(context)?.shopId!,
+        );
     }
   }
 

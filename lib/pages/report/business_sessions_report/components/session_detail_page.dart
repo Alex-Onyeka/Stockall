@@ -12,6 +12,7 @@ import 'package:stockall/main.dart';
 import 'package:stockall/pages/report/business_sessions_report/class/session_report_logic.dart';
 import 'package:stockall/pages/report/components/export/report_export_button.dart';
 import 'package:stockall/pages/report/components/export/report_export_spec.dart';
+import 'package:stockall/pages/report/components/voided_cart_items_section.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
 import 'package:stockall/providers/booking_records_provider.dart';
 import 'package:stockall/providers/customer_account_receipts_provider.dart';
@@ -126,6 +127,15 @@ class _SessionDetailReportPageState extends State<SessionDetailReportPage> {
             )
             .toList()
           ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+    final voidedItems = extractVoidedCartItems(
+      receipts,
+      invoices: invoices,
+    );
+    final voidedItemsTotal = voidedItems.fold<double>(
+      0.0,
+      (sum, e) => sum + e.amount,
+    );
 
     final allOrders =
         context
@@ -410,6 +420,14 @@ class _SessionDetailReportPageState extends State<SessionDetailReportPage> {
                     amount: b.isCancelled ? b.paid : b.amount,
                     context: context,
                   ),
+                ],
+              for (final v in extractVoidedCartItems(sales, invoices: invoices))
+                [
+                  'Voided Cart Item',
+                  '${v.itemName} (${v.refCode})${v.voidReason != null ? ' — ${v.voidReason}' : ''}',
+                  v.staffName,
+                  _formatShortTime(v.createdAt),
+                  formatMoneyMid(amount: v.amount, context: context),
                 ],
             ];
             return ReportExportSpec(
@@ -719,6 +737,20 @@ class _SessionDetailReportPageState extends State<SessionDetailReportPage> {
                           showChevron: true,
                         );
                       }).toList(),
+                ),
+
+                _buildCategorySection(
+                  keyId: 'voided_items',
+                  title: 'Voided / Deleted Cart Items',
+                  icon: Icons.remove_shopping_cart_outlined,
+                  accent: Colors.red.shade700,
+                  count: voidedItems.length,
+                  totalLabel: '$currency${fmt.format(voidedItemsTotal)}',
+                  emptyMessage: 'No voided or deleted cart items in this session.',
+                  children:
+                      voidedItems
+                          .map((entry) => VoidedCartItemTile(entry: entry))
+                          .toList(),
                 ),
 
                 if (invoices.isNotEmpty)

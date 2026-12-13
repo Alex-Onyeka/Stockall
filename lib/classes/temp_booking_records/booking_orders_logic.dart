@@ -437,6 +437,9 @@ String receiptSessionRecordType(TempMainReceipt receipt) {
         ? BusinessSessionRecordTypes.extraServiceOrders
         : BusinessSessionRecordTypes.bookingOrders;
   }
+  if (receipt.bookingUuid == null && isServiceOrderLines(receipt.items)) {
+    return BusinessSessionRecordTypes.services;
+  }
   return BusinessSessionRecordTypes.receipts;
 }
 
@@ -446,6 +449,9 @@ String invoiceSessionRecordType(TempInvoice invoice) {
     return isServiceOrderLines(invoice.items)
         ? BusinessSessionRecordTypes.extraServiceOrders
         : BusinessSessionRecordTypes.bookingOrders;
+  }
+  if (isServiceOrderLines(invoice.items)) {
+    return BusinessSessionRecordTypes.services;
   }
   return BusinessSessionRecordTypes.invoices;
 }

@@ -19,6 +19,19 @@ class MainBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final currentPage = Provider.of<NavProvider>(context).currentPage;
+    final canMakeSale = authorization(
+      authorized: Authorizations().makeSale,
+    );
+    final canViewSales = authorization(
+      authorized: Authorizations().viewSales,
+    );
+    final canAddProduct = authorization(
+      authorized: Authorizations().addProduct,
+    );
+    final showAddItemFab = currentPage == 1 && canAddProduct;
+    final showMakeSaleFab = !showAddItemFab && canMakeSale;
+    final showCenterFab = showAddItemFab || showMakeSaleFab;
     return Stack(
       alignment: Alignment(-0.03, -2),
       children: [
@@ -54,15 +67,11 @@ class MainBottomNav extends StatelessWidget {
                 ),
               ),
               Visibility(
-                visible:
-                    authorization(authorized: Authorizations().makeSale) ||
-                    authorization(authorized: Authorizations().viewSales),
+                visible: showCenterFab,
                 child: SizedBox(width: 90),
               ),
               Visibility(
-                visible:
-                    authorization(authorized: Authorizations().makeSale) ||
-                    authorization(authorized: Authorizations().viewSales),
+                visible: canMakeSale || canViewSales,
                 child: Expanded(
                   child: NavButton(
                     currentPage:
@@ -156,41 +165,13 @@ class MainBottomNav extends StatelessWidget {
           ),
         ),
         Visibility(
-          visible:
-              authorization(authorized: Authorizations().makeSale) ||
-              authorization(authorized: Authorizations().viewSales),
+          visible: showCenterFab,
           child: InkWell(
             mouseCursor: SystemMouseCursors.click,
             onTap: () {
-              if (returnNavProvider(
-                    context,
-                    listen: false,
-                  ).currentPage ==
-                  1) {
-                if (!authorization(
-                  authorized: Authorizations().addProduct,
-                )) {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) {
-                        return MakeSalesPage();
-                      },
-                    ),
-                  );
-                } else if (action != null) {
-                  action!();
-                } else {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) {
-                        return MakeSalesPage();
-                      },
-                    ),
-                  );
-                }
-              } else {
+              if (currentPage == 1 && canAddProduct && action != null) {
+                action!();
+              } else if (canMakeSale) {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -212,16 +193,7 @@ class MainBottomNav extends StatelessWidget {
             child: Stack(
               children: [
                 Visibility(
-                  visible:
-                      returnNavProvider(
-                            context,
-                            listen: false,
-                          ).currentPage ==
-                          1 &&
-                      authorization(
-                        authorized:
-                            Authorizations().addProduct,
-                      ),
+                  visible: showAddItemFab,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -265,20 +237,7 @@ class MainBottomNav extends StatelessWidget {
                   ),
                 ),
                 Visibility(
-                  visible:
-                      (returnNavProvider(
-                                context,
-                                listen: false,
-                              ).currentPage !=
-                              1 ||
-                          !authorization(
-                            authorized:
-                                Authorizations().addProduct,
-                          )) &&
-                      authorization(
-                        authorized:
-                            Authorizations().makeSale,
-                      ),
+                  visible: showMakeSaleFab,
                   child: Column(
                     spacing: 3,
                     mainAxisSize: MainAxisSize.min,

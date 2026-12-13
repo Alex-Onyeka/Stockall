@@ -7,7 +7,9 @@ import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/restricted_page/restricted_page.dart';
 import 'package:stockall/providers/app_version_provider.dart';
 import 'package:stockall/providers/data_provider.dart';
 import 'package:stockall/providers/events_log_provider.dart';
@@ -669,12 +671,24 @@ class RefreshFunctions {
     }
     await getServicesData();
     await getProducts();
+    await getStorageProducts();
     await getMainReceipts(forceRefresh: true);
     await getInvoices(forceRefresh: true, fetchAll: true);
     await getDrafts();
     await getExpenses(forceRefresh: true);
     await getDocumentTemplates();
     await fetchNotifications();
+  }
+
+  Future<void> getStorageProducts() async {
+    final activeShopId = shopProvider.userShop()?.shopId;
+    if (activeShopId == null ||
+        shopProvider.userShop()?.manageInventoryStorage != true) {
+      return;
+    }
+    await returnStorageProductProvider().getStorageProducts(
+      activeShopId,
+    );
   }
 
   Future<void> getDrafts() async {
@@ -762,12 +776,23 @@ class RefreshFunctions {
         'getDepartments',
         () => returnDepartmentProvider().getDepartments(),
       );
+      final deptP = returnDepartmentProvider();
+      if (deptP.currentDepartment() == null &&
+          !authorization(
+            authorized: Authorizations().viewAllDepartments,
+          ) &&
+          deptP.departments.isNotEmpty) {
+        deptP.selectDepartment(
+          departmentClass: deptP.departments.first,
+        );
+      }
     }
     if (shopProvider.isHotelOn()) {
       await _safeStep('getHotelData', getHotelData);
     }
     await _safeStep('getServicesData', getServicesData);
     await _safeStep('getProducts', () => getProducts());
+    await _safeStep('getStorageProducts', getStorageProducts);
     await _safeStep(
       'getMainReceipts',
       () => getMainReceipts(),
@@ -969,11 +994,34 @@ class RefreshFunctions {
         );
       }
 
+      if (safeContext.mounted) {
+        await _safeStep(
+          'getAppVersion',
+          () => appVersionP.getAppVersion(safeContext),
+        );
+      }
+
       SubscriptionClass? subs = SubscriptionProvider().subscription;
-      if (isManualRefresh || subs == null) {
+      if (isManualRefresh ||
+          subs == null ||
+          subs.userId != shopProvider.userShop()?.userId) {
         await _safeStep('loadSubscription', () async {
           subs = await loadSubscription();
         });
+      }
+      if (subs != null &&
+          subs!.plan != 0 &&
+          subs!.nextPayment != null &&
+          (DateTime.now().isAfter(subs!.nextPayment!) ||
+              DateTime.now().isAtSameMomentAs(subs!.nextPayment!))) {
+        if (safeContext.mounted) {
+          Navigator.pushAndRemoveUntil(
+            safeContext,
+            MaterialPageRoute(builder: (_) => RestrictedPage()),
+            (route) => false,
+          );
+        }
+        return;
       }
       if (safeContext.mounted) {
         dataProvider.setAllowedRange(plan: subs?.plan);
@@ -984,6 +1032,19 @@ class RefreshFunctions {
           'getDepartments',
           () => returnDepartmentProvider().getDepartments(),
         );
+        final deptP = returnDepartmentProvider();
+        if (deptP.currentDepartment() == null &&
+            !authorization(
+              authorized: Authorizations().viewAllDepartments,
+            ) &&
+            deptP.departments.isNotEmpty) {
+          deptP.selectDepartment(
+            departmentClass: deptP.departments.first,
+          );
+        }
+      }
+      if (shopProvider.isServicesOn()) {
+        await _safeStep('getServicesData', getServicesData);
       }
       if (shopProvider.isHotelOn()) {
         await _safeStep('getHotelData', getHotelData);
@@ -1102,6 +1163,7 @@ class RefreshFunctions {
                       .getDepartments();
                   await getServicesData();
                   await getProducts();
+                  await getStorageProducts();
                   if (safeContext.mounted) {
                     await getMainReceipts();
                   }
@@ -1154,6 +1216,7 @@ class RefreshFunctions {
           await returnDepartmentProvider().getDepartments();
           await getServicesData();
           await getProducts();
+          await getStorageProducts();
           if (safeContext.mounted) {
             await getMainReceipts();
           }
@@ -1231,6 +1294,11 @@ Future<void> loadAllDataOffline({
       .getProductionRecordsOffline();
   await returnOrdersProvider().loadOrdersOffline(shopId());
   await returnDraftsProvider().loadDraftsOffline(shopId());
+  if (returnShopProvider().userShop()?.manageInventoryStorage ==
+      true) {
+    await returnStorageProductProvider()
+        .getStorageProductsOffline(shopId());
+  }
   await loadHotelDataOffline();
   await loadServicesOffline();
 }
@@ -1265,6 +1333,11 @@ Future<void> loadDashboardDataOffline() async {
     shopId(),
   );
   await returnData().getProductsOffline(shopId());
+  if (returnShopProvider().userShop()?.manageInventoryStorage ==
+      true) {
+    await returnStorageProductProvider()
+        .getStorageProductsOffline(shopId());
+  }
   await loadHotelDataOffline();
   await loadServicesOffline();
 }

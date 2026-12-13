@@ -15,6 +15,7 @@ import 'package:stockall/components/major/right_side_bar.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/refresh_functions.dart';
+import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/constants/subscription/subscription_func.dart';
 import 'package:stockall/helpers/clean_up_url/clean_up_url.dart';
@@ -512,6 +513,10 @@ class _DashboardDesktopState
                                                 ),
                                                 Visibility(
                                                   visible:
+                                                      returnShopProvider(
+                                                            context: context,
+                                                          ).userShop()?.manageInventoryStorage ==
+                                                          true &&
                                                       authorization(
                                                         authorized:
                                                             Authorizations()
@@ -543,16 +548,23 @@ class _DashboardDesktopState
                                                             title:
                                                                 'Storage Items',
                                                             action: () {
-                                                              Navigator.push(
-                                                                context,
-                                                                MaterialPageRoute(
-                                                                  builder: (
-                                                                    context,
-                                                                  ) {
-                                                                    return StoragePage();
-                                                                  },
-                                                                ),
-                                                              );
+                                                              ItemsAuthAction()
+                                                                  .manageInventoryStorageAction(
+                                                                    context:
+                                                                        context,
+                                                                    action: () {
+                                                                      Navigator.push(
+                                                                        context,
+                                                                        MaterialPageRoute(
+                                                                          builder: (
+                                                                            context,
+                                                                          ) {
+                                                                            return StoragePage();
+                                                                          },
+                                                                        ),
+                                                                      );
+                                                                    },
+                                                                  );
                                                             },
                                                           ),
                                                         ),
@@ -641,7 +653,7 @@ class _DashboardDesktopState
                                                               listen:
                                                                   false,
                                                             ).navigate(
-                                                              6,
+                                                              8,
                                                             );
                                                             Navigator.push(
                                                               context,

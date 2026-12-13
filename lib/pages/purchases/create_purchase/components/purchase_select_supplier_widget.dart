@@ -7,9 +7,20 @@ class PurchaseSelectSupplierWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    var theme = returnTheme(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 5, 10, 0),
+    final theme = returnTheme(context);
+    final prColor = theme.lightModeColor.prColor300;
+    final supplier =
+        returnPurchaseActionProvider(
+          context: context,
+        ).tempSupplier;
+    final hasSupplier = supplier != null;
+
+    return Material(
+      color:
+          hasSupplier
+              ? prColor.withValues(alpha: 0.05)
+              : const Color(0xFFFAFAFB),
+      borderRadius: BorderRadius.circular(8),
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
         onTap: () {
@@ -22,37 +33,55 @@ class PurchaseSelectSupplierWidget extends StatelessWidget {
             ),
           );
         },
-        borderRadius: BorderRadius.circular(5),
+        borderRadius: BorderRadius.circular(8),
         child: Container(
-          height: 40,
-          padding: EdgeInsets.only(left: 20, right: 5),
+          height: 38,
+          padding: const EdgeInsets.only(left: 10, right: 4),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(4),
+            borderRadius: BorderRadius.circular(8),
             border: Border.all(
-              color: Colors.grey,
+              color:
+                  hasSupplier
+                      ? prColor.withValues(alpha: 0.45)
+                      : Colors.grey.shade300,
               width: 1,
             ),
           ),
           child: Row(
-            mainAxisAlignment:
-                MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                style: TextStyle(
-                  fontSize: theme.mobileTexts.b3.fontSize,
-                  fontWeight: FontWeight.bold,
+              Icon(
+                Icons.local_shipping_outlined,
+                size: 15,
+                color:
+                    hasSupplier
+                        ? prColor
+                        : Colors.grey.shade500,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  supplier?.name ??
+                      'Select Supplier (Optional)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight:
+                        hasSupplier
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                    color:
+                        hasSupplier
+                            ? Colors.black87
+                            : Colors.grey.shade600,
+                  ),
                 ),
-                returnPurchaseActionProvider(
-                      context: context,
-                    ).tempSupplier?.name ??
-                    'Select Supplier',
               ),
               InkWell(
                 mouseCursor: SystemMouseCursors.click,
+                borderRadius: BorderRadius.circular(16),
                 onTap: () {
-                  if (returnPurchaseActionProvider()
-                          .tempSupplier !=
-                      null) {
+                  if (hasSupplier) {
                     returnPurchaseActionProvider()
                         .selectSupplier();
                   } else {
@@ -60,24 +89,20 @@ class PurchaseSelectSupplierWidget extends StatelessWidget {
                       context,
                       MaterialPageRoute(
                         builder: (context) {
-                          return SupplierList(
-                            isPurchase: true,
-                          );
+                          return SupplierList(isPurchase: true);
                         },
                       ),
                     );
                   }
                 },
                 child: Padding(
-                  padding: EdgeInsetsGeometry.all(7),
+                  padding: const EdgeInsets.all(6),
                   child: Icon(
-                    size: 18,
-                    returnPurchaseActionProvider(
-                              context: context,
-                            ).tempSupplier ==
-                            null
-                        ? Icons.arrow_forward_ios_rounded
-                        : Icons.clear,
+                    hasSupplier
+                        ? Icons.close_rounded
+                        : Icons.chevron_right_rounded,
+                    size: 16,
+                    color: Colors.grey.shade600,
                   ),
                 ),
               ),

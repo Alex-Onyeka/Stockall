@@ -92,6 +92,43 @@ String _extraServiceStatus(BookingExtraServiceLine es) {
   return serviceStatusDefinition(status, es.line?.serviceUuid).label;
 }
 
+List<({String name, double quantity, String unit, double amount})>
+_bookingOrderItemLines(BookingOrderEntry o) {
+  final lines = <({String name, double quantity, String unit, double amount})>[];
+  if (o.receipt != null) {
+    for (final item in o.receipt!.getItemsNoVoid()) {
+      final qty = item.displayQuantity();
+      lines.add((
+        name: '${item.productName.trim()}${item.dimensionsLabel()}',
+        quantity: qty,
+        unit: item.unit?.trim().isNotEmpty == true ? item.unit!.trim() : '',
+        amount: item.revenue,
+      ));
+    }
+  } else if (o.invoice != null) {
+    final live = (o.invoice!.getItemsNoVoid() ?? const []);
+    for (final item in live) {
+      final qty = item.displayQuantity();
+      lines.add((
+        name: '${item.productName.trim()}${item.dimensionsLabel()}',
+        quantity: qty,
+        unit: item.unit?.trim().isNotEmpty == true ? item.unit!.trim() : '',
+        amount: item.revenue,
+      ));
+    }
+  } else if (o.order != null) {
+    for (final item in o.order!.orderItems) {
+      lines.add((
+        name: '${item.productName.trim()}${item.dimensionsLabel()}',
+        quantity: item.quantity,
+        unit: item.unit?.trim().isNotEmpty == true ? item.unit!.trim() : '',
+        amount: item.revenue,
+      ));
+    }
+  }
+  return lines;
+}
+
 DocLayout bookingDetailsLayout({
   required BookingRecord booking,
   required BookingMoney money,
@@ -193,6 +230,19 @@ DocLayout bookingDetailsLayout({
       ]),
   ];
 
+  final orderedItemRows = <DocRow>[
+    for (final o in itemOrders)
+      for (final item in _bookingOrderItemLines(o))
+        DocRow([
+          '#${o.number} (${o.kind.label})',
+          item.name.isEmpty ? 'Item' : item.name,
+          item.unit.isNotEmpty
+              ? '${fmt.number(item.quantity)} ${item.unit}'
+              : fmt.number(item.quantity),
+          fmt.money(item.amount),
+        ]),
+  ];
+
   final extraServiceRows = <DocRow>[
     for (final es in extraServices)
       DocRow([
@@ -265,6 +315,19 @@ DocLayout bookingDetailsLayout({
         orderRows,
         emptyText: 'No orders recorded for this booking.',
       ),
+      if (orderedItemRows.isNotEmpty) ...[
+        const DocBandSection('ORDERED ITEMS BREAKDOWN', dark: false),
+        DocTableSection(
+          const [
+            DocColumn('Order', flex: 2),
+            DocColumn('Item', flex: 4),
+            DocColumn('Qty', flex: 2, align: DocAlign.center),
+            DocColumn('Amount', flex: 2, align: DocAlign.right),
+          ],
+          orderedItemRows,
+          emptyText: 'No ordered items recorded.',
+        ),
+      ],
       const DocBandSection('EXTRA SERVICES', dark: false),
       DocTableSection(
         const [
@@ -442,11 +505,18 @@ Future<Uint8List> buildBookingDetailsRollPdf({
               if (itemOrders.isNotEmpty) ...[
                 divider(),
                 text('ORDERS', bold: true),
-                for (final o in itemOrders)
+                for (final o in itemOrders) ...[
                   row(
-                    '${o.kind.label} #${o.number} (${o.itemCount})',
+                    '${o.kind.label} #${o.number} (${o.itemCount} ${o.itemCount == 1 ? 'item' : 'items'})',
                     fmt.money(o.total),
+                    bold: true,
                   ),
+                  for (final item in _bookingOrderItemLines(o))
+                    row(
+                      '  - ${item.name.isEmpty ? 'Item' : item.name} x${fmt.number(item.quantity)}',
+                      fmt.money(item.amount),
+                    ),
+                ],
               ],
               if (extraServices.isNotEmpty) ...[
                 divider(),

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
@@ -119,6 +121,9 @@ class TempCart extends HiveObject {
   @HiveField(34)
   List<PaymentEntry>? draftPayments;
 
+  @HiveField(35)
+  List<String>? editedByJson;
+
   TempCart({
     required this.cartItems,
     this.isInvoice = false,
@@ -155,7 +160,43 @@ class TempCart extends HiveObject {
     this.selectedBank,
     this.bookingUuid,
     this.draftPayments,
+    this.editedByJson,
   });
+
+  List<Map<String, dynamic>> get editedByList {
+    if (editedByJson == null || editedByJson!.isEmpty) return const [];
+    final out = <Map<String, dynamic>>[];
+    for (final raw in editedByJson!) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          out.add(Map<String, dynamic>.from(decoded));
+        }
+      } catch (_) {}
+    }
+    return out;
+  }
+
+  void recordEditor({
+    required String staffUuid,
+    required String staffName,
+    DateTime? editedAt,
+  }) {
+    final trimmedName = staffName.trim().isEmpty ? 'Staff' : staffName.trim();
+    final when = (editedAt ?? DateTime.now()).toUtc().toIso8601String();
+    final entries = editedByList.toList();
+    final idx = entries.indexWhere((e) => e['staff_uuid'] == staffUuid);
+    final updated = {
+      'staff_uuid': staffUuid,
+      'staff_name': trimmedName,
+      'edited_at': when,
+    };
+    if (idx != -1) {
+      entries.removeAt(idx);
+    }
+    entries.add(updated);
+    editedByJson = entries.map((e) => jsonEncode(e)).toList();
+  }
 
   double get totalDraftPayments => (draftPayments ?? []).fold<double>(
     0.0,
@@ -362,6 +403,7 @@ class TempCart extends HiveObject {
       'temp_cart_items': tempCartItems?.map((e) => e.toJson()).toList(),
       'split_payments': splitPayments?.map((e) => e.toJson()).toList(),
       'draft_payments': draftPayments?.map((e) => e.toJson()).toList(),
+      'edited_by': editedByList,
     };
   }
 
@@ -450,6 +492,11 @@ class TempCart extends HiveObject {
                   Map<String, dynamic>.from(e as Map),
                 ),
               )
+              .toList(),
+      editedByJson:
+          (json['edited_by'] as List?)
+              ?.whereType<Map>()
+              .map((e) => jsonEncode(Map<String, dynamic>.from(e)))
               .toList(),
     );
   }

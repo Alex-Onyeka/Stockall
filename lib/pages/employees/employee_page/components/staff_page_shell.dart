@@ -378,6 +378,10 @@ mixin StaffPageStateMixin<T extends StatefulWidget> on State<T> {
                   }
                 }
 
+                if (!env.can(Authorizations().viewDate)) {
+                  return const SizedBox.shrink();
+                }
+
                 if (isDesktop) {
                   return ActionButtonSmall(
                     isLoading: isLoading || controller.dateLoading,

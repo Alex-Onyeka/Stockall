@@ -38,6 +38,40 @@ class OnlineCartsProvider extends ChangeNotifier {
 
   bool _isSyncing = false;
   final Map<String, Timer> _debounceTimers = {};
+  final Map<String, TempCart> _pendingDebouncedCarts = {};
+  final Map<String, String> _lastKnownFingerprints = {};
+
+  String _contentFingerprint(TempCart cart) {
+    final json = cart.toJson()..remove('edited_by');
+    return jsonEncode(json);
+  }
+
+  /// Stores a baseline fingerprint for [cart] when opened or fetched so
+  /// simply viewing another staff's cart does not record the viewer as an editor.
+  void rememberCartSnapshot(TempCart cart) {
+    final cartId = cart.id;
+    if (cartId == null || cartId.isEmpty) return;
+    _lastKnownFingerprints[cartId] = _contentFingerprint(cart);
+  }
+
+  bool get hasUnsyncedOnlineCarts =>
+      (_upsertBox?.isNotEmpty ?? false) ||
+      (_deleteBox?.isNotEmpty ?? false) ||
+      _pendingDebouncedCarts.isNotEmpty;
+
+  /// Flushes any debounced online-cart saves immediately into Hive & syncs.
+  Future<void> flushPendingDebounces() async {
+    if (_pendingDebouncedCarts.isEmpty) return;
+    final pending = Map<String, TempCart>.from(_pendingDebouncedCarts);
+    for (final timer in _debounceTimers.values) {
+      timer.cancel();
+    }
+    _debounceTimers.clear();
+    _pendingDebouncedCarts.clear();
+    for (final cart in pending.values) {
+      await upsertCartOfflineFirst(cart);
+    }
+  }
 
   bool get isFeatureEnabled {
     final shop = returnShopProvider().userShop();
@@ -92,9 +126,32 @@ class OnlineCartsProvider extends ChangeNotifier {
       return;
     }
 
+    final fp = _contentFingerprint(cart);
+    final prevFp = _lastKnownFingerprints[cartId];
+    if (prevFp != null && prevFp == fp) {
+      return;
+    }
+    if (prevFp != null && cart.getCartItemsAll().isNotEmpty) {
+      final actor = returnUserProviderSingle().currentUserMain;
+      final actorUuid = actor?.userId;
+      if (actorUuid != null && actorUuid.isNotEmpty) {
+        if (actorUuid != cart.staffId || cart.editedByList.isNotEmpty) {
+          final actorName =
+              '${actor!.name} ${actor.lastName ?? ''}'.trim();
+          cart.recordEditor(
+            staffUuid: actorUuid,
+            staffName: actorName,
+          );
+        }
+      }
+    }
+    _lastKnownFingerprints[cartId] = fp;
+
     _debounceTimers[cartId]?.cancel();
+    _pendingDebouncedCarts[cartId] = cart;
     _debounceTimers[cartId] = Timer(const Duration(milliseconds: 1200), () async {
       _debounceTimers.remove(cartId);
+      _pendingDebouncedCarts.remove(cartId);
       await upsertCartOfflineFirst(cart);
     });
   }
@@ -127,6 +184,7 @@ class OnlineCartsProvider extends ChangeNotifier {
   Future<void> enqueueDeleteCart(String cartUuid) async {
     _debounceTimers[cartUuid]?.cancel();
     _debounceTimers.remove(cartUuid);
+    _pendingDebouncedCarts.remove(cartUuid);
     await _ensureBoxes();
     await _cacheBox!.delete(cartUuid);
     await _upsertBox!.delete(cartUuid);
@@ -281,6 +339,8 @@ class OnlineCartsProvider extends ChangeNotifier {
       t.cancel();
     }
     _debounceTimers.clear();
+    _pendingDebouncedCarts.clear();
+    _lastKnownFingerprints.clear();
     _onlineCarts = [];
     await _cacheBox?.clear();
     await _upsertBox?.clear();

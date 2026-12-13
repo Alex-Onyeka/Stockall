@@ -16,14 +16,10 @@ class StoreKeeperDepartmentSwitchWidget
 class _StoreKeeperDepartmentSwitchWidgetState
     extends State<StoreKeeperDepartmentSwitchWidget> {
   String setName() {
-    if (returnDepartmentProvider().currentDepartment() !=
-        null) {
-      return cutLongText(
-        returnDepartmentProvider()
-            .currentDepartment()!
-            .name,
-        22,
-      );
+    final dept =
+        returnDepartmentProvider(context: context).currentDepartment();
+    if (dept != null) {
+      return cutLongText(dept.name, 22);
     } else {
       return 'Department Not Set';
     }

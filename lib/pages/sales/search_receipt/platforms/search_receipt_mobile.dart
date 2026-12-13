@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/classes/checkout_response.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/components/list_tiles/main_receipt_tile.dart';
@@ -51,30 +52,36 @@ class _SearchReceiptMobileState
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
+    final canViewAll = authorization(
+      authorized: Authorizations().viewAllTransactionRecords,
+    );
+    final currentUid = currentUser().userId;
     List<TempMainReceipt> receipts =
         widget.searchController.text.isNotEmpty
             ? returnReceiptProvider(context)
                 .departmentReceipts()
                 .where(
                   (receipt) =>
-                      receipt.customerName
-                              ?.toLowerCase()
-                              .contains(
-                                widget.searchController.text
-                                    .toLowerCase(),
+                      (canViewAll ||
+                          receipt.staffId == currentUid) &&
+                      (receipt.customerName
+                                  ?.toLowerCase()
+                                  .contains(
+                                    widget.searchController.text
+                                        .toLowerCase(),
+                                  ) ==
+                              true ||
+                          receipt.staffName
+                                  ?.toLowerCase()
+                                  .contains(
+                                    widget.searchController.text
+                                        .toLowerCase(),
+                                  ) ==
+                              true ||
+                          receipt.barcode?.contains(
+                                widget.searchController.text,
                               ) ==
-                          true ||
-                      receipt.staffName
-                              ?.toLowerCase()
-                              .contains(
-                                widget.searchController.text
-                                    .toLowerCase(),
-                              ) ==
-                          true ||
-                      receipt.barcode?.contains(
-                            widget.searchController.text,
-                          ) ==
-                          true,
+                              true),
                 )
                 .toList()
             : returnReceiptProvider(

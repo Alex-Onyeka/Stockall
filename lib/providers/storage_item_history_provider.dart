@@ -58,6 +58,16 @@ class StorageItemHistoryProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  void clearStorageItemHistories() {
+    storageItemHistories.clear();
+    _fetchedDateKeys.clear();
+    _fetchedShopId = null;
+    dateSet = null;
+    rangeStartDate = null;
+    rangeEndDate = null;
+    notifyListeners();
+  }
+
   void setDate(DateTime date) {
     if (dateSet == null) {
       dateSet = date;

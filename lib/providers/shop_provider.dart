@@ -5,6 +5,7 @@ import 'dart:math';
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:stockall/providers/subscription_provider.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
 import 'package:stockall/classes/receipt_printer_class/receipt_printer_class.dart';
@@ -922,6 +923,8 @@ class ShopProvider extends ChangeNotifier {
     returnCategoriesProvider().clearCategories();
     returnDepartmentProvider()
         .clearMulitpleSelectedDepartments();
+    await returnDepartmentProvider().clearDepartments();
+    SubscriptionProvider().subscription = null;
     returnMaterialsProvider().clearMaterials();
     returnMaterialsItemHistoryProvider()
         .clearMaterialsItemHistories();
@@ -944,6 +947,7 @@ class ShopProvider extends ChangeNotifier {
     returnData().clearDepartment();
     returnQuantityUpdateProvider().clearQuantityUpdates();
     returnStorageProductProvider().clearProducts();
+    returnStorageItemHistoryProvider().clearStorageItemHistories();
     returnExpensesProvider(
       context,
       listen: false,
@@ -965,6 +969,7 @@ class ShopProvider extends ChangeNotifier {
     returnOrdersProvider().clearOrders();
     returnDraftsProvider().clearDrafts();
     returnPurchaseProvider().clearPurchases();
+    returnPurchaseActionProvider().clearAll();
     returnSubStaffProvider().clearSubStaffs();
     returnSuppliersProvider().clearSuppliers();
     returnPermissionProvider().clearPermissions();
@@ -972,6 +977,7 @@ class ShopProvider extends ChangeNotifier {
     returnRoomsProvider().clearRooms();
     returnBookingRecordsProvider().clearBookings();
     if (OnlineCartsProvider().isFeatureEnabled) {
+      await OnlineCartsProvider().flushPendingDebounces();
       await OnlineCartsProvider().syncPendingCarts();
     }
     OnlineCartsProvider.suppressSync = true;

@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:stockall/classes/temp_notification/temp_notification.dart';
@@ -21,6 +22,8 @@ import 'package:stockall/pages/rooms/rooms_page.dart';
 import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
 import 'package:stockall/pages/sales/make_sales/page1/platforms/components/project_display_widget.dart';
 import 'package:stockall/pages/sales/search_receipt/search_receipt_page.dart';
+import 'package:stockall/pages/services/sold_services/receipts_services_switch.dart';
+import 'package:stockall/pages/services/sold_services/search_sold_services_page.dart';
 import 'package:stockall/pages/settings/components/manage_access_pin.dart';
 import 'package:stockall/pages/settings/components/view_app_logs_widget.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -330,7 +333,11 @@ class RightSideBar extends StatelessWidget {
               if (isMobileDrawer) {
                 Navigator.of(context).pop();
               }
-              showSearchReceiptPage(context);
+              if (ReceiptsServicesSwitch.showsServicesNow()) {
+                showSearchSoldServicesPage(context);
+              } else {
+                showSearchReceiptPage(context);
+              }
             },
           ),
           _buildWaitressMenuTile(
@@ -402,20 +409,29 @@ class RightSideBar extends StatelessWidget {
                     const CalculatorPage(),
                   ),
             ),
+          if (authorization(
+            authorized: Authorizations().contactStockall,
+          ))
+            _buildWaitressMenuTile(
+              context: context,
+              title: 'Contact Support',
+              icon: Icons.manage_accounts_outlined,
+              onTap: () {
+                if (isMobileDrawer) {
+                  Navigator.of(context).pop();
+                }
+                contactUsAction(context: context);
+              },
+            ),
           _buildWaitressMenuTile(
             context: context,
-            title: 'Contact Support',
-            icon: Icons.manage_accounts_outlined,
-            onTap: () {
-              if (isMobileDrawer) {
-                Navigator.of(context).pop();
-              }
-              contactUsAction(context: context);
-            },
-          ),
-          _buildWaitressMenuTile(
-            context: context,
-            title: 'View Access Pin',
+            title:
+                authorization(
+                      authorized:
+                          Authorizations().generateAccessPin,
+                    )
+                    ? 'Manage Access Pin'
+                    : 'View Access Pin',
             icon: Icons.key,
             onTap: () {
               if (isMobileDrawer) {
@@ -435,40 +451,44 @@ class RightSideBar extends StatelessWidget {
               ViewAppLogsWidget.show(context);
             },
           ),
-          _buildWaitressMenuTile(
-            context: context,
-            title:
-                screenWidth(context) > tabletScreenSmall
-                    ? 'Download Desktop App'
-                    : 'Download Mobile App',
-            icon: Icons.download_outlined,
-            onTap: () {
-              if (isMobileDrawer) {
-                Navigator.of(context).pop();
-              }
-              showDialog(
-                context: context,
-                builder: (dialogCtx) {
-                  return ConfirmationAlert(
-                    theme: theme,
-                    message:
-                        'You are about to download and install our official Native application, for better experience.',
-                    title:
-                        screenWidth(context) >
-                                tabletScreenSmall
-                            ? 'Proceed to Download Desktop App'
-                            : 'Proceed to Download Mobile App',
-                    action: () async {
-                      Navigator.of(dialogCtx).pop();
-                      await downloadApkFromApp(
-                        context: context,
-                      );
-                    },
-                  );
-                },
-              );
-            },
-          ),
+          if (kIsWeb &&
+              (Theme.of(context).platform ==
+                      TargetPlatform.android ||
+                  screenWidth(context) > tabletScreenSmall))
+            _buildWaitressMenuTile(
+              context: context,
+              title:
+                  screenWidth(context) > tabletScreenSmall
+                      ? 'Download Desktop App'
+                      : 'Download Mobile App',
+              icon: Icons.download_outlined,
+              onTap: () {
+                if (isMobileDrawer) {
+                  Navigator.of(context).pop();
+                }
+                showDialog(
+                  context: context,
+                  builder: (dialogCtx) {
+                    return ConfirmationAlert(
+                      theme: theme,
+                      message:
+                          'You are about to download and install our official Native application, for better experience.',
+                      title:
+                          screenWidth(context) >
+                                  tabletScreenSmall
+                              ? 'Proceed to Download Desktop App'
+                              : 'Proceed to Download Mobile App',
+                      action: () async {
+                        Navigator.of(dialogCtx).pop();
+                        await downloadApkFromApp(
+                          context: context,
+                        );
+                      },
+                    );
+                  },
+                );
+              },
+            ),
         ],
       ),
     );
@@ -650,10 +670,18 @@ class RightSideBar extends StatelessWidget {
                 ),
             if (isWaitress) ...[
               const SizedBox(height: 8),
-              const WaitressStatusAndDeptRow(
-                centered: true,
-                compact: true,
-              ),
+              isWide
+                  ? const WaitressStatusAndDeptRow(
+                    centered: true,
+                    compact: true,
+                  )
+                  : const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: WaitressStatusAndDeptRow(
+                      centered: true,
+                      compact: true,
+                    ),
+                  ),
             ],
             Divider(
               color: Colors.grey.shade300,
@@ -1030,12 +1058,16 @@ class RightSideBar extends StatelessWidget {
             if (isWaitress) ...[
               const SizedBox(height: 8),
               if (isWide) ...[
-                MainButtonP(
-                  themeProvider: theme,
-                  action: () => _continueSales(context),
-                  text: 'Continue Sales',
-                ),
-                const SizedBox(height: 8),
+                if (authorization(
+                  authorized: Authorizations().makeSale,
+                )) ...[
+                  MainButtonP(
+                    themeProvider: theme,
+                    action: () => _continueSales(context),
+                    text: 'Continue Sales',
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 MainButtonTransparent(
                   themeProvider: theme,
                   constraints: const BoxConstraints(),
@@ -1043,46 +1075,50 @@ class RightSideBar extends StatelessWidget {
                   action: () => _confirmLogout(context),
                 ),
               ] else ...[
-                InkWell(
-                  mouseCursor: SystemMouseCursors.click,
-                  borderRadius: BorderRadius.circular(10),
-                  onTap: () => _continueSales(context),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: 8,
-                      horizontal: 4,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 3,
-                      children: [
-                        SvgPicture.asset(
-                          height: 40,
-                          makeSalesIconSvg,
-                        ),
-                        Text(
-                          'Continue Sales',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: const Color.fromARGB(
-                              255,
-                              4,
-                              49,
-                              199,
-                            ),
-                            fontSize:
-                                theme
-                                    .mobileTexts
-                                    .b4
-                                    .fontSize,
-                            fontWeight: FontWeight.bold,
+                if (authorization(
+                  authorized: Authorizations().makeSale,
+                )) ...[
+                  InkWell(
+                    mouseCursor: SystemMouseCursors.click,
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: () => _continueSales(context),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 8,
+                        horizontal: 4,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: 3,
+                        children: [
+                          SvgPicture.asset(
+                            height: 40,
+                            makeSalesIconSvg,
                           ),
-                        ),
-                      ],
+                          Text(
+                            'Continue Sales',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: const Color.fromARGB(
+                                255,
+                                4,
+                                49,
+                                199,
+                              ),
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b4
+                                      .fontSize,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 6),
+                  const SizedBox(height: 6),
+                ],
                 InkWell(
                   mouseCursor: SystemMouseCursors.click,
                   borderRadius: BorderRadius.circular(8),

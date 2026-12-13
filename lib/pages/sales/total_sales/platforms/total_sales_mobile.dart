@@ -112,7 +112,7 @@ class _TotalSalesMobileState
       },
       child: Scaffold(
         endDrawer:
-            isWaitressRole()
+            isWaitressRole() && !Navigator.of(context).canPop()
                 ? Drawer(
                   width: 260,
                   child: RightSideBar(
@@ -122,7 +122,10 @@ class _TotalSalesMobileState
                 )
                 : null,
         appBar: appBar(
-          turnOff: isWaitressRole(),
+          turnOff:
+              isWaitressRole()
+                  ? !Navigator.of(context).canPop()
+                  : widget.turnOff,
           backAction: () {
             if (isWaitressRole()) {
               if (Navigator.of(context).canPop()) {
@@ -209,18 +212,19 @@ class _TotalSalesMobileState
                   onPressed: getMainReceipts,
                   icon: const Icon(Icons.refresh_rounded, size: 20),
                 ),
-                Builder(
-                  builder:
-                      (drawerCtx) => IconButton(
-                        tooltip: 'Menu',
-                        onPressed: () {
-                          Scaffold.of(
-                            drawerCtx,
-                          ).openEndDrawer();
-                        },
-                        icon: const Icon(Icons.menu_rounded),
-                      ),
-                ),
+                if (!Navigator.of(context).canPop())
+                  Builder(
+                    builder:
+                        (drawerCtx) => IconButton(
+                          tooltip: 'Menu',
+                          onPressed: () {
+                            Scaffold.of(
+                              drawerCtx,
+                            ).openEndDrawer();
+                          },
+                          icon: const Icon(Icons.menu_rounded),
+                        ),
+                  ),
               ],
               SizedBox(width: isWaitressRole() ? 8 : 20),
             ],

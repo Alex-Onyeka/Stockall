@@ -15,6 +15,7 @@ import 'package:stockall/main.dart';
 import 'package:stockall/pages/report/components/export/report_export_button.dart';
 import 'package:stockall/pages/report/components/report_trend_chart.dart';
 import 'package:stockall/pages/report/components/session_filter_button.dart';
+import 'package:stockall/pages/report/components/voided_cart_items_section.dart';
 import 'package:stockall/pages/report/general_report/class/general_report_export_spec.dart';
 import 'package:stockall/pages/report/general_report/class/general_report_logic.dart';
 import 'package:stockall/pages/report/general_report/components/general_report_departments_section.dart';
@@ -872,6 +873,11 @@ class _GeneralReportViewState
               period: _period,
               closedSessions: sessions,
             ),
+          GeneralReportVoidedItemsSection(
+            items: extractVoidedCartItems(
+              figures.receiptRows.map((r) => r.receipt),
+            ),
+          ),
           if (!isClosedSessionView && _selectedSession == null)
             _trendCard(theme, figures.profitVisible),
           gap,
