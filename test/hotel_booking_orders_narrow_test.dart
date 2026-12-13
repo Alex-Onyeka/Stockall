@@ -287,11 +287,13 @@ void main() {
       await pumpHost(tester);
       await prefill(tester, hotel.activeBookingUuid);
       await openNewOrder(tester, hotel.activeBookingUuid);
-      expect(inDialog(find.text('New Order')), findsOneWidget);
-      for (final label in ['Real Sale', 'Invoice', 'Order']) {
+      expect(inDialog(find.text('Order Items')), findsOneWidget);
+      for (final label in ['Pay Now', 'Add to Bill']) {
         expect(inDialog(find.text(label)), findsOneWidget);
       }
-      expect(inDialog(find.text('Draft')), findsNothing);
+      for (final label in ['Real Sale', 'Invoice', 'Order', 'Draft']) {
+        expect(inDialog(find.text(label)), findsNothing);
+      }
       expect(inDialog(find.text('No items yet')), findsOneWidget);
       expect(inDialog(find.text('Add Item')), findsOneWidget);
       expect(sales.isBookingCartActive, isTrue);
@@ -326,7 +328,7 @@ void main() {
       expect(tester.takeException(), isNull);
       await tester.tap(inDialog(find.byTooltip('Back')));
       await settle(tester);
-      expect(inDialog(find.text('New Order')), findsOneWidget);
+      expect(inDialog(find.text('Order Items')), findsOneWidget);
     });
 
     testWidgets('Clear asks first', (tester) async {
@@ -342,7 +344,7 @@ void main() {
       expect(inDialog(find.byType(CartItemMain)), findsOneWidget);
     });
 
-    testWidgets('an invoice confirms before saving', (tester) async {
+    testWidgets('Add to Bill confirms before saving', (tester) async {
       await pumpHost(tester);
       await prefill(
         tester,
@@ -351,32 +353,74 @@ void main() {
         type: 2,
       );
       await openNewOrder(tester, hotel.activeBookingUuid);
-      await tester.tap(inDialog(find.text('Create Invoice')));
+      expect(inDialog(find.text('Check Out')), findsNothing);
+      // The type, then the button.
+      expect(inDialog(find.text('Add to Bill')), findsNWidgets(2));
+      await tester.tap(inDialog(find.text('Add to Bill')).last);
       await settle(tester);
-      expect(find.text('Create Invoice?'), findsOneWidget);
-      expect(find.textContaining(longCustomerName), findsWidgets);
+      expect(find.text('Add to Bill?'), findsOneWidget);
+      expect(
+        find.textContaining(
+          RegExp(
+            'An invoice for these items .*'
+            'bill for ${RegExp.escape(longCustomerName)}',
+          ),
+        ),
+        findsOneWidget,
+      );
       expect(tester.takeException(), isNull);
       await tester.tap(find.text('Cancel').last);
       await settle(tester);
-      expect(find.text('Create Invoice?'), findsNothing);
+      expect(find.text('Add to Bill?'), findsNothing);
     });
 
-    testWidgets('no saved customer: Invoice and Order explain why not', (
+    testWidgets('no saved customer: Pay Now and Add to Bill are both open', (
       tester,
     ) async {
       await pumpHost(tester);
-      await prefill(tester, hotel.noCustomerBookingUuid);
+      await prefill(tester, hotel.noCustomerBookingUuid, items: [waterLine(1)]);
       await openNewOrder(tester, hotel.noCustomerBookingUuid);
-      for (final label in ['Invoice', 'Order']) {
-        await tester.tap(inDialog(find.text(label)));
+      for (final (label, type) in [('Add to Bill', 2), ('Pay Now', 1)]) {
+        // Switching saves the cart: on the real clock.
+        await tester.runAsync(() async {
+          await tester.tap(inDialog(find.text(label)));
+          await Future<void>.delayed(const Duration(milliseconds: 200));
+        });
         await settle(tester);
-        expect(find.text('Saved Customer Needed'), findsOneWidget);
+        expect(find.text('Saved Customer Needed'), findsNothing);
+        expect(sales.currentCart().cartItemTypeIndex, type);
         expect(tester.takeException(), isNull);
-        await tester.tap(find.text('Close').last);
+        if (type == 2) {
+          // Checkout isn't held up either: it goes to the confirmation.
+          await tester.tap(inDialog(find.text('Add to Bill')).last);
+          await settle(tester);
+          expect(find.text('Add to Bill?'), findsOneWidget);
+          expect(find.textContaining('bill for No customer'), findsOneWidget);
+          await tester.tap(find.text('Cancel').last);
+          await settle(tester);
+        }
+      }
+    });
+
+    testWidgets('a cart left as an Order or a Draft opens as Pay Now', (
+      tester,
+    ) async {
+      await pumpHost(tester);
+      for (final type in [3, 4]) {
+        await prefill(
+          tester,
+          hotel.activeBookingUuid,
+          items: [waterLine(1)],
+          type: type,
+        );
+        await openNewOrder(tester, hotel.activeBookingUuid);
+        expect(sales.currentCart().cartItemTypeIndex, 1, reason: '$type');
+        expect(inDialog(find.byType(CartItemMain)), findsOneWidget);
+        expect(inDialog(find.text('Check Out')), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await tester.tap(inDialog(find.byTooltip('Close')));
         await settle(tester);
       }
-      // Still a Real Sale.
-      expect(sales.currentCart().cartItemTypeIndex, 1);
     });
   });
 
@@ -500,25 +544,25 @@ void main() {
       );
       expect(find.textContaining('Balance'), findsWidgets);
       expect(find.textContaining('Delivered'), findsOneWidget);
-      expect(find.text('New Order'), findsOneWidget);
+      expect(find.text('Order Items'), findsOneWidget);
       await expectClean(tester);
     });
 
-    testWidgets('none: says so; still open for New Order', (tester) async {
+    testWidgets('none: says so; still open for Order Items', (tester) async {
       await showDetails(tester, hotel.upcomingBookingUuid);
       expect(find.text('No orders yet.'), findsOneWidget);
-      expect(find.text('New Order'), findsOneWidget);
+      expect(find.text('Order Items'), findsOneWidget);
       await expectClean(tester);
     });
 
-    testWidgets('checked out or cancelled: no New Order', (tester) async {
+    testWidgets('checked out or cancelled: no Order Items', (tester) async {
       for (final uuid in [
         hotel.checkedOutBookingUuid,
         hotel.cancelledBookingUuid,
       ]) {
         await showDetails(tester, uuid);
         expect(find.text('No orders yet.'), findsOneWidget);
-        expect(find.text('New Order'), findsNothing);
+        expect(find.text('Order Items'), findsNothing);
         expect(tester.takeException(), isNull);
       }
     });
