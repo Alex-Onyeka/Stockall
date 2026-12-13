@@ -244,7 +244,10 @@ class PurchaseActionProvider extends ChangeNotifier {
       }
       await returnData().getProductsOffline(shopId());
       syncData();
-      await returnPurchaseProvider().loadPurchases(shopId());
+      await returnPurchaseProvider().loadPurchases(
+        shopId(),
+        forceRefresh: true,
+      );
       return 1;
     } catch (e) {
       await mainLocalLog('Error Creating Purchase Action: ${e.toString()}');
@@ -346,6 +349,7 @@ class PurchaseActionProvider extends ChangeNotifier {
       updatedAt: DateTime.now(),
       purchasePayments: base.purchasePayments,
       items: purchaseRecords,
+      sessionUuid: base.sessionUuid,
     );
 
     var purchaseRes = await returnPurchaseProvider().updatePurchase(
@@ -359,7 +363,7 @@ class PurchaseActionProvider extends ChangeNotifier {
       oldItems: oldItems,
       newItems: purchaseRecords,
       purchaseUuid: purchaseUuid,
-      createdAt: base.createdAt,
+      createdAt: DateTime.now(),
     );
     clearAll();
     if (isManageStorage) {

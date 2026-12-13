@@ -371,6 +371,14 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
       _info(returnTheme(context, listen: false), 'Not Allowed', blocked);
       return;
     }
+    final sales = returnSalesProvider();
+    final sessionOpen = await ensureBusinessOpenForRecord(
+      context,
+      recordType: BusinessSessionRecordTypes.bookingOrders,
+      departmentUuid: sales.departmentUuid(),
+      departmentName: sales.departmentName(),
+    );
+    if (!sessionOpen || !mounted) return;
     final res = await showBookingOrderDialog(
       context: context,
       booking: booking,
@@ -383,7 +391,7 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     if (res == null) return;
     _snack(
       res.invoice != null
-          ? 'Invoice saved.'
+          ? 'Order added to the bill.'
           : res.order != null
           ? 'Order saved.'
           : 'Sale saved.',
@@ -1224,8 +1232,9 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
           child: Text(
             text,
             style: TextStyle(
-              fontSize: theme.mobileTexts.b1.fontSize,
+              fontSize: theme.mobileTexts.b2.fontSize,
               fontWeight: FontWeight.bold,
+              letterSpacing: 0.2,
             ),
           ),
         ),
@@ -1733,33 +1742,45 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
           width: double.infinity,
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.grey.shade300),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.grey.shade200),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.03),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
           ),
           child: Column(
             spacing: 6,
             children: [
-              for (final row in rows)
+              for (final row in rows) ...[
+                if (row.$1 == 'Total')
+                  Divider(height: 6, color: Colors.grey.shade200),
                 Row(
                   children: [
                     Expanded(
                       child: Text(
                         row.$1,
                         style: TextStyle(
-                          fontSize: theme.mobileTexts.b3.fontSize,
+                          fontSize: theme.mobileTexts.b4.fontSize,
+                          color: Colors.grey.shade700,
                         ),
                       ),
                     ),
                     Text(
                       row.$2,
                       style: TextStyle(
-                        fontSize: theme.mobileTexts.b2.fontSize,
+                        fontSize: theme.mobileTexts.b3.fontSize,
                         fontWeight: FontWeight.bold,
                         color: row.$3,
                       ),
                     ),
                   ],
                 ),
+              ],
               if (isCheckingPayments)
                 Row(
                   spacing: 8,
@@ -1799,20 +1820,21 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
       children: [
         _section(theme, 'Payments and Refunds'),
         const SizedBox(height: 8),
-        Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(5),
-            border: Border.all(color: Colors.grey.shade300),
+        Material(
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: BorderSide(color: Colors.grey.shade200),
           ),
+          clipBehavior: Clip.antiAlias,
           child:
               receipts.isEmpty
                   ? Padding(
-                    padding: const EdgeInsets.all(15),
+                    padding: const EdgeInsets.all(12),
                     child: Text(
                       'No payments yet.',
                       style: TextStyle(
-                        fontSize: theme.mobileTexts.b3.fontSize,
+                        fontSize: theme.mobileTexts.b4.fontSize,
                         color: Colors.grey.shade600,
                       ),
                     ),
@@ -1970,9 +1992,7 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
               restrictedReason: room?.restrictedReason,
             ) ==
             null &&
-        (authorization(authorized: Authorizations().makeSale) ||
-            authorization(authorized: Authorizations().manageOrders) ||
-            authorization(authorized: Authorizations().addOrders));
+        authorization(authorized: Authorizations().makeSale);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1985,19 +2005,20 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
                     onPressed: isBusy ? null : () => newOrder(booking),
                     icon: const Icon(Icons.add, size: 18),
                     label: Text(
-                      'New Order',
-                      style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+                      'Order Items',
+                      style: TextStyle(fontSize: theme.mobileTexts.b4.fontSize),
                     ),
                   )
                   : null,
         ),
         const SizedBox(height: 8),
-        Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(5),
-            border: Border.all(color: Colors.grey.shade300),
+        Material(
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: BorderSide(color: Colors.grey.shade200),
           ),
+          clipBehavior: Clip.antiAlias,
           child:
               entries.isEmpty
                   ? Padding(
@@ -2086,20 +2107,21 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
                       : null),
         ),
         const SizedBox(height: 8),
-        Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(5),
-            border: Border.all(color: Colors.grey.shade300),
+        Material(
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: BorderSide(color: Colors.grey.shade200),
           ),
+          clipBehavior: Clip.antiAlias,
           child:
               rows.isEmpty
                   ? Padding(
-                    padding: const EdgeInsets.all(15),
+                    padding: const EdgeInsets.all(12),
                     child: Text(
                       'No extra services yet.',
                       style: TextStyle(
-                        fontSize: theme.mobileTexts.b3.fontSize,
+                        fontSize: theme.mobileTexts.b4.fontSize,
                         color: Colors.grey.shade600,
                       ),
                     ),
@@ -2153,15 +2175,41 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: theme.mobileTexts.b2.fontSize,
+                      fontSize: theme.mobileTexts.b3.fontSize,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  Text(
-                    '${serviceQuantityLabel(row.quantity, row.unit)}  |  ${entry.label} #${entry.number}  |  ${bookingOrderStatusText(entry, money)}\n${formatDateWithTime(row.time)}$doneBy',
-                    style: TextStyle(
-                      fontSize: theme.mobileTexts.b4.fontSize,
-                      color: Colors.grey.shade700,
+                  Text.rich(
+                    TextSpan(
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b4.fontSize,
+                        color: Colors.grey.shade700,
+                      ),
+                      children: [
+                        TextSpan(
+                          text:
+                              '${serviceQuantityLabel(row.quantity, row.unit)}  |  ${entry.label} #${entry.number}  |  ',
+                        ),
+                        TextSpan(
+                          text: bookingOrderStatusText(entry, money),
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            color: switch (bookingOrderStatus(entry)) {
+                              BookingOrderStatus.paid ||
+                              BookingOrderStatus.delivered =>
+                                Colors.green.shade700,
+                              BookingOrderStatus.partPaid ||
+                              BookingOrderStatus.partDelivered ||
+                              BookingOrderStatus.notDelivered =>
+                                Colors.orange.shade800,
+                              BookingOrderStatus.unpaid => Colors.red.shade700,
+                            },
+                          ),
+                        ),
+                        TextSpan(
+                          text: '\n${formatDateWithTime(row.time)}$doneBy',
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -2178,7 +2226,7 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: theme.mobileTexts.b2.fontSize,
+                      fontSize: theme.mobileTexts.b3.fontSize,
                       fontWeight: FontWeight.bold,
                       color: theme.lightModeColor.prColor300,
                     ),
@@ -2294,26 +2342,27 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
                     icon: const Icon(Icons.add, size: 18),
                     label: Text(
                       'Add',
-                      style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+                      style: TextStyle(fontSize: theme.mobileTexts.b4.fontSize),
                     ),
                   )
                   : null,
         ),
         const SizedBox(height: 8),
-        Container(
-          width: double.infinity,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(5),
-            border: Border.all(color: Colors.grey.shade300),
+        Material(
+          color: Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: BorderSide(color: Colors.grey.shade200),
           ),
+          clipBehavior: Clip.antiAlias,
           child:
               records.isEmpty
                   ? Padding(
-                    padding: const EdgeInsets.all(15),
+                    padding: const EdgeInsets.all(12),
                     child: Text(
                       'No room service yet.',
                       style: TextStyle(
-                        fontSize: theme.mobileTexts.b3.fontSize,
+                        fontSize: theme.mobileTexts.b4.fontSize,
                         color: Colors.grey.shade600,
                       ),
                     ),

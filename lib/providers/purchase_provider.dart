@@ -1041,7 +1041,7 @@ class PurchaseProvider extends ChangeNotifier {
             final foundProduct = _findProduct(
               targetProductId,
             );
-            if (foundProduct != null) {
+            if (foundProduct != null && foundProduct.isManaged == true) {
               var oldPro = foundProduct.copyWith();
               var newPro = oldPro.copyWith();
               final selectedUnit =
@@ -1625,6 +1625,12 @@ class PurchaseProvider extends ChangeNotifier {
                             product.heightDimension)
                         : null,
               );
+          if (product.isManaged != true) {
+            await mainLocalLog(
+              'Skipping stock increment for unmanaged purchase item: ${product.name}',
+            );
+            continue;
+          }
           final newArea = oldArea + deltaArea;
           final areaPerSheet = product.dimensionArea();
 
@@ -1970,6 +1976,12 @@ class PurchaseProvider extends ChangeNotifier {
           final areaPerSheet = product.dimensionArea();
           final deltaArea = delta * areaPerSheet;
           final oldArea = product.getActualQuantity() ?? 0;
+          if (product.isManaged != true) {
+            await mainLocalLog(
+              'Skipping stock increment for unmanaged purchase item: ${product.name}',
+            );
+            continue;
+          }
           final newArea = oldArea + deltaArea;
           final primaryChange = primaryUnit
               .getQuantityEquivDivided(

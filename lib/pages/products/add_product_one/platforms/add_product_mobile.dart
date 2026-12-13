@@ -556,8 +556,8 @@ class _AddProductMobileState
     } else {
       showDialog(
         context: safeContext,
-        builder: (context) {
-          var theme = returnTheme(context);
+        builder: (confirmDialog) {
+          var theme = returnTheme(confirmDialog);
           return ConfirmationAlert(
             theme: theme,
             message:
@@ -565,9 +565,7 @@ class _AddProductMobileState
             title: 'Proceed?',
             action: () async {
               final provider = returnData();
-              if (safeContext.mounted) {
-                Navigator.of(safeContext).pop();
-              }
+              Navigator.of(confirmDialog).pop();
 
               setState(() {
                 isLoading = true;

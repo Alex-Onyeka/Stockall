@@ -253,6 +253,9 @@ class SalesProvider extends ChangeNotifier {
       bookingMainCarts.add(mainCart);
     }
     final cart = mainCart.cartQueue.first;
+    if (cart.cartItemTypeIndex != 1 && cart.cartItemTypeIndex != 2) {
+      cart.cartItemTypeIndex = 1;
+    }
     cart.selectedCustomer = customerUuid;
     cart.selectedCustomerName = customerName;
     await CartFunc().updateMainCart(mainCart);
@@ -2555,7 +2558,8 @@ class SalesProvider extends ChangeNotifier {
 
               // Step 4: Create new product for items with addToStock == true
               for (final record in productSaleRecords) {
-                if (record.serviceUuid == null &&
+                if (record.isVoid != true &&
+                    record.serviceUuid == null &&
                     record.addToStock == true &&
                     returnData()
                         .productList()
@@ -2703,9 +2707,12 @@ class SalesProvider extends ChangeNotifier {
               await endCheckoutCart(
                 // ignore: use_build_context_synchronously
                 context: context,
-                reload:
-                    () => returnReceiptProviderSingle()
-                        .loadReceiptsOffline(shopId),
+                reload: () async {
+                  await returnInvoicesProvider().loadInvoicesOffline(shopId);
+                  await returnReceiptProviderSingle().loadReceiptsOffline(
+                    shopId,
+                  );
+                },
               );
               returnData().syncData();
               notifyListeners();
@@ -2841,6 +2848,10 @@ class SalesProvider extends ChangeNotifier {
                     true
                 ? vat
                 : null,
+        serviceCharge:
+            returnShopProvider().getServiceChargePercent() > 0
+                ? returnShopProvider().getServiceChargePercent()
+                : null,
         originalCost: calcSubTotal(),
         subStaffUuid:
             currentCart().subStaffUuid ??
@@ -2850,6 +2861,7 @@ class SalesProvider extends ChangeNotifier {
             'Cart ${currentMainCart().cartQueue.length + 1}',
         // An invoice from a booking's cart, or an edit of one.
         bookingUuid: currentCart().bookingUuid,
+        sessionUuid: existingInvoice?.sessionUuid,
       );
       TempInvoice? invoiceRes;
       List<TempProductSaleRecord> invoiceSaleRecords = [];
@@ -3340,7 +3352,8 @@ class SalesProvider extends ChangeNotifier {
               // Step 4: Create new product for items with addToStock == true
               for (final record in productSaleRecords) {
                 // ignore: use_build_context_synchronously
-                if (record.serviceUuid == null &&
+                if (record.isVoid != true &&
+                    record.serviceUuid == null &&
                     record.addToStock == true &&
                     // ignore: use_build_context_synchronously
                     returnData()
@@ -3471,9 +3484,12 @@ class SalesProvider extends ChangeNotifier {
               await endCheckoutCart(
                 // ignore: use_build_context_synchronously
                 context: context,
-                reload:
-                    () => returnReceiptProviderSingle()
-                        .loadReceiptsOffline(shopId),
+                reload: () async {
+                  await returnInvoicesProvider().loadInvoicesOffline(shopId);
+                  await returnReceiptProviderSingle().loadReceiptsOffline(
+                    shopId,
+                  );
+                },
               );
               notifyListeners();
               returnData().syncData();
@@ -6268,9 +6284,9 @@ class SalesProvider extends ChangeNotifier {
     required TempMainReceipt receipt,
     required BuildContext context,
   }) async {
-    if (receipt.orderUuid != null) {
+    if (receipt.orderUuid != null || receipt.invoiceUuid != null) {
       await mainLocalLog(
-        'Cannot edit order delivery receipt via onEditReceipt: ${receipt.uuid}',
+        'Cannot edit order delivery or invoice payment receipt via onEditReceipt: ${receipt.uuid}',
       );
       return;
     }

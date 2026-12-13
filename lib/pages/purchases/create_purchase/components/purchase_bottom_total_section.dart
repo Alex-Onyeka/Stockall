@@ -90,12 +90,28 @@ class _PurchaseBottomTotalSectionState
                               'You are about to record a purchase and update the items, are you sure you want to proceed?',
                           title: 'Proceed With Action',
                           action: () async {
+                            final rawPaymentText =
+                                widget.priceController.text.replaceAll(',', '').trim();
+                            final parsedPayment =
+                                rawPaymentText.isEmpty
+                                    ? null
+                                    : double.tryParse(rawPaymentText);
+                            final capturedPaymentAmount =
+                                (parsedPayment != null && parsedPayment > 0)
+                                    ? parsedPayment
+                                    : null;
+                            final capturedPaymentMethod =
+                                PurchasePaymentChannelSelector.resolvePaymentMethod(
+                                  paymentOption: paymentChannelOption,
+                                  selectedBankName: selectedBankName,
+                                );
+
                             Navigator.of(firstDialog).pop();
                             Navigator.of(
                               confirmDialog,
                             ).pop();
 
-                            if (widget.purchase == null) {
+                            {
                               String? deptUuid;
                               String? deptName;
                               if (returnShopProvider()
@@ -106,8 +122,10 @@ class _PurchaseBottomTotalSectionState
                                   final d =
                                       returnDepartmentProvider()
                                           .currentDepartment();
-                                  deptUuid = d?.uuid;
-                                  deptName = d?.name;
+                                  deptUuid =
+                                      widget.purchase?.departmentUuid ?? d?.uuid;
+                                  deptName =
+                                      widget.purchase?.departmentName ?? d?.name;
                                 } catch (_) {}
                               }
                               final canProceed =
@@ -128,32 +146,9 @@ class _PurchaseBottomTotalSectionState
                             var res = await purchaseProvider
                                 .createPurchaseAction(
                                   purchase: widget.purchase,
-                                  updateInventory:
-                                      widget.purchase !=
-                                      null,
-                                  paymentMethod:
-                                      PurchasePaymentChannelSelector
-                                          .resolvePaymentMethod(
-                                        paymentOption:
-                                            paymentChannelOption,
-                                        selectedBankName:
-                                            selectedBankName,
-                                      ),
-                                  paymentAmount:
-                                      widget
-                                              .priceController
-                                              .text
-                                              .isEmpty
-                                          ? null
-                                          : double.tryParse(
-                                            widget
-                                                .priceController
-                                                .text
-                                                .replaceAll(
-                                                  ',',
-                                                  '',
-                                                ),
-                                          ),
+                                  updateInventory: true,
+                                  paymentMethod: capturedPaymentMethod,
+                                  paymentAmount: capturedPaymentAmount,
                                 );
                             widget.toggleIsLoading(false);
                             if (res == 0) {

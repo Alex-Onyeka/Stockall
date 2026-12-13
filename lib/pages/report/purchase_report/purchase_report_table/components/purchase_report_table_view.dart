@@ -574,10 +574,11 @@ class _PurchaseReportTableViewState
   }
 
   void _setPeriod(ReceiptsReportPeriod p) {
-    _apply(() => _period = p);
-    if (!p.isAllTime) {
-      _load(refreshFromStore: false);
-    }
+    _apply(() {
+      _period = p;
+      _selectedSession = null;
+    });
+    _load(refreshFromStore: false);
   }
 
   /// Clears a range's fields once its filter was removed (chip).

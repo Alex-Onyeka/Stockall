@@ -65,7 +65,11 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
   late final TextEditingController fixedDiscountController =
       TextEditingController(
         text:
-            BookingDiscountType.isFixed(_prefill?.discountType) &&
+            (isEditing ||
+                        authorization(
+                          authorized: Authorizations().applyBookingDiscount,
+                        )) &&
+                    BookingDiscountType.isFixed(_prefill?.discountType) &&
                     (_prefill!.discount ?? 0) > 0
                 ? formatLargeNumberDouble(_prefill!.discount!)
                 : '',
@@ -97,6 +101,10 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
   // The percentage field: the booking's when editing/rebooking a percentage,
   // the room's saved discount for a new booking.
   String _initialDiscount() {
+    if (!isEditing &&
+        !authorization(authorized: Authorizations().applyBookingDiscount)) {
+      return '';
+    }
     final prefill = _prefill;
     final value =
         prefill != null
@@ -772,7 +780,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
               ),
             ),
           ),
-          if (isEditing)
+          if (isEditing || rebookFromBooking != null)
             TextButton(
               onPressed: _pickRoom,
               child: Text(
@@ -965,7 +973,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
           if (overpaid)
             _hint(
               theme,
-              'Payments are kept. Money is only given back through Cancel with a refund.',
+              'Payments are kept. Any overpayment can be refunded from Booking Details using Refund Overpayment.',
             ),
         ],
       ),

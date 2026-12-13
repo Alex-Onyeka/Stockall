@@ -100,12 +100,13 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
     super.initState();
     returnSalesProvider().addListener(_projectOrder);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _projectOrder();
+      if (!mounted) return;
+      _projectOrder();
+      // Who did the service is picked from the sub-staff on this device.
+      if (services && returnSubStaffProvider().subStaffsMain.isEmpty) {
+        returnSubStaffProvider().getSubStaffsOffline();
+      }
     });
-    // Who did the service is picked from the sub-staff on this device.
-    if (services && returnSubStaffProvider().subStaffsMain.isEmpty) {
-      returnSubStaffProvider().getSubStaffsOffline();
-    }
   }
 
   @override
@@ -160,6 +161,7 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
       'subtotal': sales.calcSubTotal(),
       'discount': sales.calcDiscountMain(),
       'vat': sales.calcVatAmount(),
+      'service_charge': sales.calcServiceChargeAmount(),
       'total': sales.calcFinalTotal(),
     };
     final key = payload.toString();
@@ -270,7 +272,11 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
               : 'All items will be removed from this order. Are you sure you want to proceed?',
     );
     if (!ok) return;
-    await returnSalesProvider().clearCart(keepCustomer: true);
+    final sales = returnSalesProvider();
+    sales.currentCart()
+      ..subStaffUuid = null
+      ..subStaffName = null;
+    await sales.clearCart(keepCustomer: true);
   }
 
   void _switchType(ThemeProvider theme, int type) {
@@ -354,21 +360,19 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
     final ok = await confirmHotelAction(
       context: context,
       theme: theme,
-      title:
-          services
-              ? 'Add to Bill?'
-              : type == 2
-              ? 'Create Invoice?'
-              : 'Create Order?',
+      title: 'Add to Bill?',
       message:
           services
               ? 'An invoice for these services ($total) will be added to this booking\'s bill for ${bookingCustomerText(booking)}. Are you sure you want to proceed?'
-              : type == 2
-              ? 'An invoice for $total will be added to this booking for ${bookingCustomerText(booking)}. Are you sure you want to proceed?'
-              : 'An order will be added to this booking for ${bookingCustomerText(booking)}; its items are delivered later. Are you sure you want to proceed?',
+              : 'An invoice for these items ($total) will be added to this booking\'s bill for ${bookingCustomerText(booking)}. Are you sure you want to proceed?',
     );
     if (!ok) return;
-    await _save(theme, const []);
+    await _save(theme, [
+      PaymentEntry(
+        method: PaymentMethods.cash,
+        amount: sales.calcFinalTotal(),
+      ),
+    ]);
   }
 
   Future<void> _pay(ThemeProvider theme) async {
@@ -498,7 +502,7 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
                       ? 'Select Payment Method'
                       : services
                       ? 'Order Service'
-                      : 'New Order',
+                      : 'Order Items',
                   style: TextStyle(
                     fontSize: theme.mobileTexts.b1.fontSize,
                     fontWeight: FontWeight.bold,
@@ -528,10 +532,7 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
   }
 
   Widget _typeSwitch(ThemeProvider theme, int current) {
-    final types =
-        services
-            ? const [(1, 'Pay Now'), (2, 'Add to Bill')]
-            : const [(1, 'Real Sale'), (2, 'Invoice'), (3, 'Order')];
+    const types = [(1, 'Pay Now'), (2, 'Add to Bill')];
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
       child: Row(
@@ -783,6 +784,7 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
     String money(double v) => formatMoneyBig(amount: v, context: context);
     final hasDiscount = cart.discount != null || cart.fixedDiscount != null;
     final appliesVat = returnShopProvider().userShop()?.applyVAT == true;
+    final serviceChargePercent = returnShopProvider().getServiceChargePercent();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
       child: Column(
@@ -803,6 +805,12 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
               theme,
               'VAT (${returnShopProvider().getVat()}%)',
               money(sales.calcVatAmount()),
+            ),
+          if (serviceChargePercent > 0)
+            _row(
+              theme,
+              'Service Charge ($serviceChargePercent%)',
+              money(sales.calcServiceChargeAmount()),
             ),
           _row(theme, 'Total', money(sales.calcFinalTotal()), big: true),
           if (!isPaying && hasItems) ...[
@@ -851,9 +859,7 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
                       isPaying
                           ? 'Check Out'
                           : (cart.cartItemTypeIndex ?? 1) == 2
-                          ? (services ? 'Add to Bill' : 'Create Invoice')
-                          : (cart.cartItemTypeIndex ?? 1) == 3
-                          ? 'Create Order'
+                          ? 'Add to Bill'
                           : 'Check Out',
                   action:
                       isBusy || !hasItems

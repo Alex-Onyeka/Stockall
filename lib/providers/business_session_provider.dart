@@ -199,12 +199,12 @@ class BusinessSessionProvider extends ChangeNotifier {
               .eq('shop_id', shopId)
               .eq('status', BusinessSessionStatus.open);
 
+          final twoDaysAgoIso = twoDaysAgo.toUtc().toIso8601String();
           final recentRows = await supabase
               .from(tableName)
               .select()
               .eq('shop_id', shopId)
-              .gte('opened_at', twoDaysAgo.toUtc().toIso8601String())
-              .lte('opened_at', todayEnd.toUtc().toIso8601String())
+              .or('opened_at.gte.$twoDaysAgoIso,closed_at.gte.$twoDaysAgoIso')
               .order('opened_at', ascending: false);
 
           final remote = <BusinessSession>[
@@ -219,6 +219,40 @@ class BusinessSessionProvider extends ChangeNotifier {
               ),
             ),
           ];
+
+          // Reconcile any locally cached open sessions missing from the
+          // server's open/48h lists (e.g., closed >48h ago on another device).
+          final remoteUuids = remote.map((s) => s.uuid).toSet();
+          final pendingUuids =
+              BusinessSessionFunc()
+                  .getUnsynced()
+                  .map((u) => u.session.uuid)
+                  .toSet();
+          final staleOpenUuids =
+              _sessions
+                  .where(
+                    (s) =>
+                        s.shopId == shopId &&
+                        s.isOpen &&
+                        !remoteUuids.contains(s.uuid) &&
+                        !pendingUuids.contains(s.uuid),
+                  )
+                  .map((s) => s.uuid)
+                  .toList();
+          if (staleOpenUuids.isNotEmpty) {
+            final reconciledRows = await supabase
+                .from(tableName)
+                .select()
+                .eq('shop_id', shopId)
+                .inFilter('uuid', staleOpenUuids);
+            remote.addAll(
+              (reconciledRows as List).map(
+                (e) => BusinessSession.fromJson(
+                  Map<String, dynamic>.from(e as Map),
+                ),
+              ),
+            );
+          }
 
           _mergeRemoteSessions(shopId, remote);
           _markRangeFetched(shopId, twoDaysAgo, todayEnd);
@@ -529,7 +563,7 @@ class BusinessSessionProvider extends ChangeNotifier {
         departmentName: sessionScopeDisplayName(
           departmentUuid: dept?.uuid,
           departmentName: dept?.name,
-          manageDepartments: _shop?.manageDepartments,
+          manageDepartments: _shop?.isPerDepartmentSessions,
         ),
         openMode: BusinessOpenRule.manual,
       );
@@ -574,10 +608,19 @@ class BusinessSessionProvider extends ChangeNotifier {
         if (closeTime == null) continue;
         final mostRecentScheduledClose = _mostRecentOccurrence(now, closeTime);
         if (session.openedAt.isBefore(mostRecentScheduledClose)) {
+          // Respect "Allow Closing with Unchecked-Out Carts" on auto-close:
+          // defer closing while open carts exist for this scope.
+          if (shop.allowCloseWithOpenCarts != true &&
+              _hasLocalOpenCartsForScope(
+                session.departmentUuid,
+                perDepartment: shop.isPerDepartmentSessions,
+              )) {
+            continue;
+          }
           await closeSession(
             session: session,
             closeMode: BusinessCloseRule.autoScheduled,
-            closedAtOverride: mostRecentScheduledClose,
+            closedAtOverride: now,
             actorNameOverride: 'Auto (Scheduled)',
             actorIdOverride: null,
           );
@@ -632,15 +675,19 @@ class BusinessSessionProvider extends ChangeNotifier {
         final active = activeSessionForDepartment(deptUuid);
         if (active != null) continue;
 
-        // Only auto-open if no session has already been opened at/after
-        // the most recent scheduled open time (prevents re-opening if
-        // a manager manually closed after today's auto-open).
-        final alreadyOpenedSince = _sessions.any(
+        // Only auto-open if no session for this scope has already been
+        // opened or closed at/after the most recent scheduled open time
+        // (prevents re-opening after an early shift was manually closed).
+        final alreadyHandledSince = _sessions.any(
           (s) =>
               _sameDept(s.departmentUuid, deptUuid) &&
-              !s.openedAt.toLocal().isBefore(mostRecentScheduledOpen),
+              (!s.openedAt.toLocal().isBefore(mostRecentScheduledOpen) ||
+                  (s.closedAt != null &&
+                      !s.closedAt!.toLocal().isBefore(
+                        mostRecentScheduledOpen,
+                      ))),
         );
-        if (!alreadyOpenedSince) {
+        if (!alreadyHandledSince) {
           await openSession(
             shopId: shop.shopId!,
             departmentUuid: deptUuid,
@@ -655,6 +702,37 @@ class BusinessSessionProvider extends ChangeNotifier {
     } finally {
       _evaluatingSchedules = false;
     }
+  }
+
+  bool _hasLocalOpenCartsForScope(
+    String? sessionDeptUuid, {
+    required bool perDepartment,
+  }) {
+    try {
+      final sales = returnSalesProvider();
+      bool matchesDept(String? cartDept) {
+        if (!perDepartment) return true;
+        final a = (sessionDeptUuid ?? '').trim();
+        final b = (cartDept ?? '').trim();
+        return a == b;
+      }
+
+      for (final mc in sales.mainCartQueue) {
+        for (final c in mc.cartQueue) {
+          if (c.cartItems.isNotEmpty && matchesDept(c.departmentUuid)) {
+            return true;
+          }
+        }
+      }
+      for (final mc in sales.bookingMainCarts) {
+        for (final c in mc.cartQueue) {
+          if (c.cartItems.isNotEmpty && matchesDept(c.departmentUuid)) {
+            return true;
+          }
+        }
+      }
+    } catch (_) {}
+    return false;
   }
 
   TimeOfDay? _parseTime(String raw) {

@@ -16,7 +16,8 @@ import 'package:stockall/pages/services/sold_services/sold_service_tile.dart';
 // loaded receipt and invoice the Sales page may show (any date).
 // One page for every width, as the Services view is.
 class SearchSoldServicesPage extends StatefulWidget {
-  const SearchSoldServicesPage({super.key});
+  final bool invoicesOnly;
+  const SearchSoldServicesPage({super.key, this.invoicesOnly = false});
 
   @override
   State<SearchSoldServicesPage> createState() =>
@@ -56,15 +57,20 @@ class _SearchSoldServicesPageState extends State<SearchSoldServicesPage> {
     returnServicesProvider(context: context);
     final query = searchController.text.trim();
     if (query.isEmpty) {
-      final window = salesWindow(
-        dateSet: receipts.dateSet,
-        rangeStartDate: receipts.rangeStartDate,
-        rangeEndDate: receipts.rangeEndDate,
-      );
+      if (widget.invoicesOnly) {
+        return soldServiceLines(
+          receipts: const [],
+          invoices:
+              invoices
+                  .departmentInvoices()
+                  .where((inv) => inv.getInvoiceStatus() != 2)
+                  .toList(),
+        );
+      }
       return filterSoldServiceLinesByPayment(
         soldServiceLines(
           receipts: receipts.returnReceiptsBasedOnPaymentMethod(),
-          invoices: salesWindowInvoices(invoices.invoicesMain, window),
+          invoices: const [],
         ),
         paymentMethod: receipts.paymentMethod,
         customMethod: receipts.selectedCustomPaymentMethod,
@@ -72,10 +78,19 @@ class _SearchSoldServicesPageState extends State<SearchSoldServicesPage> {
       );
     }
     return filterSoldServiceLines(
-      soldServiceLines(
-        receipts: receipts.departmentReceipts(),
-        invoices: visibleSalesInvoices(invoices.invoicesMain),
-      ),
+      widget.invoicesOnly
+          ? soldServiceLines(
+            receipts: const [],
+            invoices:
+                invoices
+                    .departmentInvoices()
+                    .where((inv) => inv.getInvoiceStatus() != 2)
+                    .toList(),
+          )
+          : soldServiceLines(
+            receipts: receipts.departmentReceipts(),
+            invoices: const [],
+          ),
       search: query,
     );
   }
@@ -189,11 +204,14 @@ class _SearchSoldServicesPageState extends State<SearchSoldServicesPage> {
 
 // Opens Search For A Service full screen, as showSearchReceiptPage
 // opens Search For A Receipt.
-void showSearchSoldServicesPage(BuildContext context) {
+void showSearchSoldServicesPage(
+  BuildContext context, {
+  bool invoicesOnly = false,
+}) {
   showGeneralDialog(
     context: context,
     pageBuilder:
         (pageContext, animation, secondaryAnimation) =>
-            const SearchSoldServicesPage(),
+            SearchSoldServicesPage(invoicesOnly: invoicesOnly),
   );
 }

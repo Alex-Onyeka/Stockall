@@ -150,6 +150,7 @@ bool bookingInTab(
         return balanceOf(booking) > bookingMoneyTolerance;
       }
       return !booking.isCancelled &&
+          !booking.isNoShow &&
           bookingBalance(booking) > bookingMoneyTolerance;
   }
 }
@@ -675,6 +676,8 @@ BookingRecord applyBookingPrice({
     isCustomAmount: price.isCustomAmount,
     amount: price.total,
     status: base.status,
+    checkedInAt: base.checkedInAt,
+    sessionUuid: base.sessionUuid,
     cancelledAt: base.cancelledAt,
     cancelReason: base.cancelReason,
     comment: base.comment,

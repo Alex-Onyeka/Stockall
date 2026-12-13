@@ -343,7 +343,7 @@ void main() {
     });
 
     // checkoutMain itself, once per type: each ends as before.
-    for (final (type, label) in [(1, 'sale'), (2, 'invoice'), (3, 'order')]) {
+    for (final (type, label) in [(1, 'sale'), (2, 'invoice')]) {
       testWidgets('checkout of a $label: saved unlinked, cart deleted, '
           'first tab', (tester) async {
         final context = await pumpHost(tester);
@@ -509,7 +509,7 @@ void main() {
       expect(sales.currentCart().id, 'c1');
     });
 
-    for (final (type, label) in [(1, 'sale'), (2, 'invoice'), (3, 'order')]) {
+    for (final (type, label) in [(1, 'sale'), (2, 'invoice')]) {
       testWidgets('checkout of a $label from it: linked to the booking', (
         tester,
       ) async {
@@ -544,20 +544,11 @@ void main() {
           // A sale, not a booking payment.
           expect(res.receipt!.salesTypeIndex, 1);
           expect(res.receipt!.isBookingReceipt, isFalse);
-        } else if (type == 2) {
+        } else {
           expect(res!.invoice!.bookingUuid, booking);
           expect(
             InvoicesProvider().invoicesMain
                 .firstWhere((i) => i.uuid == res.invoice!.uuid)
-                .bookingUuid,
-            booking,
-          );
-        } else {
-          expect(res!.order!.bookingUuid, booking);
-          expect(
-            OrdersFunc()
-                .getOrders()
-                .firstWhere((o) => o.uuid == res.order!.uuid)
                 .bookingUuid,
             booking,
           );
@@ -814,7 +805,7 @@ void main() {
         final both = await provider.checkOut(hotel.booking(uuid));
         expect(
           both.error,
-          'Finish or clear the New Order and Service Order first.',
+          'Finish or clear the Order Items and Service Order first.',
         );
         expect(hotel.booking(uuid).holdsRoom, isTrue);
         await sales.discardBookingCart(uuid);
@@ -1014,7 +1005,7 @@ void main() {
   });
 
   group('Check Out and Cancel with a New Order not checked out', () {
-    const blocked = 'Finish or clear the New Order first.';
+    const blocked = 'Finish or clear the Order Items first.';
     // Read inside the tests: it needs Supabase, which setUpAll starts.
     BookingRecordsProvider provider() => BookingRecordsProvider();
 

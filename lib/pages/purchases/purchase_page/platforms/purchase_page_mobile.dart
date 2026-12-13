@@ -809,7 +809,7 @@ class _PurchasePageMobileState
                                       ) {
                                         bool
                                         updateInventory =
-                                            false;
+                                            true;
                                         return StatefulBuilder(
                                           builder:
                                               (

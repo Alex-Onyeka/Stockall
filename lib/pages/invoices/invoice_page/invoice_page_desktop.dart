@@ -2413,7 +2413,7 @@ void makePartPaymentAction({
                                       .userShop()
                                       ?.manageDepartments ==
                                   true
-                              ? (invoice.departmentUuid?.toString() ??
+                              ? (invoice.departmentUuidNew ??
                                   currentDepartment()?.uuid)
                               : null;
                       final sessionOpen = await ensureBusinessOpenForRecord(

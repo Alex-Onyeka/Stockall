@@ -331,7 +331,7 @@ class _PurchasePageDesktopState
                           // ),
                           ActionButtonSmall(
                             action: () {},
-                            text: 'Dowmload',
+                            text: 'Download',
                           ),
                           ActionButtonSmall(
                             action: () {},
@@ -684,7 +684,7 @@ class _PurchasePageDesktopState
                                 context: context,
                                 builder: (confirmDialog) {
                                   bool updateInventory =
-                                      false;
+                                      true;
                                   return StatefulBuilder(
                                     builder:
                                         (

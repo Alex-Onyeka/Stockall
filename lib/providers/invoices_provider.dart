@@ -136,7 +136,7 @@ class InvoicesProvider extends ChangeNotifier {
     await CreatedInvoicesFunc().createInvoice(
       CreatedInvoices(invoice: invoice),
     );
-    notifyListeners();
+    await loadInvoicesOffline(invoice.shopId);
     return invoice;
   }
 
@@ -425,10 +425,8 @@ class InvoicesProvider extends ChangeNotifier {
               )
               .toList();
       for (final r in associatedReceipts) {
-        await returnReceiptProviderSingle().deleteReceipt(
-          r,
-          [],
-        );
+        await returnReceiptProviderSingle()
+            .deleteReceiptWithoutUpdatingInventory(receipt: r);
       }
       if (productNames.isNotEmpty) {
         await returnEventsLogProvider().createLog(

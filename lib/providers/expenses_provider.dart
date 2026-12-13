@@ -121,6 +121,12 @@ class ExpensesProvider extends ChangeNotifier {
 
   Future<void> addExpense(TempExpensesClass expense) async {
     expense.updatedAt = DateTime.now();
+    expense.sessionUuid ??=
+        ExpensesFunc()
+            .getExpenses()
+            .where((e) => e.uuid == expense.uuid)
+            .firstOrNull
+            ?.sessionUuid;
     expense.createdDate ??= DateTime.now();
     expense.sessionUuid ??= returnBusinessSessionProviderSingle()
         .activeSessionUuidForNewRecord(
@@ -568,6 +574,12 @@ class ExpensesProvider extends ChangeNotifier {
   ) async {
     // bool isOnline = await connectivity.isOnline();
     expense.updatedAt = DateTime.now();
+    expense.sessionUuid ??=
+        ExpensesFunc()
+            .getExpenses()
+            .where((e) => e.uuid == expense.uuid)
+            .firstOrNull
+            ?.sessionUuid;
     await mainLocalLog(expense.uuid);
     // if (isOnline) {
     //   await supabase
@@ -1578,6 +1590,7 @@ class ExpensesProvider extends ChangeNotifier {
       existing.paymentEntries = paymentEntries;
       existing.departmentUuid = purchase.departmentUuid;
       existing.departmentName = purchase.departmentName;
+      existing.sessionUuid ??= purchase.sessionUuid;
       existing.updatedAt = DateTime.now();
 
       await ExpensesFunc().updateExpenses(existing);
@@ -1611,6 +1624,7 @@ class ExpensesProvider extends ChangeNotifier {
         purchaseUuid: purchaseUuid,
         paymentChannel: paymentChannel,
         paymentEntries: paymentEntries,
+        sessionUuid: purchase.sessionUuid,
       );
       await ExpensesFunc().createExpenses(expense);
       await CreatedExpensesFunc().createExpenses(

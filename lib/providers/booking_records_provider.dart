@@ -142,11 +142,6 @@ class BookingRecordsProvider extends ChangeNotifier {
   }) async {
     try {
       booking.updatedAt = DateTime.now();
-      booking.sessionUuid ??= returnBusinessSessionProviderSingle()
-          .activeSessionUuidForNewRecord(
-            BusinessSessionRecordTypes.bookings,
-            booking.departmentUuid,
-          );
       await BookingRecordsFunc().put(booking);
       if (CreatedBookingRecordsFunc().contains(booking.uuid)) {
         await CreatedBookingRecordsFunc().put(
@@ -1314,7 +1309,8 @@ class BookingRecordsProvider extends ChangeNotifier {
     String refundMethod = PaymentMethods.cash,
     PaymentMethod? selectedBank,
   }) async {
-    if (!booking.holdsRoom || !booking.end.isAfter(DateTime.now())) {
+    if (!booking.holdsRoom ||
+        (!booking.isReserved && !booking.end.isAfter(DateTime.now()))) {
       return BookingResult.error('Only an active booking can be cancelled.');
     }
     final orderError = _newOrderPendingError(booking.uuid);

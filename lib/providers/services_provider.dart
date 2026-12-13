@@ -692,9 +692,11 @@ class ServicesProvider extends ChangeNotifier {
         );
       }
       if (receiptUuid != null) {
-        final latest = MainReceiptFunc().getSingleReceipt(
-          uuid: receiptUuid,
-        );
+        final latest =
+            MainReceiptFunc().getSingleReceipt(uuid: receiptUuid) ??
+            returnReceiptProviderSingle().receipts
+                .where((r) => r.uuid == receiptUuid)
+                .firstOrNull;
         if (latest == null) {
           return const ServiceStatusChange.refused('Receipt not found.');
         }

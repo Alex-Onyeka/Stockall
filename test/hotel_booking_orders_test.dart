@@ -345,14 +345,14 @@ void main() {
       );
     });
 
-    test('invoices and orders need a saved customer; a sale doesn\'t', () {
+    test('Pay Now and Add to Bill work without a saved customer; orders need one', () {
       expect(
         bookingOrderTypeBlockedReason(cartType: 1, customerUuid: null),
         isNull,
       );
       expect(
         bookingOrderTypeBlockedReason(cartType: 2, customerUuid: null),
-        startsWith('An invoice needs a saved customer'),
+        isNull,
       );
       expect(
         bookingOrderTypeBlockedReason(cartType: 3, customerUuid: null),
