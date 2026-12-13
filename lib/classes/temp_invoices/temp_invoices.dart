@@ -116,6 +116,9 @@ class TempInvoice extends HiveObject {
   @HiveField(34)
   String? checkoutStaffName;
 
+  @HiveField(35)
+  double? serviceCharge;
+
   TempInvoice({
     this.id,
     this.barcode,
@@ -151,6 +154,7 @@ class TempInvoice extends HiveObject {
     this.sessionUuid,
     this.checkoutStaffUuid,
     this.checkoutStaffName,
+    this.serviceCharge,
   });
 
   factory TempInvoice.fromJson(Map<String, dynamic> json) {
@@ -208,6 +212,10 @@ class TempInvoice extends HiveObject {
       sessionUuid: json['session_uuid'] as String?,
       checkoutStaffUuid: json['checkout_staff_uuid'] as String?,
       checkoutStaffName: json['checkout_staff_name'] as String?,
+      serviceCharge:
+          json['service_charge'] != null
+              ? (json['service_charge'] as num).toDouble()
+              : null,
     );
   }
 
@@ -252,6 +260,7 @@ class TempInvoice extends HiveObject {
       if (sessionUuid != null) 'session_uuid': sessionUuid,
       if (checkoutStaffUuid != null) 'checkout_staff_uuid': checkoutStaffUuid,
       if (checkoutStaffName != null) 'checkout_staff_name': checkoutStaffName,
+      if (serviceCharge != null) 'service_charge': serviceCharge,
     };
   }
 

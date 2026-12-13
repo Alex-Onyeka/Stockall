@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/services/service_line_status.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
+import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/providers/services_provider.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -50,57 +51,82 @@ class _ServiceStatusControlState extends State<ServiceStatusControl> {
     final chosen = await showDialog<String>(
       context: context,
       builder:
-          (dialogContext) => AlertDialog(
-            backgroundColor: Colors.white,
-            title: Text(
-              'Change Status',
-              style: TextStyle(
-                fontSize: widget.theme.mobileTexts.h4.fontSize,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            content: SizedBox(
-              width: 360,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      widget.line.productName,
-                      style: TextStyle(
-                        fontSize: widget.theme.mobileTexts.b3.fontSize,
-                        color: Colors.grey.shade700,
+          (dialogContext) => DialogTemplate(
+            theme: widget.theme,
+            title: 'Change Status',
+            message: widget.line.productName,
+            showMainBottomActionButton: false,
+            cancelText: 'Cancel',
+            action: () => Navigator.of(dialogContext).pop(),
+            cancelAction: () => Navigator.of(dialogContext).pop(),
+            widget: Column(
+              mainAxisSize: MainAxisSize.min,
+              spacing: 8,
+              children: [
+                for (final choice in choices)
+                  InkWell(
+                    key: ValueKey('serviceStatusChoice-${choice.key}'),
+                    borderRadius: BorderRadius.circular(10),
+                    mouseCursor: SystemMouseCursors.click,
+                    onTap: () => Navigator.of(dialogContext).pop(choice.key),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(10),
+                        color:
+                            choice.key == status
+                                ? choice.color.withValues(alpha: 0.1)
+                                : Colors.grey.shade50,
+                        border: Border.all(
+                          color:
+                              choice.key == status
+                                  ? choice.color.withValues(alpha: 0.6)
+                                  : Colors.grey.shade200,
+                          width: choice.key == status ? 1.5 : 1,
+                        ),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 12,
+                            height: 12,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: choice.color,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Text(
+                              choice.label,
+                              style: TextStyle(
+                                fontSize: widget.theme.mobileTexts.b2.fontSize,
+                                fontWeight:
+                                    choice.key == status
+                                        ? FontWeight.bold
+                                        : FontWeight.w500,
+                                color:
+                                    choice.key == status
+                                        ? choice.color
+                                        : Colors.black87,
+                              ),
+                            ),
+                          ),
+                          if (choice.key == status)
+                            Icon(
+                              Icons.check_circle_rounded,
+                              size: 20,
+                              color: choice.color,
+                            ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    for (final choice in choices)
-                      ListTile(
-                        key: ValueKey('serviceStatusChoice-${choice.key}'),
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(
-                          Icons.circle,
-                          size: 12,
-                          color: choice.color,
-                        ),
-                        title: Text(choice.label),
-                        trailing:
-                            choice.key == status
-                                ? const Icon(Icons.check, size: 18)
-                                : null,
-                        onTap:
-                            () => Navigator.of(dialogContext).pop(choice.key),
-                      ),
-                  ],
-                ),
-              ),
+                  ),
+              ],
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Cancel'),
-              ),
-            ],
           ),
     );
     if (chosen == null || chosen == status || !mounted) return;

@@ -217,8 +217,8 @@ class AddStorageItemMobileState extends State<AddStorageItemMobile> {
       final safeContext = context;
       showDialog(
         context: safeContext,
-        builder: (context) {
-          var theme = returnTheme(context);
+        builder: (dialogContext) {
+          var theme = returnTheme(dialogContext);
           return ConfirmationAlert(
             theme: theme,
             message: 'Are you sure you want to proceed with update?',
@@ -226,8 +226,8 @@ class AddStorageItemMobileState extends State<AddStorageItemMobile> {
             action: () async {
               final provider = returnStorageProductProvider();
               final dataProvider = returnData();
-              if (safeContext.mounted) {
-                Navigator.of(safeContext).pop();
+              if (dialogContext.mounted) {
+                Navigator.of(dialogContext).pop();
               }
 
               setState(() {

@@ -148,16 +148,24 @@ List<BookingExtraServiceLine> bookingExtraServiceLines(
   final rows = <BookingExtraServiceLine>[];
   for (final e in entries) {
     if (!e.isServiceOrder) continue;
-    final lines = e.receipt?.items ?? e.invoice?.items ?? const [];
-    for (final line in lines) {
-      if (line.isVoid == true) continue;
+    final liveLines = (e.receipt?.items ?? e.invoice?.items ?? const [])
+        .where((line) => line.isVoid != true)
+        .toList();
+    final rawSum = liveLines.fold<double>(0.0, (s, l) => s + l.revenue);
+    for (final line in liveLines) {
+      final lineTotal =
+          liveLines.length == 1
+              ? e.total
+              : (rawSum > 0
+                  ? roundMoney(e.total * (line.revenue / rawSum))
+                  : roundMoney(line.revenue));
       rows.add(
         BookingExtraServiceLine(
           time: e.createdAt,
           name: line.productName,
           quantity: line.quantity,
           unit: line.unit,
-          total: roundMoney(line.revenue),
+          total: lineTotal,
           doneBy: e.receipt?.subStaffName ?? e.invoice?.subStaffName,
           staffName: e.receipt?.staffName ?? e.invoice?.staffName,
           order: e,
@@ -346,19 +354,16 @@ String? newOrderBlockedReason({
   bool isRoomRestricted = false,
   String? restrictedReason,
 }) {
-  if (isRoomRestricted && holdsRoom && !isEnded) {
+  if (isRoomRestricted && holdsRoom) {
     final why = restrictedReason?.trim();
     if (why != null && why.isNotEmpty) {
       return 'This room is restricted from making orders ($why).';
     }
     return 'This room is restricted from making orders.';
   }
-  if (holdsRoom && !isEnded) return null;
+  if (holdsRoom) return null;
   if (isCancelled) {
     return 'This booking is cancelled, so it can\'t take new orders.';
-  }
-  if (isEnded) {
-    return 'This booking has ended, so it can\'t take new orders.';
   }
   return 'This booking is checked out, so it can\'t take new orders.';
 }
@@ -373,17 +378,19 @@ String? bookingCartCheckoutError({
   required int cartType,
   required Iterable<bool> lineIsService,
 }) {
+  if (cartType != 1 && cartType != 2) {
+    return isServiceCart
+        ? 'A service order is paid now or added to the bill.'
+        : 'An item order is paid now or added to the bill.';
+  }
   if (isServiceCart) {
-    if (cartType != 1 && cartType != 2) {
-      return 'A service order is paid now or added to the bill.';
-    }
     if (lineIsService.any((s) => !s)) {
-      return 'Order Service takes services only. Remove the items, and order them with New Order.';
+      return 'Order Service takes services only. Remove the items, and order them with Order Items.';
     }
     return null;
   }
   if (lineIsService.any((s) => s)) {
-    return 'New Order takes items only. Remove the services, and order them with Order Service under Extra Services.';
+    return 'Order Items takes items only. Remove the services, and order them with Order Service under Extra Services.';
   }
   return null;
 }
@@ -398,16 +405,16 @@ String? bookingCartCheckoutError({
   String count(int n, String one) => '$n $one${n == 1 ? '' : 's'}';
   if (items > 0 && services > 0) {
     return (
-      title: 'Finish or clear the New Order and Service Order first',
+      title: 'Finish or clear the Order Items and Service Order first',
       message:
-          'This booking\'s New Order has ${count(items, 'item')} and its Service Order has ${count(services, 'service')} not checked out. Check them out, or discard both to continue.',
+          'This booking\'s Order Items has ${count(items, 'item')} and its Service Order has ${count(services, 'service')} not checked out. Check them out, or discard both to continue.',
     );
   }
   if (items > 0) {
     return (
-      title: 'Finish or clear the New Order first',
+      title: 'Finish or clear the Order Items first',
       message:
-          'This booking\'s New Order has ${count(items, 'item')} not checked out. Check it out from New Order, or discard it to continue.',
+          'This booking\'s Order Items has ${count(items, 'item')} not checked out. Check it out from Order Items, or discard it to continue.',
     );
   }
   if (services > 0) {
@@ -443,14 +450,14 @@ String invoiceSessionRecordType(TempInvoice invoice) {
   return BusinessSessionRecordTypes.invoices;
 }
 
-// Invoices and orders need a saved customer, as in Make Sales (a typed
-// walk-in name isn't enough). Null when [cartType] is allowed.
+// Add to Bill (2) and Pay Now (1) work for any booking, with or without
+// a saved customer; only standalone Orders (3) require a saved customer.
 String? bookingOrderTypeBlockedReason({
   required int cartType,
   required String? customerUuid,
 }) {
-  if (cartType == 1 || customerUuid != null) return null;
-  return '${cartType == 2 ? 'An invoice' : 'An order'} needs a saved customer, as in Make Sales. Add a saved customer on Booking Details (remove a walk-in name first), or make it a Real Sale.';
+  if (cartType == 1 || cartType == 2 || customerUuid != null) return null;
+  return 'An order needs a saved customer, as in Make Sales. Add a saved customer on Booking Details (remove a walk-in name first), or use Pay Now.';
 }
 
 //

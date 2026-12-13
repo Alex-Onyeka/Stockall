@@ -208,12 +208,21 @@ Future<bool> ensureBusinessOpenForRecord(
   }
 
   final shop = returnShopProvider().userShop();
+  final perDept = shop?.isPerDepartmentSessions == true;
+  final effectiveDeptUuid = perDept ? departmentUuid : null;
   final targetName = sessionScopeDisplayName(
-    departmentUuid: departmentUuid,
-    departmentName: departmentName,
-    manageDepartments: shop?.manageDepartments,
+    departmentUuid: effectiveDeptUuid,
+    departmentName: perDept ? departmentName : null,
+    manageDepartments: perDept,
   );
-  final canOpen = canUserOpenCloseBusiness();
+  bool canOpenDept = canUserOpenCloseBusiness();
+  if (canOpenDept && perDept && effectiveDeptUuid != null && effectiveDeptUuid.isNotEmpty) {
+    final userDepts = currentUser().departmentUuids ?? const <String>[];
+    if (userDepts.isNotEmpty && !userDepts.contains(effectiveDeptUuid)) {
+      canOpenDept = false;
+    }
+  }
+  final canOpen = canOpenDept;
   final recordLabel = BusinessSessionRecordTypes.labelFor(recordType);
 
   if (!context.mounted) return false;
@@ -237,7 +246,7 @@ Future<bool> ensureBusinessOpenForRecord(
           if (!canOpenNow) return;
           await sessionProvider.openSession(
             shopId: shop!.shopId!,
-            departmentUuid: departmentUuid,
+            departmentUuid: effectiveDeptUuid,
             departmentName: targetName,
             openMode: BusinessOpenRule.manual,
           );

@@ -54,7 +54,10 @@ class _TotalSalesDesktopState
     if (isWaitressRole()) {
       await RefreshFunctions(
         context,
-      ).refreshWaitressCartStartup(context, isManualRefresh: true);
+      ).refreshWaitressCartStartup(
+        context,
+        isManualRefresh: true,
+      );
     } else {
       await RefreshFunctions(
         context,
@@ -70,8 +73,14 @@ class _TotalSalesDesktopState
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       clearDate();
       if (!isWaitressRole()) {
-        returnNavProvider(context, listen: false).navigate(2);
-      } else if (!returnReceiptProvider(context, listen: false).isLoaded) {
+        returnNavProvider(
+          context,
+          listen: false,
+        ).navigate(2);
+      } else if (!returnReceiptProvider(
+        context,
+        listen: false,
+      ).isLoaded) {
         returnAppVersionProvider(
           context,
           listen: false,
@@ -80,7 +89,10 @@ class _TotalSalesDesktopState
           context,
         ).refreshWaitressCartStartup(context);
         if (mounted) {
-          returnReceiptProvider(context, listen: false).load(true);
+          returnReceiptProvider(
+            context,
+            listen: false,
+          ).load(true);
         }
       }
     });
@@ -138,12 +150,14 @@ class _TotalSalesDesktopState
       widget.customerUuid == null;
 
   bool get showsServices =>
-      servicesSwitchAllowed && ReceiptsServicesSwitch.showsServicesNow();
+      servicesSwitchAllowed &&
+      ReceiptsServicesSwitch.showsServicesNow();
 
   // The switch sits in the app bar in place of the title, as the
   // Items page's Products/Services switch does.
   bool get servicesSwitchShown =>
-      servicesSwitchAllowed && returnShopProvider().isServicesOn();
+      servicesSwitchAllowed &&
+      returnShopProvider().isServicesOn();
 
   @override
   Widget build(BuildContext context) {
@@ -206,12 +220,19 @@ class _TotalSalesDesktopState
                     appBar: appBar(
                       turnOff:
                           isWaitressRole()
-                              ? !Navigator.of(context).canPop()
+                              ? !Navigator.of(
+                                context,
+                              ).canPop()
                               : widget.turnOff,
                       backAction:
                           isWaitressRole() &&
-                                  Navigator.of(context).canPop()
-                              ? () => Navigator.of(context).pop()
+                                  Navigator.of(
+                                    context,
+                                  ).canPop()
+                              ? () =>
+                                  Navigator.of(
+                                    context,
+                                  ).pop()
                               : null,
                       context: context,
                       title: 'All Sales',
@@ -219,7 +240,8 @@ class _TotalSalesDesktopState
                           servicesSwitchShown
                               ? ReceiptsServicesSwitch(
                                 theme: theme,
-                                onChanged: (_) => setState(() {}),
+                                onChanged:
+                                    (_) => setState(() {}),
                               )
                               : null,
                       widget: Row(
@@ -229,65 +251,73 @@ class _TotalSalesDesktopState
                             MainAxisAlignment.end,
                         children: [
                           if (!isWaitressRole())
-                          Material(
-                            color: Colors.transparent,
-                            child: InkWell(
-                              mouseCursor:
-                                  SystemMouseCursors.click,
-                              borderRadius:
-                                  BorderRadius.circular(5),
-                              onTap: () {
-                                if (showsServices) {
-                                  showSearchSoldServicesPage(context);
-                                } else {
-                                  showSearchReceiptPage(
-                                    context,
-                                  );
-                                }
-                              },
-                              child: Padding(
-                                padding:
-                                    EdgeInsetsGeometry.all(
-                                      6.5,
+                            Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                mouseCursor:
+                                    SystemMouseCursors
+                                        .click,
+                                borderRadius:
+                                    BorderRadius.circular(
+                                      5,
                                     ),
-                                child: Row(
-                                  mainAxisSize:
-                                      MainAxisSize.min,
-                                  children: [
-                                    Row(
-                                      mainAxisSize:
-                                          MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          style: TextStyle(
-                                            fontSize:
-                                                theme
-                                                    .mobileTexts
-                                                    .b3
-                                                    .fontSize,
-                                            fontWeight:
-                                                FontWeight
-                                                    .bold,
-                                            color:
-                                                Colors
-                                                    .grey
-                                                    .shade700,
+                                onTap: () {
+                                  if (showsServices) {
+                                    showSearchSoldServicesPage(
+                                      context,
+                                    );
+                                  } else {
+                                    showSearchReceiptPage(
+                                      context,
+                                    );
+                                  }
+                                },
+                                child: Padding(
+                                  padding:
+                                      EdgeInsetsGeometry.all(
+                                        6.5,
+                                      ),
+                                  child: Row(
+                                    mainAxisSize:
+                                        MainAxisSize.min,
+                                    children: [
+                                      Row(
+                                        mainAxisSize:
+                                            MainAxisSize
+                                                .min,
+                                        children: [
+                                          Text(
+                                            style: TextStyle(
+                                              fontSize:
+                                                  theme
+                                                      .mobileTexts
+                                                      .b3
+                                                      .fontSize,
+                                              fontWeight:
+                                                  FontWeight
+                                                      .bold,
+                                              color:
+                                                  Colors
+                                                      .grey
+                                                      .shade700,
+                                            ),
+                                            'Search',
                                           ),
-                                          'Search${screenWidth(context) <= tabletScreenSmall ? '' : showsServices ? ' Service' : ' Receipt'}',
-                                        ),
-                                        SizedBox(width: 3),
-                                      ],
-                                    ),
-                                    Icon(
-                                      size: 20,
-                                      Icons
-                                          .manage_search_rounded,
-                                    ),
-                                  ],
+                                          SizedBox(
+                                            width: 3,
+                                          ),
+                                        ],
+                                      ),
+                                      Icon(
+                                        size: 20,
+                                        Icons
+                                            .manage_search_rounded,
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
                           Visibility(
                             visible:
                                 screenWidth(context) >
@@ -313,24 +343,6 @@ class _TotalSalesDesktopState
                                   child: Row(
                                     spacing: 5,
                                     children: [
-                                      if (screenWidth(
-                                            context,
-                                          ) >
-                                          tabletScreenSmall) ...[
-                                        Text(
-                                          style: TextStyle(
-                                            fontSize:
-                                                theme
-                                                    .mobileTexts
-                                                    .b3
-                                                    .fontSize,
-                                            fontWeight:
-                                                FontWeight
-                                                    .bold,
-                                          ),
-                                          'Refresh',
-                                        ),
-                                      ],
                                       Icon(
                                         size: 18,
                                         Icons
@@ -356,7 +368,9 @@ class _TotalSalesDesktopState
                             Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => const MakeSalesPage(),
+                                builder:
+                                    (_) =>
+                                        const MakeSalesPage(),
                               ),
                             ).then((_) {
                               if (mounted) setState(() {});
@@ -451,7 +465,9 @@ class _TotalSalesDesktopState
                                                             receipt.staffId ==
                                                             widget.id,
                                                       )
-                                                      .where(countsAsSale)
+                                                      .where(
+                                                        countsAsSale,
+                                                      )
                                                       .length
                                                       .toDouble()
                                                   : widget.subStaffId !=
@@ -467,7 +483,9 @@ class _TotalSalesDesktopState
                                                             receipt.subStaffUuid ==
                                                             widget.subStaffId,
                                                       )
-                                                      .where(countsAsSale)
+                                                      .where(
+                                                        countsAsSale,
+                                                      )
                                                       .length
                                                       .toDouble()
                                                   : widget.customerUuid !=
@@ -483,14 +501,18 @@ class _TotalSalesDesktopState
                                                             receipt.customerUuid ==
                                                             widget.customerUuid,
                                                       )
-                                                      .where(countsAsSale)
+                                                      .where(
+                                                        countsAsSale,
+                                                      )
                                                       .length
                                                       .toDouble()
                                                   : returnReceiptProvider(
                                                         context,
                                                       )
                                                       .returnOwnReceiptsByDayOrWeek()
-                                                      .where(countsAsSale)
+                                                      .where(
+                                                        countsAsSale,
+                                                      )
                                                       .length
                                                       .toDouble(),
                                           title:
@@ -784,12 +806,23 @@ class _TotalSalesDesktopState
                                                         ),
                                                       ],
                                                       DatePickerActionIcon(
-                                                        isLoading: returnReceiptProvider(context).isLoading,
+                                                        isLoading:
+                                                            returnReceiptProvider(
+                                                              context,
+                                                            ).isLoading,
                                                         hasDate:
-                                                            returnReceiptProvider(context).dateSet != null ||
-                                                            returnReceiptProvider(context).rangeStartDate != null,
-                                                        size: 20,
-                                                        color: theme.lightModeColor.secColor100,
+                                                            returnReceiptProvider(
+                                                                  context,
+                                                                ).dateSet !=
+                                                                null ||
+                                                            returnReceiptProvider(
+                                                                  context,
+                                                                ).rangeStartDate !=
+                                                                null,
+                                                        size:
+                                                            20,
+                                                        color:
+                                                            theme.lightModeColor.secColor100,
                                                       ),
                                                     ],
                                                   ),
@@ -804,224 +837,236 @@ class _TotalSalesDesktopState
                                 ),
                               ),
                               Expanded(
-                                child: showsServices
-                                    ? SoldServicesView(
-                                      theme: theme,
-                                      isDesktop: true,
-                                    )
-                                    : Builder(
-                                  builder: (context) {
-                                    if (widget.id != null
-                                        ? returnReceiptProvider(
-                                              context,
-                                            )
-                                            .returnOwnReceiptsByDayOrWeek()
-                                            .toList()
-                                            .where(
-                                              (rec) =>
-                                                  rec.staffId ==
-                                                  widget.id,
-                                            )
-                                            .toList()
-                                            .isEmpty
-                                        : widget.subStaffId !=
-                                            null
-                                        ? returnReceiptProvider(
-                                              context,
-                                            )
-                                            .returnOwnReceiptsByDayOrWeek()
-                                            .toList()
-                                            .where(
-                                              (rec) =>
-                                                  rec.subStaffUuid ==
-                                                  widget
-                                                      .subStaffId,
-                                            )
-                                            .toList()
-                                            .isEmpty
-                                        : widget.customerUuid !=
-                                            null
-                                        ? returnReceiptProvider(
-                                              context,
-                                            )
-                                            .returnOwnReceiptsByDayOrWeek()
-                                            .where(
-                                              (rec) =>
-                                                  rec.customerUuid ==
-                                                  widget
-                                                      .customerUuid,
-                                            )
-                                            .toList()
-                                            .isEmpty
-                                        : returnReceiptProvider(
-                                              context,
-                                            )
-                                            .returnOwnReceiptsByDayOrWeek()
-                                            .toList()
-                                            .isEmpty) {
-                                      return EmptyWidgetDisplayOnly(
-                                        title: 'Empty List',
-                                        subText:
-                                            'You don\'t have any Sales under this category',
-                                        icon: Icons.clear,
-                                        theme: theme,
-                                        height: 35,
-                                        altAction: () {
-                                          getMainReceipts();
-                                        },
-                                        altActionText:
-                                            'Refresh List',
-                                      );
-                                    } else {
-                                      return RefreshIndicator(
-                                        onRefresh:
-                                            getMainReceipts,
-                                        backgroundColor:
-                                            Colors.white,
-                                        color:
-                                            theme
-                                                .lightModeColor
-                                                .prColor300,
-                                        displacement: 10,
-                                        child: ListView.builder(
-                                          itemCount:
-                                              widget.id !=
-                                                      null
-                                                  ? returnReceiptProvider(
-                                                        context,
-                                                      )
-                                                      .returnOwnReceiptsByDayOrWeek()
-                                                      .where(
-                                                        (
-                                                          rec,
-                                                        ) =>
-                                                            rec.staffId ==
-                                                            widget.id,
-                                                      )
-                                                      .toList()
-                                                      .length
-                                                  : widget.subStaffId !=
-                                                      null
-                                                  ? returnReceiptProvider(
-                                                        context,
-                                                      )
-                                                      .returnOwnReceiptsByDayOrWeek()
-                                                      .where(
-                                                        (
-                                                          rec,
-                                                        ) =>
-                                                            rec.subStaffUuid ==
-                                                            widget.subStaffId,
-                                                      )
-                                                      .toList()
-                                                      .length
-                                                  : widget.customerUuid !=
-                                                      null
-                                                  ? returnReceiptProvider(
-                                                        context,
-                                                      )
-                                                      .returnOwnReceiptsByDayOrWeek()
-                                                      .where(
-                                                        (
-                                                          rec,
-                                                        ) =>
-                                                            rec.customerUuid ==
-                                                            widget.customerUuid,
-                                                      )
-                                                      .toList()
-                                                      .length
-                                                  : returnReceiptProvider(
-                                                        context,
-                                                      )
-                                                      .returnOwnReceiptsByDayOrWeek()
-                                                      .toList()
-                                                      .length,
-                                          itemBuilder: (
+                                child:
+                                    showsServices
+                                        ? SoldServicesView(
+                                          theme: theme,
+                                          isDesktop: true,
+                                        )
+                                        : Builder(
+                                          builder: (
                                             context,
-                                            index,
                                           ) {
-                                            var receipt =
-                                                widget.id !=
-                                                        null
-                                                    ? returnReceiptProvider(
-                                                          context,
-                                                        )
-                                                        .returnOwnReceiptsByDayOrWeek()
-                                                        .where(
-                                                          (
-                                                            rec,
-                                                          ) =>
-                                                              rec.staffId ==
-                                                              widget.id,
-                                                        )
-                                                        .toList()[index]
-                                                    : widget.subStaffId !=
-                                                        null
-                                                    ? returnReceiptProvider(
-                                                          context,
-                                                        )
-                                                        .returnOwnReceiptsByDayOrWeek()
-                                                        .where(
-                                                          (
-                                                            rec,
-                                                          ) =>
-                                                              rec.subStaffUuid ==
-                                                              widget.subStaffId,
-                                                        )
-                                                        .toList()[index]
-                                                    : widget.customerUuid !=
-                                                        null
-                                                    ? returnReceiptProvider(
-                                                          context,
-                                                        )
-                                                        .returnOwnReceiptsByDayOrWeek()
-                                                        .where(
-                                                          (
-                                                            rec,
-                                                          ) =>
-                                                              rec.customerUuid ==
-                                                              widget.customerUuid,
-                                                        )
-                                                        .toList()[index]
-                                                    : returnReceiptProvider(
+                                            if (widget.id !=
+                                                    null
+                                                ? returnReceiptProvider(
                                                       context,
-                                                    ).returnOwnReceiptsByDayOrWeek().toList()[index];
-                                            return MainReceiptTile(
-                                              action: () {
-                                                Navigator.push(
-                                                  context,
-                                                  MaterialPageRoute(
-                                                    builder: (
+                                                    )
+                                                    .returnOwnReceiptsByDayOrWeek()
+                                                    .toList()
+                                                    .where(
+                                                      (
+                                                        rec,
+                                                      ) =>
+                                                          rec.staffId ==
+                                                          widget.id,
+                                                    )
+                                                    .toList()
+                                                    .isEmpty
+                                                : widget.subStaffId !=
+                                                    null
+                                                ? returnReceiptProvider(
                                                       context,
-                                                    ) {
-                                                      return ReceiptPage(
-                                                        response: CheckoutResponse(
-                                                          receipt:
-                                                              receipt,
-                                                        ),
-                                                        isMain:
-                                                            false,
-                                                      );
-                                                    },
-                                                  ),
-                                                ).then((_) {
-                                                  // mainReceiptFuture =
-                                                  //     getMainReceipts();
-                                                });
-                                              },
-                                              key: ValueKey(
-                                                receipt
-                                                    .uuid,
-                                              ),
-                                              mainReceipt:
-                                                  receipt,
-                                            );
+                                                    )
+                                                    .returnOwnReceiptsByDayOrWeek()
+                                                    .toList()
+                                                    .where(
+                                                      (
+                                                        rec,
+                                                      ) =>
+                                                          rec.subStaffUuid ==
+                                                          widget.subStaffId,
+                                                    )
+                                                    .toList()
+                                                    .isEmpty
+                                                : widget.customerUuid !=
+                                                    null
+                                                ? returnReceiptProvider(
+                                                      context,
+                                                    )
+                                                    .returnOwnReceiptsByDayOrWeek()
+                                                    .where(
+                                                      (
+                                                        rec,
+                                                      ) =>
+                                                          rec.customerUuid ==
+                                                          widget.customerUuid,
+                                                    )
+                                                    .toList()
+                                                    .isEmpty
+                                                : returnReceiptProvider(
+                                                      context,
+                                                    )
+                                                    .returnOwnReceiptsByDayOrWeek()
+                                                    .toList()
+                                                    .isEmpty) {
+                                              return EmptyWidgetDisplayOnly(
+                                                title:
+                                                    'Empty List',
+                                                subText:
+                                                    'You don\'t have any Sales under this category',
+                                                icon:
+                                                    Icons
+                                                        .clear,
+                                                theme:
+                                                    theme,
+                                                height: 35,
+                                                altAction: () {
+                                                  getMainReceipts();
+                                                },
+                                                altActionText:
+                                                    'Refresh List',
+                                              );
+                                            } else {
+                                              return RefreshIndicator(
+                                                onRefresh:
+                                                    getMainReceipts,
+                                                backgroundColor:
+                                                    Colors
+                                                        .white,
+                                                color:
+                                                    theme
+                                                        .lightModeColor
+                                                        .prColor300,
+                                                displacement:
+                                                    10,
+                                                child: ListView.builder(
+                                                  itemCount:
+                                                      widget.id !=
+                                                              null
+                                                          ? returnReceiptProvider(
+                                                                context,
+                                                              )
+                                                              .returnOwnReceiptsByDayOrWeek()
+                                                              .where(
+                                                                (
+                                                                  rec,
+                                                                ) =>
+                                                                    rec.staffId ==
+                                                                    widget.id,
+                                                              )
+                                                              .toList()
+                                                              .length
+                                                          : widget.subStaffId !=
+                                                              null
+                                                          ? returnReceiptProvider(
+                                                                context,
+                                                              )
+                                                              .returnOwnReceiptsByDayOrWeek()
+                                                              .where(
+                                                                (
+                                                                  rec,
+                                                                ) =>
+                                                                    rec.subStaffUuid ==
+                                                                    widget.subStaffId,
+                                                              )
+                                                              .toList()
+                                                              .length
+                                                          : widget.customerUuid !=
+                                                              null
+                                                          ? returnReceiptProvider(
+                                                                context,
+                                                              )
+                                                              .returnOwnReceiptsByDayOrWeek()
+                                                              .where(
+                                                                (
+                                                                  rec,
+                                                                ) =>
+                                                                    rec.customerUuid ==
+                                                                    widget.customerUuid,
+                                                              )
+                                                              .toList()
+                                                              .length
+                                                          : returnReceiptProvider(
+                                                            context,
+                                                          ).returnOwnReceiptsByDayOrWeek().toList().length,
+                                                  itemBuilder: (
+                                                    context,
+                                                    index,
+                                                  ) {
+                                                    var receipt =
+                                                        widget.id !=
+                                                                null
+                                                            ? returnReceiptProvider(
+                                                                  context,
+                                                                )
+                                                                .returnOwnReceiptsByDayOrWeek()
+                                                                .where(
+                                                                  (
+                                                                    rec,
+                                                                  ) =>
+                                                                      rec.staffId ==
+                                                                      widget.id,
+                                                                )
+                                                                .toList()[index]
+                                                            : widget.subStaffId !=
+                                                                null
+                                                            ? returnReceiptProvider(
+                                                                  context,
+                                                                )
+                                                                .returnOwnReceiptsByDayOrWeek()
+                                                                .where(
+                                                                  (
+                                                                    rec,
+                                                                  ) =>
+                                                                      rec.subStaffUuid ==
+                                                                      widget.subStaffId,
+                                                                )
+                                                                .toList()[index]
+                                                            : widget.customerUuid !=
+                                                                null
+                                                            ? returnReceiptProvider(
+                                                                  context,
+                                                                )
+                                                                .returnOwnReceiptsByDayOrWeek()
+                                                                .where(
+                                                                  (
+                                                                    rec,
+                                                                  ) =>
+                                                                      rec.customerUuid ==
+                                                                      widget.customerUuid,
+                                                                )
+                                                                .toList()[index]
+                                                            : returnReceiptProvider(
+                                                              context,
+                                                            ).returnOwnReceiptsByDayOrWeek().toList()[index];
+                                                    return MainReceiptTile(
+                                                      action: () {
+                                                        Navigator.push(
+                                                          context,
+                                                          MaterialPageRoute(
+                                                            builder: (
+                                                              context,
+                                                            ) {
+                                                              return ReceiptPage(
+                                                                response: CheckoutResponse(
+                                                                  receipt:
+                                                                      receipt,
+                                                                ),
+                                                                isMain:
+                                                                    false,
+                                                              );
+                                                            },
+                                                          ),
+                                                        ).then((
+                                                          _,
+                                                        ) {
+                                                          // mainReceiptFuture =
+                                                          //     getMainReceipts();
+                                                        });
+                                                      },
+                                                      key: ValueKey(
+                                                        receipt.uuid,
+                                                      ),
+                                                      mainReceipt:
+                                                          receipt,
+                                                    );
+                                                  },
+                                                ),
+                                              );
+                                            }
                                           },
                                         ),
-                                      );
-                                    }
-                                  },
-                                ),
                               ),
                             ],
                           ),

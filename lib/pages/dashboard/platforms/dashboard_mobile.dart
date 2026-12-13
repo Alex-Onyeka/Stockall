@@ -753,11 +753,6 @@ class _DashboardMobileState extends State<DashboardMobile> {
                                                       ),
                                                     ),
 
-                                                    // Manage Hotel on: Room Bookings instead.
-                                                    if (returnShopProvider(context: context).isHotelOn()) ...[
-                                                      if (authorization(authorized: Authorizations().viewBookings))
-                                                        RoomBookingsQuickAction(theme: theme)
-                                                    ] else
                                                     ButtonTab(
                                                       theme:
                                                           theme,
@@ -795,11 +790,6 @@ class _DashboardMobileState extends State<DashboardMobile> {
                                                       width:
                                                           10,
                                                     ),
-                                                    // Manage Hotel on: Rooms instead.
-                                                    if (returnShopProvider(context: context).isHotelOn()) ...[
-                                                      if (authorization(authorized: Authorizations().viewRooms))
-                                                        RoomsQuickAction(theme: theme)
-                                                    ] else
                                                     ButtonTab(
                                                       theme:
                                                           theme,
@@ -928,11 +918,6 @@ class _DashboardMobileState extends State<DashboardMobile> {
                                                 ),
                                                 Row(
                                                   children: [
-                                                    // Manage Hotel on: Room Bookings instead.
-                                                    if (returnShopProvider(context: context).isHotelOn()) ...[
-                                                      if (authorization(authorized: Authorizations().viewBookings))
-                                                        RoomBookingsQuickAction(theme: theme)
-                                                    ] else
                                                     ButtonTab(
                                                       theme:
                                                           theme,
@@ -970,11 +955,6 @@ class _DashboardMobileState extends State<DashboardMobile> {
                                                       width:
                                                           10,
                                                     ),
-                                                    // Manage Hotel on: Rooms instead.
-                                                    if (returnShopProvider(context: context).isHotelOn()) ...[
-                                                      if (authorization(authorized: Authorizations().viewRooms))
-                                                        RoomsQuickAction(theme: theme)
-                                                    ] else
                                                     ButtonTab(
                                                       theme:
                                                           theme,

@@ -546,36 +546,15 @@ class ReceiptsProvider extends ChangeNotifier {
         return _receipts;
       }
       try {
-        var baseQuery = supabase
-            .from('receipts')
-            .select()
-            .eq('shop_id', shopId);
-        if (!fetchAll) {
-          baseQuery = baseQuery
-              .gte(
-                'created_at',
-                windowStart.toUtc().toIso8601String(),
-              )
-              .lt(
-                'created_at',
-                windowEnd.toUtc().toIso8601String(),
-              );
-        }
-        final data = await baseQuery
-            .order('created_at', ascending: false)
-            .range(0, 1000);
-        tempList.addAll(data);
-        await mainLocalLog(
-          'Receipts Gotten ${tempList.length}',
-        );
-
-        if (data.length >= 1000) {
-          var baseQuery2 = supabase
+        const int pageSize = 1000;
+        int offset = 0;
+        while (true) {
+          var pageQuery = supabase
               .from('receipts')
               .select()
               .eq('shop_id', shopId);
           if (!fetchAll) {
-            baseQuery2 = baseQuery2
+            pageQuery = pageQuery
                 .gte(
                   'created_at',
                   windowStart.toUtc().toIso8601String(),
@@ -585,14 +564,16 @@ class ReceiptsProvider extends ChangeNotifier {
                   windowEnd.toUtc().toIso8601String(),
                 );
           }
-          final data2 = await baseQuery2
+          final page = await pageQuery
               .order('created_at', ascending: false)
-              .range(1001, 2000);
-          tempList.addAll(data2);
-          await mainLocalLog(
-            'Receipts Gotten Second ${tempList.length}',
-          );
+              .range(offset, offset + pageSize - 1);
+          tempList.addAll(page);
+          if (page.length < pageSize) break;
+          offset += pageSize;
         }
+        await mainLocalLog(
+          'Receipts Gotten ${tempList.length}',
+        );
 
         final deletedReceiptUuids =
             DeletedReceiptsFunc()
@@ -831,9 +812,11 @@ class ReceiptsProvider extends ChangeNotifier {
           receipt.uuid!,
         );
       }
-      await ProductRecordFunc().deleteRecordsInReceipt(
-        receipt: receipt,
-      );
+      if (receipt.invoiceUuid == null) {
+        await ProductRecordFunc().deleteRecordsInReceipt(
+          receipt: receipt,
+        );
+      }
       // }
       if (productNames.isNotEmpty) {
         await returnEventsLogProvider().createLog(

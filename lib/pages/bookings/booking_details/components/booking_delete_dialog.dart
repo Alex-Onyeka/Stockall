@@ -50,7 +50,7 @@ Future<bool?> confirmDeleteBooking({
   final cartNote =
       [
         if (cartItems > 0)
-          ' Its New Order has $cartItems item${cartItems == 1 ? '' : 's'} not checked out; they will be discarded.',
+          ' Its Order Items has $cartItems item${cartItems == 1 ? '' : 's'} not checked out; they will be discarded.',
         if (cartServices > 0)
           ' Its Service Order has $cartServices service${cartServices == 1 ? '' : 's'} not checked out; they will be discarded.',
       ].join();

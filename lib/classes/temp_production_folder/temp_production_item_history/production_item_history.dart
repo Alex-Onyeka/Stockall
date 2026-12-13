@@ -131,7 +131,7 @@ class ProductionItemHistory {
   Map<String, dynamic> toJson() {
     return {
       'uuid': uuid,
-      'created_at': createdAt?.toIso8601String(),
+      'created_at': createdAt?.toUtc().toIso8601String(),
       'shop_id': shopId,
       'old_value': oldValue,
       'new_value': newValue,

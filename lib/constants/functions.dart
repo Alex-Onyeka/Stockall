@@ -38,7 +38,8 @@ import 'package:file_saver/file_saver.dart';
 
 bool isWaitressRole([String? role]) {
   final r =
-      role ?? returnUserProviderSingle().currentUserMain?.role;
+      role ??
+      returnUserProviderSingle().currentUserMain?.role;
   if (r == null) return false;
   final normalized = r.trim().toLowerCase();
   return normalized == 'waitress' || normalized == 'waiter';
@@ -202,11 +203,13 @@ class Authorizations {
   String switchStores = 'Switch Stores';
   String manageShop = 'Manage Shop';
   String managePaymentMethods = 'Manage Payment Methods';
-  String setBusinessHeadquarters = 'Set Business Head Quarter';
+  String setBusinessHeadquarters =
+      'Set Business Head Quarter';
   String manageSubscription = 'Manage Subscription';
   String setClosingSalesTime = 'Set Closing Sales Time';
   String toggleUseItemImages = 'Toggle Use Item Images';
-  String manageBusinessSessionSettings = 'Manage Business Session Settings';
+  String manageBusinessSessionSettings =
+      'Manage Business Session Settings';
   String openCloseBusiness = 'Open and Close Business';
   String manageServiceCharge = 'Manage Service Charge';
   String createShop = 'Create Shop';
@@ -231,8 +234,10 @@ class Authorizations {
   String togglePrintSalesDocket =
       'Toggle Print Sales Docket';
   String viewAllDepartments = 'View All Departments';
-  String toggleManageDepartments = 'Toggle Manage Departments';
-  String manageDepartmentsDashboard = 'Manage Departments Dashboard';
+  String toggleManageDepartments =
+      'Toggle Manage Departments';
+  String manageDepartmentsDashboard =
+      'Manage Departments Dashboard';
   String createDepartments = 'Create Departments';
   String updateDepartments = 'Update Departments';
   String deleteDepartments = 'Delete Departments';
@@ -241,7 +246,8 @@ class Authorizations {
   String setCustomReceiptCreatedDate =
       'Set Custom Receipt Created Date';
   String toggleTrackCart = 'Toggle Track Cart';
-  String toggleManageOnlineCart = 'Toggle Manage Online Cart';
+  String toggleManageOnlineCart =
+      'Toggle Manage Online Cart';
   String viewAllOnlineCarts = 'View All Online Carts';
   String manageAccessPin = 'Manage Access Pin';
   String generateAccessPin = 'Generate Access Pin';
@@ -301,8 +307,10 @@ class Authorizations {
   String createRooms = 'Create Rooms';
   String updateRooms = 'Update Rooms';
   String deleteRooms = 'Delete Rooms';
-  String manageRoomAvailability = 'Manage Room Availability';
-  String updateRoomHousekeeping = 'Update Room Housekeeping';
+  String manageRoomAvailability =
+      'Manage Room Availability';
+  String updateRoomHousekeeping =
+      'Update Room Housekeeping';
   String assignRoomAttendants = 'Assign Room Attendants';
   String createRoomCategories = 'Create Room Categories';
   String updateRoomCategories = 'Update Room Categories';
@@ -320,8 +328,10 @@ class Authorizations {
   String cancelBookings = 'Cancel Bookings';
   String applyBookingDiscount = 'Apply Booking Discount';
   String manageBookingPayments = 'Manage Booking Payments';
-  String manageBookingExtraServices = 'Manage Booking Extra Services';
-  String manageBookingRoomServices = 'Manage Booking Room Services';
+  String manageBookingExtraServices =
+      'Manage Booking Extra Services';
+  String manageBookingRoomServices =
+      'Manage Booking Room Services';
   String printBookingDetails = 'Print Booking Details';
   String viewHotelReport = 'View Hotel Report';
   String toggleManageHotel = 'Toggle Manage Hotel';
@@ -331,7 +341,8 @@ class Authorizations {
   // Storekeeping & Granular Operation Permissions
   String viewStorageItems = 'View Storage Items';
   String viewStorageFinance = 'View Storage Finance';
-  String switchStorageDepartment = 'Switch Storage Department';
+  String switchStorageDepartment =
+      'Switch Storage Department';
   String viewSuppliers = 'View Suppliers';
   String viewCustomers = 'View Customers';
   String viewSales = 'View Sales';
@@ -367,8 +378,9 @@ bool authorization({required String authorized}) {
   }
 }
 
-bool canRestrictRoomOrders() =>
-    authorization(authorized: Authorizations().restrictRoomOrders);
+bool canRestrictRoomOrders() => authorization(
+  authorized: Authorizations().restrictRoomOrders,
+);
 
 final List<CurrencyClass> currencies = [
   CurrencyClass(
@@ -840,16 +852,12 @@ Future<Uint8List> _buildPdfRoll(
                   children: [
                     pw.Row(
                       mainAxisAlignment:
-                          pw
-                              .MainAxisAlignment
-                              .spaceEvenly,
+                          pw.MainAxisAlignment.spaceEvenly,
                       children: [
                         pw.Expanded(
                           child: pw.Column(
                             crossAxisAlignment:
-                                pw
-                                    .CrossAxisAlignment
-                                    .start,
+                                pw.CrossAxisAlignment.start,
                             children: [
                               pw.Text(
                                 style: pw.TextStyle(
@@ -871,8 +879,7 @@ Future<Uint8List> _buildPdfRoll(
                         ),
                         pw.Builder(
                           builder: (context) {
-                            if (receipt
-                                    .customerUuid !=
+                            if (receipt.customerUuid !=
                                 null) {
                               return pw.Expanded(
                                 child: pw.Column(
@@ -883,22 +890,16 @@ Future<Uint8List> _buildPdfRoll(
                                   children: [
                                     pw.Text(
                                       style: pw.TextStyle(
-                                        font:
-                                            fontRegular,
-                                        fontSize:
-                                            parText,
+                                        font: fontRegular,
+                                        fontSize: parText,
                                       ),
                                       'Customer Name:',
                                     ),
-                                    pw.SizedBox(
-                                      height: 1,
-                                    ),
+                                    pw.SizedBox(height: 1),
                                     pw.Text(
                                       style: pw.TextStyle(
-                                        font:
-                                            fontBold,
-                                        fontSize:
-                                            parText,
+                                        font: fontBold,
+                                        fontSize: parText,
                                       ),
                                       receipt.customerName ??
                                           'Not Set',
@@ -915,8 +916,7 @@ Future<Uint8List> _buildPdfRoll(
                     ),
                     pw.Builder(
                       builder: (beansContext) {
-                        if (receipt.subStaffName !=
-                            null) {
+                        if (receipt.subStaffName != null) {
                           return pw.Column(
                             children: [
                               pw.SizedBox(height: 3),
@@ -946,12 +946,13 @@ Future<Uint8List> _buildPdfRoll(
                                           height: 1,
                                         ),
                                         pw.Text(
-                                          style: pw.TextStyle(
-                                            font:
-                                                fontBold,
-                                            fontSize:
-                                                parText,
-                                          ),
+                                          style:
+                                              pw.TextStyle(
+                                                font:
+                                                    fontBold,
+                                                fontSize:
+                                                    parText,
+                                              ),
                                           receipt.subStaffName ??
                                               'Not Set',
                                         ),
@@ -978,12 +979,13 @@ Future<Uint8List> _buildPdfRoll(
                                           height: 1,
                                         ),
                                         pw.Text(
-                                          style: pw.TextStyle(
-                                            font:
-                                                fontBold,
-                                            fontSize:
-                                                parText,
-                                          ),
+                                          style:
+                                              pw.TextStyle(
+                                                font:
+                                                    fontBold,
+                                                fontSize:
+                                                    parText,
+                                              ),
                                           receipt.cartName ??
                                               'Not Set',
                                         ),
@@ -1006,17 +1008,13 @@ Future<Uint8List> _buildPdfRoll(
                     pw.SizedBox(height: 3),
                     pw.Row(
                       mainAxisAlignment:
-                          pw
-                              .MainAxisAlignment
-                              .spaceEvenly,
+                          pw.MainAxisAlignment.spaceEvenly,
                       children: [
                         pw.Expanded(
                           flex: 3,
                           child: pw.Column(
                             crossAxisAlignment:
-                                pw
-                                    .CrossAxisAlignment
-                                    .start,
+                                pw.CrossAxisAlignment.start,
                             children: [
                               pw.Text(
                                 style: pw.TextStyle(
@@ -1027,9 +1025,7 @@ Future<Uint8List> _buildPdfRoll(
                               ),
                               pw.SizedBox(height: 1),
                               pw.Builder(
-                                builder: (
-                                  beansContext,
-                                ) {
+                                builder: (beansContext) {
                                   return pw.Column(
                                     crossAxisAlignment:
                                         pw
@@ -1047,8 +1043,7 @@ Future<Uint8List> _buildPdfRoll(
                                                 parTextAlt,
                                           ),
                                           '${payment.method}: ${formatMoneyMid(amount: payment.amount, context: context)}',
-                                          softWrap:
-                                              true,
+                                          softWrap: true,
                                         ),
                                       ),
                                     ],
@@ -1062,9 +1057,7 @@ Future<Uint8List> _buildPdfRoll(
                           flex: 2,
                           child: pw.Column(
                             crossAxisAlignment:
-                                pw
-                                    .CrossAxisAlignment
-                                    .start,
+                                pw.CrossAxisAlignment.start,
                             children: [
                               pw.Text(
                                 style: pw.TextStyle(
@@ -1081,8 +1074,7 @@ Future<Uint8List> _buildPdfRoll(
                                 ),
                                 receipt.barcode ??
                                     returnOnlyDigits(
-                                      receipt.uuid ??
-                                          '',
+                                      receipt.uuid ?? '',
                                     ),
                               ),
                             ],
@@ -1097,16 +1089,12 @@ Future<Uint8List> _buildPdfRoll(
                     pw.SizedBox(height: 3),
                     pw.Row(
                       mainAxisAlignment:
-                          pw
-                              .MainAxisAlignment
-                              .spaceEvenly,
+                          pw.MainAxisAlignment.spaceEvenly,
                       children: [
                         pw.Expanded(
                           child: pw.Column(
                             crossAxisAlignment:
-                                pw
-                                    .CrossAxisAlignment
-                                    .start,
+                                pw.CrossAxisAlignment.start,
                             children: [
                               pw.Text(
                                 style: pw.TextStyle(
@@ -1131,9 +1119,7 @@ Future<Uint8List> _buildPdfRoll(
                         pw.Expanded(
                           child: pw.Column(
                             crossAxisAlignment:
-                                pw
-                                    .CrossAxisAlignment
-                                    .start,
+                                pw.CrossAxisAlignment.start,
                             children: [
                               pw.Text(
                                 style: pw.TextStyle(
@@ -1247,109 +1233,121 @@ Future<Uint8List> _buildPdfRoll(
                 ),
                 pw.SizedBox(height: 1),
 
-                for (final group in docLineGroups(records, (r) => r.isServiceLine)) ...[
+                for (final group in docLineGroups(
+                  records,
+                  (r) => r.isServiceLine,
+                )) ...[
                   if (group.heading != null)
-                    rollPdfLineHeading(group.heading!, bold: fontBold, fontSize: parText),
-                  ...group.lines.map(
-                  (record) => pw.Padding(
-                    padding: const pw.EdgeInsets.symmetric(
-                      vertical: 2,
+                    rollPdfLineHeading(
+                      group.heading!,
+                      bold: fontBold,
+                      fontSize: parText,
                     ),
-                    child: pw.Row(
-                      mainAxisAlignment:
-                          pw.MainAxisAlignment.spaceBetween,
-                      children: [
-                        pw.Expanded(
-                          flex: 6,
-                          child: pw.Text(
-                            style: pw.TextStyle(
-                              fontSize: parText,
-                            ),
-                            '${record.productName}${record.dimensionsLabel()} ${record.wastageNote().isEmpty ? '' : '\n${record.wastageNote()}'}',
+                  ...group.lines.map(
+                    (record) => pw.Padding(
+                      padding:
+                          const pw.EdgeInsets.symmetric(
+                            vertical: 2,
                           ),
-                        ),
-                        pw.Expanded(
-                          flex: 2,
-                          child: pw.Text(
-                            style: pw.TextStyle(
-                              fontSize: parText,
-                            ),
-                            '[ ${record.isServiceLine ? serviceQuantityLabel(record.quantity, record.unit) : formatLargeNumberDouble(record.quantityType == 2 ? record.displayQuantity() : record.getActualQuantity())} ] ',
-                          ),
-                        ),
-                        pw.Expanded(
-                          flex: 4,
-                          child: pw.Column(
-                            crossAxisAlignment:
-                                pw.CrossAxisAlignment.start,
-                            children: [
-                              pw.Text(
-                                style: pw.TextStyle(
-                                  fontSize: parText,
-                                ),
-                                formatMoneyMid(
-                                  amount:
-                                      (receipt.fixedDiscount ==
-                                                      null &&
-                                                  receipt.generalDiscount ==
-                                                      null) &&
-                                              record.discount !=
-                                                  null
-                                          ? ((record.originalCost ??
-                                                  0) -
-                                              (record.discountedAmount ??
-                                                  0))
-                                          : (record
-                                                  .originalCost ??
-                                              0),
-                                  context: context,
-                                ),
+                      child: pw.Row(
+                        mainAxisAlignment:
+                            pw
+                                .MainAxisAlignment
+                                .spaceBetween,
+                        children: [
+                          pw.Expanded(
+                            flex: 6,
+                            child: pw.Text(
+                              style: pw.TextStyle(
+                                fontSize: parText,
                               ),
-                              // pw.Text(
-                              //   style: pw.TextStyle(
-                              //     font: fontRegular,
-                              //     fontSize: 6,
-                              //   ),
-                              //   "1x  ${formatMoneyMid(amount: ((receipt.fixedDiscount == null && receipt.generalDiscount == null) && record.discount != null ? ((record.originalCost ?? 0) - (record.discountedAmount ?? 0)) : (record.originalCost ?? 0) / record.getActualQuantity()), context: context)}",
-                              // ),
-                              // pw.Builder(
-                              //   builder: (pdfContext) {
-                              //     if (record.discount !=
-                              //             null &&
-                              //         !record
-                              //             .customPriceSet &&
-                              //         (receipt.fixedDiscount ==
-                              //                 null &&
-                              //             receipt.generalDiscount ==
-                              //                 null)) {
-                              //       return pw.Text(
-                              //         style: pw.TextStyle(
-                              //           font: fontRegular,
-                              //           decoration:
-                              //               pw
-                              //                   .TextDecoration
-                              //                   .lineThrough,
-                              //           fontSize: 6,
-                              //         ),
-                              //         formatMoneyMid(
-                              //           amount:
-                              //               (record.originalCost ??
-                              //                   0),
-                              //           context: context,
-                              //         ),
-                              //       );
-                              //     } else {
-                              //       return pw.Container();
-                              //     }
-                              //   },
-                              // ),
-                            ],
+                              '${record.productName}${record.dimensionsLabel()} ${record.wastageNote().isEmpty ? '' : '\n${record.wastageNote()}'}',
+                            ),
                           ),
-                        ),
-                      ],
+                          pw.Expanded(
+                            flex: 2,
+                            child: pw.Text(
+                              style: pw.TextStyle(
+                                fontSize: parText,
+                              ),
+                              '[ ${record.isServiceLine ? serviceQuantityLabel(record.quantity, record.unit) : formatLargeNumberDouble(record.quantityType == 2 ? record.displayQuantity() : record.getActualQuantity())} ] ',
+                            ),
+                          ),
+                          pw.Expanded(
+                            flex: 4,
+                            child: pw.Column(
+                              crossAxisAlignment:
+                                  pw
+                                      .CrossAxisAlignment
+                                      .start,
+                              children: [
+                                pw.Text(
+                                  style: pw.TextStyle(
+                                    fontSize: parText,
+                                  ),
+                                  formatMoneyMid(
+                                    amount:
+                                        (receipt.fixedDiscount ==
+                                                        null &&
+                                                    receipt.generalDiscount ==
+                                                        null) &&
+                                                record.discount !=
+                                                    null
+                                            ? ((record.originalCost ??
+                                                    0) -
+                                                (record.discountedAmount ??
+                                                    0))
+                                            : (record
+                                                    .originalCost ??
+                                                0),
+                                    context: context,
+                                  ),
+                                ),
+                                // pw.Text(
+                                //   style: pw.TextStyle(
+                                //     font: fontRegular,
+                                //     fontSize: 6,
+                                //   ),
+                                //   "1x  ${formatMoneyMid(amount: ((receipt.fixedDiscount == null && receipt.generalDiscount == null) && record.discount != null ? ((record.originalCost ?? 0) - (record.discountedAmount ?? 0)) : (record.originalCost ?? 0) / record.getActualQuantity()), context: context)}",
+                                // ),
+                                // pw.Builder(
+                                //   builder: (pdfContext) {
+                                //     if (record.discount !=
+                                //             null &&
+                                //         !record
+                                //             .customPriceSet &&
+                                //         (receipt.fixedDiscount ==
+                                //                 null &&
+                                //             receipt.generalDiscount ==
+                                //                 null)) {
+                                //       return pw.Text(
+                                //         style: pw.TextStyle(
+                                //           font: fontRegular,
+                                //           decoration:
+                                //               pw
+                                //                   .TextDecoration
+                                //                   .lineThrough,
+                                //           fontSize: 6,
+                                //         ),
+                                //         formatMoneyMid(
+                                //           amount:
+                                //               (record.originalCost ??
+                                //                   0),
+                                //           context: context,
+                                //         ),
+                                //       );
+                                //     } else {
+                                //       return pw.Container();
+                                //     }
+                                //   },
+                                // ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
                 ],
 
                 pw.SizedBox(height: 3),
@@ -1860,7 +1858,9 @@ Future<void> generateAndPreviewPdfProducts({
   );
 
   // 2. Open native print/share/save dialog (cross-platform)
-  await AppPrinterService.printPdf(onLayout: (_) async => pdfBytes);
+  await AppPrinterService.printPdf(
+    onLayout: (_) async => pdfBytes,
+  );
   if (context.mounted) {
     returnData().toggleIsLoading(false);
   }
@@ -2752,7 +2752,9 @@ Future<void> generateAndPreviewPdfSales({
   );
 
   // 2. Open native print/share/save dialog (cross-platform)
-  await AppPrinterService.printPdf(onLayout: (_) async => pdfBytes);
+  await AppPrinterService.printPdf(
+    onLayout: (_) async => pdfBytes,
+  );
   if (context.mounted) {
     returnData().toggleIsLoading(false);
   }
@@ -3419,7 +3421,9 @@ Future<void> generateAndPreviewPdfSalesSummary({
   );
 
   // 2. Open native print/share/save dialog (cross-platform)
-  await AppPrinterService.printPdf(onLayout: (_) async => pdfBytes);
+  await AppPrinterService.printPdf(
+    onLayout: (_) async => pdfBytes,
+  );
   if (context.mounted) {
     returnData().toggleIsLoading(false);
   }

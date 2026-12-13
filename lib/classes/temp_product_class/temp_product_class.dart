@@ -390,7 +390,7 @@ class TempProductClass {
       'low_qtty': lowQtty,
       'is_managed': isManaged,
       if (createdAt != null) 'created_at': createdAt!.toUtc().toIso8601String(),
-      'updated_at': updatedAt?.toIso8601String(),
+      'updated_at': updatedAt?.toUtc().toIso8601String(),
       'uuid': uuid,
       'total_qtty_in_storage': totalQttyInStorage,
       'total_qtty_in_storage_double': totalQttyInStorageDouble,

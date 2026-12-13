@@ -3,7 +3,6 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:stockall/constants/constants_main.dart';
-import 'package:stockall/main.dart';
 import 'package:uuid/uuid.dart';
 
 String randomCode({int? length}) {
@@ -13,53 +12,19 @@ String randomCode({int? length}) {
   return "#${String.fromCharCodes(Iterable.generate(length ?? 4, (_) => chars.codeUnitAt(random.nextInt(chars.length))))}";
 }
 
-TimeOfDay? _getShopClosingTime(
-  TimeOfDay? customClosingTime,
-) {
-  if (customClosingTime != null) return customClosingTime;
-  try {
-    final shop = returnShopProvider().userShop();
-    if (shop?.closeSaleTimeString != null) {
-      return parseTimeOfDay(shop!.closeSaleTimeString!);
-    }
-  } catch (_) {
-    // Uninitialized provider / test environment: fallback to null (standard calendar day)
-  }
-  return null;
-}
-
+// Legacy shop closing-time / 4 AM cutoff removed: manual Open & Close
+// Business sessions now govern business periods, while date filters use
+// standard local calendar days (00:00:00 to next-day 00:00:00).
 DateTime resolveBusinessDate(
   DateTime now, {
   TimeOfDay? customClosingTime,
 }) {
-  final cTime = _getShopClosingTime(customClosingTime);
-
-  final closingToday =
-      now.isUtc
-          ? DateTime.utc(
-            now.year,
-            now.month,
-            now.day,
-            cTime?.hour ?? 0,
-            cTime?.minute ?? 0,
-          )
-          : DateTime(
-            now.year,
-            now.month,
-            now.day,
-            cTime?.hour ?? 0,
-            cTime?.minute ?? 0,
-          );
-
-  if (now.isBefore(closingToday)) {
-    return now.subtract(const Duration(days: 1));
-  }
-
-  return now;
+  final local = now.toLocal();
+  return DateTime(local.year, local.month, local.day);
 }
 
 /// Marks a [DateTime] as carrying an explicit user-selected filter time
-/// (rather than a whole-day date that should snap to shop closing time).
+/// (rather than a whole-day date).
 bool hasExactFilterTime(DateTime date) =>
     date.millisecond == 0 && date.microsecond == 777;
 
@@ -103,26 +68,9 @@ DateTime fourAm(
   if (hasExactFilterTime(date)) {
     return _stripExactMarker(date, useUtc);
   }
-
-  final cTime = _getShopClosingTime(customClosingTime);
-
-  if (useUtc) {
-    return DateTime.utc(
-      date.year,
-      date.month,
-      date.day,
-      cTime?.hour ?? 0,
-      cTime?.minute ?? 0,
-    );
-  }
-
-  return DateTime(
-    date.year,
-    date.month,
-    date.day,
-    cTime?.hour ?? 0,
-    cTime?.minute ?? 0,
-  );
+  final local = date.toLocal();
+  final localMidnight = DateTime(local.year, local.month, local.day);
+  return useUtc ? localMidnight.toUtc() : localMidnight;
 }
 
 DateTime fourAmNextDay(
@@ -134,20 +82,18 @@ DateTime fourAmNextDay(
     final useUtc = isUtc ?? date.isUtc;
     return _stripExactMarker(date, useUtc).add(const Duration(minutes: 1));
   }
-  return fourAm(
-    date,
-    isUtc: isUtc,
-    customClosingTime: customClosingTime,
-  ).add(const Duration(days: 1));
+  final useUtc = isUtc ?? date.isUtc;
+  final local = date.toLocal();
+  final nextLocalMidnight = DateTime(local.year, local.month, local.day + 1);
+  return useUtc ? nextLocalMidnight.toUtc() : nextLocalMidnight;
 }
 
-/// Checks whether [dateTime] falls within the business-day boundaries
+/// Checks whether [dateTime] falls within the calendar-day boundaries
 /// defined by [dateSet] or [rangeStartDate]..[rangeEndDate].
 ///
-/// Uses half-open interval `[start, end)` to prevent double-counting
-/// at exact boundaries. Respects custom closing time ([cTime]) and
-/// preserves timezone consistency so records are never shifted by
-/// cross-timezone conversion offsets.
+/// Uses half-open interval `[start, end)` in local time so UTC server
+/// timestamps are never shifted by timezone offsets and exact boundary
+/// timestamps are never double-counted.
 bool isDateTimeInBusinessWindow({
   required DateTime? dateTime,
   DateTime? dateSet,
@@ -162,33 +108,15 @@ bool isDateTimeInBusinessWindow({
     return true;
   }
 
-  final isUtc = dateTime.isUtc;
+  final localDt = dateTime.toLocal();
   if (dateSet != null) {
-    final start = fourAm(
-      dateSet,
-      isUtc: isUtc,
-      customClosingTime: customClosingTime,
-    );
-    final end = fourAmNextDay(
-      dateSet,
-      isUtc: isUtc,
-      customClosingTime: customClosingTime,
-    );
-    return !dateTime.isBefore(start) &&
-        dateTime.isBefore(end);
+    final start = fourAm(dateSet, isUtc: false);
+    final end = fourAmNextDay(dateSet, isUtc: false);
+    return !localDt.isBefore(start) && localDt.isBefore(end);
   } else if (rangeStartDate != null) {
-    final start = fourAm(
-      rangeStartDate,
-      isUtc: isUtc,
-      customClosingTime: customClosingTime,
-    );
-    final end = fourAmNextDay(
-      rangeEndDate ?? rangeStartDate,
-      isUtc: isUtc,
-      customClosingTime: customClosingTime,
-    );
-    return !dateTime.isBefore(start) &&
-        dateTime.isBefore(end);
+    final start = fourAm(rangeStartDate, isUtc: false);
+    final end = fourAmNextDay(rangeEndDate ?? rangeStartDate, isUtc: false);
+    return !localDt.isBefore(start) && localDt.isBefore(end);
   }
   return true;
 }

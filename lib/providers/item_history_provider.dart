@@ -111,7 +111,9 @@ class ItemHistoryProvider with ChangeNotifier {
 
   List<ItemHistory> departmentItemHistories() {
     itemHistories.sort(
-      (a, b) => b.createdAt!.compareTo(a.createdAt!),
+      (a, b) => (b.createdAt ?? DateTime(1970)).compareTo(
+        a.createdAt ?? DateTime(1970),
+      ),
     );
     return itemHistories.where((cat) {
       return returnDepartmentProvider()
@@ -126,7 +128,9 @@ class ItemHistoryProvider with ChangeNotifier {
         rangeEndDate == null &&
         rangeStartDate == null) {
       departmentItemHistories().sort(
-        (a, b) => b.createdAt!.compareTo(a.createdAt!),
+        (a, b) => (b.createdAt ?? DateTime(1970)).compareTo(
+          a.createdAt ?? DateTime(1970),
+        ),
       );
       return departmentItemHistories();
     } else {
@@ -188,31 +192,34 @@ class ItemHistoryProvider with ChangeNotifier {
       final windowEnd = fourAmNextDay(effectiveEnd);
 
       try {
-        var query = client
-            .from(tableName)
-            .select()
-            .eq('shop_id', shopId);
-        if (isProductScoped) {
-          query = query.eq('item_uuid', productUuid);
-        } else if (shouldFilterByDate) {
-          query = query
-              .gte(
-                'created_at',
-                windowStart.toUtc().toIso8601String(),
-              )
-              .lt(
-                'created_at',
-                windowEnd.toUtc().toIso8601String(),
-              );
+        const int pageSize = 1000;
+        int offset = 0;
+        final List<ItemHistory> fetched = [];
+        while (true) {
+          var pageQuery = client
+              .from(tableName)
+              .select()
+              .eq('shop_id', shopId);
+          if (isProductScoped) {
+            pageQuery = pageQuery.eq('item_uuid', productUuid);
+          } else if (shouldFilterByDate) {
+            pageQuery = pageQuery
+                .gte(
+                  'created_at',
+                  windowStart.toUtc().toIso8601String(),
+                )
+                .lt(
+                  'created_at',
+                  windowEnd.toUtc().toIso8601String(),
+                );
+          }
+          final page = await pageQuery
+              .order('created_at', ascending: false)
+              .range(offset, offset + pageSize - 1);
+          fetched.addAll(page.map((m) => ItemHistory.fromJson(m)));
+          if (page.length < pageSize) break;
+          offset += pageSize;
         }
-        var res = await query.order(
-          'created_at',
-          ascending: false,
-        );
-        final fetched =
-            res
-                .map((m) => ItemHistory.fromJson(m))
-                .toList();
         if (!shouldFilterByDate) {
           if (fetched.isEmpty && productUuid == null) {
             await mainLocalLog(

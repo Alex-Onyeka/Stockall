@@ -35,11 +35,11 @@ class BookingOrderTile extends StatelessWidget {
       case BookingOrderStatus.delivered:
         return Colors.green.shade800;
       case BookingOrderStatus.partPaid:
-      case BookingOrderStatus.unpaid:
-        return Colors.red.shade800;
       case BookingOrderStatus.partDelivered:
       case BookingOrderStatus.notDelivered:
-        return Colors.orange.shade900;
+        return Colors.orange.shade800;
+      case BookingOrderStatus.unpaid:
+        return Colors.red.shade700;
     }
   }
 
@@ -73,7 +73,7 @@ class BookingOrderTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: theme.mobileTexts.b2.fontSize,
+                      fontSize: theme.mobileTexts.b3.fontSize,
                       fontWeight: FontWeight.w600,
                     ),
                   ),

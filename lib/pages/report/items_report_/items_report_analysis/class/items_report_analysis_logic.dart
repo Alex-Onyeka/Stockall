@@ -384,7 +384,9 @@ class ItemsReportAnalysisBuilder {
           salesByItemUuid[r.uuid];
       if (matches == null || matches.isEmpty) {
         matches =
-            salesByItemName[r.name.trim().toLowerCase()];
+            salesByItemName[r.name.trim().toLowerCase()]
+                ?.where((s) => s.productUuid == null || s.productUuid!.isEmpty)
+                .toList();
       }
 
       double rev = 0;

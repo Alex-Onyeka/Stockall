@@ -5,10 +5,13 @@ import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/checkout_response.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/constants/app_bar.dart';
+import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/report/business_sessions_report/class/session_report_logic.dart';
+import 'package:stockall/pages/report/components/export/report_export_button.dart';
+import 'package:stockall/pages/report/components/export/report_export_spec.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
 import 'package:stockall/providers/booking_records_provider.dart';
 import 'package:stockall/providers/customer_account_receipts_provider.dart';
@@ -288,6 +291,172 @@ class _SessionDetailReportPageState extends State<SessionDetailReportPage> {
         context: context,
         title: '$scopeTitle Session',
         backAction: () => Navigator.of(context).pop(),
+        widget: ReportExportButton(
+          showRollWidthEntries: true,
+          buildSpec: () {
+            final sales = returnReceiptProviderSingle()
+                .receipts
+                .where(
+                  (r) => _matchesRecord(
+                    r.sessionUuid,
+                    r.createdAt,
+                    r.departmentUuidNew,
+                  ),
+                )
+                .toList();
+            final invoices = returnInvoicesProvider()
+                .invoicesMain
+                .where(
+                  (inv) => _matchesRecord(
+                    inv.sessionUuid,
+                    inv.createdAt,
+                    inv.departmentUuidNew,
+                  ),
+                )
+                .toList();
+            final expenses = returnExpensesProvider(context, listen: false)
+                .expensesMain
+                .where(
+                  (e) =>
+                      !e.isStockPurchase &&
+                      _matchesRecord(
+                        e.sessionUuid,
+                        e.createdDate,
+                        e.departmentUuid,
+                      ),
+                )
+                .toList();
+            final orders = returnOrdersProvider()
+                .orders
+                .where(
+                  (o) => _matchesRecord(
+                    o.sessionUuid,
+                    o.createdAt,
+                    o.departmentUuid,
+                  ),
+                )
+                .toList();
+            final purchases = returnPurchaseProvider()
+                .purchases
+                .where(
+                  (p) => _matchesRecord(
+                    p.sessionUuid,
+                    p.createdAt,
+                    p.departmentUuid,
+                  ),
+                )
+                .toList();
+            final bookings = returnBookingRecordsProvider()
+                .bookings()
+                .where(
+                  (b) => _matchesRecord(
+                    b.sessionUuid,
+                    b.createdAt,
+                    b.departmentUuid,
+                  ),
+                )
+                .toList();
+            final rows = <List<String>>[
+              for (final r in sales)
+                [
+                  'Sale',
+                  r.customerName ?? 'Walk-in',
+                  r.staffName ?? '',
+                  _formatShortTime(r.createdAt),
+                  formatMoneyMid(amount: r.getTotalRevenue(), context: context),
+                ],
+              for (final inv in invoices)
+                [
+                  'Invoice',
+                  inv.customerName ?? 'Walk-in',
+                  inv.staffName,
+                  _formatShortTime(inv.createdAt),
+                  formatMoneyMid(
+                    amount: inv.getTotalMainRevenueInvoice(),
+                    context: context,
+                  ),
+                ],
+              for (final o in orders)
+                [
+                  'Order',
+                  o.customerName ?? 'Walk-in',
+                  o.staffName ?? '',
+                  _formatShortTime(o.createdAt),
+                  formatMoneyMid(amount: o.total ?? 0, context: context),
+                ],
+              for (final exp in expenses)
+                [
+                  'Expense',
+                  exp.name,
+                  exp.staffName ?? '',
+                  _formatShortTime(exp.createdDate ?? DateTime.now()),
+                  formatMoneyMid(amount: exp.amount, context: context),
+                ],
+              for (final p in purchases)
+                [
+                  'Purchase',
+                  p.supplierName ?? 'Purchase',
+                  p.staffName ?? '',
+                  _formatShortTime(p.createdAt),
+                  formatMoneyMid(amount: p.total ?? 0, context: context),
+                ],
+              for (final b in bookings)
+                [
+                  'Booking',
+                  b.roomName,
+                  b.staffName ?? '',
+                  _formatShortTime(b.createdAt),
+                  formatMoneyMid(
+                    amount: b.isCancelled ? b.paid : b.amount,
+                    context: context,
+                  ),
+                ],
+            ];
+            return ReportExportSpec(
+              reportName: '$scopeTitle Session Breakdown',
+              fileSlug:
+                  'session_${widget.session.uuid.split('-').first}',
+              sections: [
+                ExportTableSection<List<String>>(
+                  title: 'Session Records',
+                  columns: [
+                    ExportColumn<List<String>>(
+                      id: 'category',
+                      label: 'Category',
+                      value: (r) => r[0],
+                    ),
+                    ExportColumn<List<String>>(
+                      id: 'reference',
+                      label: 'Reference / Name',
+                      value: (r) => r[1],
+                    ),
+                    ExportColumn<List<String>>(
+                      id: 'staff',
+                      label: 'Staff',
+                      value: (r) => r[2],
+                    ),
+                    ExportColumn<List<String>>(
+                      id: 'date',
+                      label: 'Date / Time',
+                      value: (r) => r[3],
+                    ),
+                    ExportColumn<List<String>>(
+                      id: 'amount',
+                      label: 'Amount',
+                      value: (r) => r[4],
+                      align: ExportAlign.right,
+                    ),
+                  ],
+                  rows: rows,
+                  roll: const RollLayout(
+                    cols58: ['category', 'amount'],
+                    cols80: ['category', 'reference', 'amount'],
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
       ),
       body: Center(
         child: ConstrainedBox(

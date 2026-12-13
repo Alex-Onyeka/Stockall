@@ -432,7 +432,7 @@ class _SettingsItemsListState
           theme: theme,
           title: 'Sessions & Business Hours',
           children: [
-            SetClosingTime(),
+            // Legacy Set Closing Time hidden; replaced by Open & Close Business.
             Visibility(
               visible:
                   canUserManageBusinessSessionSettings(),

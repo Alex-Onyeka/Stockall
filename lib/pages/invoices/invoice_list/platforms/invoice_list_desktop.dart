@@ -17,6 +17,9 @@ import 'package:stockall/constants/refresh_functions.dart';
 import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/invoices/search_receipt/search_invoice_page.dart';
+import 'package:stockall/pages/services/sold_services/receipts_services_switch.dart';
+import 'package:stockall/pages/services/sold_services/search_sold_services_page.dart';
+import 'package:stockall/pages/services/sold_services/sold_services_view.dart';
 import 'package:stockall/pages/products/compnents/product_filter_button.dart';
 import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
@@ -56,6 +59,17 @@ class _InvoiceListDesktopState
   }
 
   bool isLoading = false;
+
+  bool showServices = false;
+
+  bool get servicesSwitchAllowed =>
+      widget.customerUuid == null &&
+      widget.agentUuid == null;
+  bool get servicesSwitchShown =>
+      servicesSwitchAllowed &&
+      returnShopProvider().isServicesOn();
+  bool get showsServices =>
+      servicesSwitchShown && showServices;
 
   void clearDate() {
     returnInvoicesProvider().clearDate();
@@ -175,6 +189,20 @@ class _InvoiceListDesktopState
                           widget.agentUuid == null,
                       context: context,
                       title: 'Invoices',
+                      titleWidget:
+                          servicesSwitchShown
+                              ? ReceiptsServicesSwitch(
+                                theme: theme,
+                                firstLabel: 'Invoices',
+                                showsServicesOverride:
+                                    showServices,
+                                onChanged:
+                                    (v) => setState(
+                                      () =>
+                                          showServices = v,
+                                    ),
+                              )
+                              : null,
                       widget: Row(
                         spacing: 5,
                         mainAxisSize: MainAxisSize.min,
@@ -189,9 +217,16 @@ class _InvoiceListDesktopState
                               borderRadius:
                                   BorderRadius.circular(5),
                               onTap: () {
-                                showSearchInvoicePage(
-                                  context,
-                                );
+                                if (showsServices) {
+                                  showSearchSoldServicesPage(
+                                    context,
+                                    invoicesOnly: true,
+                                  );
+                                } else {
+                                  showSearchInvoicePage(
+                                    context,
+                                  );
+                                }
                               },
                               child: Padding(
                                 padding:
@@ -221,7 +256,7 @@ class _InvoiceListDesktopState
                                                     .grey
                                                     .shade700,
                                           ),
-                                          'Search${screenWidth(context) <= tabletScreenSmall ? '' : ' Invoice'}',
+                                          'Search',
                                         ),
                                         SizedBox(width: 3),
                                       ],
@@ -265,24 +300,6 @@ class _InvoiceListDesktopState
                                   child: Row(
                                     spacing: 5,
                                     children: [
-                                      if (screenWidth(
-                                            context,
-                                          ) >
-                                          tabletScreenSmall) ...[
-                                        Text(
-                                          style: TextStyle(
-                                            fontSize:
-                                                theme
-                                                    .mobileTexts
-                                                    .b3
-                                                    .fontSize,
-                                            fontWeight:
-                                                FontWeight
-                                                    .bold,
-                                          ),
-                                          'Refresh',
-                                        ),
-                                      ],
                                       Icon(
                                         size: 18,
                                         Icons
@@ -345,6 +362,7 @@ class _InvoiceListDesktopState
                     body: InvoiceListBodyDesktop(
                       agentUuid: widget.agentUuid,
                       customerUuid: widget.customerUuid,
+                      showsServices: showsServices,
                     ),
                   ),
                 ),
@@ -464,11 +482,13 @@ class InvoiceListBodyDesktop extends StatefulWidget {
   final String? customerUuid;
   final String? agentUuid;
   final String? subStaffId;
+  final bool showsServices;
   const InvoiceListBodyDesktop({
     super.key,
     this.customerUuid,
     this.agentUuid,
     this.subStaffId,
+    this.showsServices = false,
   });
 
   @override
@@ -766,12 +786,26 @@ class _InvoiceListBodyDesktopState
                                     ),
                                   ],
                                   DatePickerActionIcon(
-                                    isLoading: returnInvoicesProvider(context: context).isLoading,
+                                    isLoading:
+                                        returnInvoicesProvider(
+                                          context: context,
+                                        ).isLoading,
                                     hasDate:
-                                        returnInvoicesProvider(context: context).dateSet != null ||
-                                        returnInvoicesProvider(context: context).rangeStartDate != null,
+                                        returnInvoicesProvider(
+                                              context:
+                                                  context,
+                                            ).dateSet !=
+                                            null ||
+                                        returnInvoicesProvider(
+                                              context:
+                                                  context,
+                                            ).rangeStartDate !=
+                                            null,
                                     size: 20,
-                                    color: theme.lightModeColor.secColor100,
+                                    color:
+                                        theme
+                                            .lightModeColor
+                                            .secColor100,
                                   ),
                                 ],
                               ),
@@ -786,198 +820,230 @@ class _InvoiceListBodyDesktopState
             ),
           ),
           Expanded(
-            child: Builder(
-              builder: (context) {
-                if (widget.agentUuid != null
-                    ? returnInvoicesProvider(
-                          context: context,
-                        )
-                        .returnInvoicesByDayOrWeekAll(
-                          // context,
-                        )
-                        .toList()
-                        .where(
-                          (rec) =>
-                              rec.staffId ==
-                              widget.agentUuid,
-                        )
-                        .toList()
-                        .isEmpty
-                    : widget.subStaffId != null
-                    ? returnInvoicesProvider(
-                          context: context,
-                        )
-                        .returnInvoicesByDayOrWeekAll(
-                          // context,
-                        )
-                        .toList()
-                        .where(
-                          (rec) =>
-                              rec.subStaffUuid ==
-                              widget.subStaffId,
-                        )
-                        .toList()
-                        .isEmpty
-                    : widget.customerUuid != null
-                    ? returnInvoicesProvider(
-                          context: context,
-                        )
-                        .returnInvoicesByDayOrWeekAll()
-                        .where(
-                          (rec) =>
-                              rec.customerUuid ==
-                              widget.customerUuid,
-                        )
-                        .toList()
-                        .isEmpty
-                    : returnInvoicesProvider(
-                          context: context,
-                        )
-                        .returnInvoicesByDayOrWeekAll()
-                        .toList()
-                        .isEmpty) {
-                  return EmptyWidgetDisplayOnly(
-                    title: 'Empty List',
-                    subText:
-                        'You don\'t have any Sales under this category',
-                    icon: Icons.clear,
-                    theme: theme,
-                    height: 35,
-                    altAction: () {
-                      getInvoices();
-                    },
-                    altActionText: 'Refresh List',
-                  );
-                } else {
-                  return RefreshIndicator(
-                    onRefresh: getInvoices,
-                    backgroundColor: Colors.white,
-                    color: theme.lightModeColor.prColor300,
-                    displacement: 10,
-                    child: ListView.builder(
-                      itemCount:
-                          widget.agentUuid != null
-                              ? returnInvoicesProvider(
-                                    context: context,
-                                  )
-                                  .returnInvoicesByDayOrWeekAll()
-                                  .where(
-                                    (rec) =>
-                                        rec.staffId ==
-                                        widget.agentUuid,
-                                  )
-                                  .toList()
-                                  .length
-                              : widget.subStaffId != null
-                              ? returnInvoicesProvider(
-                                    context: context,
-                                  )
-                                  .returnInvoicesByDayOrWeekAll()
-                                  .where(
-                                    (rec) =>
-                                        rec.subStaffUuid ==
-                                        widget.subStaffId,
-                                  )
-                                  .toList()
-                                  .length
-                              : widget.customerUuid != null
-                              ? returnInvoicesProvider(
-                                    context: context,
-                                  )
-                                  .returnInvoicesByDayOrWeekAll(
-                                    // context,
-                                  )
-                                  .where(
-                                    (rec) =>
-                                        rec.customerUuid ==
-                                        widget.customerUuid,
-                                  )
-                                  .toList()
-                                  .length
-                              : returnInvoicesProvider(
-                                    context: context,
-                                  )
-                                  .returnInvoicesByDayOrWeekAll(
-                                    // context,
-                                  )
-                                  .toList()
-                                  .length,
-                      itemBuilder: (context, index) {
-                        var invoice =
-                            widget.agentUuid != null
-                                ? returnInvoicesProvider(
-                                      context: context,
-                                    )
-                                    .returnInvoicesByDayOrWeekAll(
-                                      // context,
-                                    )
-                                    .where(
-                                      (rec) =>
-                                          rec.staffId ==
-                                          widget.agentUuid,
-                                    )
-                                    .toList()[index]
-                                : widget.subStaffId != null
-                                ? returnInvoicesProvider(
-                                      context: context,
-                                    )
-                                    .returnInvoicesByDayOrWeekAll(
-                                      // context,
-                                    )
-                                    .where(
-                                      (rec) =>
-                                          rec.subStaffUuid ==
-                                          widget.subStaffId,
-                                    )
-                                    .toList()[index]
-                                : widget.customerUuid !=
-                                    null
-                                ? returnInvoicesProvider(
-                                      context: context,
-                                    )
-                                    .returnInvoicesByDayOrWeekAll(
-                                      // context,
-                                    )
-                                    .where(
-                                      (rec) =>
-                                          rec.customerUuid ==
-                                          widget
-                                              .customerUuid,
-                                    )
-                                    .toList()[index]
-                                : returnInvoicesProvider(
-                                      context: context,
-                                    )
-                                    .returnInvoicesByDayOrWeekAll()
-                                    .toList()[index];
-                        return MainInvoiceTile(
-                          action: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) {
-                                  return ReceiptPage(
-                                    response:
-                                        CheckoutResponse(
-                                          invoice: invoice,
-                                        ),
-                                    isMain: false,
-                                  );
-                                },
-                              ),
-                            ).then((_) {
-                              setState(() {});
-                            });
-                          },
-                          key: ValueKey(invoice.uuid),
-                          invoice: invoice,
-                        );
+            child:
+                widget.showsServices
+                    ? SoldServicesView(
+                      theme: theme,
+                      isDesktop: true,
+                      invoicesOnly: true,
+                    )
+                    : Builder(
+                      builder: (context) {
+                        if (widget.agentUuid != null
+                            ? returnInvoicesProvider(
+                                  context: context,
+                                )
+                                .returnInvoicesByDayOrWeekAll(
+                                  // context,
+                                )
+                                .toList()
+                                .where(
+                                  (rec) =>
+                                      rec.staffId ==
+                                      widget.agentUuid,
+                                )
+                                .toList()
+                                .isEmpty
+                            : widget.subStaffId != null
+                            ? returnInvoicesProvider(
+                                  context: context,
+                                )
+                                .returnInvoicesByDayOrWeekAll(
+                                  // context,
+                                )
+                                .toList()
+                                .where(
+                                  (rec) =>
+                                      rec.subStaffUuid ==
+                                      widget.subStaffId,
+                                )
+                                .toList()
+                                .isEmpty
+                            : widget.customerUuid != null
+                            ? returnInvoicesProvider(
+                                  context: context,
+                                )
+                                .returnInvoicesByDayOrWeekAll()
+                                .where(
+                                  (rec) =>
+                                      rec.customerUuid ==
+                                      widget.customerUuid,
+                                )
+                                .toList()
+                                .isEmpty
+                            : returnInvoicesProvider(
+                                  context: context,
+                                )
+                                .returnInvoicesByDayOrWeekAll()
+                                .toList()
+                                .isEmpty) {
+                          return EmptyWidgetDisplayOnly(
+                            title: 'Empty List',
+                            subText:
+                                'You don\'t have any Sales under this category',
+                            icon: Icons.clear,
+                            theme: theme,
+                            height: 35,
+                            altAction: () {
+                              getInvoices();
+                            },
+                            altActionText: 'Refresh List',
+                          );
+                        } else {
+                          return RefreshIndicator(
+                            onRefresh: getInvoices,
+                            backgroundColor: Colors.white,
+                            color:
+                                theme
+                                    .lightModeColor
+                                    .prColor300,
+                            displacement: 10,
+                            child: ListView.builder(
+                              itemCount:
+                                  widget.agentUuid != null
+                                      ? returnInvoicesProvider(
+                                            context:
+                                                context,
+                                          )
+                                          .returnInvoicesByDayOrWeekAll()
+                                          .where(
+                                            (rec) =>
+                                                rec.staffId ==
+                                                widget
+                                                    .agentUuid,
+                                          )
+                                          .toList()
+                                          .length
+                                      : widget.subStaffId !=
+                                          null
+                                      ? returnInvoicesProvider(
+                                            context:
+                                                context,
+                                          )
+                                          .returnInvoicesByDayOrWeekAll()
+                                          .where(
+                                            (rec) =>
+                                                rec.subStaffUuid ==
+                                                widget
+                                                    .subStaffId,
+                                          )
+                                          .toList()
+                                          .length
+                                      : widget.customerUuid !=
+                                          null
+                                      ? returnInvoicesProvider(
+                                            context:
+                                                context,
+                                          )
+                                          .returnInvoicesByDayOrWeekAll(
+                                            // context,
+                                          )
+                                          .where(
+                                            (rec) =>
+                                                rec.customerUuid ==
+                                                widget
+                                                    .customerUuid,
+                                          )
+                                          .toList()
+                                          .length
+                                      : returnInvoicesProvider(
+                                            context:
+                                                context,
+                                          )
+                                          .returnInvoicesByDayOrWeekAll(
+                                            // context,
+                                          )
+                                          .toList()
+                                          .length,
+                              itemBuilder: (
+                                context,
+                                index,
+                              ) {
+                                var invoice =
+                                    widget.agentUuid != null
+                                        ? returnInvoicesProvider(
+                                              context:
+                                                  context,
+                                            )
+                                            .returnInvoicesByDayOrWeekAll(
+                                              // context,
+                                            )
+                                            .where(
+                                              (rec) =>
+                                                  rec.staffId ==
+                                                  widget
+                                                      .agentUuid,
+                                            )
+                                            .toList()[index]
+                                        : widget.subStaffId !=
+                                            null
+                                        ? returnInvoicesProvider(
+                                              context:
+                                                  context,
+                                            )
+                                            .returnInvoicesByDayOrWeekAll(
+                                              // context,
+                                            )
+                                            .where(
+                                              (rec) =>
+                                                  rec.subStaffUuid ==
+                                                  widget
+                                                      .subStaffId,
+                                            )
+                                            .toList()[index]
+                                        : widget.customerUuid !=
+                                            null
+                                        ? returnInvoicesProvider(
+                                              context:
+                                                  context,
+                                            )
+                                            .returnInvoicesByDayOrWeekAll(
+                                              // context,
+                                            )
+                                            .where(
+                                              (rec) =>
+                                                  rec.customerUuid ==
+                                                  widget
+                                                      .customerUuid,
+                                            )
+                                            .toList()[index]
+                                        : returnInvoicesProvider(
+                                              context:
+                                                  context,
+                                            )
+                                            .returnInvoicesByDayOrWeekAll()
+                                            .toList()[index];
+                                return MainInvoiceTile(
+                                  action: () {
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) {
+                                          return ReceiptPage(
+                                            response:
+                                                CheckoutResponse(
+                                                  invoice:
+                                                      invoice,
+                                                ),
+                                            isMain: false,
+                                          );
+                                        },
+                                      ),
+                                    ).then((_) {
+                                      setState(() {});
+                                    });
+                                  },
+                                  key: ValueKey(
+                                    invoice.uuid,
+                                  ),
+                                  invoice: invoice,
+                                );
+                              },
+                            ),
+                          );
+                        }
                       },
                     ),
-                  );
-                }
-              },
-            ),
           ),
         ],
       ),

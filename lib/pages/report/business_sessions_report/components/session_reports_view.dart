@@ -591,7 +591,7 @@ class _SessionReportsViewState extends State<SessionReportsView>
                         ),
                       ),
                     ReportExportButton(
-                      showRollWidthEntries: false,
+                      showRollWidthEntries: true,
                       buildSpec: exportSpec,
                     ),
                   ],

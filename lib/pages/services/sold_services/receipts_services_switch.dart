@@ -9,12 +9,16 @@ import 'package:stockall/providers/theme_provider.dart';
 // is on (shop switch and plan).
 class ReceiptsServicesSwitch extends StatelessWidget {
   final ThemeProvider theme;
+  final String firstLabel;
+  final bool? showsServicesOverride;
   // Called after the choice is saved, so the page can follow.
   final void Function(bool showServices)? onChanged;
 
   const ReceiptsServicesSwitch({
     super.key,
     required this.theme,
+    this.firstLabel = 'Receipts',
+    this.showsServicesOverride,
     this.onChanged,
   });
 
@@ -29,12 +33,14 @@ class ReceiptsServicesSwitch extends StatelessWidget {
     return ListenableBuilder(
       listenable: ServicesViewPrefs(),
       builder: (context, _) {
-        final selected = showsServicesNow() ? 1 : 0;
+        final selected = (showsServicesOverride ?? showsServicesNow()) ? 1 : 0;
         Future<void> choose(bool showServices) async {
-          await ServicesViewPrefs().setSalesShowsServices(
-            shopId(),
-            showServices,
-          );
+          if (showsServicesOverride == null) {
+            await ServicesViewPrefs().setSalesShowsServices(
+              shopId(),
+              showServices,
+            );
+          }
           onChanged?.call(showServices);
         }
 
@@ -45,7 +51,7 @@ class ReceiptsServicesSwitch extends StatelessWidget {
                 key: const ValueKey('salesSwitchReceipts'),
                 genNum: selected,
                 myNum: 0,
-                title: 'Receipts',
+                title: firstLabel,
                 theme: theme,
                 action: () => choose(false),
               ),

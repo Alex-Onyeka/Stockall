@@ -49,13 +49,14 @@ class TempInvoiceAdapter extends TypeAdapter<TempInvoice> {
       sessionUuid: fields[32] as String?,
       checkoutStaffUuid: fields[33] as String?,
       checkoutStaffName: fields[34] as String?,
+      serviceCharge: fields[35] as double?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempInvoice obj) {
     writer
-      ..writeByte(32)
+      ..writeByte(33)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -119,7 +120,9 @@ class TempInvoiceAdapter extends TypeAdapter<TempInvoice> {
       ..writeByte(33)
       ..write(obj.checkoutStaffUuid)
       ..writeByte(34)
-      ..write(obj.checkoutStaffName);
+      ..write(obj.checkoutStaffName)
+      ..writeByte(35)
+      ..write(obj.serviceCharge);
   }
 
   @override

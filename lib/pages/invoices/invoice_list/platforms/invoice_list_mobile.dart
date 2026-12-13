@@ -11,6 +11,9 @@ import 'package:stockall/constants/refresh_functions.dart';
 import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/invoices/search_receipt/search_invoice_page.dart';
+import 'package:stockall/pages/services/sold_services/receipts_services_switch.dart';
+import 'package:stockall/pages/services/sold_services/search_sold_services_page.dart';
+import 'package:stockall/pages/services/sold_services/sold_services_view.dart';
 import 'package:stockall/pages/products/compnents/product_filter_button.dart';
 import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
@@ -46,6 +49,14 @@ class InvoiceListMobileState
     });
   }
 
+  bool showServices = false;
+
+  bool get servicesSwitchAllowed =>
+      widget.customerUuid == null && widget.agentUuid == null;
+  bool get servicesSwitchShown =>
+      servicesSwitchAllowed && returnShopProvider().isServicesOn();
+  bool get showsServices => servicesSwitchShown && showServices;
+
   void clearDate() {
     returnInvoicesProvider().clearDate();
   }
@@ -57,6 +68,15 @@ class InvoiceListMobileState
       appBar: appBar(
         context: context,
         title: 'All Invoices',
+        titleWidget:
+            servicesSwitchShown
+                ? ReceiptsServicesSwitch(
+                  theme: theme,
+                  firstLabel: 'Invoices',
+                  showsServicesOverride: showServices,
+                  onChanged: (v) => setState(() => showServices = v),
+                )
+                : null,
         widget: Row(
           children: [
             Material(
@@ -65,7 +85,11 @@ class InvoiceListMobileState
                 mouseCursor: SystemMouseCursors.click,
                 borderRadius: BorderRadius.circular(5),
                 onTap: () {
-                  showSearchInvoicePage(context);
+                  if (showsServices) {
+                    showSearchSoldServicesPage(context, invoicesOnly: true);
+                  } else {
+                    showSearchInvoicePage(context);
+                  }
                 },
                 child: Padding(
                   padding: EdgeInsetsGeometry.all(6.5),
@@ -143,6 +167,7 @@ class InvoiceListMobileState
       body: InvoiceListBodyMobile(
         agentUuid: widget.agentUuid,
         customerUuid: widget.customerUuid,
+        showsServices: showsServices,
       ),
     );
   }
@@ -243,11 +268,13 @@ class InvoiceListBodyMobile extends StatefulWidget {
   final String? customerUuid;
   final String? agentUuid;
   final String? subStaffId;
+  final bool showsServices;
   const InvoiceListBodyMobile({
     super.key,
     this.customerUuid,
     this.agentUuid,
     this.subStaffId,
+    this.showsServices = false,
   });
 
   @override
@@ -518,7 +545,10 @@ class _InvoiceListBodyMobileState
             ),
           ),
           Expanded(
-            child: Builder(
+            child:
+                widget.showsServices
+                    ? SoldServicesView(theme: theme, invoicesOnly: true)
+                    : Builder(
               builder: (context) {
                 if (widget.agentUuid != null
                     ? returnInvoicesProvider(

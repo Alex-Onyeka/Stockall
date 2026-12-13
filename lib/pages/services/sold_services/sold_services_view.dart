@@ -20,11 +20,13 @@ import 'package:stockall/providers/theme_provider.dart';
 class SoldServicesView extends StatefulWidget {
   final ThemeProvider theme;
   final bool isDesktop;
+  final bool invoicesOnly;
 
   const SoldServicesView({
     super.key,
     required this.theme,
     this.isDesktop = false,
+    this.invoicesOnly = false,
   });
 
   @override
@@ -102,21 +104,33 @@ class _SoldServicesViewState extends State<SoldServicesView> {
     final invoices = returnInvoicesProvider(context: context);
     // Status labels follow the services.
     returnServicesProvider(context: context);
-    final all = soldServiceLines(
-      receipts: receipts.returnReceiptsBasedOnPaymentMethod(),
-      invoices: salesWindowInvoices(invoices.invoicesMain, currentWindow()),
-    );
+    final all =
+        widget.invoicesOnly
+            ? soldServiceLines(
+              receipts: const [],
+              invoices:
+                  invoices
+                      .departmentInvoices()
+                      .where((inv) => inv.getInvoiceStatus() != 2)
+                      .toList(),
+            )
+            : soldServiceLines(
+              receipts: receipts.returnReceiptsBasedOnPaymentMethod(),
+              invoices: const [],
+            );
     final statuses = soldServiceStatuses(all);
     if (statusKey != null && !statuses.contains(statusKey)) {
       statusKey = null;
     }
     final shown = filterSoldServiceLines(
-      filterSoldServiceLinesByPayment(
-        all,
-        paymentMethod: receipts.paymentMethod,
-        customMethod: receipts.selectedCustomPaymentMethod,
-        allReceipts: receipts.receipts,
-      ),
+      widget.invoicesOnly
+          ? all
+          : filterSoldServiceLinesByPayment(
+            all,
+            paymentMethod: receipts.paymentMethod,
+            customMethod: receipts.selectedCustomPaymentMethod,
+            allReceipts: receipts.receipts,
+          ),
       statusKey: statusKey,
     );
     final total = soldServicesTotal(shown);
@@ -129,9 +143,13 @@ class _SoldServicesViewState extends State<SoldServicesView> {
             Expanded(
               child: Text(
                 key: const ValueKey('soldServicesTotal'),
-                'Services sold: '
-                '${formatMoneyMid(amount: total, context: context)} · '
-                '${shown.length} sold',
+                widget.invoicesOnly
+                    ? 'Invoice services: '
+                        '${formatMoneyMid(amount: total, context: context)} · '
+                        '${shown.length} billed'
+                    : 'Services sold: '
+                        '${formatMoneyMid(amount: total, context: context)} · '
+                        '${shown.length} sold',
                 style: TextStyle(
                   fontSize: theme.mobileTexts.b3.fontSize,
                   fontWeight: FontWeight.bold,
@@ -142,7 +160,9 @@ class _SoldServicesViewState extends State<SoldServicesView> {
           ],
         ),
         Text(
-          'Value of services sold, including unpaid invoices (All only)',
+          widget.invoicesOnly
+              ? 'Value of unpaid & partially paid invoice services'
+              : 'Value of services sold',
           style: TextStyle(
             fontSize: theme.mobileTexts.b4.fontSize,
             color: Colors.grey.shade600,
