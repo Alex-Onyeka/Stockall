@@ -343,7 +343,10 @@ class TempInvoice extends HiveObject {
       final pct = (generalDiscount ?? 0).clamp(0.0, 100.0);
       raw = sub * (pct / 100);
     } else {
-      raw = 0;
+      raw = (getItemsNoVoid() ?? []).fold<double>(
+        0.0,
+        (sum, item) => sum + (item.discountedAmount ?? 0),
+      );
     }
     return raw.clamp(0.0, sub);
   }
@@ -359,6 +362,17 @@ class TempInvoice extends HiveObject {
             discountAmount)
         .clamp(0.0, double.infinity);
     return discountedSubtotal * ((inv.vat ?? 0.0) / 100.0);
+  }
+
+  double getServiceChargeInvoice({TempInvoice? invoice}) {
+    final inv = invoice ?? this;
+    final rate = inv.serviceCharge ?? 0.0;
+    if (rate <= 0) return 0.0;
+    final discountAmount = inv.getDiscountAmountForInvoice();
+    final discountedSubtotal = ((inv.originalCost ?? 0.0) -
+            discountAmount)
+        .clamp(0.0, double.infinity);
+    return discountedSubtotal * (rate / 100.0);
   }
 
   double getOriginalCostInvoice() {

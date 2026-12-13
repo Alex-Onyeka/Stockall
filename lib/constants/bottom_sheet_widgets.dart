@@ -4275,14 +4275,16 @@ void selectProductSales({
                                                       .setTotalPrice,
                                               cartItem:
                                                   cartItem,
-                                              number: double.parse(
-                                                quantityController
-                                                    .text
-                                                    .replaceAll(
-                                                      ',',
-                                                      '',
-                                                    ),
-                                              ),
+                                              number:
+                                                  double.tryParse(
+                                                    quantityController
+                                                        .text
+                                                        .replaceAll(
+                                                          ',',
+                                                          '',
+                                                        ),
+                                                  ) ??
+                                                  cartItem.quantity,
                                               customPrice: double.tryParse(
                                                 priceController
                                                     .text
@@ -4516,7 +4518,9 @@ void selectProductSales({
                                                 if (result
                                                         .isNotEmpty &&
                                                     result !=
-                                                        'Quantity Limit Exceeded') {
+                                                        'Quantity Limit Exceeded' &&
+                                                    result !=
+                                                        'Item Expired') {
                                                   if (context
                                                       .mounted) {
                                                     Navigator.of(

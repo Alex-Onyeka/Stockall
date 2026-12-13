@@ -127,6 +127,7 @@ class _MakeSalesDesktopTwoState
     bool allowOverpayment = false,
     double? creditExcessToCustomerAmount,
   }) async {
+    if (isLoading) return false;
     final theme = returnTheme(context, listen: false);
     setState(() {
       isLoading = true;
@@ -1029,6 +1030,7 @@ class _MakeSalesDesktopTwoState
                                                       ? 'Sell on Credit?'
                                                       : 'Are you sure?',
                                               action: () async {
+                                                if (isLoading) return;
                                                 setState(() {
                                                   isLoading =
                                                       true;

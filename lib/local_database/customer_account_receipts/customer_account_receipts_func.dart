@@ -192,6 +192,9 @@ class CustomerAccountReceiptsFunc {
         DeletedCustomerAccountReceiptsFunc()
             .getCustomerAccountReceiptsIds()
             .isEmpty &&
+        CustomerAccountUpdateFunc()
+            .getQuantitiesUpdate()
+            .isEmpty &&
         returnData().isSyncing == false) {
       return true;
     } else {

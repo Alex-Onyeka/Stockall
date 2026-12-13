@@ -197,12 +197,15 @@ class TempCustomersClass extends HiveObject {
   }) {
     return getInvoices(
       context: context,
-    ).where((item) => item.getBalance() != 0).toList();
+    ).where((item) => item.getBalance() > 0.01).toList();
   }
 
   double getTotalDebt({BuildContext? context}) {
     return getInvoices(context: context)
-        .map((item) => item.getBalance())
+        .map((item) {
+          final bal = item.getBalance();
+          return bal > 0.01 ? bal : 0.0;
+        })
         .fold(0, (a, b) => a + b);
   }
 

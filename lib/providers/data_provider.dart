@@ -231,9 +231,11 @@ class DataProvider extends ChangeNotifier {
 
   /// Saves all [products] locally, queues them for upload, and
   /// triggers a single sync at the end.
-  Future<void> bulkCreateProducts(
+  /// Returns the UUIDs of any products that failed to save locally.
+  Future<List<String>> bulkCreateProducts(
     List<TempProductClass> products,
   ) async {
+    final failedUuids = <String>[];
     for (final product in products) {
       final now = DateTime.now();
       product.uuid ??= uuidGen();
@@ -242,6 +244,7 @@ class DataProvider extends ChangeNotifier {
 
       final saved = await ProductsFunc().createProduct(product);
       if (saved != 1) {
+        failedUuids.add(product.uuid!);
         await mainLocalLog(
           'Failed to save bulk product ${product.name} locally; skipping history & sync queue',
         );
@@ -289,6 +292,7 @@ class DataProvider extends ChangeNotifier {
       returnShopProvider().userShop()!.shopId!,
     );
     syncData();
+    return failedUuids;
   }
 
   Future<void> syncPendingProductImages() async {
@@ -1039,6 +1043,19 @@ class DataProvider extends ChangeNotifier {
               );
               setSyncProgress(25);
             }
+            // Sync child receipt deletions before parent invoice deletions
+            // so foreign key constraints and cascade state stay consistent.
+            if (DeletedReceiptsFunc()
+                    .getReceiptIds()
+                    .isNotEmpty &&
+                isOnline) {
+              await returnReceiptProviderSingle()
+                  .deleteReceiptsSync();
+              await mainLocalLog(
+                'Finished Syncing Deleted Receipts',
+              );
+              setSyncProgress(25);
+            }
             if (DeletedInvoicesFunc()
                     .getInvoiceIds()
                     .isNotEmpty &&
@@ -1077,17 +1094,6 @@ class DataProvider extends ChangeNotifier {
             // server's receipts before the bookings are uploaded below.
             final bookingsToRepair =
                 returnBookingRecordsProvider().bookingsWithQueuedReceipts();
-            if (DeletedReceiptsFunc()
-                    .getReceiptIds()
-                    .isNotEmpty &&
-                isOnline) {
-              await returnReceiptProviderSingle()
-                  .deleteReceiptsSync();
-              await mainLocalLog(
-                'Finished Syncing Deleted Receipts',
-              );
-              setSyncProgress(29);
-            }
             if (CreatedReceiptsFunc()
                     .getReceipts()
                     .isNotEmpty &&

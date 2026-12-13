@@ -350,8 +350,19 @@ Future<void> handleDraftCheckoutAction({
       isOverpaid
           ? scalePaymentsToTotal(compactPayments, total)
           : compactPayments;
+  // Only actual cash/bank excess (not un-deducted Customer Account draft
+  // entries) can be credited back to the customer's account.
+  final double externalPaid = compactPayments
+      .where((p) => p.method != PaymentMethods.account)
+      .fold(0.0, (s, p) => s + p.amount);
+  final double externalApplied = receiptPayments
+      .where((p) => p.method != PaymentMethods.account)
+      .fold(0.0, (s, p) => s + p.amount);
+  final double creditableExcess =
+      (externalPaid - externalApplied).clamp(0.0, excess);
   final bool canCreditCustomerAccount =
       hasCustomer &&
+      creditableExcess > PaymentBreakdown.tolerance &&
       returnShopProvider().userShop()?.manageCustomerAccount == true &&
       GeneralSettingsAuthAction().manageCustomersAccountAndPoints(
             context: null,
@@ -380,7 +391,7 @@ Future<void> handleDraftCheckoutAction({
                   checkoutPayments: receiptPayments,
                   allowOverpayment: false,
                   creditExcessToCustomerAmount:
-                      creditAccount ? excess : null,
+                      creditAccount ? creditableExcess : null,
                 );
               },
               widget: Column(

@@ -1508,7 +1508,7 @@ class _ReceiptDetailsContainerState
                                 if (widget.mainReceipt
                                         .getSalesTypeIndex() ==
                                     1) {
-                                  await receiptP.deleteReceipt(
+                                  deleteResult = await receiptP.deleteReceipt(
                                     widget.mainReceipt,
                                     records
                                         .map(

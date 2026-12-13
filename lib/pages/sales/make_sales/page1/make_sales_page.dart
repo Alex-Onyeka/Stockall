@@ -62,7 +62,7 @@ class _MakeSalesPageState extends State<MakeSalesPage> {
             returnSalesProvider()
                     .currentCart()
                     .cartItemTypeIndex !=
-                2) {
+                widget.cartItemTypeIndex) {
           returnSalesProvider().addNewCart(
             context,
             TempCart(

@@ -69,14 +69,7 @@ class TotalExpensesDesktopState
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
-    return GestureDetector(
-      onTap: () {
-        returnExpensesProvider(
-          context,
-          listen: false,
-        ).clearDate();
-      },
-      child: Scaffold(
+    return Scaffold(
         key: _scaffoldKey,
         drawer: MyDrawerWidgetDesktopMain(
           action: () {
@@ -638,8 +631,7 @@ class TotalExpensesDesktopState
             ),
           ],
         ),
-      ),
-    );
+      );
   }
 }
 

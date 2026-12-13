@@ -222,7 +222,7 @@ class ReceiptsSummaryBuilder {
     }
 
     return ReceiptsSummaryStats(
-      totalReceipts: rows.length,
+      totalReceipts: rows.where((r) => r.countsAsReceipt).length,
       countByType: byType,
       countByChannel: byChannel,
       totalRevenue: revenue,

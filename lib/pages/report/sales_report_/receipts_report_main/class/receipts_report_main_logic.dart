@@ -324,10 +324,18 @@ class ReceiptsReportRowBuilder {
     );
   }
 
-  /// `vat` is the VAT rate. Amount as in `getVATForReceipt`.
-  static double vatAmount(TempMainReceipt receipt) =>
-      (receipt.originalCost ?? 0) *
-      ((receipt.vat ?? 0) / 100);
+  /// `vat` is the VAT rate. Amount matches `getVATForReceipt` (after discount).
+  static double vatAmount(
+    TempMainReceipt receipt, [
+    List<TempProductSaleRecord>? sold,
+  ]) {
+    final rate = receipt.vat ?? 0;
+    if (rate <= 0) return 0;
+    final subtotal = receipt.originalCost ?? 0;
+    final disc = discountAmount(receipt, sold) ?? 0;
+    final taxableBase = (subtotal - disc).clamp(0.0, double.infinity);
+    return taxableBase * (rate / 100);
+  }
 
   /// Unit the line was sold in, without creating placeholder units
   /// (as `getSelectedUnit` does when the list is empty).
@@ -417,16 +425,24 @@ class ReceiptsReportRowBuilder {
           (sum, line) => sum + lineItemCount(line),
         );
       }
-      double profitSum = 0;
+      double costSum = 0;
       double revenueSum = 0;
       for (final line in sold) {
         revenueSum += line.revenue;
-        // As the items analysis: revenue - cost, missing cost as 0.
-        profitSum += line.revenue - (line.costPrice ?? 0);
+        costSum += (line.costPrice ?? 0);
         if (_lineCostMissing(line)) costMissing = true;
       }
-      profit = profitSum;
-      lineRevenue = revenueSum;
+      final hasCartDiscount =
+          (receipt.fixedDiscount != null && receipt.fixedDiscount! > 0) ||
+          (receipt.generalDiscount != null && receipt.generalDiscount! > 0);
+      final double effectiveLineRevenue =
+          (!hidesTotals && hasCartDiscount && (receipt.originalCost ?? 0) > 0)
+              ? ((receipt.originalCost ?? 0) -
+                      (discountAmount(receipt, sold) ?? 0))
+                  .clamp(0.0, double.infinity)
+              : revenueSum;
+      profit = effectiveLineRevenue - costSum;
+      lineRevenue = effectiveLineRevenue;
     } else if (type.isBooking) {
       // A room has no item cost: the whole payment is profit, and a
       // refund takes it back.
@@ -456,7 +472,7 @@ class ReceiptsReportRowBuilder {
           hidesTotals
               ? null
               : discountAmount(receipt, sold),
-      vat: hidesTotals ? null : vatAmount(receipt),
+      vat: hidesTotals ? null : vatAmount(receipt, sold),
       items: items,
       profit: profit,
       lineRevenue: lineRevenue,
@@ -1069,9 +1085,26 @@ class ReceiptsReportQuery {
     double items = 0;
     double profit = 0;
     double lineRevenue = 0;
+    // Deduplicate balance snapshots per parent invoice/order (keep latest).
+    final latestBalanceByParent =
+        <String, ({DateTime at, double bal})>{};
     for (final r in sorted) {
       revenue += r.revenue;
-      balance += r.balance ?? 0;
+      if (r.balance != null) {
+        final parentKey =
+            r.receipt.invoiceUuid != null
+                ? 'inv:${r.receipt.invoiceUuid}'
+                : (r.receipt.orderUuid != null
+                    ? 'ord:${r.receipt.orderUuid}'
+                    : 'rec:${r.receipt.uuid ?? r.displayId}');
+        final prev = latestBalanceByParent[parentKey];
+        if (prev == null || r.createdAt.isAfter(prev.at)) {
+          latestBalanceByParent[parentKey] = (
+            at: r.createdAt,
+            bal: r.balance!,
+          );
+        }
+      }
       subtotal += r.subtotal ?? 0;
       discount += r.discount ?? 0;
       vat += r.vat ?? 0;
@@ -1080,6 +1113,9 @@ class ReceiptsReportQuery {
         profit += r.profit!;
         lineRevenue += r.lineRevenue ?? 0;
       }
+    }
+    for (final entry in latestBalanceByParent.values) {
+      balance += entry.bal;
     }
 
     return ReceiptsReportPage(

@@ -300,7 +300,7 @@ class _SessionDetailReportPageState extends State<SessionDetailReportPage> {
                   (r) => _matchesRecord(
                     r.sessionUuid,
                     r.createdAt,
-                    r.departmentUuidNew,
+                    r.departmentUuidNew ?? r.departmentUuid?.toString(),
                   ),
                 )
                 .toList();
@@ -310,7 +310,7 @@ class _SessionDetailReportPageState extends State<SessionDetailReportPage> {
                   (inv) => _matchesRecord(
                     inv.sessionUuid,
                     inv.createdAt,
-                    inv.departmentUuidNew,
+                    inv.departmentUuidNew ?? inv.departmentUuid?.toString(),
                   ),
                 )
                 .toList();
@@ -388,7 +388,7 @@ class _SessionDetailReportPageState extends State<SessionDetailReportPage> {
                 [
                   'Expense',
                   exp.name,
-                  exp.staffName ?? '',
+                  exp.creator ?? exp.staffName ?? '',
                   _formatShortTime(exp.createdDate ?? DateTime.now()),
                   formatMoneyMid(amount: exp.amount, context: context),
                 ],

@@ -58,14 +58,7 @@ class _TotalExpensesMobileState
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
-    return GestureDetector(
-      onTap: () {
-        returnExpensesProvider(
-          context,
-          listen: false,
-        ).clearDate();
-      },
-      child: Scaffold(
+    return Scaffold(
         appBar: AppBar(
           toolbarHeight: 60,
           automaticallyImplyLeading: widget.turnOff != true,
@@ -439,8 +432,7 @@ class _TotalExpensesMobileState
             );
           },
         ),
-      ),
-    );
+      );
   }
 }
 

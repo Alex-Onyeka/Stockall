@@ -415,6 +415,12 @@ class ProductRecordFunc {
       List<TempProductSaleRecord> records =
           (invoice.tempItems ?? invoice.getItems())
               .toList();
+      if (records.isEmpty && invoice.uuid != null) {
+        records =
+            productRecordBox.values
+                .where((item) => item.invoiceUuid == invoice.uuid)
+                .toList();
+      }
       await mainLocalLog(
         'Records Gotten: ${records.length}',
       );

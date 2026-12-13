@@ -466,6 +466,13 @@ SalesDocument invoiceDocument({
         docDiscount: discount.$1,
         rate: invoice.vat,
       ),
+      serviceChargeRate: invoice.serviceCharge,
+      serviceCharge: cartVat(
+        subtotal: subtotal,
+        lineDiscounts: records.map((r) => r.discountedAmount),
+        docDiscount: discount.$1,
+        rate: invoice.serviceCharge,
+      ),
       total: total,
       paid: paid,
       balance: math.max(0.0, total - paid),

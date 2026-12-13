@@ -225,6 +225,16 @@ ExportTableSection<PurchaseReportRow> purchaseTableSection({
         staffName: (r) => r.staffName,
       ),
       statusSplit<PurchaseReportRow>(status: (r) => r.status.label),
+      channelSplit<PurchaseReportRow>(channel: (r) => r.channelLabel),
+      if (departmentsEnabled)
+        fieldSplit<PurchaseReportRow>(
+          id: 'department',
+          label: 'Department',
+          noneLabel: 'No Department',
+          rows: rows,
+          key: (r) => r.departmentKey,
+          name: (r) => r.departmentName,
+        ),
     ],
     // 58mm: 15 / 16 characters. 80mm: 19 / 13 / 14 after the gaps, so
     // "₦1,250,000.00" fits Paid and Total. The ID and date go on the

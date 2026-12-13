@@ -193,33 +193,37 @@ class ExpensesProvider extends ChangeNotifier {
       try {
         isLoading = true;
         notifyListeners();
-        var query = supabase
-            .from('expenses')
-            .select()
-            .eq('shop_id', shopId);
-        if (!fetchAll) {
-          query = query
-              .gte(
-                'created_date',
-                windowStart.toUtc().toIso8601String(),
-              )
-              .lt(
-                'created_date',
-                windowEnd.toUtc().toIso8601String(),
-              );
+        const int pageSize = 1000;
+        int offset = 0;
+        final List<TempExpensesClass> fetched = [];
+        while (true) {
+          var pageQuery = supabase
+              .from('expenses')
+              .select()
+              .eq('shop_id', shopId);
+          if (!fetchAll) {
+            pageQuery = pageQuery
+                .gte(
+                  'created_date',
+                  windowStart.toUtc().toIso8601String(),
+                )
+                .lt(
+                  'created_date',
+                  windowEnd.toUtc().toIso8601String(),
+                );
+          }
+          final page = await pageQuery
+              .order('created_date', ascending: false)
+              .range(offset, offset + pageSize - 1);
+          fetched.addAll(
+            (page as List).map((e) => TempExpensesClass.fromJson(e)),
+          );
+          if (page.length < pageSize) break;
+          offset += pageSize;
         }
-        final response = await query.order(
-          'created_date',
-          ascending: false,
-        );
         await mainLocalLog(
-          'Expenses Gotten: ${response.length}',
+          'Expenses Gotten: ${fetched.length}',
         );
-
-        final fetched =
-            (response as List)
-                .map((e) => TempExpensesClass.fromJson(e))
-                .toList();
 
         if (fetchAll) {
           expensesMain = fetched;
@@ -265,7 +269,11 @@ class ExpensesProvider extends ChangeNotifier {
       }
     } else {
       try {
-        expensesMain = ExpensesFunc().getExpenses();
+        expensesMain =
+          ExpensesFunc()
+              .getExpenses()
+              .where((e) => e.shopId == shopId)
+              .toList();
         notifyListeners();
         return expensesMain;
       } catch (e) {
@@ -282,7 +290,11 @@ class ExpensesProvider extends ChangeNotifier {
     int shopId,
   ) async {
     try {
-      expensesMain = ExpensesFunc().getExpenses();
+      expensesMain =
+          ExpensesFunc()
+              .getExpenses()
+              .where((e) => e.shopId == shopId)
+              .toList();
       notifyListeners();
       return expensesMain;
     } catch (e) {
@@ -397,9 +409,21 @@ class ExpensesProvider extends ChangeNotifier {
     final sessionProvider = returnBusinessSessionProviderSingle();
     final manageDepts =
         returnShopProvider().userShop()?.manageDepartments == true;
+    final canViewAll = authorization(
+      authorized: Authorizations().viewAllTransactionRecords,
+    );
+    final currentUid = currentUser().userId;
+
+    List<TempExpensesClass> baseList =
+        manageDepts ? departmentExpenses() : expensesMain;
+    if (!canViewAll) {
+      baseList =
+          baseList
+              .where((expense) => expense.userId == currentUid)
+              .toList();
+    }
 
     if (sessionFilter != null) {
-      final baseList = manageDepts ? departmentExpenses() : expensesMain;
       return baseList.where((expense) {
         return sessionMatchesRecord(
           session: sessionFilter!,
@@ -434,7 +458,6 @@ class ExpensesProvider extends ChangeNotifier {
       if (!canViewAllDepts && singleSession == null) {
         return [];
       }
-      final baseList = manageDepts ? departmentExpenses() : expensesMain;
       return baseList.where((expense) {
         final targetSession =
             canViewAllDepts
@@ -451,111 +474,26 @@ class ExpensesProvider extends ChangeNotifier {
       }).toList();
     }
 
-    if (manageDepts) {
-      if (rangeStartDate != null) {
-        return departmentExpenses().where((expense) {
-          final dt = expense.createdDate;
-          if (dt == null) return false;
-          final created = dt.toLocal();
-          return !created.isBefore(
-                fourAm(rangeStartDate!),
-              ) &&
-              created.isBefore(
-                fourAmNextDay(
-                  rangeEndDate ??
-                      resolveBusinessDate(DateTime.now()),
-                ),
-              );
-        }).toList();
-      } else {
-        var currentDate =
-            dateSet ?? resolveBusinessDate(DateTime.now());
-
-        return departmentExpenses()
-            .where(
-              (expense) {
-                final dt = expense.createdDate?.toLocal();
-                return dt != null &&
-                    !dt.isBefore(fourAm(currentDate)) &&
-                    dt.isBefore(fourAmNextDay(currentDate));
-              },
-            )
-            .toList();
-      }
-    } else {
-      if (rangeStartDate != null) {
-        if (authorization(
-          authorized:
-              Authorizations().viewAllTransactionRecords,
-        )) {
-          return expensesMain.where((expense) {
-            final dt = expense.createdDate;
-            if (dt == null) return false;
-            final created = dt.toUtc();
-            return !created.isBefore(
-                  fourAm(rangeStartDate!),
-                ) &&
-                created.isBefore(
-                  fourAmNextDay(
-                    rangeEndDate ??
-                        resolveBusinessDate(DateTime.now()),
-                  ),
-                );
-          }).toList();
-        } else {
-          return expensesMain.where((expense) {
-            final dt = expense.createdDate;
-            if (dt == null) return false;
-            final created = dt.toUtc();
-            return !created.isBefore(
-                  fourAm(rangeStartDate!),
-                ) &&
-                created.isBefore(
-                  fourAmNextDay(
-                    rangeEndDate ??
-                        resolveBusinessDate(DateTime.now()),
-                  ),
-                ) &&
-                expense.userId == currentUser().userId;
-          }).toList();
-        }
-      } else {
-        var currentDate =
-            dateSet ?? resolveBusinessDate(DateTime.now());
-
-        if (authorization(
-          authorized:
-              Authorizations().viewAllTransactionRecords,
-        )) {
-          return expensesMain
-              .where(
-                (expense) =>
-                    expense.createdDate != null &&
-                    !expense.createdDate!.isBefore(
-                      fourAm(currentDate),
-                    ) &&
-                    expense.createdDate!.isBefore(
-                      fourAmNextDay(currentDate),
-                    ),
-              )
-              .toList();
-        } else {
-          return expensesMain
-              .where(
-                (expense) =>
-                    expense.createdDate != null &&
-                    !expense.createdDate!.isBefore(
-                      fourAm(currentDate),
-                    ) &&
-                    expense.createdDate!.isBefore(
-                      fourAmNextDay(currentDate),
-                    ) &&
-                    expense.userId == currentUser().userId,
-              )
-              .toList();
-        }
-      }
+    if (rangeStartDate != null) {
+      final end =
+          rangeEndDate ?? resolveBusinessDate(DateTime.now());
+      return baseList.where((expense) {
+        final dt = expense.createdDate;
+        if (dt == null) return false;
+        final created = dt.toLocal();
+        return !created.isBefore(fourAm(rangeStartDate!)) &&
+            created.isBefore(fourAmNextDay(end));
+      }).toList();
     }
+
+    final currentDate =
+        dateSet ?? resolveBusinessDate(DateTime.now());
+    return baseList.where((expense) {
+      final dt = expense.createdDate?.toLocal();
+      return dt != null &&
+          !dt.isBefore(fourAm(currentDate)) &&
+          dt.isBefore(fourAmNextDay(currentDate));
+    }).toList();
   }
 
   //
@@ -1353,7 +1291,11 @@ class ExpensesProvider extends ChangeNotifier {
       }
       expenseCategories = ExpenseCategoriesFunc()
           .getCategories(shopId: local.shopId);
-      expensesMain = ExpensesFunc().getExpenses();
+      expensesMain =
+          ExpensesFunc()
+              .getExpenses()
+              .where((e) => e.shopId == local.shopId)
+              .toList();
       notifyListeners();
     } catch (e) {
       await mainLocalLog(
@@ -1483,13 +1425,20 @@ class ExpensesProvider extends ChangeNotifier {
           endDate: endDate,
         );
         salaryHistoryIsLocal = false;
-        expensesMain = ExpensesFunc().getExpenses();
+        expensesMain =
+          ExpensesFunc()
+              .getExpenses()
+              .where((e) => e.shopId == shopId())
+              .toList();
         notifyListeners();
         return fetched;
       } catch (e) {
         await mainLocalLog(
           'Error Fetching Staff Salary History: $e',
         );
+      } finally {
+        isLoading = false;
+        notifyListeners();
       }
     }
     // Only the date windows loaded so far are on this device.
@@ -1551,6 +1500,7 @@ class ExpensesProvider extends ChangeNotifier {
         await _deleteExpenseRecord(existing);
         await getExpensesOffline(purchase.shopId);
         notifyListeners();
+        syncData();
       }
       return;
     }

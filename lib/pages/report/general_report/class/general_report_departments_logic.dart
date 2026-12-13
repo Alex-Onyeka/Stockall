@@ -158,7 +158,9 @@ class GeneralReportDepartmentsBuilder {
           closedSessions: closedSessions,
           perDepartmentSessions: perDepartmentSessions,
         )) {
-          salesCount++;
+          if (!r.isBookingRefund) {
+            salesCount++;
+          }
           salesTotal += r.getTotalRevenue();
         }
       }

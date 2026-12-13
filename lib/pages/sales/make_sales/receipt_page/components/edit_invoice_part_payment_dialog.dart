@@ -119,6 +119,37 @@ Future<void> editInvoicePartPaymentDialog({
                         timePart.minute,
                       );
 
+                      // Validate Customer Account balance if increasing account debit
+                      if (currentPaid > 0 &&
+                          (receipt.customerAccount ?? 0) > 0 &&
+                          receipt.customerUuid != null) {
+                        final ratio = parsedAmount / currentPaid;
+                        final newAccountAmount =
+                            receipt.customerAccount! * ratio;
+                        final extraNeeded =
+                            newAccountAmount - receipt.customerAccount!;
+                        if (extraNeeded > 0.01) {
+                          final cust =
+                              returnCustomersSingle().customers
+                                  .where((c) => c.uuid == receipt.customerUuid)
+                                  .firstOrNull;
+                          final avail = cust?.balance ?? 0.0;
+                          if (extraNeeded > avail + 0.01) {
+                            showDialog(
+                              context: builderContext,
+                              builder:
+                                  (_) => InfoAlert(
+                                    theme: theme,
+                                    title: 'Insufficient Balance',
+                                    message:
+                                        'Insufficient customer account balance for this increase.',
+                                  ),
+                            );
+                            return;
+                          }
+                        }
+                      }
+
                       // Update payment amounts proportionally (or directly for single-method receipts)
                       if (currentPaid > 0) {
                         final ratio = parsedAmount / currentPaid;
@@ -191,6 +222,7 @@ Future<void> editInvoicePartPaymentDialog({
                         );
                       }
 
+                      returnData().syncData();
                       onUpdated();
 
                       if (dialogContext.mounted) {

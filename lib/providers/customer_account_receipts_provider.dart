@@ -9,6 +9,7 @@ import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/subscription/general_settings_auth.dart';
+import 'package:stockall/local_database/customers/unsync_funcs/created/created_customers_func.dart';
 import 'package:stockall/local_database/customer_account_receipts/customer_account_receipts_func.dart';
 import 'package:stockall/local_database/customer_account_receipts/unsync_funcs/customer_account_updates/customer_account_update_func.dart';
 import 'package:stockall/local_database/customer_account_receipts/unsync_funcs/created/created_customer_account_receipts_func.dart';
@@ -119,17 +120,6 @@ class CustomerAccountReceiptsProvider
                   deptUuid,
                 );
 
-        await CustomerAccountReceiptsFunc()
-            .createCustomerAccountReceipts(
-              customerAccountReceipt,
-            );
-        await CreatedCustomerAccountReceiptsFunc()
-            .createCustomerAccountReceipts(
-              CreatedCustomerAccountReceipts(
-                createdCustomerAccountReceipts:
-                    customerAccountReceipt,
-              ),
-            );
         List<TempCustomersClass> customers =
             returnCustomersSingle().customers
                 .where(
@@ -200,12 +190,29 @@ class CustomerAccountReceiptsProvider
             }
             accountUpdate.isIncrement = false;
           }
-          await CustomerAccountUpdateFunc()
-              .createCustomerAccountUpdate(accountUpdate);
+          final isOfflineCreatedCustomer =
+              CreatedCustomersFunc()
+                  .getCustomers()
+                  .any((c) => c.customer.uuid == customer.uuid);
+          if (!isOfflineCreatedCustomer) {
+            await CustomerAccountUpdateFunc()
+                .createCustomerAccountUpdate(accountUpdate);
+          }
           await returnCustomersSingle().updateCustomerMain(
             customer,
           );
         }
+        await CustomerAccountReceiptsFunc()
+            .createCustomerAccountReceipts(
+              customerAccountReceipt,
+            );
+        await CreatedCustomerAccountReceiptsFunc()
+            .createCustomerAccountReceipts(
+              CreatedCustomerAccountReceipts(
+                createdCustomerAccountReceipts:
+                    customerAccountReceipt,
+              ),
+            );
         await getCustomerAccountReceiptsOffline();
         return customerAccountReceipt;
       } catch (e) {
@@ -233,10 +240,14 @@ class CustomerAccountReceiptsProvider
             .manageCustomersAccountAndPoints(
               context: null,
             ) &&
-        returnShopProvider()
-                .userShop()
-                ?.manageCustomerAccount ==
-            true) {
+        (returnShopProvider()
+                    .userShop()
+                    ?.manageCustomerAccount ==
+                true ||
+            returnShopProvider()
+                    .userShop()
+                    ?.manageCustomerReward ==
+                true)) {
       await CustomerAccountReceiptsFunc()
           .clearCustomerAccountReceipts();
       try {
@@ -475,7 +486,9 @@ class CustomerAccountReceiptsProvider
           '✅ Customer Account Receipts succesfully Delete.',
         );
       }
+      await getCustomerAccountReceiptsOffline();
       notifyListeners();
+      syncData();
       return 1;
     } catch (e) {
       await mainLocalLog(

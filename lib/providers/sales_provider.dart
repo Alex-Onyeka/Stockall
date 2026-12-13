@@ -6,6 +6,8 @@ import 'package:stockall/classes/checkout_response.dart';
 import 'package:stockall/classes/online_cart/online_cart.dart';
 import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/helpers/business_session_helper.dart';
+import 'package:stockall/local_database/drafts_func/drafts_func.dart';
+import 'package:stockall/local_database/orders_func/orders_func.dart';
 import 'package:stockall/providers/online_carts_provider.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
@@ -1234,6 +1236,10 @@ class SalesProvider extends ChangeNotifier {
     }
 
     void performAction() {
+      if (currentCart().cartItemTypeIndex != value) {
+        currentCart().paymentMethod = 0;
+        currentCart().splitPayments = null;
+      }
       currentCart().cartItemTypeIndex = value;
       CartFunc().updateMainCart(currentMainCart());
       notifyListeners();
@@ -1730,18 +1736,8 @@ class SalesProvider extends ChangeNotifier {
               ? products.first.copyWith()
               : refCartItem.item.copyWith();
 
-      final oldDisplayQty = oldLines.fold<double>(
-        0.0,
-        (sum, i) => sum + i.historyQuantityChange(),
-      );
-      final newDisplayQty = newLines.fold<double>(
-        0.0,
-        (sum, i) => sum + i.historyQuantityChange(),
-      );
-      final displayDiff =
-          (newDisplayQty - oldDisplayQty).abs();
-
       final primaryUnit = refCartItem.getPrimaryUnit();
+      final selectedUnit = refCartItem.getSelectedUnit();
       final double stockQtyForDisplay = stockDiff.abs();
       final double primaryQtyEquiv = primaryUnit
           .getQuantityEquivDivided(
@@ -1749,8 +1745,14 @@ class SalesProvider extends ChangeNotifier {
             newQuantity: stockQtyForDisplay,
             product: mainItem,
           );
+      final double displayDiff = selectedUnit
+          .getQuantityEquivDivided(
+            index: 1,
+            newQuantity: stockQtyForDisplay,
+            product: mainItem,
+          );
       final unitName = formatHistoryUnit(
-        selectedUnit: refCartItem.getSelectedUnit().name,
+        selectedUnit: selectedUnit.name,
         primaryUnit: primaryUnit.name,
         primaryQuantity: primaryQtyEquiv,
       );
@@ -2172,14 +2174,18 @@ class SalesProvider extends ChangeNotifier {
         generalDiscount: currentCart().discount,
         fixedDiscount: currentCart().fixedDiscount,
         vat:
-            returnShopProvider().userShop()?.applyVAT ==
-                    true
-                ? vat
-                : null,
+            isReceiptEdit
+                ? existingReceipt?.vat
+                : (returnShopProvider().userShop()?.applyVAT ==
+                        true
+                    ? vat
+                    : null),
         serviceCharge:
-            returnShopProvider().getServiceChargePercent() > 0
-                ? returnShopProvider().getServiceChargePercent()
-                : null,
+            isReceiptEdit
+                ? existingReceipt?.serviceCharge
+                : (returnShopProvider().getServiceChargePercent() > 0
+                    ? returnShopProvider().getServiceChargePercent()
+                    : null),
         originalCost: calcSubTotal(),
         balance: null,
         subStaffUuid:
@@ -2575,17 +2581,17 @@ class SalesProvider extends ChangeNotifier {
                           ? 0
                           : record.costPrice!;
 
+                  final double safeQty =
+                      record.quantity > 0 ? record.quantity : 1.0;
                   final double sellingPrice =
                       record.discount == null
-                          ? record.revenue / record.quantity
-                          : (record.originalCost ?? 0) /
-                              record.quantity;
+                          ? record.revenue / safeQty
+                          : (record.originalCost ?? 0) / safeQty;
 
                   final double wholeSalePrice =
                       record.discount == null
-                          ? record.revenue / record.quantity
-                          : (record.originalCost ?? 0) /
-                              record.quantity;
+                          ? record.revenue / safeQty
+                          : (record.originalCost ?? 0) / safeQty;
 
                   var productUuid =
                       record.productUuid ?? uuidGen();
@@ -2603,7 +2609,7 @@ class SalesProvider extends ChangeNotifier {
                         staffUuid: currentUser().userId,
                         createdAt: createdAt,
                         staffName: currentUser().name,
-                        priceValue: 0,
+                        priceValue: sellingPrice,
                         name: 'Price',
                         isPrimary: true,
                         itemUuid: productUuid,
@@ -2823,7 +2829,9 @@ class SalesProvider extends ChangeNotifier {
         departmentName: departmentName(),
         departmentUuidNew: departmentUuid(),
         createdAt:
-            currentCart().createdDate != null
+            (currentCart().customDate != null ||
+                    currentCart().timeOfDay != null ||
+                    currentCart().createdDate != null)
                 ? createdAt
                 : (existingInvoice?.createdAt ?? createdAt),
         shopId: shopId,
@@ -2832,9 +2840,18 @@ class SalesProvider extends ChangeNotifier {
         checkoutStaffUuid: currentActorUuid,
         checkoutStaffName:
             currentActorName.isNotEmpty ? currentActorName : staffName(),
-        paymentMethod: breakdown.label,
-        bank: breakdown.bank,
-        cashAlt: breakdown.cash,
+        paymentMethod:
+            ((breakdown.bank + breakdown.cash) - calcFinalTotal()).abs() <= 0.01
+                ? breakdown.label
+                : PaymentMethods.cash,
+        bank:
+            ((breakdown.bank + breakdown.cash) - calcFinalTotal()).abs() <= 0.01
+                ? breakdown.bank
+                : 0.0,
+        cashAlt:
+            ((breakdown.bank + breakdown.cash) - calcFinalTotal()).abs() <= 0.01
+                ? breakdown.cash
+                : calcFinalTotal(),
         customerName: customerName(),
         customerUuid: customerUuid(),
         uuid:
@@ -2844,14 +2861,18 @@ class SalesProvider extends ChangeNotifier {
         generalDiscount: currentCart().discount,
         fixedDiscount: currentCart().fixedDiscount,
         vat:
-            returnShopProvider().userShop()?.applyVAT ==
-                    true
-                ? vat
-                : null,
+            isInvoiceEdit
+                ? existingInvoice?.vat
+                : (returnShopProvider().userShop()?.applyVAT ==
+                        true
+                    ? vat
+                    : null),
         serviceCharge:
-            returnShopProvider().getServiceChargePercent() > 0
-                ? returnShopProvider().getServiceChargePercent()
-                : null,
+            isInvoiceEdit
+                ? existingInvoice?.serviceCharge
+                : (returnShopProvider().getServiceChargePercent() > 0
+                    ? returnShopProvider().getServiceChargePercent()
+                    : null),
         originalCost: calcSubTotal(),
         subStaffUuid:
             currentCart().subStaffUuid ??
@@ -2869,7 +2890,7 @@ class SalesProvider extends ChangeNotifier {
         // Built before the invoice is saved so the same lines are
         // stored in invoice.items and in product_sales.
         invoiceSaleRecords = buildSaleRecords(
-          cartItems: salesCartItem.getCartItems(),
+          cartItems: salesCartItem.getCartItemsAll(),
           createdAt: invoice.createdAt,
           shopId: shopId,
           staffId: staffUuid(), // staffId,
@@ -2970,7 +2991,7 @@ class SalesProvider extends ChangeNotifier {
       try {
         String? receiptUuid;
 
-        if (partPayment != null && partPayment != 0) {
+        if (!isInvoiceEdit && partPayment != null && partPayment != 0) {
           final productSaleRecords =
               salesCartItem.getCartItems().map((cartItem) {
                 final product = cartItem.getItem();
@@ -3370,17 +3391,17 @@ class SalesProvider extends ChangeNotifier {
                           ? 0
                           : record.costPrice!;
 
+                  final double safeQty =
+                      record.quantity > 0 ? record.quantity : 1.0;
                   final double sellingPrice =
                       record.discount == null
-                          ? record.revenue / record.quantity
-                          : (record.originalCost ?? 0) /
-                              record.quantity;
+                          ? record.revenue / safeQty
+                          : (record.originalCost ?? 0) / safeQty;
 
                   final double wholeSalePrice =
                       record.discount == null
-                          ? record.revenue / record.quantity
-                          : (record.originalCost ?? 0) /
-                              record.quantity;
+                          ? record.revenue / safeQty
+                          : (record.originalCost ?? 0) / safeQty;
                   var productUuid =
                       record.productUuid ?? uuidGen();
 
@@ -3397,7 +3418,7 @@ class SalesProvider extends ChangeNotifier {
                         staffUuid: currentUser().userId,
                         createdAt: createdAt,
                         staffName: currentUser().name,
-                        priceValue: 0,
+                        priceValue: sellingPrice,
                         name: 'Price',
                         isPrimary: true,
                         itemUuid: productUuid,
@@ -3498,18 +3519,39 @@ class SalesProvider extends ChangeNotifier {
               await mainLocalLog(
                 'Error Step 4: ${e.toString()}',
               );
+              if (!isInvoiceEdit && invoiceRes != null) {
+                await returnInvoicesProvider()
+                    .deleteInvoiceAndUpdateInventory(
+                      invoiceRes,
+                      const [],
+                    );
+              }
               return null;
             }
           } catch (e) {
             await mainLocalLog(
               'Error Step 3: ${e.toString()}',
             );
+            if (!isInvoiceEdit && invoiceRes != null) {
+              await returnInvoicesProvider()
+                  .deleteInvoiceAndUpdateInventory(
+                    invoiceRes,
+                    const [],
+                  );
+            }
             return null;
           }
         } catch (e) {
           await mainLocalLog(
             'Error Step 2: ${e.toString()}',
           );
+          if (!isInvoiceEdit && invoiceRes != null) {
+            await returnInvoicesProvider()
+                .deleteInvoiceAndUpdateInventory(
+                  invoiceRes,
+                  const [],
+                );
+          }
           return null;
         }
       } catch (e) {
@@ -3535,9 +3577,33 @@ class SalesProvider extends ChangeNotifier {
           currentCart().orderUuidEdit ??
           currentCart().id ??
           uuidGen();
+      final isOrderEdit =
+          currentCart().orderUuidEdit != null;
+      final existingOrder =
+          isOrderEdit
+              ? (returnOrdersProvider().orders
+                      .where(
+                        (o) =>
+                            o.uuid ==
+                            currentCart().orderUuidEdit,
+                      )
+                      .firstOrNull ??
+                  OrdersFunc()
+                      .getOrders()
+                      .where(
+                        (o) =>
+                            o.uuid ==
+                            currentCart().orderUuidEdit,
+                      )
+                      .firstOrNull)
+              : null;
       await mainLocalLog('🌹🌹 Created Date: $createdAt');
+      final double orderFinalTotal = calcFinalTotal();
+      final double orderPriorPaid =
+          isOrderEdit ? (existingOrder?.getTotalPayment() ?? 0.0) : 0.0;
       Orders order = Orders(
-        barcode: null,
+        barcode: existingOrder?.barcode,
+        sessionUuid: existingOrder?.sessionUuid,
         orderItems: [],
         updatedAt: DateTime.now(),
         comment: currentCart().comment,
@@ -3559,34 +3625,24 @@ class SalesProvider extends ChangeNotifier {
         generalDiscount: currentCart().discount,
         fixedDiscount: currentCart().fixedDiscount,
         vat:
-            returnShopProvider().userShop()?.applyVAT ==
-                    true
-                ? vat
-                : null,
+            isOrderEdit
+                ? existingOrder?.vat
+                : (returnShopProvider().userShop()?.applyVAT ==
+                        true
+                    ? vat
+                    : null),
         originalCost: calcSubTotal(),
-        balance: calcFinalTotal(),
+        balance: (orderFinalTotal - orderPriorPaid).clamp(0.0, double.infinity),
         subStaffUuid:
             currentCart().subStaffUuid ??
             currentMainCart().subStaff?.uuid,
         cartName: currentCart().cartName,
-        total: calcFinalTotal(),
+        total: orderFinalTotal,
         // An order from a booking's cart, or an edit of one.
         bookingUuid: currentCart().bookingUuid,
       );
-      final isOrderEdit =
-          currentCart().orderUuidEdit != null;
-      final existingOrder =
-          isOrderEdit
-              ? returnOrdersProvider().orders
-                  .where(
-                    (o) =>
-                        o.uuid ==
-                        currentCart().orderUuidEdit,
-                  )
-                  .firstOrNull
-              : null;
       final orderItems =
-          salesCartItem.getCartItemsAll().map((cartItem) {
+          salesCartItem.getCartItems().map((cartItem) {
             final product = cartItem.getItem();
 
             mainLocalLog(
@@ -3861,7 +3917,7 @@ class SalesProvider extends ChangeNotifier {
                         staffUuid: currentUser().userId,
                         createdAt: createdAt,
                         staffName: currentUser().name,
-                        priceValue: 0,
+                        priceValue: sellingPrice,
                         name: 'Price',
                         isPrimary: true,
                         itemUuid: productUuid,
@@ -4026,12 +4082,17 @@ class SalesProvider extends ChangeNotifier {
 
     final uuid = currentCart().draftUuid ?? uuidGen();
     final existing =
+        DraftsFunc()
+            .getDrafts()
+            .where((draft) => draft.uuid == uuid)
+            .firstOrNull ??
         returnDraftsProvider().drafts
             .where((draft) => draft.uuid == uuid)
             .firstOrNull;
 
     Drafts draft = Drafts(
       uuid: uuid,
+      sessionUuid: existing?.sessionUuid,
       createdAt: existing?.createdAt ?? DateTime.now(),
       updatedAt: DateTime.now(),
       shopId: shopId(),
@@ -4824,15 +4885,23 @@ class SalesProvider extends ChangeNotifier {
         cart.getCartItems(),
         itemUuid,
       );
-      // Editing restores the old lines before deducting the new.
-      final available =
-          (product.getActualQuantity() ?? 0) +
-          (isEdit
+      final originalEditQty =
+          isEdit
               ? quantityByItem(
                 cart.tempCartItems ?? [],
                 itemUuid,
               )
-              : 0);
+              : 0.0;
+
+      if (product.isExpiredReal() &&
+          (!isEdit || required > originalEditQty + 1e-9)) {
+        return '${product.name} is expired and cannot be sold. '
+            'Please remove it from the cart before checking out.';
+      }
+
+      // Editing restores the old lines before deducting the new.
+      final available =
+          (product.getActualQuantity() ?? 0) + originalEditQty;
 
       // Tolerance for float noise when summing several lines.
       if (required > available + 1e-9) {
@@ -4917,8 +4986,22 @@ class SalesProvider extends ChangeNotifier {
     // - It is managed.
     // Therefore stock restrictions apply.
 
+    final cart = currentCart();
+    final isCartEdit =
+        cart.receiptUuidEdit != null ||
+        cart.invoiceUuidEdit != null;
+    double editCredit = 0;
+    if (isCartEdit && cart.tempCartItems != null) {
+      for (final oldLine in cart.tempCartItems!) {
+        if (oldLine.isVoid == true) continue;
+        if ((oldLine.itemUuid ?? oldLine.item.uuid) == itemUuid) {
+          editCredit += oldLine.getStockQuantity();
+        }
+      }
+    }
+
     final availableQuantity =
-        product.getActualQuantity() ?? 0;
+        (product.getActualQuantity() ?? 0) + editCredit;
 
     final currentQuantity = totalInAllCarts(
       newCartItem: newCartItem,
@@ -4929,7 +5012,7 @@ class SalesProvider extends ChangeNotifier {
 
     final newTotal = currentQuantity + quantityToAddInStock;
 
-    if (newTotal > availableQuantity) {
+    if (newTotal > availableQuantity + 1e-9) {
       mainLocalLog(
         'Cannot add — requested total ($newTotal) exceeds '
         'available stock ($availableQuantity).',
@@ -5258,7 +5341,8 @@ class SalesProvider extends ChangeNotifier {
             fixedDiscount: currentCart().fixedDiscount,
             percentDiscount: currentCart().discount,
             vat:
-                returnShopProvider().userShop()!.applyVAT!
+                returnShopProvider().userShop()?.applyVAT ==
+                        true
                     ? vat
                     : 0,
           ),
@@ -5583,7 +5667,15 @@ class SalesProvider extends ChangeNotifier {
           newCartItem: existingLine,
           quantityToAdd: newItem.getStockQuantity(),
         )) {
-          final isExp = newItem.getItem()?.isExpired() == true;
+          final liveProd = returnData().productListMain
+              .cast<TempProductClass?>()
+              .firstWhere(
+                (p) =>
+                    p?.uuid ==
+                    (newItem.itemUuid ?? newItem.item.uuid),
+                orElse: () => newItem.getItem(),
+              );
+          final isExp = liveProd?.isExpired() == true;
           showDialog(
             context: context,
             builder:
@@ -5591,8 +5683,8 @@ class SalesProvider extends ChangeNotifier {
                   title: isExp ? "Item Expired" : "Quantity Limit Reached",
                   message:
                       isExp
-                          ? "${newItem.getItem()?.name ?? 'This item'} is already expired and cannot be sold."
-                          : "Only ${newItem.getItem()?.getActualQuantity() ?? 0} available in stock.",
+                          ? "${liveProd?.name ?? 'This item'} is already expired and cannot be sold."
+                          : "Only ${liveProd?.getActualQuantity() ?? 0} available in stock.",
                   theme: returnTheme(
                     context,
                     listen: false,
@@ -5636,7 +5728,15 @@ class SalesProvider extends ChangeNotifier {
           newCartItem: existingLine,
           quantityToAdd: totalStockNeeded,
         )) {
-          final isExp = newItem.getItem()?.isExpired() == true;
+          final liveProd = returnData().productListMain
+              .cast<TempProductClass?>()
+              .firstWhere(
+                (p) =>
+                    p?.uuid ==
+                    (newItem.itemUuid ?? newItem.item.uuid),
+                orElse: () => newItem.getItem(),
+              );
+          final isExp = liveProd?.isExpired() == true;
           showDialog(
             context: context,
             builder:
@@ -5644,8 +5744,8 @@ class SalesProvider extends ChangeNotifier {
                   title: isExp ? "Item Expired" : "Quantity Limit Reached",
                   message:
                       isExp
-                          ? "${newItem.getItem()?.name ?? 'This item'} is already expired and cannot be sold."
-                          : "Only ${newItem.getItem()?.getActualQuantity() ?? 0} available in stock.",
+                          ? "${liveProd?.name ?? 'This item'} is already expired and cannot be sold."
+                          : "Only ${liveProd?.getActualQuantity() ?? 0} available in stock.",
                   theme: returnTheme(
                     context,
                     listen: false,
@@ -5716,7 +5816,8 @@ class SalesProvider extends ChangeNotifier {
             fixedDiscount: currentCart().fixedDiscount,
             percentDiscount: currentCart().discount,
             vat:
-                returnShopProvider().userShop()!.applyVAT!
+                returnShopProvider().userShop()?.applyVAT ==
+                        true
                     ? vat
                     : 0,
           ),
@@ -5726,7 +5827,15 @@ class SalesProvider extends ChangeNotifier {
         notifyListeners();
         return 'Item Added Successfully';
       } else {
-        final isExp = newItem.getItem()?.isExpired() == true;
+        final liveProd = returnData().productListMain
+            .cast<TempProductClass?>()
+            .firstWhere(
+              (p) =>
+                  p?.uuid ==
+                  (newItem.itemUuid ?? newItem.item.uuid),
+              orElse: () => newItem.getItem(),
+            );
+        final isExp = liveProd?.isExpired() == true;
         showDialog(
           context: context,
           builder:
@@ -5734,8 +5843,8 @@ class SalesProvider extends ChangeNotifier {
                 title: isExp ? "Item Expired" : "Quantity Limit Reached",
                 message:
                     isExp
-                        ? "${newItem.getItem()?.name ?? 'This item'} is already expired and cannot be sold."
-                        : "Only ${newItem.getItem()?.getActualQuantity() ?? 0} available in stock.",
+                        ? "${liveProd?.name ?? 'This item'} is already expired and cannot be sold."
+                        : "Only ${liveProd?.getActualQuantity() ?? 0} available in stock.",
                 theme: returnTheme(context, listen: false),
               ),
         );
@@ -6141,6 +6250,7 @@ class SalesProvider extends ChangeNotifier {
       uuid: record.uuid,
       itemUuid: product.uuid,
       isVoid: record.isVoid ?? false,
+      voidReason: record.voidReason,
       item: product,
       quantity: record.quantity,
       discount: record.discount,
@@ -6360,6 +6470,8 @@ class SalesProvider extends ChangeNotifier {
                     : null,
             selectedCustomer: newReceipt.customerUuid,
             selectedCustomerName: newReceipt.customerName,
+            selectedBank: newReceipt.selectedBank,
+            selectedBankName: newReceipt.selectedBank?.displayName,
             isReceiptEdit: true,
             // A sale made from a booking stays linked to it. (Booking
             // payments and refunds aren't edited here.)
@@ -6367,6 +6479,7 @@ class SalesProvider extends ChangeNotifier {
                 newReceipt.isBookingReceipt ? null : newReceipt.bookingUuid,
           );
           await addNewCart(context, tempCart);
+          if (!checkIfCartExists(tempCart.id!)) return;
           await returnMultiDisplayProvider().updateWindow(
             cartClass: AltCartClass(
               manageCustomerReward:

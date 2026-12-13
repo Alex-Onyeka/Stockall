@@ -1415,6 +1415,20 @@ Future<void> topUpAction({
                   moneyTextField.text.replaceAll(',', ''),
                 ) ??
                 0;
+            if (amount <= 0) {
+              Navigator.of(confirmContext).pop();
+              showDialog(
+                context: context,
+                builder:
+                    (_) => InfoAlert(
+                      theme: theme,
+                      title: 'Invalid Amount',
+                      message:
+                          'Please enter an amount greater than zero.',
+                    ),
+              );
+              return;
+            }
 
             CustomerAccountReceipts customerAccountReceipt =
                 CustomerAccountReceipts(
@@ -1483,6 +1497,26 @@ Future<void> debitAction({
                   moneyTextField.text.replaceAll(',', ''),
                 ) ??
                 0;
+            final currentBal = customer.balance ?? 0;
+            if (amount <= 0 || amount > currentBal + 0.01) {
+              Navigator.of(confirmContext).pop();
+              showDialog(
+                context: context,
+                builder:
+                    (_) => InfoAlert(
+                      theme: theme,
+                      title:
+                          amount <= 0
+                              ? 'Invalid Amount'
+                              : 'Insufficient Balance',
+                      message:
+                          amount <= 0
+                              ? 'Please enter an amount greater than zero.'
+                              : 'Debit amount exceeds the customer\'s available balance.',
+                    ),
+              );
+              return;
+            }
             Navigator.of(confirmContext).pop();
             Navigator.of(context).pop();
             CustomerAccountReceipts customerAccountReceipt =
@@ -1517,7 +1551,7 @@ Future<void> redeemRewardAction({
   required TempCustomersClass customer,
 }) async {
   if (customer.cashReward != null &&
-      customer.cashReward != 0) {
+      customer.cashReward! > 0) {
     final isOpen = await ensureBusinessOpenForRecord(
       context,
       recordType: BusinessSessionRecordTypes.customerAccountReceipts,
@@ -1597,21 +1631,19 @@ void payAllInvoiceAction({
           } else if (returnInvoicesProvider()
                       .paymentOption ==
                   2 &&
-              (customer.getTotalDebt() !=
-                  ((double.tryParse(
-                            cashController.text.replaceAll(
-                              ',',
-                              '',
-                            ),
-                          ) ??
-                          0) +
-                      (double.tryParse(
-                            bankController.text.replaceAll(
-                              ',',
-                              '',
-                            ),
-                          ) ??
-                          0)))) {
+              ((customer.getTotalDebt() -
+                      ((double.tryParse(
+                                cashController.text
+                                    .replaceAll(',', ''),
+                              ) ??
+                              0) +
+                          (double.tryParse(
+                                bankController.text
+                                    .replaceAll(',', ''),
+                              ) ??
+                              0)))
+                  .abs() >
+                  0.01)) {
             showDialog(
               context: context,
               builder: (context) {
@@ -1678,9 +1710,19 @@ void payAllInvoiceAction({
                       'You are about to pay for an invoice. Are you sure you want to proceed?',
                   title: 'Make Payment',
                   action: () async {
-                    Navigator.of(firstContext).pop();
-                    Navigator.of(confirmDialog).pop();
-                    Navigator.of(confirmDialog).pop();
+                    final isOpen = await ensureBusinessOpenForRecord(
+                      context,
+                      recordType: BusinessSessionRecordTypes.receipts,
+                      departmentUuid: currentDepartment()?.uuid,
+                      departmentName: currentDepartment()?.name,
+                    );
+                    if (!isOpen || !context.mounted) return;
+                    if (confirmDialog.mounted) {
+                      Navigator.of(confirmDialog).pop();
+                    }
+                    if (firstContext.mounted) {
+                      Navigator.of(firstContext).pop();
+                    }
                     var res = await returnInvoicesProvider()
                         .payAllCustomersBalance(
                           invoices:

@@ -640,10 +640,14 @@ class InvoiceSummaryBuilder {
       if (row.invoiceTotal != null) {
         totalInvoiceValue += row.invoiceTotal!;
         reliableTotalCount++;
-        final double netRev =
-            row.invoiceTotal! - row.vatAmount;
-        if (netRev > 0) {
-          totalNetRevenueForMargin += netRev;
+        if (row.profit != null) {
+          final double netRev =
+              row.invoiceTotal! -
+              row.vatAmount -
+              row.invoice.getServiceChargeInvoice();
+          if (netRev > 0) {
+            totalNetRevenueForMargin += netRev;
+          }
         }
       }
       totalAmountPaid += row.amountPaid;

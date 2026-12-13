@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/classes/payment_entry/payment_entry.dart';
+import 'package:stockall/local_database/main_receipt/main_receipt_func.dart';
 import 'package:stockall/classes/checkout_response.dart';
 import 'package:stockall/classes/services/service_cart_mapper.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
@@ -247,51 +249,43 @@ class OrdersProvider extends ChangeNotifier {
         return _orders;
       }
       try {
-        var baseQuery = supabase
-            .from(tableName)
-            .select()
-            .eq('shop_id', shopId);
-        if (!fetchAll) {
-          baseQuery = baseQuery
-              .gte('created_at', windowStart.toUtc().toIso8601String())
-              .lt('created_at', windowEnd.toUtc().toIso8601String());
-        }
-        final data = await baseQuery
-            .order('created_at', ascending: false)
-            .range(0, 1000);
-        tempList.addAll(data);
-        await mainLocalLog(
-          'Orders Gotten ${tempList.length}',
-        );
-
-        if (data.length >= 1000) {
-          var baseQuery2 = supabase
+        const int pageSize = 1000;
+        int offset = 0;
+        while (true) {
+          var pageQuery = supabase
               .from(tableName)
               .select()
               .eq('shop_id', shopId);
           if (!fetchAll) {
-            baseQuery2 = baseQuery2
+            pageQuery = pageQuery
                 .gte('created_at', windowStart.toUtc().toIso8601String())
                 .lt('created_at', windowEnd.toUtc().toIso8601String());
           }
-          final data2 = await baseQuery2
+          final page = await pageQuery
               .order('created_at', ascending: false)
-              .range(1001, 2000);
-          tempList.addAll(data2);
-          await mainLocalLog(
-            'Orders Gotten Second ${tempList.length}',
-          );
+              .range(offset, offset + pageSize - 1);
+          tempList.addAll(page);
+          if (page.length < pageSize) break;
+          offset += pageSize;
         }
+        await mainLocalLog(
+          'Orders Gotten ${tempList.length}',
+        );
 
         if (!fetchAll) {
-          final openData = await supabase
-              .from(tableName)
-              .select()
-              .eq('shop_id', shopId)
-              .or('balance.gt.0,balance.is.null')
-              .order('created_at', ascending: false)
-              .range(0, 1000);
-          tempList.addAll(openData);
+          int openOffset = 0;
+          while (true) {
+            final openPage = await supabase
+                .from(tableName)
+                .select()
+                .eq('shop_id', shopId)
+                .or('balance.gt.0,balance.is.null')
+                .order('created_at', ascending: false)
+                .range(openOffset, openOffset + pageSize - 1);
+            tempList.addAll(openPage);
+            if (openPage.length < pageSize) break;
+            openOffset += pageSize;
+          }
         }
 
         final deletedOrderUuids =
@@ -329,16 +323,25 @@ class OrdersProvider extends ChangeNotifier {
         }
 
         await OrdersFunc().insertAllOrders(_orders);
+        final fetchedOrderUuids =
+            fetched.map((e) => e.uuid).whereType<String>().toList();
+        await returnReceiptProviderSingle().loadReceiptsForOrders(
+          fetchedOrderUuids,
+        );
         await mainLocalLog('Loaded');
         notifyListeners();
       } catch (e) {
         await mainLocalLog(
           'Error Getting Orders: ${e.toString()}',
         );
-        return [];
+        return _orders;
       }
     } else {
-      _orders = OrdersFunc().getOrders();
+      _orders =
+          OrdersFunc()
+              .getOrders()
+              .where((o) => o.shopId == shopId)
+              .toList();
       await mainLocalLog('Offline Orders Gotten');
       notifyListeners();
     }
@@ -347,7 +350,11 @@ class OrdersProvider extends ChangeNotifier {
   }
 
   Future<List<Orders>> loadOrdersOffline(int shopId) async {
-    _orders = OrdersFunc().getOrders();
+    _orders =
+        OrdersFunc()
+            .getOrders()
+            .where((o) => o.shopId == shopId)
+            .toList();
     await mainLocalLog('Offline Orders Gotten');
     notifyListeners();
     return _orders;
@@ -406,11 +413,16 @@ class OrdersProvider extends ChangeNotifier {
       // Cascade-delete any linked delivery receipts so stock and customer
       // account balances are restored and no orphaned receipts remain.
       if (order.uuid != null) {
-        final linkedReceipts =
-            returnReceiptProviderSingle().receipts
-                .where((r) => r.orderUuid == order.uuid)
-                .toList();
-        for (final rec in linkedReceipts) {
+        final linkedByUuid = <String, TempMainReceipt>{};
+        for (final r in [
+          ...returnReceiptProviderSingle().receipts,
+          ...MainReceiptFunc().getReceipts(),
+        ]) {
+          if (r.orderUuid == order.uuid && r.uuid != null) {
+            linkedByUuid[r.uuid!] = r;
+          }
+        }
+        for (final rec in linkedByUuid.values) {
           await deleteDeliveryReceipt(
             receipt: rec,
             records: rec.getItems(),
@@ -586,20 +598,24 @@ class OrdersProvider extends ChangeNotifier {
         final tempOrders =
             UpdatedOrdersFunc().getOrderIds().toList();
         for (var rec in tempOrders) {
-          await supabase
-              .from(tableName)
-              .update(rec.order.toJson())
-              .eq('uuid', rec.order.uuid ?? '');
-          await UpdatedOrdersFunc().deleteUpdatedOrder(
-            rec.order.uuid ?? '',
-          );
+          try {
+            await supabase
+                .from(tableName)
+                .update(rec.order.toJson())
+                .eq('uuid', rec.order.uuid ?? '');
+            await UpdatedOrdersFunc().deleteUpdatedOrder(
+              rec.order.uuid ?? '',
+            );
+          } catch (e) {
+            await mainLocalLog(
+              'Error Syncing Updated Order ${rec.order.uuid}: $e',
+            );
+          }
         }
 
         await mainLocalLog(
-          '${tempOrders.length} items added successfully ✅',
+          '${tempOrders.length} items processed ✅',
         );
-        await UpdatedOrdersFunc().clearUpdatedOrders();
-        await mainLocalLog('Unsynced Orders Cleared');
         await mainLocalLog('Mounted, refreshing Orders ✅');
         await loadOrders(
           returnShopProvider().userShop()!.shopId!,
@@ -683,6 +699,9 @@ class OrdersProvider extends ChangeNotifier {
             context,
             tempCart,
           );
+          if (!returnSalesProvider().checkIfCartExists(tempCart.id!)) {
+            return;
+          }
           await returnMultiDisplayProvider().updateWindow(
             cartClass: AltCartClass(
               manageCustomerReward:
@@ -809,7 +828,7 @@ class OrdersProvider extends ChangeNotifier {
         );
         continue;
       }
-      var product = returnData().productList().where(
+      var product = returnData().productListMain.where(
         (p) => p.uuid == record.productUuid,
       );
 
@@ -1062,10 +1081,11 @@ class OrdersProvider extends ChangeNotifier {
       }
 
       if (deliveryItem.isProductManaged ?? false) {
+        final deliveredWithWastage = deliveryItem.getStockQuantity();
         deliveredByProduct.update(
           deliveryItem.productUuid,
-          (quantity) => quantity + deliveredPrimary,
-          ifAbsent: () => deliveredPrimary,
+          (quantity) => quantity + deliveredWithWastage,
+          ifAbsent: () => deliveredWithWastage,
         );
       }
     }
@@ -1115,6 +1135,7 @@ class OrdersProvider extends ChangeNotifier {
         tempItems: null,
         salesTypeIndex: 3,
         orderUuid: order.uuid,
+        bookingUuid: order.bookingUuid,
         comment: returnOrdersActionProvider().comment,
         subStaffName: null,
         createdAt: createdAt,
@@ -1153,6 +1174,23 @@ class OrdersProvider extends ChangeNotifier {
                         .totalOrdersAmount(),
         subStaffUuid: null,
         cartName: null,
+        paymentEntries: [
+          if (cashAmount > 0)
+            PaymentEntry(
+              method: PaymentMethods.cash,
+              amount: cashAmount,
+            ),
+          if (bankAmount > 0)
+            PaymentEntry(
+              method: PaymentMethods.bank,
+              amount: bankAmount,
+            ),
+          if (customerAmount > 0)
+            PaymentEntry(
+              method: PaymentMethods.account,
+              amount: customerAmount,
+            ),
+        ],
       );
 
       // Built before the receipt is saved so the same lines are
@@ -1583,31 +1621,38 @@ class OrdersProvider extends ChangeNotifier {
   }
 
   List<Orders> returnUnpaidOrders() {
-    return returnOrdersByDayOrWeekAll()
+    const eps = 0.01;
+    return returnOrdersBasedOnPaymentStatus()
         .where(
           (order) =>
-              (order.total ?? 0) ==
-              order.getCalculatedRemainingBalance(),
+              ((order.total ?? 0) -
+                      order.getCalculatedRemainingBalance())
+                  .abs() <=
+              eps &&
+              order.getCalculatedRemainingBalance() > eps,
         )
         .toList();
   }
 
   List<Orders> returnPartiallyPaidOrders() {
-    return returnOrdersByDayOrWeekAll()
+    const eps = 0.01;
+    return returnOrdersBasedOnPaymentStatus()
         .where(
           (order) =>
-              order.getCalculatedRemainingBalance() != 0 &&
-              (order.total ?? 0) >
-                  order.getCalculatedRemainingBalance(),
+              order.getCalculatedRemainingBalance() > eps &&
+              ((order.total ?? 0) -
+                      order.getCalculatedRemainingBalance()) >
+                  eps,
         )
         .toList();
   }
 
   List<Orders> returnPaidOrders() {
-    return returnOrdersByDayOrWeekAll()
+    const eps = 0.01;
+    return returnOrdersBasedOnPaymentStatus()
         .where(
           (order) =>
-              order.getCalculatedRemainingBalance() == 0,
+              order.getCalculatedRemainingBalance() <= eps,
         )
         .toList();
   }
@@ -1620,8 +1665,19 @@ class OrdersProvider extends ChangeNotifier {
   }
 
   List<Orders> returnOrdersBasedOnPaymentStatus() {
+    final canViewAll = authorization(
+      authorized: Authorizations().viewAllTransactionRecords,
+    );
+    final currentUid = currentUser().userId;
+    var baseList = departmentOrders();
+    if (!canViewAll) {
+      baseList =
+          baseList
+              .where((order) => order.staffId == currentUid)
+              .toList();
+    }
     if (rangeStartDate != null) {
-      return departmentOrders().where((order) {
+      return baseList.where((order) {
         final created = order.createdAt.toLocal();
         return !created.isBefore(
               fourAm(rangeStartDate ?? DateTime.now()),
@@ -1633,7 +1689,7 @@ class OrdersProvider extends ChangeNotifier {
     }
 
     if (dateSet != null) {
-      return departmentOrders().where((order) {
+      return baseList.where((order) {
         final created = order.createdAt.toLocal();
         final inRange =
             !created.isBefore(
@@ -1646,35 +1702,16 @@ class OrdersProvider extends ChangeNotifier {
         return inRange;
       }).toList();
     }
-    return departmentOrders();
+    return baseList;
   }
 
   List<Orders> returnOrdersByDayOrWeekAll() {
     if (orderPaymentStatusIndex == 0) {
-      return returnOrdersBasedOnPaymentStatus()
-          .where(
-            (order) =>
-                (order.total ?? 0) ==
-                order.getCalculatedRemainingBalance(),
-          )
-          .toList();
+      return returnUnpaidOrders();
     } else if (orderPaymentStatusIndex == 1) {
-      return returnOrdersBasedOnPaymentStatus()
-          .where(
-            (order) =>
-                order.getCalculatedRemainingBalance() == 0,
-          )
-          .toList();
+      return returnPaidOrders();
     } else if (orderPaymentStatusIndex == 2) {
-      return returnOrdersBasedOnPaymentStatus()
-          .where(
-            (order) =>
-                order.getCalculatedRemainingBalance() !=
-                    0 &&
-                (order.total ?? 0) >
-                    order.getCalculatedRemainingBalance(),
-          )
-          .toList();
+      return returnPartiallyPaidOrders();
     } else {
       return returnOrdersBasedOnPaymentStatus().toList();
     }

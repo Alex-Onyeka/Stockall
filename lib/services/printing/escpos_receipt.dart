@@ -120,7 +120,7 @@ EscPosBuilder buildReceiptEscPos({
       '${record.productName}${record.dimensionsLabel()}',
       '[${formatLargeNumberDouble(record.displayQuantity())}]',
       money(
-        noReceiptDiscount && record.discount != null
+        noReceiptDiscount && (record.discountedAmount ?? 0) > 0
             ? ((record.originalCost ?? 0) -
                 (record.discountedAmount ?? 0))
             : (record.originalCost ?? 0),
@@ -296,7 +296,7 @@ EscPosBuilder buildInvoiceEscPos({
       '${record.productName}${record.dimensionsLabel()}',
       '(${formatLargeNumberDouble(record.displayQuantity())})',
       money(
-        noInvoiceDiscount && record.discount != null
+        noInvoiceDiscount && (record.discountedAmount ?? 0) > 0
             ? ((record.originalCost ?? 0) -
                 (record.discountedAmount ?? 0))
             : (record.originalCost ?? 0),
@@ -317,7 +317,7 @@ EscPosBuilder buildInvoiceEscPos({
       );
     }
     // The PDF strikes through the original price; ESC/POS can't.
-    if (record.discount != null &&
+    if ((record.discountedAmount ?? 0) > 0 &&
         !record.customPriceSet &&
         noInvoiceDiscount) {
       b.smallUnderColumn(
@@ -353,6 +353,7 @@ EscPosBuilder buildInvoiceEscPos({
       _totalRow(b, 'Item Discounts:', money(itemDiscounts));
     }
   }
+  if ((invoice.serviceCharge ?? 0) > 0) { final scRateStr = invoice.serviceCharge! == invoice.serviceCharge!.truncateToDouble() ? invoice.serviceCharge!.toInt().toString() : invoice.serviceCharge!.toString(); _totalRow(b, 'Service Charge ($scRateStr%):', money(invoice.getServiceChargeInvoice())); }
   if ((invoice.vat ?? 0) > 0) {
     final vatRateStr =
         invoice.vat! == invoice.vat!.truncateToDouble()

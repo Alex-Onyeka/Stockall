@@ -249,6 +249,16 @@ class ReceiptsProvider extends ChangeNotifier {
                   )
                   .toList();
         }
+        final prevReceipt =
+            receipt.uuid != null
+                ? MainReceiptFunc().getSingleReceipt(
+                  uuid: receipt.uuid!,
+                )
+                : null;
+        final prevRewardEntry =
+            accountReceipts
+                .where((r) => r.isBalance == false)
+                .firstOrNull;
         if (accountReceipts.isNotEmpty) {
           await returnCustomerAccountReceiptsProvider()
               .deleteCustomerAccountReceipts(
@@ -258,28 +268,47 @@ class ReceiptsProvider extends ChangeNotifier {
         }
 
         if (receipt.customerUuid != null) {
-          if (returnShopProvider()
+          final eligibleForReward =
+              returnShopProvider()
                       .userShop()
                       ?.manageCustomerReward ==
                   true &&
-              !receipt.isInvoice &&
               receipt.invoiceUuid == null &&
+              (!receipt.isInvoice || receipt.orderUuid != null) &&
               // Customer rewards are off for booking receipts.
-              !receipt.isBookingReceipt) {
-            CustomerAccountReceipts customerAccountReceipt =
-                CustomerAccountReceipts(
-                  receiptUuid: receipt.uuid,
-                  isBalance: false,
-                  isAdd: true,
-                  amount: receipt.getCustomerReward(),
-                  customerName: receipt.customerName,
-                  customerUuid: receipt.customerUuid,
-                );
-            await returnCustomerAccountReceiptsProvider()
-                .createCustomerAccountReceipts(
-                  customerAccountReceipt:
-                      customerAccountReceipt,
-                );
+              !receipt.isBookingReceipt;
+          if (eligibleForReward) {
+            double rewardAmount;
+            if (prevRewardEntry != null) {
+              final prevAmt = prevRewardEntry.amount ?? 0.0;
+              final prevTotal =
+                  prevReceipt?.getTotalRevenue() ?? 0.0;
+              if (prevTotal > 0) {
+                final originalRate = prevAmt / prevTotal;
+                rewardAmount =
+                    receipt.getTotalRevenue() * originalRate;
+              } else {
+                rewardAmount = prevAmt;
+              }
+            } else {
+              rewardAmount = receipt.getCustomerReward();
+            }
+            if (rewardAmount > 0) {
+              CustomerAccountReceipts customerAccountReceipt =
+                  CustomerAccountReceipts(
+                    receiptUuid: receipt.uuid,
+                    isBalance: false,
+                    isAdd: true,
+                    amount: rewardAmount,
+                    customerName: receipt.customerName,
+                    customerUuid: receipt.customerUuid,
+                  );
+              await returnCustomerAccountReceiptsProvider()
+                  .createCustomerAccountReceipts(
+                    customerAccountReceipt:
+                        customerAccountReceipt,
+                  );
+            }
           }
 
           if (returnShopProvider()
@@ -459,6 +488,100 @@ class ReceiptsProvider extends ChangeNotifier {
     } catch (e) {
       await mainLocalLog(
         'Error Fetching Receipts For Invoices: ${e.toString()}',
+      );
+    }
+  }
+
+  /// Fetches any payment/delivery receipts belonging to [orderUuids] that are
+  /// not already loaded in memory, so order balances/statuses reflect all
+  /// historical delivery receipts across days.
+  Future<void> loadReceiptsForOrders(List<String> orderUuids) async {
+    final uniqueOrderUuids =
+        orderUuids.where((u) => u.isNotEmpty).toSet().toList();
+    if (uniqueOrderUuids.isEmpty) return;
+
+    final isOnline = await connectivity.isOnline();
+    if (!isOnline) return;
+
+    final deletedReceiptUuids =
+        DeletedReceiptsFunc()
+            .getReceiptIds()
+            .map((e) => e.receiptUuid)
+            .toSet();
+
+    try {
+      const chunkSize = 50;
+      final newlyFetched = <TempMainReceipt>[];
+
+      for (var i = 0; i < uniqueOrderUuids.length; i += chunkSize) {
+        final batch = uniqueOrderUuids.sublist(
+          i,
+          i + chunkSize > uniqueOrderUuids.length
+              ? uniqueOrderUuids.length
+              : i + chunkSize,
+        );
+        final batchSet = batch.toSet();
+        final existingUuids =
+            _receipts
+                .where(
+                  (rec) =>
+                      rec.orderUuid != null &&
+                      batchSet.contains(rec.orderUuid),
+                )
+                .map((rec) => rec.uuid)
+                .whereType<String>()
+                .where((u) => u.isNotEmpty)
+                .toSet()
+                .toList();
+
+        const int pageSize = 1000;
+        int offset = 0;
+        while (true) {
+          var query =
+              batch.length == 1
+                  ? supabase
+                      .from('receipts')
+                      .select()
+                      .eq('order_uuid', batch.first)
+                  : supabase
+                      .from('receipts')
+                      .select()
+                      .inFilter('order_uuid', batch);
+          if (existingUuids.isNotEmpty) {
+            query = query.not('uuid', 'in', existingUuids);
+          }
+          final page = await query
+              .order('created_at', ascending: false)
+              .range(offset, offset + pageSize - 1);
+          final fetched =
+              (page as List)
+                  .map((json) => TempMainReceipt.fromJson(json))
+                  .where(
+                    (rec) =>
+                        rec.uuid != null &&
+                        !deletedReceiptUuids.contains(rec.uuid),
+                  )
+                  .toList();
+          newlyFetched.addAll(fetched);
+          if (page.length < pageSize) break;
+          offset += pageSize;
+        }
+      }
+
+      if (newlyFetched.isEmpty) return;
+
+      final fetchedUuids = newlyFetched.map((e) => e.uuid).toSet();
+      _receipts.removeWhere((rec) => fetchedUuids.contains(rec.uuid));
+      _receipts.addAll(newlyFetched);
+      _receipts.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      await MainReceiptFunc().insertAllReceipts(_receipts);
+      await mainLocalLog(
+        'Loaded ${newlyFetched.length} missing receipt(s) for order(s)',
+      );
+      notifyListeners();
+    } catch (e) {
+      await mainLocalLog(
+        'Error Fetching Receipts For Orders: ${e.toString()}',
       );
     }
   }
@@ -657,10 +780,14 @@ class ReceiptsProvider extends ChangeNotifier {
         await mainLocalLog(
           'Error Getting Receipts: ${e.toString()}',
         );
-        return [];
+        return _receipts;
       }
     } else {
-      _receipts = MainReceiptFunc().getReceipts();
+      _receipts =
+          MainReceiptFunc()
+              .getReceipts()
+              .where((r) => r.shopId == shopId)
+              .toList();
       await mainLocalLog('Offline Receipts Gotten');
       await returnInvoicesProvider().loadInvoices(
         returnShopProvider().userShop()!.shopId!,
@@ -1107,32 +1234,34 @@ class ReceiptsProvider extends ChangeNotifier {
         final tempReceipts =
             UpdatedReceiptsFunc().getReceiptIds().toList();
         for (var rec in tempReceipts) {
-          final localReceipt = MainReceiptFunc()
-              .getSingleReceipt(uuid: rec.receiptUuid);
-          if (localReceipt != null) {
-            await supabase
-                .from('receipts')
-                .upsert(
-                  localReceipt.toJson(),
-                  onConflict: 'uuid',
-                );
-          } else {
-            final updateData = {'is_invoice': false};
-            await supabase
-                .from('receipts')
-                .update(updateData)
-                .eq('uuid', rec.receiptUuid);
+          try {
+            final localReceipt = MainReceiptFunc()
+                .getSingleReceipt(uuid: rec.receiptUuid);
+            if (localReceipt != null) {
+              await supabase
+                  .from('receipts')
+                  .upsert(
+                    localReceipt.toJson(),
+                    onConflict: 'uuid',
+                  );
+            } else {
+              await mainLocalLog(
+                'Skipped Updated Receipt ${rec.receiptUuid}: missing locally',
+              );
+            }
+            await UpdatedReceiptsFunc().deleteUpdatedReceipt(
+              rec.receiptUuid,
+            );
+          } catch (e) {
+            await mainLocalLog(
+              'Error Syncing Updated Receipt ${rec.receiptUuid}: $e',
+            );
           }
-          await UpdatedReceiptsFunc().deleteUpdatedReceipt(
-            rec.receiptUuid,
-          );
         }
 
         await mainLocalLog(
-          '${tempReceipts.length} items added successfully ✅',
+          '${tempReceipts.length} items processed ✅',
         );
-        await UpdatedReceiptsFunc().clearUpdatedReceipts();
-        await mainLocalLog('Unsynced Receipts Cleared');
         await mainLocalLog(
           'Mounted, refreshing Receipts ✅',
         );
@@ -1411,16 +1540,15 @@ class ReceiptsProvider extends ChangeNotifier {
     final sessionProvider = returnBusinessSessionProviderSingle();
     final manageDepts =
         returnShopProvider().userShop()?.manageDepartments == true;
+    final canViewAll = authorization(
+      authorized: Authorizations().viewAllTransactionRecords,
+    );
+    final currentUid = currentUser().userId;
 
     if (sessionFilter != null) {
       final baseList = manageDepts ? departmentReceipts() : receipts;
-      final canViewAll =
-          manageDepts ||
-          authorization(
-            authorized: Authorizations().viewAllTransactionRecords,
-          );
       return baseList.where((receipt) {
-        if (!canViewAll && receipt.staffId != currentUser().userId) {
+        if (!canViewAll && receipt.staffId != currentUid) {
           return false;
         }
         return sessionMatchesRecord(
@@ -1457,13 +1585,8 @@ class ReceiptsProvider extends ChangeNotifier {
         return [];
       }
       final baseList = manageDepts ? departmentReceipts() : receipts;
-      final canViewAll =
-          manageDepts ||
-          authorization(
-            authorized: Authorizations().viewAllTransactionRecords,
-          );
       return baseList.where((receipt) {
-        if (!canViewAll && receipt.staffId != currentUser().userId) {
+        if (!canViewAll && receipt.staffId != currentUid) {
           return false;
         }
         final targetSession =
@@ -1485,6 +1608,9 @@ class ReceiptsProvider extends ChangeNotifier {
     if (manageDepts) {
       if (rangeStartDate != null) {
         return departmentReceipts().where((receipt) {
+          if (!canViewAll && receipt.staffId != currentUid) {
+            return false;
+          }
           final created = receipt.createdAt.toLocal();
           return !created.isBefore(
                 fourAm(rangeStartDate!),
@@ -1504,6 +1630,9 @@ class ReceiptsProvider extends ChangeNotifier {
         return departmentReceipts()
             .where(
               (receipt) {
+                if (!canViewAll && receipt.staffId != currentUid) {
+                  return false;
+                }
                 final created = receipt.createdAt.toLocal();
                 return !created.isBefore(fourAm(currentDate)) &&
                     created.isBefore(fourAmNextDay(currentDate));
@@ -2005,7 +2134,7 @@ class ReceiptsProvider extends ChangeNotifier {
     final subtotal = receipt.originalCost ?? 0;
     double discount = getDiscountAmountForReceipt(receipt);
     if (discount <= 0) {
-      discount = receipt.getItems().fold<double>(
+      discount = receipt.getItemsNoVoid().fold<double>(
         0.0,
         (sum, item) => sum + (item.discountedAmount ?? 0),
       );
@@ -2020,7 +2149,7 @@ class ReceiptsProvider extends ChangeNotifier {
     final subtotal = receipt.originalCost ?? 0;
     double discount = getDiscountAmountForReceipt(receipt);
     if (discount <= 0) {
-      discount = receipt.getItems().fold<double>(
+      discount = receipt.getItemsNoVoid().fold<double>(
         0.0,
         (sum, item) => sum + (item.discountedAmount ?? 0),
       );

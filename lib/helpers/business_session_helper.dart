@@ -250,8 +250,12 @@ Future<bool> ensureBusinessOpenForRecord(
             departmentName: targetName,
             openMode: BusinessOpenRule.manual,
           );
+          final opened = sessionProvider.canCreateRecord(
+            recordType,
+            effectiveDeptUuid,
+          );
           if (dialogContext.mounted) {
-            Navigator.of(dialogContext).pop(true);
+            Navigator.of(dialogContext).pop(opened);
           }
         },
         widget: Column(

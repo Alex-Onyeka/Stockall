@@ -259,6 +259,7 @@ class CustomerTransactionList extends StatelessWidget {
                   ),
                   showBottomActionButtons:
                       accountReceipt.isBalance == true &&
+                      accountReceipt.receiptUuid == null &&
                       authorization(
                         authorized:
                             Authorizations()

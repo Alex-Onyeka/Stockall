@@ -503,8 +503,11 @@ class _ExpensesReportTableViewState extends State<ExpensesReportTableView> {
   }
 
   void _setPeriod(ReceiptsReportPeriod p) {
-    _apply(() => _period = p);
-    if (!p.isAllTime) _load(refreshFromStore: false);
+    _apply(() {
+      _period = p;
+      _selectedSession = null;
+    });
+    _load(refreshFromStore: false);
   }
 
   /// Clears the range fields once its filter was removed (chip).

@@ -2353,6 +2353,12 @@ void makePartPaymentAction({
                       Navigator.of(confirmDialog).pop();
                       toggleLoading(true);
                       var tempInvoice = TempInvoice(
+                        id: invoice.id,
+                        barcode: invoice.barcode,
+                        sessionUuid: invoice.sessionUuid,
+                        checkoutStaffUuid: invoice.checkoutStaffUuid,
+                        checkoutStaffName: invoice.checkoutStaffName,
+                        serviceCharge: invoice.serviceCharge,
                         tempItems: invoice.tempItems,
                         comment: invoice.comment,
                         subStaffName: invoice.subStaffName,
@@ -2424,7 +2430,10 @@ void makePartPaymentAction({
                             invoice.departmentName ??
                             currentDepartment()?.name,
                       );
-                      if (!sessionOpen || !context.mounted) return;
+                      if (!sessionOpen || !context.mounted) {
+                        toggleLoading(false);
+                        return;
+                      }
 
                       var res =
                           await returnInvoicesProvider()

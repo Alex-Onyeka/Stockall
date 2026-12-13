@@ -131,17 +131,29 @@ class DraftsProvider extends ChangeNotifier {
     bool isOnline = await connectivity.isOnline();
     if (isOnline && DraftsFunc().isSynced()) {
       try {
-        final data = await supabase
-            .from(tableName)
-            .select()
-            .eq('shop_id', shopId)
-            .order('created_at', ascending: false)
-            .range(0, 1000);
+        const int pageSize = 1000;
+        int offset = 0;
+        final List<dynamic> data = [];
+        while (true) {
+          final page = await supabase
+              .from(tableName)
+              .select()
+              .eq('shop_id', shopId)
+              .order('created_at', ascending: false)
+              .range(offset, offset + pageSize - 1);
+          data.addAll(page);
+          if (page.length < pageSize) break;
+          offset += pageSize;
+        }
         await mainLocalLog('Drafts Gotten ${data.length}');
 
         _drafts = data.map((json) => Drafts.fromJson(json)).toList();
         await DraftsFunc().insertAllDrafts(_drafts);
-        _drafts = DraftsFunc().getDrafts();
+        _drafts =
+            DraftsFunc()
+                .getDrafts()
+                .where((draft) => draft.shopId == shopId)
+                .toList();
         notifyListeners();
       } catch (e) {
         await mainLocalLog('Error Getting Drafts: ${e.toString()}');
@@ -364,7 +376,7 @@ class DraftsProvider extends ChangeNotifier {
         );
         continue;
       }
-      var products = returnData().productList().where(
+      var products = returnData().productListMain.where(
         (p) => p.uuid == record.productUuid,
       );
 

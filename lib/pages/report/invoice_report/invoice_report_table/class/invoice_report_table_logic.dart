@@ -279,12 +279,10 @@ class InvoiceReportRowBuilder {
       discountDisplay = '—';
     }
 
-    // 8. VAT
-    final double vatAmount =
-        (invoice.vat != null && invoice.vat! > 0)
-            ? ((invoice.originalCost ?? 0) *
-                (invoice.vat! / 100))
-            : 0;
+    // 8. VAT & Service Charge
+    final double vatAmount = invoice.getVATInvoice();
+    final double serviceChargeAmount =
+        invoice.getServiceChargeInvoice();
     final String vatDisplay =
         (invoice.vat != null && invoice.vat! > 0)
             ? '[${formatLargeNumberDouble(invoice.vat!)}%] ${formatAmount(vatAmount)}'
@@ -378,11 +376,14 @@ class InvoiceReportRowBuilder {
             sum + (item.originalCost ?? item.revenue),
       );
       invoiceTotal =
-          (grossItems - discountAmount) + vatAmount;
+          (grossItems - discountAmount) +
+          vatAmount +
+          serviceChargeAmount;
     } else if ((invoice.originalCost ?? 0) > 0) {
       invoiceTotal =
           ((invoice.originalCost ?? 0) - discountAmount) +
-          vatAmount;
+          vatAmount +
+          serviceChargeAmount;
     } else {
       invoiceTotal = null; // truly unavailable
     }
@@ -416,8 +417,9 @@ class InvoiceReportRowBuilder {
     double? profit;
     double? margin;
     if (cost != null && invoiceTotal != null) {
-      // Net revenue excludes VAT (tax liability collected on behalf of government)
-      final double netRevenue = invoiceTotal - vatAmount;
+      // Net revenue excludes VAT and Service Charge
+      final double netRevenue =
+          invoiceTotal - vatAmount - serviceChargeAmount;
       profit = netRevenue - cost;
       if (netRevenue > 0) {
         final calculatedMargin =

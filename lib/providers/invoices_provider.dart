@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/constants/functions.dart';
+import 'package:stockall/local_database/main_receipt/main_receipt_func.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
 import 'package:stockall/classes/services/service_cart_mapper.dart';
@@ -231,25 +233,32 @@ class InvoicesProvider extends ChangeNotifier {
         return _invoices;
       }
       try {
-        var query = supabase
-            .from('invoices')
-            .select()
-            .eq('shop_id', shopId);
-        if (!fetchAll) {
-          query = query
-              .gte(
-                'created_at',
-                windowStart.toUtc().toIso8601String(),
-              )
-              .lt(
-                'created_at',
-                windowEnd.toUtc().toIso8601String(),
-              );
+        const int pageSize = 1000;
+        int offset = 0;
+        final List<dynamic> data = [];
+        while (true) {
+          var pageQuery = supabase
+              .from('invoices')
+              .select()
+              .eq('shop_id', shopId);
+          if (!fetchAll) {
+            pageQuery = pageQuery
+                .gte(
+                  'created_at',
+                  windowStart.toUtc().toIso8601String(),
+                )
+                .lt(
+                  'created_at',
+                  windowEnd.toUtc().toIso8601String(),
+                );
+          }
+          final page = await pageQuery
+              .order('created_at', ascending: false)
+              .range(offset, offset + pageSize - 1);
+          data.addAll(page);
+          if (page.length < pageSize) break;
+          offset += pageSize;
         }
-        final data = await query.order(
-          'created_at',
-          ascending: false,
-        );
         if (data.isNotEmpty) {
           await mainLocalLog(
             'Invoices Gotten ${data.length}',
@@ -263,7 +272,7 @@ class InvoicesProvider extends ChangeNotifier {
                 .toSet();
 
         final fetched =
-            (data as List)
+            data
                 .map((json) => TempInvoice.fromJson(json))
                 .where(
                   (inv) =>
@@ -308,10 +317,14 @@ class InvoicesProvider extends ChangeNotifier {
         await mainLocalLog(
           '❌❌Error Getting Invoices: ${e.toString()}',
         );
-        return [];
+        return _invoices;
       }
     } else {
-      _invoices = InvoicesFunc().getInvoices();
+      _invoices =
+          InvoicesFunc()
+              .getInvoices()
+              .where((i) => i.shopId == shopId)
+              .toList();
       notifyListeners();
       await mainLocalLog('Offline Invoices Gotten');
     }
@@ -322,7 +335,11 @@ class InvoicesProvider extends ChangeNotifier {
   Future<List<TempInvoice>> loadInvoicesOffline(
     int shopId,
   ) async {
-    _invoices = InvoicesFunc().getInvoices();
+    _invoices =
+        InvoicesFunc()
+            .getInvoices()
+            .where((i) => i.shopId == shopId)
+            .toList();
     notifyListeners();
     await mainLocalLog('Offline Invoices Gotten');
     notifyListeners();
@@ -418,13 +435,16 @@ class InvoicesProvider extends ChangeNotifier {
       await ProductRecordFunc().deleteRecordsInInvoice(
         invoice: invoice,
       );
-      final associatedReceipts =
-          returnReceiptProviderSingle().receipts
-              .where(
-                (rec) => rec.invoiceUuid == invoice.uuid,
-              )
-              .toList();
-      for (final r in associatedReceipts) {
+      final associatedByUuid = <String, TempMainReceipt>{};
+      for (final rec in [
+        ...returnReceiptProviderSingle().receipts,
+        ...MainReceiptFunc().getReceipts(),
+      ]) {
+        if (rec.invoiceUuid == invoice.uuid && rec.uuid != null) {
+          associatedByUuid[rec.uuid!] = rec;
+        }
+      }
+      for (final r in associatedByUuid.values) {
         await returnReceiptProviderSingle()
             .deleteReceiptWithoutUpdatingInventory(receipt: r);
       }
@@ -500,6 +520,19 @@ class InvoicesProvider extends ChangeNotifier {
           .deleteRecordsInInvoiceWithoutUpdatingInventory(
             invoice: invoice,
           );
+      final associatedByUuid = <String, TempMainReceipt>{};
+      for (final rec in [
+        ...returnReceiptProviderSingle().receipts,
+        ...MainReceiptFunc().getReceipts(),
+      ]) {
+        if (rec.invoiceUuid == invoice.uuid && rec.uuid != null) {
+          associatedByUuid[rec.uuid!] = rec;
+        }
+      }
+      for (final r in associatedByUuid.values) {
+        await returnReceiptProviderSingle()
+            .deleteReceiptWithoutUpdatingInventory(receipt: r);
+      }
       // }
 
       await mainLocalLog(
@@ -715,10 +748,12 @@ class InvoicesProvider extends ChangeNotifier {
         departmentName: invoice.departmentName,
         departmentUuidNew: invoice.departmentUuidNew,
         invoiceUuid: invoice.uuid,
+        bookingUuid: invoice.bookingUuid,
         uuid: uuidGen(),
         generalDiscount: invoice.generalDiscount,
         fixedDiscount: invoice.fixedDiscount,
         vat: invoice.vat,
+        serviceCharge: invoice.serviceCharge,
         originalCost: invoice.originalCost,
         balance: invoice.getBalance() - currentPayment,
         subStaffUuid: invoice.subStaffUuid,
@@ -747,8 +782,7 @@ class InvoicesProvider extends ChangeNotifier {
                       amount: customerAmount,
                     ),
                 ],
-        selectedBank:
-            entries != null ? entriesBank : selectedBank,
+        selectedBank: entriesBank ?? selectedBank,
       );
 
       // Built before the receipt is saved so the same lines are
@@ -1016,9 +1050,9 @@ class InvoicesProvider extends ChangeNotifier {
             paymentMethod:
                 invoice.paymentMethod == 'Cash'
                     ? 0
-                    : invoice.paymentMethod == 'Bank'
-                    ? 1
-                    : 2,
+                    : (invoice.paymentMethod == 'Split'
+                        ? 2
+                        : 1),
             selectedCustomer: invoice.customerUuid,
             selectedCustomerName: invoice.customerName,
             isReceiptEdit: true,
@@ -1030,6 +1064,9 @@ class InvoicesProvider extends ChangeNotifier {
             context,
             tempCart,
           );
+          if (!returnSalesProvider().checkIfCartExists(tempCart.id!)) {
+            return;
+          }
           await returnMultiDisplayProvider().updateWindow(
             cartClass: AltCartClass(
               manageCustomerReward:
@@ -1134,6 +1171,7 @@ class InvoicesProvider extends ChangeNotifier {
       uuid: record.uuid,
       itemUuid: product.uuid,
       isVoid: record.isVoid ?? false,
+      voidReason: record.voidReason,
       item: product,
       quantity: record.quantity,
       discount: record.discount,
@@ -1442,27 +1480,20 @@ class InvoicesProvider extends ChangeNotifier {
   }
 
   List<TempInvoice> returnUnpaidInvoices() {
-    return returnInvoicesByDayOrWeekAll()
-        .where(
-          (inv) =>
-              (inv.bank + inv.cashAlt) == inv.getBalance(),
-        )
+    return returnInvoicesBasedOnPaymentStatus()
+        .where((inv) => inv.getInvoiceStatus() == 0)
         .toList();
   }
 
   List<TempInvoice> returnPartiallyPaidInvoices() {
-    return returnInvoicesByDayOrWeekAll()
-        .where(
-          (inv) =>
-              inv.getBalance() != 0 &&
-              (inv.bank + inv.cashAlt) > inv.getBalance(),
-        )
+    return returnInvoicesBasedOnPaymentStatus()
+        .where((inv) => inv.getInvoiceStatus() == 2)
         .toList();
   }
 
   List<TempInvoice> returnPaidInvoices() {
-    return returnInvoicesByDayOrWeekAll()
-        .where((inv) => inv.getBalance() == 0)
+    return returnInvoicesBasedOnPaymentStatus()
+        .where((inv) => inv.getInvoiceStatus() == 1)
         .toList();
   }
 
@@ -1474,8 +1505,19 @@ class InvoicesProvider extends ChangeNotifier {
   }
 
   List<TempInvoice> returnInvoicesBasedOnPaymentStatus() {
+    final canViewAll = authorization(
+      authorized: Authorizations().viewAllTransactionRecords,
+    );
+    final currentUid = currentUser().userId;
+    var baseList = departmentInvoices();
+    if (!canViewAll) {
+      baseList =
+          baseList
+              .where((invoice) => invoice.staffId == currentUid)
+              .toList();
+    }
     if (rangeStartDate != null) {
-      return departmentInvoices().where((invoice) {
+      return baseList.where((invoice) {
         final created = invoice.createdAt.toLocal();
         return !created.isBefore(
               fourAm(rangeStartDate ?? DateTime.now()),
@@ -1487,7 +1529,7 @@ class InvoicesProvider extends ChangeNotifier {
     }
 
     if (dateSet != null) {
-      return departmentInvoices().where((invoice) {
+      return baseList.where((invoice) {
         final created = invoice.createdAt.toLocal();
         final inRange =
             !created.isBefore(
@@ -1500,30 +1542,16 @@ class InvoicesProvider extends ChangeNotifier {
         return inRange;
       }).toList();
     }
-    return departmentInvoices();
+    return baseList;
   }
 
   List<TempInvoice> returnInvoicesByDayOrWeekAll() {
     if (invoicePaymentStatusIndex == 0) {
-      return returnInvoicesBasedOnPaymentStatus()
-          .where(
-            (inv) =>
-                (inv.bank + inv.cashAlt) ==
-                inv.getBalance(),
-          )
-          .toList();
+      return returnUnpaidInvoices();
     } else if (invoicePaymentStatusIndex == 1) {
-      return returnInvoicesBasedOnPaymentStatus()
-          .where((inv) => inv.getBalance() == 0)
-          .toList();
+      return returnPaidInvoices();
     } else if (invoicePaymentStatusIndex == 2) {
-      return returnInvoicesBasedOnPaymentStatus()
-          .where(
-            (inv) =>
-                inv.getBalance() != 0 &&
-                (inv.bank + inv.cashAlt) > inv.getBalance(),
-          )
-          .toList();
+      return returnPartiallyPaidInvoices();
     } else {
       return returnInvoicesBasedOnPaymentStatus().toList();
     }
@@ -1641,19 +1669,13 @@ class InvoicesProvider extends ChangeNotifier {
           isOnline) {
         final tempInvoice =
             DeletedInvoicesFunc().getInvoiceIds().toList();
-        final currentShopId =
-            returnShopProvider().userShop()?.shopId;
 
         for (var inv in tempInvoice) {
           try {
-            var query = supabase
+            await supabase
                 .from('invoices')
                 .delete()
                 .eq('invoice_uuid', inv.invoiceUuid);
-            if (currentShopId != null) {
-              query = query.eq('shop_id', currentShopId);
-            }
-            await query;
 
             await DeletedInvoicesFunc()
                 .deletedDeletedInvoices(inv.invoiceUuid);
@@ -1721,7 +1743,9 @@ class InvoicesProvider extends ChangeNotifier {
             await mainLocalLog(
               'Local Invoices Uuid is Null',
             );
+            continue;
           }
+          try {
           final remoteData =
               await supabase
                   .from('invoices')
@@ -1730,11 +1754,8 @@ class InvoicesProvider extends ChangeNotifier {
                   .maybeSingle();
 
           if (remoteData == null) {
-            await supabase
-                .from('invoices')
-                .insert(localInvoices.toJson());
             await mainLocalLog(
-              'Inserted Invoices with uuid ${localInvoices.uuid}',
+              'Skipped Invoice ${localInvoices.uuid}, deleted remotely',
             );
             await UpdatedInvoicesFunc()
                 .deleteUpdatedInvoice(
@@ -1784,6 +1805,11 @@ class InvoicesProvider extends ChangeNotifier {
                     localInvoices.uuid ?? '',
                   );
             }
+          }
+          } catch (e) {
+            await mainLocalLog(
+              'Error Synchronizing Updated Invoice ${localInvoices.uuid}: $e',
+            );
           }
         }
         await mainLocalLog(

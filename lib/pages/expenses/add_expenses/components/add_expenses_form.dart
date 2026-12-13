@@ -23,6 +23,7 @@ import 'package:stockall/pages/expenses/components/expense_category_selector.dar
 import 'package:stockall/pages/expenses/components/expense_payment_channel_selector.dart';
 import 'package:stockall/pages/expenses/components/expense_staff_selector.dart';
 import 'package:stockall/pages/purchases/create_purchase/create_purchase.dart';
+import 'package:stockall/pages/sales/make_sales/page2/components/set_custom_receipt_created_date_widget.dart';
 
 class AddExpensesForm extends StatefulWidget {
   final TextEditingController nameController;
@@ -56,6 +57,8 @@ class _AddExpensesFormState extends State<AddExpensesForm> {
   );
   TempUserClass? _selectedStaff;
   DateTime _paymentDate = DateTime.now();
+  DateTime? _customDate;
+  TimeOfDay? _customTime;
   String _paymentChannel = PaymentMethods.cash;
   List<SubExpense> _subExpenses = [];
 
@@ -75,7 +78,12 @@ class _AddExpensesFormState extends State<AddExpensesForm> {
         categoryUuid: existing.expenseCategoryUuid,
         categoryName: existing.expenseCategoryName,
       );
-      _paymentDate = existing.createdDate ?? DateTime.now();
+      _paymentDate = existing.createdDate?.toLocal() ?? DateTime.now();
+      _customDate = existing.createdDate?.toLocal();
+      _customTime =
+          existing.createdDate != null
+              ? TimeOfDay.fromDateTime(existing.createdDate!.toLocal())
+              : null;
       final channelLabel = existing.resolvedPaymentChannelLabel;
       // "Split" only labels several methods; never use it as one.
       _paymentChannel =
@@ -120,6 +128,25 @@ class _AddExpensesFormState extends State<AddExpensesForm> {
       users.insert(0, current);
     }
     return users;
+  }
+
+  DateTime _resolvedExpenseDate({required bool isSalary}) {
+    if (isSalary) return _paymentDate;
+    final now = DateTime.now();
+    final existingDate = widget.expenses?.createdDate?.toLocal();
+    if (_customDate == null && _customTime == null) {
+      return existingDate ?? now;
+    }
+    final baseDate = _customDate ?? existingDate ?? now;
+    final baseTime =
+        _customTime ?? TimeOfDay.fromDateTime(existingDate ?? now);
+    return DateTime(
+      baseDate.year,
+      baseDate.month,
+      baseDate.day,
+      baseTime.hour,
+      baseTime.minute,
+    );
   }
 
   Future<void> _pickPaymentDate() async {
@@ -316,9 +343,6 @@ class _AddExpensesFormState extends State<AddExpensesForm> {
             if (dialogCtx.mounted) {
               Navigator.of(dialogCtx).pop();
             }
-            setState(() {
-              isLoading = true;
-            });
 
             final staffFullName =
                 _selectedStaff == null
@@ -347,11 +371,19 @@ class _AddExpensesFormState extends State<AddExpensesForm> {
                 useSubs
                     ? _subExpenses.map((sub) => sub.copy()).toList()
                     : (widget.expenses?.subExpenses != null ? [] : null);
+            final effectiveCreatedDate = _resolvedExpenseDate(
+              isSalary: isSalary,
+            );
 
             if (widget.expenses == null) {
               ExpensesAuthAction().numberOfDailyExpensesAction(
                 context: safeContext,
                 action: () async {
+                  if (mounted) {
+                    setState(() {
+                      isLoading = true;
+                    });
+                  }
                   final currentUser =
                       returnUserProvider(
                         safeContext,
@@ -380,7 +412,7 @@ class _AddExpensesFormState extends State<AddExpensesForm> {
                       shopId: sid,
                       description: widget.descController.text.trim(),
                       uuid: uuidGen(),
-                      createdDate: isSalary ? _paymentDate : DateTime.now(),
+                      createdDate: effectiveCreatedDate,
                       expenseType: _selectedCategory.expenseType,
                       expenseCategoryUuid: _selectedCategory.categoryUuid,
                       expenseCategoryName: _selectedCategory.categoryName,
@@ -412,11 +444,17 @@ class _AddExpensesFormState extends State<AddExpensesForm> {
                 },
               );
             } else {
+              if (mounted) {
+                setState(() {
+                  isLoading = true;
+                });
+              }
               await expensesProvider.updateExpense(
                 TempExpensesClass(
                   departmentName: widget.expenses!.departmentName,
                   departmentUuid: widget.expenses!.departmentUuid,
                   creator:
+                      widget.expenses?.creator ??
                       widget.expenses?.userName ??
                       returnUserProvider(
                         safeContext,
@@ -436,8 +474,7 @@ class _AddExpensesFormState extends State<AddExpensesForm> {
                   description: widget.descController.text.trim(),
                   id: widget.expenses!.id,
                   uuid: widget.expenses!.uuid!,
-                  createdDate:
-                      isSalary ? _paymentDate : widget.expenses!.createdDate,
+                  createdDate: effectiveCreatedDate,
                   expenseType: _selectedCategory.expenseType,
                   expenseCategoryUuid: _selectedCategory.categoryUuid,
                   expenseCategoryName: _selectedCategory.categoryName,
@@ -696,6 +733,23 @@ class _AddExpensesFormState extends State<AddExpensesForm> {
                       title: 'Expense Unit (Optional)',
                       hint: returnData().selectedUnit ?? 'Select Expense Unit',
                       theme: theme,
+                    ),
+                  ],
+                  if (!isStockPurchase && !isStaffSalary) ...[
+                    const SizedBox(height: 15),
+                    SetCustomReceiptCreatedDateWidget(
+                      customDate: _customDate,
+                      timeOfDay: _customTime,
+                      onDateChanged: (date) {
+                        setState(() {
+                          _customDate = date;
+                        });
+                      },
+                      onTimeChanged: (time) {
+                        setState(() {
+                          _customTime = time;
+                        });
+                      },
                     ),
                   ],
                   const SizedBox(height: 20),

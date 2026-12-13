@@ -46,7 +46,9 @@ class OrdersActionProvider extends ChangeNotifier {
         if (products.isNotEmpty) {
           var pr = products.first;
 
-          if ((pr.quantity ?? 0) > tempItem.getActualQuantity()) {
+          if (!pr.isManaged ||
+              (pr.getActualQuantity() ?? 0) + 1e-9 >=
+                  tempItem.getStockQuantity()) {
             addItemToList(item: tempItem);
           } else {
             value = 0;

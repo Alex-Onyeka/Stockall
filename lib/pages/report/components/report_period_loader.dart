@@ -30,12 +30,11 @@ Future<void> loadReceiptsForReportPeriod(
   if (provider.mainSales.isEmpty) {
     await provider.loadProductSalesRecordOffline(sid);
   }
-  if (!period.isAllTime) {
-    await provider.loadReceipts(
-      sid,
-      startDate: startDate,
-      endDate: endDate,
-      forceRefresh: false,
-    );
-  }
+  await provider.loadReceipts(
+    sid,
+    startDate: startDate,
+    endDate: endDate,
+    fetchAll: period.isAllTime,
+    forceRefresh: false,
+  );
 }

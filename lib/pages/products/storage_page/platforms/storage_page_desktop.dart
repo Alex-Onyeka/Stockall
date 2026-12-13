@@ -578,6 +578,11 @@ class StoragePageDesktopState
                                             displacement:
                                                 10,
                                             child: ListView.builder(
+                                              padding:
+                                                  const EdgeInsets.only(
+                                                    top: 6,
+                                                    bottom: 20,
+                                                  ),
                                               itemCount:
                                                   products
                                                       .length,

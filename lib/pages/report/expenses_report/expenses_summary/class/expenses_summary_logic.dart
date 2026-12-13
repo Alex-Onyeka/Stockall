@@ -443,18 +443,75 @@ class ExpensesSummaryBuilder {
     handoff: (k) => ExpensesTableHandoff.of(base: base, staffKey: k),
   );
 
-  /// Per payment channel. A Split expense counts once, under Split.
+  /// Per payment channel. Allocates each portion of split/sub-expense
+  /// payments to its actual channel rather than grouping under Split.
   static List<ExpensesBreakdownRow> channels(
     List<ExpensesReportRow> rows, {
     ExpensesReportFilters? base,
-  }) => _counted(
-    ExpensesBreakdownTab.channel,
-    rows,
-    key: (r) => r.channelKey,
-    name: (r) => r.channelLabel,
-    noneLabel: '',
-    handoff: (k) => ExpensesTableHandoff.of(base: base, channelKey: k),
-  );
+  }) {
+    final buckets =
+        <String, ({String name, int count, double amount, DateTime? lastDate})>{};
+    double total = 0;
+    for (final r in rows) {
+      if (!r.countsInTotal) continue;
+      total += r.amount;
+      final rowDate = r.createdAt;
+      DateTime? newer(DateTime? a, DateTime? b) {
+        if (a == null) return b;
+        if (b == null) return a;
+        return a.isAfter(b) ? a : b;
+      }
+
+      final entries = r.expense.paymentEntries;
+      if (entries != null && entries.isNotEmpty) {
+        final seenKeys = <String>{};
+        for (final entry in entries) {
+          if (entry.amount <= 0) continue;
+          final label =
+              entry.method.trim().isEmpty
+                  ? r.channelLabel
+                  : entry.method.trim();
+          final key = label.toLowerCase();
+          final existing = buckets[key];
+          final addCount = seenKeys.add(key) ? 1 : 0;
+          buckets[key] = (
+            name: existing?.name ?? label,
+            count: (existing?.count ?? 0) + addCount,
+            amount: (existing?.amount ?? 0) + entry.amount,
+            lastDate: newer(existing?.lastDate, rowDate),
+          );
+        }
+      } else {
+        final key = r.channelKey;
+        final existing = buckets[key];
+        buckets[key] = (
+          name: r.channelLabel,
+          count: (existing?.count ?? 0) + 1,
+          amount: (existing?.amount ?? 0) + r.amount,
+          lastDate: newer(existing?.lastDate, rowDate),
+        );
+      }
+    }
+    final list =
+        buckets.entries
+            .map(
+              (e) => ExpensesBreakdownRow(
+                id: '${ExpensesBreakdownTab.channel.name}-${e.key}',
+                key: e.key,
+                label: e.value.name,
+                isNone: e.key == expensesReportNoneKey,
+                excluded: false,
+                count: e.value.count,
+                amount: e.value.amount,
+                lastDate: e.value.lastDate,
+                share: total > 0 ? (e.value.amount / total) * 100 : null,
+                handoff: ExpensesTableHandoff.of(base: base, channelKey: e.key),
+              ),
+            )
+            .toList()
+          ..sort((a, b) => b.amount.compareTo(a.amount));
+    return list;
+  }
 
   static List<ExpensesBreakdownRow> departments(
     List<ExpensesReportRow> rows, {

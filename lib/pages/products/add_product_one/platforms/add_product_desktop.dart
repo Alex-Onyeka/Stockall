@@ -28,6 +28,7 @@ import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/add_product_one/platforms/components/allow_to_manage_item_quantity_add_item_page.dart';
 import 'package:stockall/pages/products/add_product_one/platforms/components/allow_to_set_custom_price_add_item_page.dart';
 import 'package:stockall/pages/products/add_product_one/platforms/components/markup_margin_fields.dart';
+import 'package:stockall/pages/products/add_product_one/platforms/components/multi_product_form.dart';
 import 'package:stockall/pages/products/add_product_one/platforms/components/select_product_quantity_type_section.dart';
 import 'package:stockall/pages/products/add_product_one/platforms/components/use_multiple_toggle_add_item_page.dart';
 import 'package:stockall/pages/products/add_product_one/product_prices_page/product_prices_page.dart';
@@ -47,6 +48,10 @@ class AddProductDesktop extends StatefulWidget {
   final TextEditingController qttyPerGroupController;
   final TextEditingController heightController;
   final TextEditingController widthController;
+  final bool addMultiple;
+  final bool isMultiSaving;
+  final VoidCallback? onToggleAddMultiple;
+  final Widget? multiProductBody;
 
   const AddProductDesktop({
     super.key,
@@ -60,6 +65,10 @@ class AddProductDesktop extends StatefulWidget {
     required this.heightController,
     required this.widthController,
     this.product,
+    this.addMultiple = false,
+    this.isMultiSaving = false,
+    this.onToggleAddMultiple,
+    this.multiProductBody,
   });
 
   @override
@@ -1094,6 +1103,8 @@ class _AddProductDesktopState
                       ),
                       widget.product != null
                           ? 'Edit Item'
+                          : widget.addMultiple
+                          ? 'New Items'
                           : 'New Item',
                     ),
                     SizedBox(height: 5),
@@ -1104,6 +1115,8 @@ class _AddProductDesktopState
                       ),
                       widget.product != null
                           ? 'Edit item details'
+                          : widget.addMultiple
+                          ? 'Add new items to your store.'
                           : 'Add a new item to your store.',
                     ),
                   ],
@@ -1113,6 +1126,25 @@ class _AddProductDesktopState
                 children: [
                   Column(
                     children: [
+                      if (widget.product == null &&
+                          widget.onToggleAddMultiple != null)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10.0,
+                          ),
+                          child: AddMultipleProductsSwitch(
+                            theme: theme,
+                            value: widget.addMultiple,
+                            onToggle:
+                                widget.onToggleAddMultiple!,
+                          ),
+                        ),
+                      if (widget.addMultiple &&
+                          widget.multiProductBody != null)
+                        Expanded(
+                          child: widget.multiProductBody!,
+                        )
+                      else
                       Expanded(
                         child: Padding(
                           padding:
@@ -2643,6 +2675,7 @@ class _AddProductDesktopState
                           ),
                         ),
                       ),
+                      if (!widget.addMultiple)
                       Container(
                         color: Colors.white,
                         child: Padding(
@@ -2673,13 +2706,15 @@ class _AddProductDesktopState
             ),
           ),
           Visibility(
-            visible: isLoading,
+            visible: isLoading || widget.isMultiSaving,
             child: returnCompProvider(
               context,
               listen: false,
             ).showLoader(
               message:
-                  widget.product != null
+                  widget.isMultiSaving
+                      ? 'Creating Items...'
+                      : widget.product != null
                       ? 'Updating Item'
                       : 'Creating Item',
             ),

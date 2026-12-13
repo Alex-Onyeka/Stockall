@@ -460,8 +460,11 @@ class TempMainReceipt extends HiveObject {
   bool get isBookingRefund => salesTypeIndex == 5;
 
   double getCustomerReward() {
-    // Customer rewards are off for booking receipts.
-    if (isInvoice || invoiceUuid != null || isBookingReceipt) {
+    // Customer rewards are off for invoices and booking receipts,
+    // but enabled for regular sales and order deliveries.
+    if (invoiceUuid != null ||
+        (isInvoice && orderUuid == null) ||
+        isBookingReceipt) {
       return 0.0;
     }
     double value =
