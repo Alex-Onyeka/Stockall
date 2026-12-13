@@ -53,13 +53,18 @@ class DraftItemsAdapter extends TypeAdapter<DraftItems> {
       dimensionUnit: fields[33] as String?,
       dimensionUnitConversion: fields[34] as double?,
       serviceUuid: fields[36] as String?,
+      scheduledStart: fields[37] as DateTime?,
+      scheduledEnd: fields[38] as DateTime?,
+      assignedStaffType: fields[39] as String?,
+      assignedStaffId: fields[40] as String?,
+      assignedStaffName: fields[41] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, DraftItems obj) {
     writer
-      ..writeByte(36)
+      ..writeByte(41)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -131,7 +136,17 @@ class DraftItemsAdapter extends TypeAdapter<DraftItems> {
       ..writeByte(34)
       ..write(obj.dimensionUnitConversion)
       ..writeByte(36)
-      ..write(obj.serviceUuid);
+      ..write(obj.serviceUuid)
+      ..writeByte(37)
+      ..write(obj.scheduledStart)
+      ..writeByte(38)
+      ..write(obj.scheduledEnd)
+      ..writeByte(39)
+      ..write(obj.assignedStaffType)
+      ..writeByte(40)
+      ..write(obj.assignedStaffId)
+      ..writeByte(41)
+      ..write(obj.assignedStaffName);
   }
 
   @override

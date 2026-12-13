@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
+import 'package:stockall/classes/services/service_line_details.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/main.dart';
 
@@ -302,6 +303,9 @@ class TempMainReceipt extends HiveObject {
       // Left out when empty so an update never clears stored items.
       if (items?.isNotEmpty == true)
         'items': TempProductSaleRecord.itemsToJson(items!),
+      ...appointmentDatesJson(
+        (items ?? []).where((item) => item.isVoid != true),
+      ),
       if (paymentEntries?.isNotEmpty == true)
         'payment_entries':
             paymentEntries!.map((e) => e.toJson()).toList(),

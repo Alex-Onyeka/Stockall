@@ -763,6 +763,11 @@ class InvoicesProvider extends ChangeNotifier {
               // but the status lives on the invoice line only.
               serviceUuid: record.serviceUuid,
               serviceStatus: null,
+              scheduledStart: record.scheduledStart,
+              scheduledEnd: record.scheduledEnd,
+              assignedStaffType: record.assignedStaffType,
+              assignedStaffId: record.assignedStaffId,
+              assignedStaffName: record.assignedStaffName,
               isPercentageWastage:
                   record.isPercentageWastage,
               wastageAmount: record.wastageAmount,
@@ -1148,6 +1153,11 @@ class InvoicesProvider extends ChangeNotifier {
       qttyPerGroup: record.qttyPerGroup,
       voidReason: record.voidReason,
       serviceUuid: record.serviceUuid,
+      scheduledStart: record.scheduledStart,
+      scheduledEnd: record.scheduledEnd,
+      assignedStaffType: record.assignedStaffType,
+      assignedStaffId: record.assignedStaffId,
+      assignedStaffName: record.assignedStaffName,
     );
   }
 

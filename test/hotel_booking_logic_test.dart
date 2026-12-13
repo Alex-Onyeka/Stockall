@@ -1547,7 +1547,7 @@ void main() {
       expect(defaultRoomServiceAttendant(['gone'], ['sub-1']), isNull);
     });
 
-    test('only a cancelled booking blocks room service', () {
+    test('a cancelled or checked-out booking blocks room service', () {
       // During the booking's stay.
       final now = DateTime(2026, 12, 4, 10);
       expect(roomServiceBlockedReason(booking(), now: now), isNull);
@@ -1556,7 +1556,7 @@ void main() {
           booking(status: BookingStatus.checkedOut),
           now: now,
         ),
-        isNull,
+        isNotNull,
       );
       expect(
         roomServiceBlockedReason(

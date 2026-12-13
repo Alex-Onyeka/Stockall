@@ -2352,43 +2352,8 @@ void makePartPaymentAction({
                       Navigator.of(firstContext).pop();
                       Navigator.of(confirmDialog).pop();
                       toggleLoading(true);
-                      var tempInvoice = TempInvoice(
-                        tempItems: invoice.tempItems,
-                        comment: invoice.comment,
-                        subStaffName: invoice.subStaffName,
-                        departmentUuidNew:
-                            invoice.departmentUuidNew,
-                        uuid: invoice.uuid,
-                        createdAt: invoice.createdAt,
-                        shopId: invoice.shopId,
-                        staffId: invoice.staffId,
-                        staffName: invoice.staffName,
-                        paymentMethod: invoice.selectedBank?.displayName ??
-                            invoice.paymentMethod,
-                        bank: (invoice.bank),
-                        cashAlt: (invoice.cashAlt),
-                        customerName: invoice.customerName,
-                        customerUuid: invoice.customerUuid,
-                        departmentName:
-                            invoice.departmentName,
-                        departmentUuid:
-                            invoice.departmentUuid,
-                        fixedDiscount:
-                            invoice.fixedDiscount,
-                        generalDiscount:
-                            invoice.generalDiscount,
-                        originalCost: invoice.originalCost,
-                        vat: invoice.vat,
-                        subStaffUuid: invoice.subStaffUuid,
-                        cartName: invoice.cartName,
-                        // Kept so updateInvoice doesn't save the
-                        // invoice without its items.
-                        items: invoice.items,
-                        selectedBank: invoice.selectedBank,
-                        paymentEntries: invoice.paymentEntries,
-                        // Kept so paying doesn't unlink the invoice
-                        // from its room booking.
-                        bookingUuid: invoice.bookingUuid,
+                      var tempInvoice = invoiceForPayment(
+                        invoice,
                       );
 
                       DateTime? resolvedPaymentDate;

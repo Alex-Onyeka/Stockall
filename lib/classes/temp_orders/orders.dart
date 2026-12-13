@@ -1,4 +1,5 @@
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/services/service_line_details.dart';
 import 'package:stockall/classes/temp_orders/order_items.dart';
 import 'package:stockall/main.dart';
 
@@ -174,6 +175,7 @@ class Orders extends HiveObject {
       'customer_name': customerName,
       'total': total,
       'items': orderItems.map((e) => e.toJson()).toList(),
+      ...appointmentDatesJson(orderItems),
       'updated_at': updatedAt?.toIso8601String(),
       'barcode': barcode,
       'vat': vat,

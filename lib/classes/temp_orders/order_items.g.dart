@@ -63,13 +63,19 @@ class OrderItemsAdapter extends TypeAdapter<OrderItems> {
       dimensionUnit: fields[42] as String?,
       dimensionUnitConversion: fields[43] as double?,
       serviceUuid: fields[46] as String?,
+      scheduledStart: fields[47] as DateTime?,
+      scheduledEnd: fields[48] as DateTime?,
+      assignedStaffType: fields[49] as String?,
+      assignedStaffId: fields[50] as String?,
+      assignedStaffName: fields[51] as String?,
+      serviceStatus: fields[52] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, OrderItems obj) {
     writer
-      ..writeByte(46)
+      ..writeByte(52)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -161,7 +167,19 @@ class OrderItemsAdapter extends TypeAdapter<OrderItems> {
       ..writeByte(44)
       ..write(obj.wastageUnitUuid)
       ..writeByte(46)
-      ..write(obj.serviceUuid);
+      ..write(obj.serviceUuid)
+      ..writeByte(47)
+      ..write(obj.scheduledStart)
+      ..writeByte(48)
+      ..write(obj.scheduledEnd)
+      ..writeByte(49)
+      ..write(obj.assignedStaffType)
+      ..writeByte(50)
+      ..write(obj.assignedStaffId)
+      ..writeByte(51)
+      ..write(obj.assignedStaffName)
+      ..writeByte(52)
+      ..write(obj.serviceStatus);
   }
 
   @override

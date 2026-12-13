@@ -263,6 +263,11 @@ class DraftsProvider extends ChangeNotifier {
       final product = cartItem.getItem() ?? cartItem.item;
       return DraftItems(
         serviceUuid: cartItem.serviceUuid,
+        scheduledStart: cartItem.scheduledStart,
+        scheduledEnd: cartItem.scheduledEnd,
+        assignedStaffType: cartItem.assignedStaffType,
+        assignedStaffId: cartItem.assignedStaffId,
+        assignedStaffName: cartItem.assignedStaffName,
         isPercentageWastage: cartItem.isPercentageWastage,
         wastageAmount: cartItem.wastageAmount,
         wastageUnitUuid: cartItem.wastageUnitUuid,
@@ -347,6 +352,11 @@ class DraftsProvider extends ChangeNotifier {
       unitUuid: record.unitUuid,
       priceUuid: record.priceUuid,
       serviceUuid: record.serviceUuid,
+      scheduledStart: record.scheduledStart,
+      scheduledEnd: record.scheduledEnd,
+      assignedStaffType: record.assignedStaffType,
+      assignedStaffId: record.assignedStaffId,
+      assignedStaffName: record.assignedStaffName,
     );
   }
 

@@ -788,6 +788,11 @@ class OrdersProvider extends ChangeNotifier {
       useGroupQuantity: record.useGroupQuantity ?? false,
       qttyPerGroup: record.qttyPerGroup,
       serviceUuid: record.serviceUuid,
+      scheduledStart: record.scheduledStart,
+      scheduledEnd: record.scheduledEnd,
+      assignedStaffType: record.assignedStaffType,
+      assignedStaffId: record.assignedStaffId,
+      assignedStaffName: record.assignedStaffName,
     );
   }
 
@@ -1166,11 +1171,20 @@ class OrdersProvider extends ChangeNotifier {
               'Sales Record about to be Created',
             );
             return TempProductSaleRecord(
-              // A delivered service starts at its starting status.
+              // A delivered appointment keeps its status; a walk-in
+              // starts at the service's starting status.
               serviceUuid: record.serviceUuid,
-              serviceStatus: serviceStartingStatus(
-                record.serviceUuid,
-              ),
+              serviceStatus:
+                  record.serviceStatus ??
+                  serviceStartingStatus(
+                    record.serviceUuid,
+                  ),
+              scheduledStart: record.scheduledStart,
+              scheduledEnd: record.scheduledEnd,
+              assignedStaffType: record.assignedStaffType,
+              assignedStaffId: record.assignedStaffId,
+              assignedStaffName: record.assignedStaffName,
+              orderLineUuid: record.uuid,
               isPercentageWastage:
                   record.isPercentageWastage,
               wastageAmount: record.wastageAmount,
@@ -1458,14 +1472,25 @@ class OrdersProvider extends ChangeNotifier {
         bool restoredAnyQuantity = false;
 
         for (final record in records) {
-          final matchingLines =
+          // The order line it was delivered from; receipts saved
+          // before orderLineUuid match by product, as before.
+          final ownLine =
               updatedOrder.orderItems
                   .where(
                     (item) =>
-                        item.productUuid ==
-                        record.productUuid,
+                        item.uuid == record.orderLineUuid,
                   )
                   .toList();
+          final matchingLines =
+              ownLine.isNotEmpty
+                  ? ownLine
+                  : updatedOrder.orderItems
+                      .where(
+                        (item) =>
+                            item.productUuid ==
+                            record.productUuid,
+                      )
+                      .toList();
           if (matchingLines.length != 1) {
             await mainLocalLog(
               'Skipping order quantity restoration for ${record.productName}: '

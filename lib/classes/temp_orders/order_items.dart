@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/services/service_line_details.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
@@ -9,7 +10,8 @@ import 'package:stockall/main.dart';
 part 'order_items.g.dart';
 
 @HiveType(typeId: 133)
-class OrderItems extends HiveObject {
+class OrderItems extends HiveObject
+    with ServiceLineDetails {
   @HiveField(0)
   final String uuid;
 
@@ -148,8 +150,35 @@ class OrderItems extends HiveObject {
   // Field 45 is reserved for group sales.
 
   // The service this line orders, or null for an item line.
+  @override
   @HiveField(46)
   String? serviceUuid;
+
+  // Appointment time and staff member of a service line.
+  @override
+  @HiveField(47)
+  DateTime? scheduledStart;
+
+  @override
+  @HiveField(48)
+  DateTime? scheduledEnd;
+
+  @override
+  @HiveField(49)
+  String? assignedStaffType;
+
+  @override
+  @HiveField(50)
+  String? assignedStaffId;
+
+  @override
+  @HiveField(51)
+  String? assignedStaffName;
+
+  // Status key of a service line (e.g. 'booked'), or null. Delivery
+  // passes it on to the receipt line.
+  @HiveField(52)
+  String? serviceStatus;
 
   OrderItems({
     required this.uuid,
@@ -198,6 +227,12 @@ class OrderItems extends HiveObject {
     this.dimensionUnit,
     this.dimensionUnitConversion,
     this.serviceUuid,
+    this.scheduledStart,
+    this.scheduledEnd,
+    this.assignedStaffType,
+    this.assignedStaffId,
+    this.assignedStaffName,
+    this.serviceStatus,
   });
 
   bool get isServiceLine => serviceUuid != null;
@@ -279,6 +314,19 @@ class OrderItems extends HiveObject {
           (json['dimension_unit_conversion'] as num?)
               ?.toDouble(),
       serviceUuid: json['service_uuid'] as String?,
+      scheduledStart: serviceTimeFromJson(
+        json['scheduled_start'],
+      ),
+      scheduledEnd: serviceTimeFromJson(
+        json['scheduled_end'],
+      ),
+      assignedStaffType:
+          json['assigned_staff_type'] as String?,
+      assignedStaffId:
+          json['assigned_staff_id'] as String?,
+      assignedStaffName:
+          json['assigned_staff_name'] as String?,
+      serviceStatus: json['service_status'] as String?,
     );
   }
 
@@ -336,6 +384,8 @@ class OrderItems extends HiveObject {
       'dimension_unit': dimensionUnit,
       'dimension_unit_conversion': dimensionUnitConversion,
       'service_uuid': serviceUuid,
+      ...serviceDetailsToJson(),
+      if (serviceStatus != null) 'service_status': serviceStatus,
     };
   }
 
@@ -385,6 +435,12 @@ class OrderItems extends HiveObject {
     String? dimensionUnit,
     double? dimensionUnitConversion,
     String? serviceUuid,
+    DateTime? scheduledStart,
+    DateTime? scheduledEnd,
+    String? assignedStaffType,
+    String? assignedStaffId,
+    String? assignedStaffName,
+    String? serviceStatus,
   }) {
     return OrderItems(
       uuid: uuid ?? this.uuid,
@@ -447,6 +503,15 @@ class OrderItems extends HiveObject {
           dimensionUnitConversion ??
           this.dimensionUnitConversion,
       serviceUuid: serviceUuid ?? this.serviceUuid,
+      scheduledStart: scheduledStart ?? this.scheduledStart,
+      scheduledEnd: scheduledEnd ?? this.scheduledEnd,
+      assignedStaffType:
+          assignedStaffType ?? this.assignedStaffType,
+      assignedStaffId:
+          assignedStaffId ?? this.assignedStaffId,
+      assignedStaffName:
+          assignedStaffName ?? this.assignedStaffName,
+      serviceStatus: serviceStatus ?? this.serviceStatus,
     );
   }
 

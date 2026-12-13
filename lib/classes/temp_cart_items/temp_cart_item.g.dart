@@ -45,13 +45,18 @@ class TempCartItemAdapter extends TypeAdapter<TempCartItem> {
       wastageUnitUuid: fields[25] as String?,
       voidReason: fields[26] as String?,
       serviceUuid: fields[27] as String?,
+      scheduledStart: fields[29] as DateTime?,
+      scheduledEnd: fields[30] as DateTime?,
+      assignedStaffType: fields[31] as String?,
+      assignedStaffId: fields[32] as String?,
+      assignedStaffName: fields[33] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempCartItem obj) {
     writer
-      ..writeByte(28)
+      ..writeByte(33)
       ..writeByte(0)
       ..write(obj.item)
       ..writeByte(1)
@@ -107,7 +112,17 @@ class TempCartItemAdapter extends TypeAdapter<TempCartItem> {
       ..writeByte(26)
       ..write(obj.voidReason)
       ..writeByte(27)
-      ..write(obj.serviceUuid);
+      ..write(obj.serviceUuid)
+      ..writeByte(29)
+      ..write(obj.scheduledStart)
+      ..writeByte(30)
+      ..write(obj.scheduledEnd)
+      ..writeByte(31)
+      ..write(obj.assignedStaffType)
+      ..writeByte(32)
+      ..write(obj.assignedStaffId)
+      ..writeByte(33)
+      ..write(obj.assignedStaffName);
   }
 
   @override

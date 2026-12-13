@@ -258,6 +258,12 @@ void main() {
         voidReason: 'Wrong service',
         serviceUuid: consultUuid,
         serviceStatus: 'pending',
+        scheduledStart: at,
+        scheduledEnd: at.add(const Duration(hours: 1)),
+        assignedStaffType: 'sub_staff',
+        assignedStaffId: 'sub-1',
+        assignedStaffName: 'Bisi',
+        orderLineUuid: 'order-line-1',
       );
       final adapter = TempProductSaleRecordAdapter();
       final copied = record.copy();

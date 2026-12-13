@@ -125,6 +125,9 @@ TempCartItem serviceCartLine({
   double? discount,
   double? fixedDiscount,
   String? uuid,
+  DateTime? scheduledStart,
+  DateTime? scheduledEnd,
+  ServiceStaffAssignment? assignedStaff,
 }) {
   final product = serviceCartProduct(service);
   final prices = product.pricesList ?? const [];
@@ -157,6 +160,11 @@ TempCartItem serviceCartLine({
     manageSalesWastage: null,
     isPercentageWastage: null,
     wastageAmount: null,
+    scheduledStart: scheduledStart,
+    scheduledEnd: scheduledEnd,
+    assignedStaffType: assignedStaff?.staffType.value,
+    assignedStaffId: assignedStaff?.effectiveId,
+    assignedStaffName: assignedStaff?.staffName,
   );
 }
 
@@ -174,21 +182,73 @@ String? serviceStartingStatus(String? serviceUuid) {
 }
 
 // Status for a service line being saved: a line already saved
-// with the same uuid keeps its status; a new line starts at the
-// service's starting status.
+// with the same uuid keeps its status; a new line starts at Booked
+// when it has an appointment time, otherwise at the service's
+// starting status.
 String? serviceLineStatus({
   required String? serviceUuid,
   required String? lineUuid,
+  DateTime? scheduledStart,
   Iterable<TempProductSaleRecord> previousLines = const [],
 }) {
   if (serviceUuid == null) return null;
   for (final previous in previousLines) {
     if (previous.uuid == lineUuid &&
         previous.serviceUuid == serviceUuid) {
-      return previous.serviceStatus;
+      return statusAfterTimeChange(
+        status: previous.serviceStatus,
+        oldStart: previous.scheduledStart,
+        newStart: scheduledStart,
+        walkInStatus: serviceStartingStatus(serviceUuid),
+      );
     }
   }
-  return serviceStartingStatus(serviceUuid);
+  return scheduledStart != null
+      ? ServiceStatusCatalog.booked.key
+      : serviceStartingStatus(serviceUuid);
+}
+
+// serviceLineStatus for an order's line. Only appointments get a
+// status before delivery; a walk-in service still starts when it is
+// delivered.
+String? orderLineServiceStatus({
+  required TempCartItem line,
+  OrderItems? previous,
+}) {
+  if (!line.isServiceLine) return null;
+  if (previous != null &&
+      previous.serviceUuid == line.serviceUuid) {
+    return statusAfterTimeChange(
+      status: previous.serviceStatus,
+      oldStart: previous.scheduledStart,
+      newStart: line.scheduledStart,
+      walkInStatus: null,
+    );
+  }
+  return line.scheduledStart != null
+      ? ServiceStatusCatalog.booked.key
+      : null;
+}
+
+// A saved line keeps its [status] while its time is the same. A new
+// time makes it Booked again; a Booked line that loses its time is a
+// walk-in again.
+String? statusAfterTimeChange({
+  required String? status,
+  required DateTime? oldStart,
+  required DateTime? newStart,
+  required String? walkInStatus,
+}) {
+  if (oldStart == null && newStart == null) return status;
+  if (newStart == null) {
+    return status == ServiceStatusCatalog.booked.key
+        ? walkInStatus
+        : status;
+  }
+  if (oldStart != null && oldStart.isAtSameMomentAs(newStart)) {
+    return status;
+  }
+  return ServiceStatusCatalog.booked.key;
 }
 
 // The snapshot for a saved service line coming back into a cart

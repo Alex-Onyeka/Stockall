@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/services/service_line_details.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
@@ -9,7 +10,8 @@ import 'package:hive/hive.dart';
 part 'temp_cart_item.g.dart';
 
 @HiveType(typeId: 72)
-class TempCartItem extends HiveObject {
+class TempCartItem extends HiveObject
+    with ServiceLineDetails {
   @HiveField(0)
   TempProductClass item;
 
@@ -94,8 +96,32 @@ class TempCartItem extends HiveObject {
   String? voidReason;
 
   // The service this line sells, or null for an item line.
+  @override
   @HiveField(27)
   String? serviceUuid;
+
+  // Field 28 is reserved for group sales.
+
+  // Appointment time and staff member of a service line.
+  @override
+  @HiveField(29)
+  DateTime? scheduledStart;
+
+  @override
+  @HiveField(30)
+  DateTime? scheduledEnd;
+
+  @override
+  @HiveField(31)
+  String? assignedStaffType;
+
+  @override
+  @HiveField(32)
+  String? assignedStaffId;
+
+  @override
+  @HiveField(33)
+  String? assignedStaffName;
 
   TempCartItem({
     required this.item,
@@ -126,6 +152,11 @@ class TempCartItem extends HiveObject {
     this.wastageUnitUuid,
     this.voidReason,
     this.serviceUuid,
+    this.scheduledStart,
+    this.scheduledEnd,
+    this.assignedStaffType,
+    this.assignedStaffId,
+    this.assignedStaffName,
   });
 
   bool get isServiceLine => serviceUuid != null;
@@ -209,6 +240,18 @@ class TempCartItem extends HiveObject {
       wastageUnitUuid: json['wastage_unit_uuid'] as String?,
       voidReason: json['void_reason'] as String?,
       serviceUuid: json['service_uuid'] as String?,
+      scheduledStart: serviceTimeFromJson(
+        json['scheduled_start'],
+      ),
+      scheduledEnd: serviceTimeFromJson(
+        json['scheduled_end'],
+      ),
+      assignedStaffType:
+          json['assigned_staff_type'] as String?,
+      assignedStaffId:
+          json['assigned_staff_id'] as String?,
+      assignedStaffName:
+          json['assigned_staff_name'] as String?,
     );
   }
 
@@ -242,6 +285,7 @@ class TempCartItem extends HiveObject {
     if (voidReason != null && voidReason!.isNotEmpty)
       'void_reason': voidReason,
     'service_uuid': serviceUuid,
+    ...serviceDetailsToJson(),
   };
 
   TempCartItem copyWith({
@@ -273,6 +317,11 @@ class TempCartItem extends HiveObject {
     String? wastageUnitUuid,
     String? voidReason,
     String? serviceUuid,
+    DateTime? scheduledStart,
+    DateTime? scheduledEnd,
+    String? assignedStaffType,
+    String? assignedStaffId,
+    String? assignedStaffName,
   }) {
     return TempCartItem(
       item: item ?? this.item,
@@ -311,6 +360,14 @@ class TempCartItem extends HiveObject {
           wastageUnitUuid ?? this.wastageUnitUuid,
       voidReason: voidReason ?? this.voidReason,
       serviceUuid: serviceUuid ?? this.serviceUuid,
+      scheduledStart: scheduledStart ?? this.scheduledStart,
+      scheduledEnd: scheduledEnd ?? this.scheduledEnd,
+      assignedStaffType:
+          assignedStaffType ?? this.assignedStaffType,
+      assignedStaffId:
+          assignedStaffId ?? this.assignedStaffId,
+      assignedStaffName:
+          assignedStaffName ?? this.assignedStaffName,
     );
   }
 
@@ -829,6 +886,11 @@ class TempCartItem extends HiveObject {
       wastageAmount: wastageAmount,
       wastageUnitUuid: wastageUnitUuid,
       serviceUuid: serviceUuid,
+      scheduledStart: scheduledStart,
+      scheduledEnd: scheduledEnd,
+      assignedStaffType: assignedStaffType,
+      assignedStaffId: assignedStaffId,
+      assignedStaffName: assignedStaffName,
     );
   }
 

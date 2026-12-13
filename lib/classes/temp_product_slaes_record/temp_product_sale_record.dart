@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/services/service_line_details.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
@@ -9,7 +10,7 @@ import 'package:stockall/main.dart';
 part 'temp_product_sale_record.g.dart';
 
 @HiveType(typeId: 6)
-class TempProductSaleRecord {
+class TempProductSaleRecord with ServiceLineDetails {
   @HiveField(0)
   int? productRecordId;
 
@@ -154,12 +155,40 @@ class TempProductSaleRecord {
   String? voidReason;
 
   // The service this line sold, or null for an item line.
+  @override
   @HiveField(47)
   String? serviceUuid;
 
   // Status key of a service line (e.g. 'pending'), or null.
   @HiveField(48)
   String? serviceStatus;
+
+  // Field 49 is reserved for group sales.
+
+  // Appointment time and staff member of a service line.
+  @override
+  @HiveField(50)
+  DateTime? scheduledStart;
+
+  @override
+  @HiveField(51)
+  DateTime? scheduledEnd;
+
+  @override
+  @HiveField(52)
+  String? assignedStaffType;
+
+  @override
+  @HiveField(53)
+  String? assignedStaffId;
+
+  @override
+  @HiveField(54)
+  String? assignedStaffName;
+
+  // The order line (OrderItems.uuid) this line was delivered from.
+  @HiveField(55)
+  String? orderLineUuid;
 
   TempProductSaleRecord({
     this.productRecordId,
@@ -211,6 +240,12 @@ class TempProductSaleRecord {
     this.voidReason,
     this.serviceUuid,
     this.serviceStatus,
+    this.scheduledStart,
+    this.scheduledEnd,
+    this.assignedStaffType,
+    this.assignedStaffId,
+    this.assignedStaffName,
+    this.orderLineUuid,
   });
 
   bool get isServiceLine => serviceUuid != null;
@@ -294,6 +329,19 @@ class TempProductSaleRecord {
       voidReason: json['void_reason'] as String?,
       serviceUuid: json['service_uuid'] as String?,
       serviceStatus: json['service_status'] as String?,
+      scheduledStart: serviceTimeFromJson(
+        json['scheduled_start'],
+      ),
+      scheduledEnd: serviceTimeFromJson(
+        json['scheduled_end'],
+      ),
+      assignedStaffType:
+          json['assigned_staff_type'] as String?,
+      assignedStaffId:
+          json['assigned_staff_id'] as String?,
+      assignedStaffName:
+          json['assigned_staff_name'] as String?,
+      orderLineUuid: json['order_line_uuid'] as String?,
     );
   }
 
@@ -353,6 +401,8 @@ class TempProductSaleRecord {
         'void_reason': voidReason,
       'service_uuid': serviceUuid,
       'service_status': serviceStatus,
+      ...serviceDetailsToJson(),
+      if (orderLineUuid != null) 'order_line_uuid': orderLineUuid,
     };
   }
 
@@ -441,6 +491,12 @@ class TempProductSaleRecord {
     String? voidReason,
     String? serviceUuid,
     String? serviceStatus,
+    DateTime? scheduledStart,
+    DateTime? scheduledEnd,
+    String? assignedStaffType,
+    String? assignedStaffId,
+    String? assignedStaffName,
+    String? orderLineUuid,
   }) {
     return TempProductSaleRecord(
       productRecordId:
@@ -503,6 +559,15 @@ class TempProductSaleRecord {
       voidReason: voidReason ?? this.voidReason,
       serviceUuid: serviceUuid ?? this.serviceUuid,
       serviceStatus: serviceStatus ?? this.serviceStatus,
+      scheduledStart: scheduledStart ?? this.scheduledStart,
+      scheduledEnd: scheduledEnd ?? this.scheduledEnd,
+      assignedStaffType:
+          assignedStaffType ?? this.assignedStaffType,
+      assignedStaffId:
+          assignedStaffId ?? this.assignedStaffId,
+      assignedStaffName:
+          assignedStaffName ?? this.assignedStaffName,
+      orderLineUuid: orderLineUuid ?? this.orderLineUuid,
     );
   }
 

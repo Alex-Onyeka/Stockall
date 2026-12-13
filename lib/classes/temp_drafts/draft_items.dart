@@ -1,11 +1,13 @@
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/services/service_line_details.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
 
 part 'draft_items.g.dart';
 
 @HiveType(typeId: 148)
-class DraftItems extends HiveObject {
+class DraftItems extends HiveObject
+    with ServiceLineDetails {
   @HiveField(0)
   final String uuid;
 
@@ -116,8 +118,30 @@ class DraftItems extends HiveObject {
   // Field 35 is reserved for group sales.
 
   // The service this line holds, or null for an item line.
+  @override
   @HiveField(36)
   String? serviceUuid;
+
+  // Appointment time and staff member of a service line.
+  @override
+  @HiveField(37)
+  DateTime? scheduledStart;
+
+  @override
+  @HiveField(38)
+  DateTime? scheduledEnd;
+
+  @override
+  @HiveField(39)
+  String? assignedStaffType;
+
+  @override
+  @HiveField(40)
+  String? assignedStaffId;
+
+  @override
+  @HiveField(41)
+  String? assignedStaffName;
 
   DraftItems({
     required this.uuid,
@@ -156,6 +180,11 @@ class DraftItems extends HiveObject {
     this.dimensionUnit,
     this.dimensionUnitConversion,
     this.serviceUuid,
+    this.scheduledStart,
+    this.scheduledEnd,
+    this.assignedStaffType,
+    this.assignedStaffId,
+    this.assignedStaffName,
   });
 
   bool get isServiceLine => serviceUuid != null;
@@ -225,6 +254,18 @@ class DraftItems extends HiveObject {
       dimensionUnitConversion:
           (json['dimension_unit_conversion'] as num?)?.toDouble(),
       serviceUuid: json['service_uuid'] as String?,
+      scheduledStart: serviceTimeFromJson(
+        json['scheduled_start'],
+      ),
+      scheduledEnd: serviceTimeFromJson(
+        json['scheduled_end'],
+      ),
+      assignedStaffType:
+          json['assigned_staff_type'] as String?,
+      assignedStaffId:
+          json['assigned_staff_id'] as String?,
+      assignedStaffName:
+          json['assigned_staff_name'] as String?,
     );
   }
 
@@ -270,6 +311,7 @@ class DraftItems extends HiveObject {
       'dimension_unit': dimensionUnit,
       'dimension_unit_conversion': dimensionUnitConversion,
       'service_uuid': serviceUuid,
+      ...serviceDetailsToJson(),
     };
   }
 }

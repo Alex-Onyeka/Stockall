@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
+import 'package:stockall/classes/services/service_line_details.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/main.dart';
@@ -250,6 +251,9 @@ class TempInvoice extends HiveObject {
       // Left out when empty so an update never clears stored items.
       if (items?.isNotEmpty == true)
         'items': TempProductSaleRecord.itemsToJson(items!),
+      ...appointmentDatesJson(
+        (items ?? []).where((item) => item.isVoid != true),
+      ),
       if (paymentEntries?.isNotEmpty == true)
         'payment_entries': paymentEntries!.map((e) => e.toJson()).toList(),
       if (selectedBank != null)
@@ -442,4 +446,47 @@ class DepartmentGroupInvoices {
     required this.totalOriginalCost,
     required this.totalRevenue,
   });
+}
+
+// The invoice as the invoice page saves it when a payment is added:
+// every field of [invoice], so paying never clears one (its session,
+// barcode, booking, items...).
+TempInvoice invoiceForPayment(TempInvoice invoice) {
+  return TempInvoice(
+    id: invoice.id,
+    barcode: invoice.barcode,
+    createdAt: invoice.createdAt,
+    shopId: invoice.shopId,
+    staffId: invoice.staffId,
+    staffName: invoice.staffName,
+    customerName: invoice.customerName,
+    paymentMethod:
+        invoice.selectedBank?.displayName ??
+        invoice.paymentMethod,
+    bank: invoice.bank,
+    cashAlt: invoice.cashAlt,
+    departmentName: invoice.departmentName,
+    departmentUuid: invoice.departmentUuid,
+    uuid: invoice.uuid,
+    customerUuid: invoice.customerUuid,
+    generalDiscount: invoice.generalDiscount,
+    fixedDiscount: invoice.fixedDiscount,
+    vat: invoice.vat,
+    originalCost: invoice.originalCost,
+    updatedAt: invoice.updatedAt,
+    subStaffUuid: invoice.subStaffUuid,
+    departmentUuidNew: invoice.departmentUuidNew,
+    cartName: invoice.cartName,
+    subStaffName: invoice.subStaffName,
+    comment: invoice.comment,
+    items: invoice.items,
+    tempItems: invoice.tempItems,
+    paymentEntries: invoice.paymentEntries,
+    selectedBank: invoice.selectedBank,
+    bookingUuid: invoice.bookingUuid,
+    sessionUuid: invoice.sessionUuid,
+    checkoutStaffUuid: invoice.checkoutStaffUuid,
+    checkoutStaffName: invoice.checkoutStaffName,
+    serviceCharge: invoice.serviceCharge,
+  );
 }

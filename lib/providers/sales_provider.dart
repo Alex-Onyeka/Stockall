@@ -40,6 +40,7 @@ import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/local_database/cart_func/cart_func.dart';
 import 'package:stockall/local_database/invoices/invoices_func.dart';
 import 'package:stockall/local_database/main_receipt/main_receipt_func.dart';
+import 'package:stockall/local_database/orders_func/orders_func.dart';
 import 'package:stockall/local_database/product_record_func.dart/product_record_func.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/alt_display/alt_display.dart';
@@ -674,6 +675,8 @@ class SalesProvider extends ChangeNotifier {
       tempItem.manageSalesWastage =
           cartItem.manageSalesWastage;
       tempItem.quantityType = cartItem.quantityType;
+      tempItem.serviceUuid = cartItem.serviceUuid;
+      tempItem.setServiceDetailsFrom(cartItem);
       currentCart().cartItems[index] = tempItem;
     } else {
       await mainLocalLog('Couldn\'t Find Cart Item');
@@ -1600,8 +1603,14 @@ class SalesProvider extends ChangeNotifier {
         serviceStatus: serviceLineStatus(
           serviceUuid: cartItem.serviceUuid,
           lineUuid: cartItem.uuid,
+          scheduledStart: cartItem.scheduledStart,
           previousLines: previousLines,
         ),
+        scheduledStart: cartItem.scheduledStart,
+        scheduledEnd: cartItem.scheduledEnd,
+        assignedStaffType: cartItem.assignedStaffType,
+        assignedStaffId: cartItem.assignedStaffId,
+        assignedStaffName: cartItem.assignedStaffName,
         isPercentageWastage: cartItem.isPercentageWastage,
         wastageAmount: cartItem.wastageAmount,
         wastageUnitUuid: cartItem.wastageUnitUuid,
@@ -2812,6 +2821,21 @@ class SalesProvider extends ChangeNotifier {
                 )
                 .firstOrNull;
       }
+      // As for an order: what the edit doesn't change is kept from
+      // the saved invoice.
+      final invoiceDepartmentUuid =
+          existingInvoice != null
+              ? existingInvoice.departmentUuidNew
+              : departmentUuid();
+      final invoiceDepartmentName =
+          existingInvoice != null
+              ? existingInvoice.departmentName
+              : departmentName();
+      final samePayment =
+          existingInvoice != null &&
+          existingInvoice.paymentMethod == breakdown.label &&
+          existingInvoice.bank == breakdown.bank &&
+          existingInvoice.cashAlt == breakdown.cash;
       TempInvoice invoice = TempInvoice(
         id: existingInvoice?.id,
         barcode: existingInvoice?.barcode,
@@ -2820,18 +2844,24 @@ class SalesProvider extends ChangeNotifier {
         subStaffName:
             currentCart().subStaffName ??
             currentMainCart().subStaff?.staffName,
-        departmentName: departmentName(),
-        departmentUuidNew: departmentUuid(),
+        departmentName: invoiceDepartmentName,
+        departmentUuidNew: invoiceDepartmentUuid,
+        departmentUuid: existingInvoice?.departmentUuid,
         createdAt:
-            currentCart().createdDate != null
-                ? createdAt
-                : (existingInvoice?.createdAt ?? createdAt),
+            existingInvoice != null &&
+                    currentCart().customDate == null &&
+                    currentCart().timeOfDay == null
+                ? existingInvoice.createdAt
+                : createdAt,
         shopId: shopId,
         staffId: salesCartItem.staffId ?? staffUuid(),
         staffName: salesCartItem.staffName ?? staffName(),
-        checkoutStaffUuid: currentActorUuid,
+        checkoutStaffUuid:
+            existingInvoice?.checkoutStaffUuid ??
+            currentActorUuid,
         checkoutStaffName:
-            currentActorName.isNotEmpty ? currentActorName : staffName(),
+            existingInvoice?.checkoutStaffName ??
+            (currentActorName.isNotEmpty ? currentActorName : staffName()),
         paymentMethod: breakdown.label,
         bank: breakdown.bank,
         cashAlt: breakdown.cash,
@@ -2858,10 +2888,19 @@ class SalesProvider extends ChangeNotifier {
             currentMainCart().subStaff?.uuid,
         cartName:
             currentCart().cartName ??
+            existingInvoice?.cartName ??
             'Cart ${currentMainCart().cartQueue.length + 1}',
         // An invoice from a booking's cart, or an edit of one.
-        bookingUuid: currentCart().bookingUuid,
+        bookingUuid:
+            currentCart().bookingUuid ??
+            existingInvoice?.bookingUuid,
         sessionUuid: existingInvoice?.sessionUuid,
+        // They describe the saved amounts, so they are kept only
+        // while the edit leaves those as they were.
+        paymentEntries:
+            samePayment ? existingInvoice.paymentEntries : null,
+        selectedBank:
+            samePayment ? existingInvoice.selectedBank : null,
       );
       TempInvoice? invoiceRes;
       List<TempProductSaleRecord> invoiceSaleRecords = [];
@@ -2876,8 +2915,8 @@ class SalesProvider extends ChangeNotifier {
           staffName: staffName(), // staffName,
           customerUuid: customerUuid(),
           customerName: customerName(),
-          departmentName: departmentName(),
-          departmentUuid: departmentUuid(),
+          departmentName: invoiceDepartmentName,
+          departmentUuid: invoiceDepartmentUuid,
           invoiceUuid: invoice.uuid,
           previousLines: existingInvoice?.getItems() ?? const [],
         );
@@ -2978,6 +3017,13 @@ class SalesProvider extends ChangeNotifier {
                   serviceUuid: cartItem.serviceUuid,
                   // The status lives on the invoice line only.
                   serviceStatus: null,
+                  scheduledStart: cartItem.scheduledStart,
+                  scheduledEnd: cartItem.scheduledEnd,
+                  assignedStaffType:
+                      cartItem.assignedStaffType,
+                  assignedStaffId: cartItem.assignedStaffId,
+                  assignedStaffName:
+                      cartItem.assignedStaffName,
                   isPercentageWastage:
                       cartItem.isPercentageWastage,
                   wastageAmount: cartItem.wastageAmount,
@@ -3536,23 +3582,65 @@ class SalesProvider extends ChangeNotifier {
           currentCart().id ??
           uuidGen();
       await mainLocalLog('🌹🌹 Created Date: $createdAt');
+      final isOrderEdit =
+          currentCart().orderUuidEdit != null;
+      // The saved order being edited. What the edit doesn't change
+      // (barcode, session, department...) is kept from it.
+      final existingOrder =
+          isOrderEdit
+              ? returnOrdersProvider().orders
+                      .where(
+                        (o) =>
+                            o.uuid ==
+                            currentCart().orderUuidEdit,
+                      )
+                      .firstOrNull ??
+                  OrdersFunc()
+                      .getOrders()
+                      .where(
+                        (o) =>
+                            o.uuid ==
+                            currentCart().orderUuidEdit,
+                      )
+                      .firstOrNull
+              : null;
+      final orderDepartmentUuid =
+          existingOrder != null
+              ? existingOrder.departmentUuid
+              : departmentUuid();
+      final orderDepartmentName =
+          existingOrder != null
+              ? existingOrder.departmentName
+              : departmentName();
+      // The exact time it was created, unless the edit sets another
+      // date or time (returnDate drops the seconds).
+      final orderCreatedAt =
+          existingOrder != null &&
+                  currentCart().customDate == null &&
+                  currentCart().timeOfDay == null
+              ? existingOrder.createdAt
+              : createdAt;
       Orders order = Orders(
-        barcode: null,
+        barcode: existingOrder?.barcode,
+        sessionUuid: existingOrder?.sessionUuid,
         orderItems: [],
         updatedAt: DateTime.now(),
         comment: currentCart().comment,
         subStaffName:
             currentCart().subStaffName ??
             currentMainCart().subStaff?.staffName,
-        departmentName: departmentName(),
-        departmentUuid: departmentUuid(),
-        createdAt: createdAt,
+        departmentName: orderDepartmentName,
+        departmentUuid: orderDepartmentUuid,
+        createdAt: orderCreatedAt,
         shopId: shopId,
         staffId: salesCartItem.staffId ?? staffUuid(), // staffId,
         staffName: salesCartItem.staffName ?? staffName(), // staffName,
-        checkoutStaffUuid: currentActorUuid,
+        checkoutStaffUuid:
+            existingOrder?.checkoutStaffUuid ??
+            currentActorUuid,
         checkoutStaffName:
-            currentActorName.isNotEmpty ? currentActorName : staffName(),
+            existingOrder?.checkoutStaffName ??
+            (currentActorName.isNotEmpty ? currentActorName : staffName()),
         customerName: customerName(),
         customerId: customerUuid(),
         uuid: uuid,
@@ -3568,23 +3656,14 @@ class SalesProvider extends ChangeNotifier {
         subStaffUuid:
             currentCart().subStaffUuid ??
             currentMainCart().subStaff?.uuid,
-        cartName: currentCart().cartName,
+        cartName:
+            currentCart().cartName ?? existingOrder?.cartName,
         total: calcFinalTotal(),
         // An order from a booking's cart, or an edit of one.
-        bookingUuid: currentCart().bookingUuid,
+        bookingUuid:
+            currentCart().bookingUuid ??
+            existingOrder?.bookingUuid,
       );
-      final isOrderEdit =
-          currentCart().orderUuidEdit != null;
-      final existingOrder =
-          isOrderEdit
-              ? returnOrdersProvider().orders
-                  .where(
-                    (o) =>
-                        o.uuid ==
-                        currentCart().orderUuidEdit,
-                  )
-                  .firstOrNull
-              : null;
       final orderItems =
           salesCartItem.getCartItemsAll().map((cartItem) {
             final product = cartItem.getItem();
@@ -3595,13 +3674,13 @@ class SalesProvider extends ChangeNotifier {
 
             double? computedRemainingQuantity =
                 cartItem.quantity;
+            final origItem =
+                existingOrder?.orderItems
+                    .where(
+                      (oi) => oi.uuid == cartItem.uuid,
+                    )
+                    .firstOrNull;
             if (isOrderEdit) {
-              final origItem =
-                  existingOrder?.orderItems
-                      .where(
-                        (oi) => oi.uuid == cartItem.uuid,
-                      )
-                      .firstOrNull;
               if (origItem != null) {
                 final delivered = (origItem.quantity -
                         (origItem.remainingQuantity ??
@@ -3620,6 +3699,15 @@ class SalesProvider extends ChangeNotifier {
 
             return OrderItems(
               serviceUuid: cartItem.serviceUuid,
+              scheduledStart: cartItem.scheduledStart,
+              scheduledEnd: cartItem.scheduledEnd,
+              assignedStaffType: cartItem.assignedStaffType,
+              assignedStaffId: cartItem.assignedStaffId,
+              assignedStaffName: cartItem.assignedStaffName,
+              serviceStatus: orderLineServiceStatus(
+                line: cartItem,
+                previous: origItem,
+              ),
               isPercentageWastage:
                   cartItem.isPercentageWastage,
               wastageAmount: cartItem.wastageAmount,
@@ -3645,7 +3733,7 @@ class SalesProvider extends ChangeNotifier {
                   cartItem.useGroupQuantity,
               customPriceSet: cartItem.setCustomPrice,
               useWholeSalePrice: cartItem.useWholeSalePrice,
-              createdAt: createdAt,
+              createdAt: orderCreatedAt,
               productUuid: product?.uuid ?? '',
               productName: product?.name ?? 'Item Name',
               staffId: staffUuid(), // staffId,
@@ -3670,8 +3758,8 @@ class SalesProvider extends ChangeNotifier {
                       : ((cartItem.costPrice() ?? 0) /
                           cartItem.getRealQuantity()),
               addToStock: cartItem.addToStock,
-              departmentName: departmentName(),
-              departmentUuid: departmentUuid(),
+              departmentName: orderDepartmentName,
+              departmentUuid: orderDepartmentUuid,
               uuid: cartItem.uuid ?? uuidGen(),
               isProductManaged:
                   cartItem.getItem()?.isManaged,
@@ -4045,9 +4133,19 @@ class SalesProvider extends ChangeNotifier {
           currentMainCart().subStaff?.staffName,
       customerUuid: customerUuid(),
       customerName: customerName(),
-      departmentUuid: departmentUuid(),
-      departmentName: departmentName(),
-      cartName: currentCart().cartName ?? 'Draft',
+      departmentUuid:
+          existing != null
+              ? existing.departmentUuid
+              : departmentUuid(),
+      departmentName:
+          existing != null
+              ? existing.departmentName
+              : departmentName(),
+      sessionUuid: existing?.sessionUuid,
+      cartName:
+          currentCart().cartName ??
+          existing?.cartName ??
+          'Draft',
       comment: currentCart().comment,
       generalDiscount: currentCart().discount,
       fixedDiscount: currentCart().fixedDiscount,
@@ -5103,6 +5201,12 @@ class SalesProvider extends ChangeNotifier {
         (a.itemUuid ?? a.item.uuid) ==
         (b.itemUuid ?? b.item.uuid);
     if (!sameProduct) return false;
+    // A service at another time or with another staff member is its
+    // own line.
+    if ((a.isServiceLine || b.isServiceLine) &&
+        !a.hasSameServiceDetails(b)) {
+      return false;
+    }
     if (b.item.quantityType == 2) {
       if (a.item.quantityType != 2 ||
           _lineUnitKey(a) != _lineUnitKey(b)) {
@@ -5350,6 +5454,7 @@ class SalesProvider extends ChangeNotifier {
       item.widthDimension = newItem.widthDimension;
       item.heightDimension = newItem.heightDimension;
       item.quantityType = newItem.quantityType;
+      item.setServiceDetailsFrom(newItem);
     }
 
     await returnMultiDisplayProvider().updateWindow(
@@ -6155,6 +6260,11 @@ class SalesProvider extends ChangeNotifier {
       qttyPerGroup: record.qttyPerGroup,
       voidReason: record.voidReason,
       serviceUuid: record.serviceUuid,
+      scheduledStart: record.scheduledStart,
+      scheduledEnd: record.scheduledEnd,
+      assignedStaffType: record.assignedStaffType,
+      assignedStaffId: record.assignedStaffId,
+      assignedStaffName: record.assignedStaffName,
     );
   }
 
