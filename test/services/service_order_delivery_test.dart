@@ -129,6 +129,10 @@ void main() {
     // Part: 1 Soda and 1.5 hours.
     actions.clearAll();
     var order = stored(orderUuid);
+    // Who checked the order out stays on it through the deliveries.
+    final checkedOutBy = (order.checkoutStaffUuid, order.checkoutStaffName);
+    expect(checkedOutBy.$1, isNotNull);
+    expect(checkedOutBy.$2, isNotNull);
     pick(sodaItem(order), 1);
     pick(serviceItem(order), 1.5);
     expect(actions.totalOrdersAmount(), 500 + 7500);
@@ -141,6 +145,7 @@ void main() {
     order = stored(orderUuid);
     expect(sodaItem(order).remainingQuantity, 1);
     expect(serviceItem(order).remainingQuantity, 0.5);
+    expect((order.checkoutStaffUuid, order.checkoutStaffName), checkedOutBy);
     expect(deliveries(orderUuid), hasLength(1));
     final first = serviceRecord(deliveries(orderUuid).single);
     expect(first.serviceUuid, consultUuid);

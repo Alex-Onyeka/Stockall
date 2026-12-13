@@ -14,6 +14,9 @@ import 'package:stockall/services/documents/document_mappers.dart'
 import 'package:stockall/services/documents/document_model.dart'
     show DocReceiptKind;
 
+// The status keys of services that were not sold after all.
+const _notSoldStatuses = {'cancelled', 'no_show'};
+
 // The Sales page's Services view (Phase 4): one entry per sold
 // service line, from sale receipts (a booking's cart and an order's
 // delivery included) and from invoices (paid or not). Invoice
@@ -64,6 +67,10 @@ class SoldServiceLine {
   double get amount => line.revenue;
 
   String? get status => line.serviceStatus;
+
+  // Cancelled and No Show lines are still listed, but they are not
+  // part of the Services sold total or count.
+  bool get countsAsSold => !_notSoldStatuses.contains(status);
 
   String quantityLabel() => serviceQuantityLabel(line.quantity, line.unit);
 }
@@ -158,10 +165,16 @@ List<String> soldServiceStatuses(List<SoldServiceLine> lines) {
 }
 
 // The value of the services sold in [lines], unpaid invoices
-// included. Shown only in the Services view: it is a breakdown of
-// sales, never added to a sales total.
-double soldServicesTotal(List<SoldServiceLine> lines) =>
-    lines.fold(0.0, (sum, sold) => sum + sold.amount);
+// included, Cancelled and No Show left out. Shown only in the
+// Services view: it is a breakdown of sales, never added to a sales
+// total.
+double soldServicesTotal(List<SoldServiceLine> lines) => lines
+    .where((sold) => sold.countsAsSold)
+    .fold(0.0, (sum, sold) => sum + sold.amount);
+
+// How many of [lines] that total adds up.
+int soldServicesCount(List<SoldServiceLine> lines) =>
+    lines.where((sold) => sold.countsAsSold).length;
 
 // The Sales page's date window, as ReceiptsProvider filters receipts:
 // a range, a chosen day, or today (business day).

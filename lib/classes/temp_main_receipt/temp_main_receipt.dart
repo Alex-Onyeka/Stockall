@@ -366,6 +366,8 @@ class TempMainReceipt extends HiveObject {
     DateTime? bookingEnd,
     String? sessionUuid,
     double? serviceCharge,
+    String? checkoutStaffUuid,
+    String? checkoutStaffName,
   }) {
     return TempMainReceipt(
       id: id ?? this.id,
@@ -412,6 +414,10 @@ class TempMainReceipt extends HiveObject {
       bookingEnd: bookingEnd ?? this.bookingEnd,
       sessionUuid: sessionUuid ?? this.sessionUuid,
       serviceCharge: serviceCharge ?? this.serviceCharge,
+      checkoutStaffUuid:
+          checkoutStaffUuid ?? this.checkoutStaffUuid,
+      checkoutStaffName:
+          checkoutStaffName ?? this.checkoutStaffName,
     );
   }
 

@@ -97,6 +97,18 @@ void main() {
         ..staffId = currentUser().userId!
         ..items = lines;
 
+  // [mixedLines] and a void Soda with its reason.
+  List<TempProductSaleRecord> linesWithVoid(
+    String prefix, {
+    bool invoice = false,
+  }) {
+    final voided = mixedLines(prefix, invoice: invoice).first
+      ..uuid = '$prefix-void'
+      ..isVoid = true
+      ..voidReason = 'Customer changed their mind';
+    return [...mixedLines(prefix, invoice: invoice), voided];
+  }
+
   // A line of a service no longer on this device, at Completed.
   TempProductSaleRecord goneLine() =>
       mixedLines('gone').singleWhere((l) => l.isServiceLine).copy(
@@ -152,6 +164,14 @@ void main() {
         salesTypeIndex: 2,
         invoiceUuid: 'inv-invoice',
       ),
+    );
+    await MainReceiptFunc().createReceipt(
+      receiptWith('void-receipt', linesWithVoid('void'))
+        ..checkoutStaffUuid = 'staff-b'
+        ..checkoutStaffName = 'Bola',
+    );
+    await InvoicesFunc().createInvoices(
+      invoiceWith('voidinv-invoice', linesWithVoid('voidinv', invoice: true)),
     );
     await InvoicesFunc().createInvoices(
       invoiceWith('inv-invoice', mixedLines('inv', invoice: true)),
@@ -347,6 +367,45 @@ void main() {
         startsWith(
           'Service Status Changed: Consultation, Pending → Completed #',
         ),
+      );
+    });
+
+    testWidgets('a receipt\'s void reasons and checkout staff are kept', (
+      tester,
+    ) async {
+      final result = await tester.runAsync(
+        () => ServicesProvider().setServiceLineStatus(
+          receiptUuid: 'void-receipt',
+          lineUuid: 'void-svc',
+          statusKey: 'completed',
+        ),
+      );
+      expect(result!.saved, isTrue, reason: result.error);
+      expect(storedLine('void-receipt', 'void-svc')!.serviceStatus, 'completed');
+      final voided = storedLine('void-receipt', 'void-void')!;
+      expect(voided.isVoid, isTrue);
+      expect(voided.voidReason, 'Customer changed their mind');
+      final row = MainReceiptFunc().getSingleReceipt(uuid: 'void-receipt')!;
+      expect(row.checkoutStaffUuid, 'staff-b');
+      expect(row.checkoutStaffName, 'Bola');
+    });
+
+    testWidgets('an invoice\'s void reasons are kept', (tester) async {
+      final result = await tester.runAsync(
+        () => ServicesProvider().setServiceLineStatus(
+          invoiceUuid: 'voidinv-invoice',
+          lineUuid: 'voidinv-svc',
+          statusKey: 'completed',
+        ),
+      );
+      expect(result!.saved, isTrue, reason: result.error);
+      expect(
+        storedInvoiceLine('voidinv-invoice', 'voidinv-svc')!.serviceStatus,
+        'completed',
+      );
+      expect(
+        storedInvoiceLine('voidinv-invoice', 'voidinv-void')!.voidReason,
+        'Customer changed their mind',
       );
     });
 

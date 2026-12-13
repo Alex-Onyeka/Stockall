@@ -220,6 +220,8 @@ class Orders extends HiveObject {
     String? subStaffUuid,
     String? bookingUuid,
     String? sessionUuid,
+    String? checkoutStaffUuid,
+    String? checkoutStaffName,
   }) {
     return Orders(
       uuid: uuid ?? this.uuid,
@@ -247,6 +249,10 @@ class Orders extends HiveObject {
       subStaffUuid: subStaffUuid ?? this.subStaffUuid,
       bookingUuid: bookingUuid ?? this.bookingUuid,
       sessionUuid: sessionUuid ?? this.sessionUuid,
+      checkoutStaffUuid:
+          checkoutStaffUuid ?? this.checkoutStaffUuid,
+      checkoutStaffName:
+          checkoutStaffName ?? this.checkoutStaffName,
     );
   }
 

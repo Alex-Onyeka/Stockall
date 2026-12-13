@@ -6137,6 +6137,7 @@ class SalesProvider extends ChangeNotifier {
       useWholeSalePrice: record.useWholeSalePrice ?? false,
       useGroupQuantity: record.useGroupQuantity ?? false,
       qttyPerGroup: record.qttyPerGroup,
+      voidReason: record.voidReason,
       serviceUuid: record.serviceUuid,
     );
   }

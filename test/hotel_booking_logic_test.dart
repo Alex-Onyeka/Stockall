@@ -1455,13 +1455,21 @@ void main() {
     });
 
     test('only while the booking holds the room', () {
-      expect(customerChangeBlockedReason(booking()), isNull);
+      // During the booking's stay.
+      final now = DateTime(2026, 12, 4, 10);
+      expect(customerChangeBlockedReason(booking(), now: now), isNull);
       expect(
-        customerChangeBlockedReason(booking(status: BookingStatus.checkedOut)),
+        customerChangeBlockedReason(
+          booking(status: BookingStatus.checkedOut),
+          now: now,
+        ),
         isNotNull,
       );
       expect(
-        customerChangeBlockedReason(booking(status: BookingStatus.cancelled)),
+        customerChangeBlockedReason(
+          booking(status: BookingStatus.cancelled),
+          now: now,
+        ),
         isNotNull,
       );
     });
@@ -1540,13 +1548,21 @@ void main() {
     });
 
     test('only a cancelled booking blocks room service', () {
-      expect(roomServiceBlockedReason(booking()), isNull);
+      // During the booking's stay.
+      final now = DateTime(2026, 12, 4, 10);
+      expect(roomServiceBlockedReason(booking(), now: now), isNull);
       expect(
-        roomServiceBlockedReason(booking(status: BookingStatus.checkedOut)),
+        roomServiceBlockedReason(
+          booking(status: BookingStatus.checkedOut),
+          now: now,
+        ),
         isNull,
       );
       expect(
-        roomServiceBlockedReason(booking(status: BookingStatus.cancelled)),
+        roomServiceBlockedReason(
+          booking(status: BookingStatus.cancelled),
+          now: now,
+        ),
         isNotNull,
       );
     });

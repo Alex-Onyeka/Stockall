@@ -438,6 +438,7 @@ class TempProductSaleRecord {
     bool? isPercentageWastage,
     double? wastageAmount,
     String? wastageUnitUuid,
+    String? voidReason,
     String? serviceUuid,
     String? serviceStatus,
   }) {
@@ -499,6 +500,7 @@ class TempProductSaleRecord {
       dimensionUnitConversion:
           dimensionUnitConversion ??
           this.dimensionUnitConversion,
+      voidReason: voidReason ?? this.voidReason,
       serviceUuid: serviceUuid ?? this.serviceUuid,
       serviceStatus: serviceStatus ?? this.serviceStatus,
     );

@@ -50,6 +50,7 @@ void main() {
   final dashDay = DateTime(2026, 3, 3, 12);
   final deptDay = DateTime(2026, 4, 4, 12);
   final openDay = DateTime(2026, 6, 6, 12);
+  final statusDay = DateTime(2026, 5, 5, 12);
 
   // [soda] Soda and [hours] of Consultation (from Pending).
   List<TempProductSaleRecord> lines(
@@ -173,6 +174,19 @@ void main() {
     cash: 15000,
   );
 
+  // On statusDay: one service at each of Pending, Cancelled and No
+  // Show.
+  late final statusReceipts = [
+    for (final status in ['pending', 'cancelled', 'no_show'])
+      receiptOf(
+        'st-$status-receipt',
+        lines('st-$status', soda: 0, at: statusDay)
+          ..single.serviceStatus = status,
+        at: statusDay,
+        cash: 10000,
+      ),
+  ];
+
   setUpAll(() async {
     await setUpServiceSales();
     await storeShopOffline();
@@ -181,6 +195,7 @@ void main() {
       deptA,
       deptB,
       openReceipt,
+      ...statusReceipts,
       paymentOf(openInvoice, at: openDay),
     ]) {
       await MainReceiptFunc().createReceipt(receipt);
@@ -414,6 +429,41 @@ void main() {
       expect(filterSoldServiceLines(all, search: 'tailor'), isEmpty);
       expect(soldServicesTotal(all), 20000);
       expect(all.firstWhere((s) => s.receipt == walkIn).customerName, isNull);
+    });
+
+    test('the total and count leave out Cancelled and No Show, which are '
+        'still listed', () {
+      final all = soldServiceLines(
+        receipts: statusReceipts,
+        invoices: const [],
+      );
+      expect(all, hasLength(3));
+      expect(
+        soldServiceStatuses(all),
+        unorderedEquals(['pending', 'cancelled', 'no_show']),
+      );
+      expect(soldServicesTotal(all), 10000);
+      expect(soldServicesCount(all), 1);
+      for (final key in ['cancelled', 'no_show']) {
+        final only = filterSoldServiceLines(all, statusKey: key);
+        expect(only, hasLength(1));
+        expect(only.single.countsAsSold, isFalse);
+        expect(soldServicesTotal(only), 0);
+        expect(soldServicesCount(only), 0);
+      }
+      // A line with no status is a sale.
+      final plain = soldServiceLines(
+        receipts: [
+          receiptOf(
+            'plain-receipt',
+            lines('plain', soda: 0)..single.serviceStatus = null,
+            at: dashDay,
+          ),
+        ],
+        invoices: const [],
+      );
+      expect(plain.single.countsAsSold, isTrue);
+      expect(soldServicesCount(plain), 1);
     });
 
     test('the payment chips: receipt lines by their receipt, invoice '
@@ -691,6 +741,32 @@ void main() {
       expect(tile('dash-svc'), findsOneWidget);
       expect(find.byType(SoldServiceTile), findsOneWidget);
       expect(receipts.getTotalRevenueForSelectedDay(), 11000);
+      await showServices(tester, false);
+    });
+
+    testWidgets('Cancelled and No Show services keep their tiles but are '
+        'not counted ($where)', (tester) async {
+      await showServices(tester, true);
+      addTearDown(() => ServicesViewPrefs().setSalesShowsServices(1, false));
+      await pumpSalesPage(tester, size);
+      await showDay(tester, statusDay);
+      addTearDown(() => ReceiptsProvider().clearDate());
+
+      expect(find.byType(SoldServiceTile), findsNWidgets(3));
+      expect(tile('st-cancelled-svc'), findsOneWidget);
+      expect(tile('st-no_show-svc'), findsOneWidget);
+      expect(servicesTotal('10,000.0 · 1 sold'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey('soldServicesStatusMenu')));
+      await settle(tester);
+      await tester.tap(
+        find.byKey(const ValueKey('soldServicesStatus-cancelled')),
+      );
+      await settle(tester);
+      expect(find.byType(SoldServiceTile), findsOneWidget);
+      expect(tile('st-cancelled-svc'), findsOneWidget);
+      expect(servicesTotal('0.0 · 0 sold'), findsOneWidget);
+      expect(tester.takeException(), isNull);
       await showServices(tester, false);
     });
 

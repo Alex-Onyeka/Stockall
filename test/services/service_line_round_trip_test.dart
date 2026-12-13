@@ -2,15 +2,72 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/payment_entry/payment_entry.dart';
+import 'package:stockall/classes/payment_entry/payment_method.dart';
 import 'package:stockall/classes/services/service_cart_mapper.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/classes/temp_drafts/draft_items.dart';
+import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_orders/order_items.dart';
+import 'package:stockall/classes/temp_orders/orders.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/providers/drafts_provider.dart';
 
 import '../hotel_screen_harness.dart';
 import 'service_sale_fixtures.dart';
+
+// What a generated adapter saves for an object: field number -> value.
+// Reading the fields from the adapter means a field added to a model
+// later is checked too.
+class _SavedFields implements BinaryWriter {
+  final Map<int, Object?> fields = {};
+  int? _count;
+  int? _field;
+
+  static Map<int, Object?> of<T>(TypeAdapter<T> adapter, T object) {
+    final writer = _SavedFields();
+    adapter.write(writer, object);
+    expect(writer.fields, hasLength(writer._count!));
+    return writer.fields;
+  }
+
+  // The field count first, then each field's number.
+  @override
+  void writeByte(int byte) {
+    if (_count == null) {
+      _count = byte;
+    } else {
+      _field = byte;
+    }
+  }
+
+  @override
+  void write<T>(T value, {bool writeTypeId = true}) {
+    fields[_field!] = value;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      super.noSuchMethod(invocation);
+}
+
+// [copied] saves exactly what [original] does. Every field of
+// [original] must be set, or a dropped one would go unnoticed.
+void expectSameFields(
+  Map<int, Object?> original,
+  Map<int, Object?> copied,
+) {
+  expect(
+    original.entries.where((e) => e.value == null).map((e) => e.key),
+    isEmpty,
+    reason: 'set these fields in the test',
+  );
+  expect(
+    original.keys.where((field) => copied[field] != original[field]),
+    isEmpty,
+    reason: 'the copy lost or changed these fields',
+  );
+}
 
 // Phase 3: serviceUuid on TempCartItem (27), TempProductSaleRecord
 // (47), OrderItems (46) and DraftItems (36), and serviceStatus on
@@ -146,6 +203,181 @@ void main() {
       expect(copied.serviceStatus, 'pending');
       expect(record.copy(serviceStatus: 'completed').serviceStatus,
           'completed');
+    });
+
+    test('TempProductSaleRecord.copy keeps every saved field, the void '
+        'reason included', () {
+      final at = DateTime.utc(2026, 3, 1);
+      final record = TempProductSaleRecord(
+        productRecordId: 1,
+        createdAt: at,
+        productId: 2,
+        productName: 'Consultation',
+        shopId: 3,
+        staffId: 'staff-a',
+        customerId: 4,
+        customerName: 'Ada Customer',
+        staffName: 'Ada',
+        recepitId: 5,
+        discount: 6,
+        quantity: 7,
+        revenue: 8,
+        discountedAmount: 9,
+        originalCost: 10,
+        costPrice: 11,
+        customPriceSet: true,
+        departmentName: 'Dept',
+        departmentUuid: 'dept-a',
+        addToStock: true,
+        uuid: 'line-1',
+        productUuid: consultUuid,
+        customerUuid: adaUuid,
+        receiptUuid: 'rcpt-1',
+        isProductManaged: true,
+        setTotalPrice: true,
+        invoiceUuid: 'inv-1',
+        fixedDiscount: 12,
+        unit: 'Hour',
+        useWholeSalePrice: true,
+        useGroupQuantity: true,
+        qttyPerGroup: 13,
+        isVoid: true,
+        unitsList: [sodaUnit],
+        unitUuid: 'unit-1',
+        pricesList: [sodaPrice],
+        priceUuid: 'price-1',
+        widthDimension: 14,
+        heightDimension: 15,
+        quantityType: 2,
+        manageSalesWastage: true,
+        isPercentageWastage: true,
+        wastageAmount: 16,
+        wastageUnitUuid: 'unit-2',
+        dimensionUnit: 'm',
+        dimensionUnitConversion: 17,
+        voidReason: 'Wrong service',
+        serviceUuid: consultUuid,
+        serviceStatus: 'pending',
+      );
+      final adapter = TempProductSaleRecordAdapter();
+      final copied = record.copy();
+      expectSameFields(
+        _SavedFields.of(adapter, record),
+        _SavedFields.of(adapter, copied),
+      );
+      expect(copied.voidReason, 'Wrong service');
+      expect(record.copy(voidReason: 'Duplicate').voidReason, 'Duplicate');
+    });
+
+    test('TempMainReceipt.copyWith keeps every saved field, the checkout '
+        'staff included', () {
+      final at = DateTime.utc(2026, 3, 1);
+      final receipt = TempMainReceipt(
+        id: 1,
+        barcode: '12345',
+        createdAt: at,
+        shopId: 2,
+        staffId: 'staff-a',
+        staffName: 'Ada',
+        customerId: 3,
+        customerName: 'Ada Customer',
+        paymentMethod: 'Cash',
+        bank: 4,
+        cashAlt: 5,
+        departmentName: 'Dept',
+        departmentUuid: 6,
+        isInvoice: true,
+        uuid: 'rcpt-1',
+        customerUuid: adaUuid,
+        generalDiscount: 7,
+        fixedDiscount: 8,
+        vat: 9,
+        originalCost: 10,
+        invoiceUuid: 'inv-1',
+        balance: 11,
+        subStaffUuid: 'sub-1',
+        departmentUuidNew: 'dept-a',
+        cartName: 'Cart 1',
+        subStaffName: 'Bisi',
+        comment: 'Note',
+        customerAccount: 12,
+        orderUuid: 'order-1',
+        salesTypeIndex: 1,
+        items: records(),
+        tempItems: records(),
+        paymentEntries: [PaymentEntry(method: 'Cash', amount: 5)],
+        selectedBank: PaymentMethod(uuid: 'bank-1', bankName: 'GTB'),
+        bookingUuid: 'booking-1',
+        roomUuid: 'room-1',
+        roomName: 'Room 1',
+        bookingStart: at,
+        bookingEnd: at.add(const Duration(days: 1)),
+        sessionUuid: 'session-1',
+        serviceCharge: 13,
+        checkoutStaffUuid: 'staff-b',
+        checkoutStaffName: 'Bola',
+      );
+      final adapter = TempMainReceiptAdapter();
+      final copied = receipt.copyWith();
+      expectSameFields(
+        _SavedFields.of(adapter, receipt),
+        _SavedFields.of(adapter, copied),
+      );
+      expect(copied.checkoutStaffUuid, 'staff-b');
+      expect(copied.checkoutStaffName, 'Bola');
+      final changed = receipt.copyWith(
+        checkoutStaffUuid: 'staff-c',
+        checkoutStaffName: 'Chi',
+      );
+      expect(changed.checkoutStaffUuid, 'staff-c');
+      expect(changed.checkoutStaffName, 'Chi');
+    });
+
+    test('Orders.copyWith keeps every saved field, the checkout staff '
+        'included', () {
+      final at = DateTime.utc(2026, 3, 1);
+      final order = Orders(
+        uuid: 'order-1',
+        createdAt: at,
+        shopId: 1,
+        staffId: 'staff-a',
+        staffName: 'Ada',
+        customerId: adaUuid,
+        customerName: 'Ada Customer',
+        departmentUuid: 'dept-a',
+        departmentName: 'Dept',
+        total: 2,
+        orderItems: [orderItem(serviceUuid: consultUuid)],
+        updatedAt: at,
+        barcode: '12345',
+        vat: 3,
+        comment: 'Note',
+        originalCost: 4,
+        balance: 5,
+        generalDiscount: 6,
+        fixedDiscount: 7,
+        cartName: 'Cart 1',
+        subStaffName: 'Bisi',
+        subStaffUuid: 'sub-1',
+        bookingUuid: 'booking-1',
+        sessionUuid: 'session-1',
+        checkoutStaffUuid: 'staff-b',
+        checkoutStaffName: 'Bola',
+      );
+      final adapter = OrdersAdapter();
+      final copied = order.copyWith();
+      expectSameFields(
+        _SavedFields.of(adapter, order),
+        _SavedFields.of(adapter, copied),
+      );
+      expect(copied.checkoutStaffUuid, 'staff-b');
+      expect(copied.checkoutStaffName, 'Bola');
+      final changed = order.copyWith(
+        checkoutStaffUuid: 'staff-c',
+        checkoutStaffName: 'Chi',
+      );
+      expect(changed.checkoutStaffUuid, 'staff-c');
+      expect(changed.checkoutStaffName, 'Chi');
     });
 
     test('OrderItems.copyWith keeps serviceUuid', () {

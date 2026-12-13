@@ -334,6 +334,60 @@ void main() {
     expect(line.serviceStatus, 'completed');
   });
 
+  testWidgets('editing a receipt keeps its void lines\' reasons', (
+    tester,
+  ) async {
+    final context = await host(tester);
+    final sold = await sell(
+      tester,
+      context,
+      'aaaa8888-0000-0000-0000-000000000008',
+    );
+    // A void line on the saved receipt, as a tracked cart leaves it.
+    final voided = sold.getItems().firstWhere((l) => !l.isServiceLine).copy(
+        uuid: 'void-line',
+        isVoid: true,
+      )..voidReason = 'Wrong drink';
+    sold.items = [...sold.getItems(), voided];
+    await real(tester, () => MainReceiptFunc().createReceipt(sold));
+
+    await startEdit(tester, context, sold, soda: 2, hours: 3);
+    final inCart = sales.currentCart().getCartItemsVoid().single;
+    expect(inCart.uuid, 'void-line');
+    expect(inCart.voidReason, 'Wrong drink');
+    final res = await checkout(tester, context, payments: cash(16000));
+
+    expect(res?.receipt?.uuid, sold.uuid);
+    final after = stored(sold.uuid!).getItems();
+    expect(serviceRecord(after).quantity, 3);
+    final kept = after.singleWhere((l) => l.uuid == 'void-line');
+    expect(kept.isVoid, isTrue);
+    expect(kept.voidReason, 'Wrong drink');
+  });
+
+  testWidgets('an invoice line going back into a cart keeps its void '
+      'reason', (tester) async {
+    final context = await host(tester);
+    await start(tester, 'aaaa9999-0000-0000-0000-000000000009', type: 2);
+    final invoice = (await checkout(tester, context))!.invoice!;
+    final voided = invoice.getItems().firstWhere((l) => !l.isServiceLine).copy(
+        uuid: 'void-line',
+        isVoid: true,
+      )..voidReason = 'Wrong drink';
+    final back = InvoicesProvider().convertInvoiceToCartItems(
+      invoice: invoice,
+      saleRecords: [...invoice.getItems(), voided],
+      context: context,
+    );
+    final line = back.singleWhere((l) => l.uuid == 'void-line');
+    expect(line.isVoid, isTrue);
+    expect(line.voidReason, 'Wrong drink');
+    expect(
+      back.where((l) => l.uuid != 'void-line').map((l) => l.voidReason),
+      everyElement(isNull),
+    );
+  });
+
   testWidgets('deleting the receipt restores the item\'s stock only', (
     tester,
   ) async {

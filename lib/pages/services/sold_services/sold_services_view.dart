@@ -131,7 +131,7 @@ class _SoldServicesViewState extends State<SoldServicesView> {
                 key: const ValueKey('soldServicesTotal'),
                 'Services sold: '
                 '${formatMoneyMid(amount: total, context: context)} · '
-                '${shown.length} sold',
+                '${soldServicesCount(shown)} sold',
                 style: TextStyle(
                   fontSize: theme.mobileTexts.b3.fontSize,
                   fontWeight: FontWeight.bold,

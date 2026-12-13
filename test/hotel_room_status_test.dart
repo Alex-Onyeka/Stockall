@@ -212,6 +212,8 @@ void main() {
         bookings: [booking('b1', dec5, dec12)],
         start: dec12,
         end: dec12.add(const Duration(days: 1)),
+        // Before b1 ends, so its guest isn't overstaying.
+        now: now,
       );
       expect(result.isEmpty, isTrue);
     });
