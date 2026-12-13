@@ -109,6 +109,7 @@ class _MakeSalesPageState extends State<MakeSalesPage> {
             returnSalesProvider()
                 .currentCart()
                 .fixedDiscount,
+            sameDiscount: true,
           );
         }
       }

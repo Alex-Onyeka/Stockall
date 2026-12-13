@@ -1,6 +1,8 @@
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/services/service_appointments.dart';
 import 'package:stockall/classes/services/service_line_details.dart';
 import 'package:stockall/classes/temp_orders/order_items.dart';
+import 'package:stockall/constants/generate_barcode.dart';
 import 'package:stockall/main.dart';
 
 part 'orders.g.dart';
@@ -301,5 +303,52 @@ class Orders extends HiveObject {
 
   double getTotalMainRevenueOrder() {
     return total ?? 0;
+  }
+
+  // Holds appointments and nothing else (not on a room booking).
+  bool get isAppointmentsOnly =>
+      bookingUuid == null && holdsOnlyAppointments(orderItems);
+
+  // The number the order pages show.
+  String get number => barcode ?? returnOnlyDigits(uuid ?? '');
+
+  // Every line was called off and nothing was delivered.
+  bool get isCancelled =>
+      orderItems.isNotEmpty &&
+      orderItems.every((item) => item.chargedShare == 0);
+
+  // The total, subtotal and balance for the lines charged now, after
+  // an appointment is called off or booked again. [before]: the lines
+  // [total] was worked out for. The discount is already in each line's
+  // revenue, and VAT and service charge are percentages, so they stay
+  // in proportion.
+  void recountTotal({required List<OrderItems> before}) {
+    double sum(
+      List<OrderItems> items,
+      double Function(OrderItems item) amount,
+    ) => items.fold(0, (total, item) => total + amount(item));
+    double charged(OrderItems item) =>
+        item.getTotalRevenue() * item.chargedShare;
+
+    final oldNet = sum(before, charged);
+    final newNet = sum(orderItems, charged);
+    if ((oldNet - newNet).abs() < 0.001) return;
+    final oldTotal = total ?? 0;
+    final rate =
+        oldNet > 0.001
+            ? oldTotal / oldNet
+            : 1 +
+                (vat ?? 0) / 100 +
+                returnShopProvider().getServiceChargePercent() / 100;
+    final newTotal = newNet * rate;
+    balance = ((balance ?? oldTotal) + newTotal - oldTotal).clamp(
+      0.0,
+      double.infinity,
+    );
+    total = newTotal;
+    originalCost = sum(
+      orderItems,
+      (item) => item.getTotalOriginalSellingPrice() * item.chargedShare,
+    );
   }
 }

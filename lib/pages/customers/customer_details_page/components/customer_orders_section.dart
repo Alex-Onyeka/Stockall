@@ -294,7 +294,9 @@ class _OrdersPaymentStatusWidgetState
   }
 
   String mainText() {
-    return widget.order.getOrderStatus() == 1
+    return widget.order.isCancelled
+        ? 'Cancelled'
+        : widget.order.getOrderStatus() == 1
         ? 'Partial'
         : widget.order.getOrderStatus() == 2
         ? 'Paid'

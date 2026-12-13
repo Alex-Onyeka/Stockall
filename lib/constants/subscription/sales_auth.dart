@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/services/service_line_details.dart';
 import 'package:stockall/constants/subscription/subscription_func.dart';
 import 'package:stockall/main.dart';
 
@@ -113,6 +114,28 @@ class SalesAuthAction {
       return false;
     }
     // }
+  }
+
+  // manageOrdersAction for a cart that will be saved as an order. Any
+  // plan with Services may save an order that holds only appointments,
+  // so a cart with no other line passes (an empty one too: checkout
+  // asks again with the cart's lines).
+  bool orderCartAction({
+    required BuildContext context,
+    required Iterable<ServiceLineDetails> lines,
+    Function()? action,
+    Function()? failAction,
+  }) {
+    if (returnShopProvider().isServicesOn() &&
+        lines.every((line) => line.isAppointment)) {
+      action == null ? {} : action();
+      return true;
+    }
+    return manageOrdersAction(
+      context: context,
+      action: action,
+      failAction: failAction,
+    );
   }
 
   bool manageOrdersAction({

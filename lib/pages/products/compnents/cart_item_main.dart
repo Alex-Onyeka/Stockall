@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:stockall/classes/services/service_appointments.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/compnents/deleted_cart_item_tile.dart';
+import 'package:stockall/pages/services/components/service_status_control.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 class CartItemMain extends StatefulWidget {
@@ -36,6 +38,34 @@ class _CartItemMainState extends State<CartItemMain> {
         theme: theme,
       );
     }
+    // A service on an order being edited shows its status. One that
+    // was called off isn't in the total until it is booked again.
+    final sales = returnSalesProvider();
+    final savedLine =
+        widget.cartItem.isServiceLine
+            ? sales.savedOrderLineOf(
+              sales.currentCart(),
+              widget.cartItem,
+            )
+            : null;
+    final newStart = widget.cartItem.scheduledStart;
+    // A new time in this cart books the service again when saved, so
+    // the saved status no longer applies.
+    final showStatus =
+        savedLine?.serviceStatus != null &&
+        (newStart == null ||
+            savedLine!.scheduledStart?.isAtSameMomentAs(newStart) ==
+                true);
+    final chargedShare =
+        savedLine == null
+            ? 1.0
+            : sales.chargedShareOf(
+              sales.currentCart(),
+              widget.cartItem,
+            );
+    final calledOff =
+        savedLine != null &&
+        sales.isCalledOffLine(sales.currentCart(), widget.cartItem);
     return Padding(
       padding: const EdgeInsets.all(5.0),
       child: Container(
@@ -147,6 +177,12 @@ class _CartItemMainState extends State<CartItemMain> {
                                           fontWeight:
                                               FontWeight
                                                   .bold,
+                                          decoration:
+                                              calledOff
+                                                  ? TextDecoration.lineThrough
+                                                  : null,
+                                          color:
+                                              calledOff ? Colors.grey : null,
                                         ),
                                         '${widget.cartItem.getItem()?.name ?? 'Item Name'}${widget.cartItem.dimensionsLabel()}',
                                       ),
@@ -171,6 +207,33 @@ class _CartItemMainState extends State<CartItemMain> {
                                                     .italic,
                                           ),
                                           'Reason: ${widget.cartItem.voidReason}',
+                                        ),
+                                      if (serviceLineDetailsText(
+                                        widget.cartItem,
+                                      ).isNotEmpty)
+                                        Text(
+                                          style: TextStyle(
+                                            fontSize:
+                                                theme.mobileTexts.b4.fontSize,
+                                            color: Colors.grey.shade700,
+                                          ),
+                                          serviceLineDetailsText(
+                                            widget.cartItem,
+                                          ),
+                                        ),
+                                      if (showStatus)
+                                        Padding(
+                                          padding: const EdgeInsets.only(
+                                            top: 4,
+                                          ),
+                                          child: ServiceStatusControl(
+                                            line: savedLine!.copyWith(),
+                                            orderUuid:
+                                                sales
+                                                    .currentCart()
+                                                    .orderUuidEdit,
+                                            theme: theme,
+                                          ),
                                         ),
                                       Visibility(
                                         visible:
@@ -334,6 +397,23 @@ class _CartItemMainState extends State<CartItemMain> {
                           Row(
                             spacing: 5,
                             children: [
+                              // What was delivered before it was
+                              // called off.
+                              if (calledOff && chargedShare > 0)
+                                Text(
+                                  style: TextStyle(
+                                    fontSize:
+                                        theme.mobileTexts.b2.fontSize,
+                                    fontWeight: FontWeight.bold,
+                                    color: theme.lightModeColor.prColor300,
+                                  ),
+                                  formatMoneyMid(
+                                    amount:
+                                        widget.cartItem.totalCost() *
+                                        chargedShare,
+                                    context: context,
+                                  ),
+                                ),
                               Text(
                                 style: TextStyle(
                                   fontSize:
@@ -344,11 +424,17 @@ class _CartItemMainState extends State<CartItemMain> {
                                           .fontSize,
                                   fontWeight:
                                       FontWeight.bold,
+                                  decoration:
+                                      calledOff
+                                          ? TextDecoration.lineThrough
+                                          : null,
                                   color:
-                                      widget
-                                          .theme
-                                          .lightModeColor
-                                          .prColor300,
+                                      calledOff
+                                          ? Colors.grey
+                                          : widget
+                                              .theme
+                                              .lightModeColor
+                                              .prColor300,
                                 ),
                                 formatMoneyMid(
                                   amount:

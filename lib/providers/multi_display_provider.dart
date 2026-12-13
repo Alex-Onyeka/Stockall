@@ -168,6 +168,20 @@ class MultiDisplayProvider extends ChangeNotifier {
       final cartJson = cartClass.toJson()
         ..['use_item_images'] =
             returnShopProvider().isUseItemImagesEnabled();
+      // A service that was called off isn't charged, so the customer
+      // doesn't see it.
+      final sales = returnSalesProvider();
+      final cart = sales.currentCart();
+      if (cart.id == cartClass.cartId) {
+        cartJson['cart_items'] =
+            sales
+                .chargedLines(cart, cartClass.cartItems)
+                .map((line) => line.toJson())
+                .toList();
+        if (cartClass.fixedDiscount != null) {
+          cartJson['fixed_discount'] = sales.chargedFixedDiscount(cart);
+        }
+      }
       if (showCart == null) {
         await DesktopMultiWindow.invokeMethod(
           windowId,

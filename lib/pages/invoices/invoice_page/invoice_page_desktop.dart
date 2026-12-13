@@ -29,6 +29,7 @@ import 'package:stockall/services/printing/printer_service_mobile.dart'
     show scanBluetoothPrintersinvoice;
 import 'package:stockall/classes/services/service_line_status.dart';
 import 'package:stockall/pages/services/components/document_line_sections.dart';
+import 'package:stockall/pages/services/components/service_line_info.dart';
 import 'package:stockall/pages/services/components/service_status_control.dart';
 
 class InvoicePageDesktop extends StatefulWidget {
@@ -929,6 +930,12 @@ class _InvoicePageDesktopState
                                                               ),
                                                             ],
                                                           ),
+                                                          if (record.isServiceLine)
+                                                            ServiceLineInfo(
+                                                              line: record,
+                                                              invoiceUuid: invoice.uuid,
+                                                              theme: theme,
+                                                            ),
                                                           if (record.isServiceLine)
                                                             ServiceStatusControl(
                                                               line: record,

@@ -3431,8 +3431,9 @@ class _SwitchSaleTypeWidgetMobileState
                         authorized:
                             Authorizations().manageOrders,
                       ) &&
-                      SalesAuthAction().manageOrdersAction(
+                      SalesAuthAction().orderCartAction(
                         context: context,
+                        lines: currentCart().getCartItems(),
                       ),
                   mouseCursor: SystemMouseCursors.click,
                   onTap: () {

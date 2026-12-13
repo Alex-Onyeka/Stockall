@@ -311,8 +311,9 @@ class _OrderListDesktopState
                           widget.agentUuid == null,
                       child: FloatingActionButtonMain(
                         action: () {
-                          SalesAuthAction().manageOrdersAction(
+                          SalesAuthAction().orderCartAction(
                             context: context,
+                            lines: const [],
                             action: () {
                               if (authorization(
                                 authorized:

@@ -902,6 +902,10 @@ class _OrderPageMobileState extends State<OrderPageMobile> {
                                                   (
                                                       record,
                                                     ) => OrderItemListTileOrderPage(
+                                                      orderUuid: order.uuid,
+                                                      onChanged: () {
+                                                        if (mounted) setState(() {});
+                                                      },
                                                       theme:
                                                           theme,
                                                       record:
@@ -1354,7 +1358,9 @@ class _OrderPageMobileState extends State<OrderPageMobile> {
                                                                 )
                                                                 : Colors.green,
                                                       ),
-                                                      order.getOrderStatus() ==
+                                                      order.isCancelled
+                                                          ? 'Cancelled'
+                                                          : order.getOrderStatus() ==
                                                               0
                                                           ? 'Unpaid'
                                                           : order.getOrderStatus() ==

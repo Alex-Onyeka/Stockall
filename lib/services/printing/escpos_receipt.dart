@@ -496,7 +496,9 @@ EscPosBuilder buildOrderEscPos({
   _totalRow(
     b,
     'Status:',
-    status == 0
+    order.isCancelled
+        ? 'Cancelled'
+        : status == 0
         ? 'Unpaid'
         : status == 1
         ? 'Partial'

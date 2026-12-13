@@ -17,6 +17,7 @@ import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/generate_barcode.dart';
 import 'package:stockall/constants/subscription/sales_auth.dart';
+import 'package:stockall/helpers/appointment_documents.dart';
 import 'package:stockall/local_database/invoices/invoices_func.dart';
 import 'package:stockall/local_database/invoices/unsync_funcs/created/created_invoices_func.dart';
 import 'package:stockall/local_database/invoices/unsync_funcs/deleted/deleted_invoices_func.dart';
@@ -317,6 +318,66 @@ class InvoicesProvider extends ChangeNotifier {
     }
     notifyListeners();
     return _invoices;
+  }
+
+  // Loads the invoices with an appointment on the days [from] to [to]
+  // (from then on without [to]), whenever they were made, beside those
+  // already here, and their payments. Does nothing offline, or while a
+  // change on this device is waiting to upload.
+  Future<void> loadAppointmentInvoices(
+    int shopId, {
+    required DateTime from,
+    DateTime? to,
+  }) async {
+    if (!await connectivity.isOnline() || !InvoicesFunc().isSynced()) {
+      return;
+    }
+    // As they are now, to tell which change while the server answers.
+    final before = {
+      for (final invoice in _invoices)
+        if (invoice.uuid != null &&
+            hasAppointmentInDays(invoice.getItems(), from: from, to: to))
+          invoice.uuid!: invoice.toJson().toString(),
+    };
+    try {
+      final found = await fetchAppointmentDocuments(
+        supabase: supabase,
+        table: 'invoices',
+        shopId: shopId,
+        from: from,
+        to: to,
+        known: before.keys,
+      );
+      if (!InvoicesFunc().isSynced()) return;
+      final merged = mergeAppointmentDocuments(
+        local: _invoices,
+        fetched: found.rows.map(TempInvoice.fromJson).toList(),
+        gone: found.gone,
+        uuidOf: (invoice) => invoice.uuid,
+        createdAtOf: (invoice) => invoice.createdAt,
+        changed: {
+          for (final invoice in _invoices)
+            if (before.containsKey(invoice.uuid) &&
+                before[invoice.uuid] != invoice.toJson().toString())
+              invoice.uuid!,
+        },
+      );
+      _invoices = merged.all;
+      for (final invoice in merged.saved) {
+        await InvoicesFunc().updateInvoice(invoice);
+      }
+      for (final uuid in merged.removed) {
+        await InvoicesFunc().deleteInvoices(uuid);
+      }
+      // What has been paid comes from the invoices' receipts.
+      await returnReceiptProviderSingle().loadReceiptsForInvoices([
+        for (final invoice in merged.saved) invoice.uuid!,
+      ]);
+      await mainLocalLog('Appointment Invoices Gotten ${found.rows.length}');
+    } catch (e) {
+      await mainLocalLog('Error Getting Appointment Invoices: $e');
+    }
+    notifyListeners();
   }
 
   Future<List<TempInvoice>> loadInvoicesOffline(

@@ -5,6 +5,7 @@ import 'package:stockall/classes/services/sold_service_lines.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/appointments/appointments_page.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
 import 'package:stockall/pages/services/sold_services/sold_service_tile.dart';
 import 'package:stockall/providers/invoices_provider.dart';
@@ -159,14 +160,21 @@ class _SoldServicesViewState extends State<SoldServicesView> {
             statusMenu(theme, all, statuses),
           ],
         ),
-        Text(
-          widget.invoicesOnly
-              ? 'Value of unpaid & partially paid invoice services'
-              : 'Value of services sold',
-          style: TextStyle(
-            fontSize: theme.mobileTexts.b4.fontSize,
-            color: Colors.grey.shade600,
-          ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                widget.invoicesOnly
+                    ? 'Value of unpaid & partially paid invoice services'
+                    : 'Value of services sold',
+                style: TextStyle(
+                  fontSize: theme.mobileTexts.b4.fontSize,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+            ),
+            appointmentsButton(theme),
+          ],
         ),
         const SizedBox(height: 10),
         Expanded(
@@ -219,6 +227,40 @@ class _SoldServicesViewState extends State<SoldServicesView> {
                   ),
         ),
       ],
+    );
+  }
+
+  Widget appointmentsButton(ThemeProvider theme) {
+    final color = theme.lightModeColor.prColor300;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: const ValueKey('openAppointments'),
+        mouseCursor: SystemMouseCursors.click,
+        borderRadius: BorderRadius.circular(5),
+        onTap:
+            () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AppointmentsPage()),
+            ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 4,
+            children: [
+              Icon(Icons.event_available_outlined, size: 16, color: color),
+              Text(
+                'Appointments',
+                style: TextStyle(
+                  fontSize: theme.mobileTexts.b4.fontSize,
+                  fontWeight: FontWeight.bold,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

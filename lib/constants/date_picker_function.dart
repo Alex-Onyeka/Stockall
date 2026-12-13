@@ -732,10 +732,12 @@ void _showRangeWithTimeDialog({
   );
 }
 
+// [initialDate]: the day the picker opens on (defaults to today).
 Future<DateTime?> myDatePickerAction(
   ThemeProvider theme,
-  BuildContext context,
-) {
+  BuildContext context, {
+  DateTime? initialDate,
+}) {
   return showDatePicker(
     confirmText: 'Select',
     builder: (context, child) {
@@ -817,6 +819,7 @@ Future<DateTime?> myDatePickerAction(
       );
     },
     context: context,
+    initialDate: initialDate,
     firstDate: DateTime(2000, 9, 7, 17, 30),
     lastDate: DateTime(2100, 9, 7, 17, 30),
   );

@@ -28,6 +28,7 @@ import 'package:stockall/services/printing/import_helper.dart'
     show scanBluetoothPrinters;
 import 'package:stockall/classes/services/service_line_status.dart';
 import 'package:stockall/pages/services/components/document_line_sections.dart';
+import 'package:stockall/pages/services/components/service_line_info.dart';
 import 'package:stockall/pages/services/components/service_status_control.dart';
 
 class ReceiptPageDesktop extends StatefulWidget {
@@ -936,6 +937,15 @@ class _ReceiptDetailsContainerState
                                                             ? 'Qty: ${serviceQuantityLabel(productRecord.quantity, productRecord.unit)}'
                                                             : 'Qty: ${productRecord.quantityText()} ${productRecord.unit == 'Others' || productRecord.unit == null ? 'Unit(s)' : productRecord.unit}',
                                                       ),
+                                                      if (productRecord.isServiceLine)
+                                                        ServiceLineInfo(
+                                                          line: productRecord,
+                                                          receiptUuid: widget.mainReceipt.uuid,
+                                                          readOnly: isInvoicePaymentReceipt(
+                                                            widget.mainReceipt,
+                                                          ),
+                                                          theme: widget.theme,
+                                                        ),
                                                       if (productRecord.isServiceLine &&
                                                           !isInvoicePaymentReceipt(
                                                             widget.mainReceipt,

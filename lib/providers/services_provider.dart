@@ -1,15 +1,20 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:stockall/classes/services/service_appointments.dart';
 import 'package:stockall/classes/services/service_constants.dart';
+import 'package:stockall/classes/services/service_line_details.dart';
 import 'package:stockall/classes/services/service_line_status.dart';
 import 'package:stockall/classes/services/sold_service_lines.dart';
 import 'package:stockall/classes/services/temp_service.dart';
+import 'package:stockall/classes/temp_event_log/temp_event_log_class.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/classes/temp_sub_staff/temp_sub_staff.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
+import 'package:stockall/helpers/appointment_documents.dart';
 import 'package:stockall/local_database/invoices/invoices_func.dart';
 import 'package:stockall/local_database/logged_in_user/logged_in_user_func.dart';
 import 'package:stockall/local_database/main_receipt/main_receipt_func.dart';
+import 'package:stockall/local_database/orders_func/orders_func.dart';
 import 'package:stockall/local_database/services/services_func.dart';
 import 'package:stockall/local_database/manage_services_func/manage_services_func.dart';
 import 'package:stockall/local_database/sub_staff/sub_staff_func.dart';
@@ -669,28 +674,209 @@ class ServicesProvider extends ChangeNotifier {
     }
   }
 
+  // Every appointment on the orders, invoices and receipts on this
+  // device, earliest first.
+  List<Appointment> appointments() => appointmentsFrom(
+    orders: returnOrdersProvider().orders,
+    invoices: returnInvoicesProvider().invoicesMain,
+    receipts: returnReceiptProviderSingle().receipts,
+  );
+
+  // Brings the appointments on the days [from] to [to] (from then on
+  // without [to]) from the server, whenever they were booked. Offline
+  // this does nothing: appointments() still has what is on the device.
+  Future<void> loadAppointments({
+    required DateTime from,
+    DateTime? to,
+  }) async {
+    final orders = returnOrdersProvider();
+    await orders.loadAppointmentOrders(shopId(), from: from, to: to);
+    await returnInvoicesProvider().loadAppointmentInvoices(
+      shopId(),
+      from: from,
+      to: to,
+    );
+    await returnReceiptProviderSingle().loadAppointmentReceipts(
+      shopId(),
+      from: from,
+      to: to,
+      orderUuids: [
+        for (final order in orders.orders)
+          if (order.uuid != null &&
+              hasAppointmentInDays(order.orderItems, from: from, to: to) &&
+              order.orderItems.any(
+                (line) =>
+                    (line.remainingQuantity ?? line.quantity) <
+                    line.quantity,
+              ))
+            order.uuid!,
+      ],
+    );
+  }
+
   // -------------------------------------------------------------
   // SOLD SERVICE LINE STATUS
   // -------------------------------------------------------------
   // Sets one sold service line's status, on a receipt
-  // ([receiptUuid]) or an invoice ([invoiceUuid]). Starts from the
-  // latest local copy of the row and saves it through updateReceipt
-  // or updateInvoice, so the existing queues sync it
-  // (updateReceiptsSync, updateInvoicesSync). A status change leaves
-  // the customer's reward and account entries alone. Writes an event
-  // log entry and returns it.
+  // ([receiptUuid]), an invoice ([invoiceUuid]) or an order
+  // ([orderUuid]). Starts from the latest local copy of the row and
+  // saves it through updateReceipt, updateInvoice or updateOrder, so
+  // the existing queues sync it. A status change leaves the customer's
+  // reward and account entries alone. On an order, cancelling an
+  // appointment takes it out of the order's total, and any other
+  // status puts it back. Writes an event log entry and returns it.
   Future<ServiceStatusChange> setServiceLineStatus({
     String? receiptUuid,
     String? invoiceUuid,
+    String? orderUuid,
     required String lineUuid,
     required String statusKey,
+  }) {
+    if (!userCanUpdateServiceStatus()) {
+      return Future.value(
+        const ServiceStatusChange.refused(
+          'You need the Update Service Status permission.',
+        ),
+      );
+    }
+    return _changeServiceLine(
+      receiptUuid: receiptUuid,
+      invoiceUuid: invoiceUuid,
+      orderUuid: orderUuid,
+      lineUuid: lineUuid,
+      invoicePaymentError: 'Change the status on the invoice.',
+      failedError: 'The status could not be saved.',
+      change: (line) {
+        final choices = serviceStatusChoices(
+          line.serviceUuid,
+          isAppointment: line.isAppointment,
+        );
+        if (choices == null) {
+          return (
+            error: 'This service was deleted; its status is read-only.',
+            message: null,
+          );
+        }
+        if (!choices.any((status) => status.key == statusKey)) {
+          return (
+            error: 'Not one of this service\'s statuses.',
+            message: null,
+          );
+        }
+        // Calling an appointment off, or bringing it back.
+        final cancelled = ServiceStatusCatalog.cancelled.key;
+        if (line.isAppointment &&
+            (statusKey == cancelled || serviceLineSavedStatus(line) == cancelled) &&
+            !userCanManageAppointments()) {
+          return (
+            error: 'You need the Manage Appointments permission.',
+            message: null,
+          );
+        }
+        final oldStatus = serviceLineSavedStatus(line);
+        setServiceLineSavedStatus(line, statusKey);
+        return (
+          error: null,
+          message: _statusMessage(line, oldStatus, statusKey),
+        );
+      },
+    );
+  }
+
+  // Sets who does a sold service ([staff]; null for no one), as
+  // setServiceLineStatus sets its status.
+  Future<ServiceStatusChange> setServiceLineStaff({
+    String? receiptUuid,
+    String? invoiceUuid,
+    String? orderUuid,
+    required String lineUuid,
+    required ServiceStaffAssignment? staff,
+  }) {
+    if (!userCanAssignServiceStaff()) {
+      return Future.value(
+        const ServiceStatusChange.refused(
+          'You need the Assign Service Staff permission.',
+        ),
+      );
+    }
+    return _changeServiceLine(
+      receiptUuid: receiptUuid,
+      invoiceUuid: invoiceUuid,
+      orderUuid: orderUuid,
+      lineUuid: lineUuid,
+      invoicePaymentError: 'Change the staff on the invoice.',
+      failedError: 'The staff could not be saved.',
+      change: (line) {
+        String name(ServiceStaffAssignment? s) =>
+            s == null ? 'Unassigned' : (s.staffName ?? 'Staff');
+        final oldStaff = line.assignedStaff;
+        line.assignedStaff = staff;
+        return (
+          error: null,
+          message:
+              'Service Staff Changed: ${serviceLineName(line)}, '
+              '${name(oldStaff)} → ${name(staff)}',
+        );
+      },
+    );
+  }
+
+  // Moves an appointment to [start], and books it again. The money on
+  // its document stays as it is, except that a cancelled appointment
+  // on an order counts in the order's total again.
+  Future<ServiceStatusChange> rescheduleAppointment({
+    String? receiptUuid,
+    String? invoiceUuid,
+    String? orderUuid,
+    required String lineUuid,
+    required DateTime start,
+    DateTime? end,
+  }) {
+    if (!userCanManageAppointments()) {
+      return Future.value(
+        const ServiceStatusChange.refused(
+          'You need the Manage Appointments permission.',
+        ),
+      );
+    }
+    return _changeServiceLine(
+      receiptUuid: receiptUuid,
+      invoiceUuid: invoiceUuid,
+      orderUuid: orderUuid,
+      lineUuid: lineUuid,
+      invoicePaymentError: 'Reschedule on the invoice.',
+      failedError: 'The new time could not be saved.',
+      change: (line) {
+        final oldStart = line.scheduledStart;
+        line.scheduledStart = start;
+        line.scheduledEnd = end;
+        setServiceLineSavedStatus(line, ServiceStatusCatalog.booked.key);
+        return (
+          error: null,
+          message:
+              'Appointment Rescheduled: ${serviceLineName(line)}, '
+              '${oldStart == null ? 'No Time' : appointmentTimeText(oldStart)}'
+              ' → ${appointmentTimeText(start)}',
+        );
+      },
+    );
+  }
+
+  // Makes [change] to a copy of one service line, then saves its
+  // document, queues it for sync and logs the change.
+  Future<ServiceStatusChange> _changeServiceLine({
+    required String? receiptUuid,
+    required String? invoiceUuid,
+    required String? orderUuid,
+    required String lineUuid,
+    required String invoicePaymentError,
+    required String failedError,
+    required ({String? error, String? message}) Function(
+      ServiceLineDetails line,
+    )
+    change,
   }) async {
     try {
-      if (!userCanUpdateServiceStatus()) {
-        return const ServiceStatusChange.refused(
-          'You need the Update Service Status permission.',
-        );
-      }
       if (receiptUuid != null) {
         final latest =
             MainReceiptFunc().getSingleReceipt(uuid: receiptUuid) ??
@@ -701,43 +887,30 @@ class ServicesProvider extends ChangeNotifier {
           return const ServiceStatusChange.refused('Receipt not found.');
         }
         if (isInvoicePaymentReceipt(latest)) {
-          return const ServiceStatusChange.refused(
-            'Change the status on the invoice.',
-          );
+          return ServiceStatusChange.refused(invoicePaymentError);
         }
-        final change = _changedLines(
-          latest.getItems(),
-          lineUuid,
-          statusKey,
-        );
-        if (change.error != null) {
-          return ServiceStatusChange.refused(change.error!);
+        final changed = _changedLines(latest.getItems(), lineUuid, change);
+        if (changed.error != null) {
+          return ServiceStatusChange.refused(changed.error!);
         }
-        final updated = latest.copyWith(items: change.lines);
+        final updated = latest.copyWith(items: changed.lines);
         final saved = await returnReceiptProviderSingle().updateReceipt(
           updated,
           refreshCustomerAccounts: false,
         );
         if (saved == null) {
-          return const ServiceStatusChange.refused(
-            'The status could not be saved.',
-          );
+          return ServiceStatusChange.refused(failedError);
         }
-        final log = returnEventsLogProvider().receiptAdapter(
-          updated,
-          [change.line!.productName],
-          2,
-          message: _statusMessage(
-            change.line!,
-            change.oldStatus,
-            statusKey,
-            SoldServiceLine.onReceipt(updated, change.line!).number,
+        return await _logServiceLineChange(
+          returnEventsLogProvider().receiptAdapter(
+            updated,
+            [changed.line!.productName],
+            2,
+            message:
+                '${changed.message} '
+                '#${SoldServiceLine.onReceipt(updated, changed.line!).number}',
           ),
         );
-        await returnEventsLogProvider().createLog(log);
-        returnData().syncData();
-        notifyListeners();
-        return ServiceStatusChange.saved(log);
       }
       if (invoiceUuid != null) {
         final latest =
@@ -748,116 +921,155 @@ class ServicesProvider extends ChangeNotifier {
         if (latest == null) {
           return const ServiceStatusChange.refused('Invoice not found.');
         }
-        final change = _changedLines(
-          latest.getItems(),
-          lineUuid,
-          statusKey,
-        );
-        if (change.error != null) {
-          return ServiceStatusChange.refused(change.error!);
+        final changed = _changedLines(latest.getItems(), lineUuid, change);
+        if (changed.error != null) {
+          return ServiceStatusChange.refused(changed.error!);
         }
-        latest.items = change.lines;
+        latest.items = changed.lines;
         final saved = await returnInvoicesProvider().updateInvoice(
           invoice: latest,
         );
         if (saved != 1) {
-          return const ServiceStatusChange.refused(
-            'The status could not be saved.',
-          );
+          return ServiceStatusChange.refused(failedError);
         }
-        final log = returnEventsLogProvider().invoiceAdapter(
-          latest,
-          [change.line!.productName],
-          2,
-          message: _statusMessage(
-            change.line!,
-            change.oldStatus,
-            statusKey,
-            SoldServiceLine.onInvoice(latest, change.line!).number,
+        return await _logServiceLineChange(
+          returnEventsLogProvider().invoiceAdapter(
+            latest,
+            [changed.line!.productName],
+            2,
+            message:
+                '${changed.message} '
+                '#${SoldServiceLine.onInvoice(latest, changed.line!).number}',
           ),
         );
-        await returnEventsLogProvider().createLog(log);
-        returnData().syncData();
-        notifyListeners();
-        return ServiceStatusChange.saved(log);
+      }
+      if (orderUuid != null) {
+        return await _changeOrderLine(
+          orderUuid: orderUuid,
+          lineUuid: lineUuid,
+          failedError: failedError,
+          change: change,
+        );
       }
       return const ServiceStatusChange.refused('No document given.');
     } catch (e) {
-      await mainLocalLog('Error changing service status: $e');
-      return const ServiceStatusChange.refused(
-        'The status could not be saved.',
-      );
+      await mainLocalLog('Error changing service line: $e');
+      return ServiceStatusChange.refused(failedError);
     }
   }
 
-  // [lines] copied, with the service line [lineUuid] at [statusKey],
-  // or why it can't be.
+  Future<ServiceStatusChange> _changeOrderLine({
+    required String orderUuid,
+    required String lineUuid,
+    required String failedError,
+    required ({String? error, String? message}) Function(
+      ServiceLineDetails line,
+    )
+    change,
+  }) async {
+    final latest =
+        OrdersFunc()
+            .getOrders()
+            .where((order) => order.uuid == orderUuid)
+            .firstOrNull;
+    if (latest == null) {
+      return const ServiceStatusChange.refused('Order not found.');
+    }
+    final lines =
+        latest.orderItems.map((line) => line.copyWith()).toList();
+    final line =
+        lines.where((line) => line.uuid == lineUuid).firstOrNull;
+    if (line == null || !line.isServiceLine) {
+      return const ServiceStatusChange.refused('Line not found.');
+    }
+    // Once delivered, the receipt's line has the status and staff.
+    if (isDeliveredOrderLine(line)) {
+      return const ServiceStatusChange.refused(
+        'This service was delivered. Change it on its receipt.',
+      );
+    }
+    final result = change(line);
+    if (result.error != null) {
+      return ServiceStatusChange.refused(result.error!);
+    }
+    final updated = latest.copyWith(orderItems: lines)
+      ..recountTotal(before: latest.orderItems);
+    final saved = await returnOrdersProvider().updateOrder(order: updated);
+    if (saved != 1) return ServiceStatusChange.refused(failedError);
+    await returnSalesProvider().refreshOrderCart(orderUuid);
+    return _logServiceLineChange(
+      TempEventLogClass(
+        shopId: shopId(),
+        tableName: 'orders',
+        title: line.productName,
+        event: 'updated',
+        message: '${result.message} #${updated.number}',
+        staffName: returnUserProviderSingle().currentUserMain!.name,
+        departmentName:
+            returnDepartmentProvider().currentDepartment()?.name,
+        departmentUuid:
+            returnDepartmentProvider().currentDepartment()?.uuid,
+        amount: updated.total,
+      ),
+    );
+  }
+
+  Future<ServiceStatusChange> _logServiceLineChange(
+    TempEventLogClass log,
+  ) async {
+    await returnEventsLogProvider().createLog(log);
+    returnData().syncData();
+    notifyListeners();
+    return ServiceStatusChange.saved(log);
+  }
+
+  // [lines] copied, with [change] made to the service line
+  // [lineUuid], or why it can't be.
   ({
     List<TempProductSaleRecord> lines,
     TempProductSaleRecord? line,
-    String? oldStatus,
+    String? message,
     String? error,
   })
   _changedLines(
     List<TempProductSaleRecord> lines,
     String lineUuid,
-    String statusKey,
+    ({String? error, String? message}) Function(ServiceLineDetails line)
+    change,
   ) {
     final index = lines.indexWhere((line) => line.uuid == lineUuid);
+    String? error;
     if (index < 0) {
-      return (lines: lines, line: null, oldStatus: null, error: 'Line not found.');
+      error = 'Line not found.';
+    } else if (!lines[index].isServiceLine || lines[index].isVoid == true) {
+      error = 'Not a sold service line.';
     }
-    final current = lines[index];
-    if (!current.isServiceLine || current.isVoid == true) {
-      return (
-        lines: lines,
-        line: null,
-        oldStatus: null,
-        error: 'Not a sold service line.',
-      );
+    if (error != null) {
+      return (lines: lines, line: null, message: null, error: error);
     }
-    final choices = serviceStatusChoices(current.serviceUuid);
-    if (choices == null) {
-      return (
-        lines: lines,
-        line: null,
-        oldStatus: null,
-        error: 'This service was deleted; its status is read-only.',
-      );
+    final copied = [for (final line in lines) line.copy()];
+    final result = change(copied[index]);
+    if (result.error != null) {
+      return (lines: lines, line: null, message: null, error: result.error);
     }
-    if (!choices.any((status) => status.key == statusKey)) {
-      return (
-        lines: lines,
-        line: null,
-        oldStatus: null,
-        error: 'Not one of this service\'s statuses.',
-      );
-    }
-    final copied = [
-      for (var i = 0; i < lines.length; i++)
-        i == index
-            ? lines[i].copy(serviceStatus: statusKey)
-            : lines[i].copy(),
-    ];
     return (
       lines: copied,
       line: copied[index],
-      oldStatus: current.serviceStatus,
+      message: result.message,
       error: null,
     );
   }
 
   String _statusMessage(
-    TempProductSaleRecord line,
+    ServiceLineDetails line,
     String? oldStatus,
     String newStatus,
-    String number,
   ) {
     String label(String? key) =>
         key == null
             ? 'No Status'
             : serviceStatusDefinition(key, line.serviceUuid).label;
-    return 'Service Status Changed: ${line.productName}, '
-        '${label(oldStatus)} → ${label(newStatus)} #$number';
+    return 'Service Status Changed: ${serviceLineName(line)}, '
+        '${label(oldStatus)} → ${label(newStatus)}';
   }
 }

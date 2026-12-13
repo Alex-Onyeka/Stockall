@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/services/service_appointments.dart';
 import 'package:stockall/classes/services/service_line_details.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
@@ -236,6 +237,26 @@ class OrderItems extends HiveObject
   });
 
   bool get isServiceLine => serviceUuid != null;
+
+  // A Cancelled or No Show service: nothing is left to deliver or
+  // charge, but remainingQuantity is kept, so booking it again brings
+  // it back.
+  bool get isCalledOff =>
+      isServiceLine && calledOffStatuses.contains(serviceStatus);
+
+  double get outstandingQuantity =>
+      isCalledOff ? 0 : (remainingQuantity ?? quantity);
+
+  // The part of this line the order charges for: all of it, or only
+  // what was delivered before it was called off.
+  double get chargedShare {
+    if (!isCalledOff) return 1;
+    if (quantity <= 0) return 0;
+    return ((quantity - (remainingQuantity ?? quantity)) / quantity).clamp(
+      0.0,
+      1.0,
+    );
+  }
 
   factory OrderItems.fromJson(Map<String, dynamic> json) {
     return OrderItems(

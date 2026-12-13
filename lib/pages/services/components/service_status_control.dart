@@ -1,24 +1,28 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/services/service_line_details.dart';
 import 'package:stockall/classes/services/service_line_status.dart';
-import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/providers/services_provider.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
-// A sold service line's status, on the receipt and invoice pages and
-// on the Services tab tiles. Tapping it opens the service's sale
+// A sold service line's status, on the receipt, invoice and order
+// pages, the Appointments page and the Services tab tiles. Tapping it opens the service's sale
 // statuses (any can be picked) when the user has Update Service
-// Status, the service still exists, and the line is not on an
-// invoice payment receipt; otherwise it is read-only.
+// Status, the service still exists (or the line is an appointment),
+// and the line is not on an invoice payment receipt or delivered from
+// its order; otherwise it is read-only.
 class ServiceStatusControl extends StatefulWidget {
-  final TempProductSaleRecord line;
-  // The document the line is on: one of the two.
+  final ServiceLineDetails line;
+  // The document the line is on: one of the three.
   final String? receiptUuid;
   final String? invoiceUuid;
+  final String? orderUuid;
   final bool onInvoicePayment;
   final ThemeProvider theme;
   final void Function(String statusKey)? onChanged;
+  // Asked before a picked status is saved; false leaves it as it is.
+  final Future<bool> Function(String statusKey)? confirmChange;
 
   const ServiceStatusControl({
     super.key,
@@ -26,8 +30,10 @@ class ServiceStatusControl extends StatefulWidget {
     required this.theme,
     this.receiptUuid,
     this.invoiceUuid,
+    this.orderUuid,
     this.onInvoicePayment = false,
     this.onChanged,
+    this.confirmChange,
   });
 
   @override
@@ -38,23 +44,30 @@ class ServiceStatusControl extends StatefulWidget {
 class _ServiceStatusControlState extends State<ServiceStatusControl> {
   bool saving = false;
 
-  String? get status => widget.line.serviceStatus;
+  String? get status => serviceLineSavedStatus(widget.line);
 
-  bool get canChange => canChangeServiceStatus(
-    serviceUuid: widget.line.serviceUuid,
-    onInvoicePayment: widget.onInvoicePayment,
-  );
+  bool get canChange =>
+      !isDeliveredOrderLine(widget.line) &&
+      canChangeServiceStatus(
+        serviceUuid: widget.line.serviceUuid,
+        onInvoicePayment: widget.onInvoicePayment,
+        isAppointment: widget.line.isAppointment,
+      );
 
   Future<void> pick() async {
     final choices =
-        serviceStatusChoices(widget.line.serviceUuid) ?? const [];
+        serviceStatusChoices(
+          widget.line.serviceUuid,
+          isAppointment: widget.line.isAppointment,
+        ) ??
+        const [];
     final chosen = await showDialog<String>(
       context: context,
       builder:
           (dialogContext) => DialogTemplate(
             theme: widget.theme,
             title: 'Change Status',
-            message: widget.line.productName,
+            message: serviceLineName(widget.line),
             showMainBottomActionButton: false,
             cancelText: 'Cancel',
             action: () => Navigator.of(dialogContext).pop(),
@@ -130,18 +143,22 @@ class _ServiceStatusControlState extends State<ServiceStatusControl> {
           ),
     );
     if (chosen == null || chosen == status || !mounted) return;
+    if (await widget.confirmChange?.call(chosen) == false || !mounted) {
+      return;
+    }
     setState(() => saving = true);
     final result = await ServicesProvider().setServiceLineStatus(
       receiptUuid: widget.receiptUuid,
       invoiceUuid: widget.invoiceUuid,
-      lineUuid: widget.line.uuid ?? '',
+      orderUuid: widget.orderUuid,
+      lineUuid: serviceLineUuid(widget.line) ?? '',
       statusKey: chosen,
     );
     if (!mounted) return;
     setState(() {
       saving = false;
       // The page's copy of the line follows the saved row.
-      if (result.saved) widget.line.serviceStatus = chosen;
+      if (result.saved) setServiceLineSavedStatus(widget.line, chosen);
     });
     if (result.saved) {
       widget.onChanged?.call(chosen);
@@ -213,7 +230,7 @@ class _ServiceStatusControlState extends State<ServiceStatusControl> {
     return Align(
       alignment: Alignment.centerLeft,
       child: Material(
-        key: ValueKey('serviceStatus-${widget.line.uuid}'),
+        key: ValueKey('serviceStatus-${serviceLineUuid(widget.line)}'),
         color: Colors.transparent,
         child: InkWell(
           mouseCursor:

@@ -191,6 +191,9 @@ class _DocketSummary {
     required TempCart cart,
     required List<TempCartItem> items,
   }) {
+    final fixedDiscount = returnSalesProvider().chargedFixedDiscount(
+      cart,
+    );
     final subtotal = items.fold<double>(
       0.0,
       (sum, item) => sum + item.totalCost(),
@@ -202,7 +205,7 @@ class _DocketSummary {
 
     if (subtotal > 0) {
       if (cart.fixedDiscount != null) {
-        discount = (cart.fixedDiscount ?? 0).clamp(0.0, subtotal);
+        discount = (fixedDiscount ?? 0).clamp(0.0, subtotal);
       } else if (cart.discount != null) {
         final pct = (cart.discount ?? 0).clamp(0.0, 100.0);
         final rateStr =
@@ -293,6 +296,8 @@ Future<Uint8List> _buildPdfA4Docket({
     TemplateFormat.a4,
   );
   final fmt = DocFormat(currency: shop?.currency ?? '');
+  // A service that was called off isn't billed.
+  items = returnSalesProvider().chargedLines(cart, items);
   final summary = _DocketSummary.compute(cart: cart, items: items);
   final layout = docketA4Layout(
     withTotals: setTotal,
@@ -369,6 +374,8 @@ Future<Uint8List> _buildPdfRoll({
   //         ? 5
   //         : 7;
   double totalText = narrow ? 8 : 10;
+  // A service that was called off isn't billed.
+  items = returnSalesProvider().chargedLines(cart, items);
   final summary = _DocketSummary.compute(cart: cart, items: items);
   final pdf = pw.Document();
 

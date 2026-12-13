@@ -19,6 +19,7 @@ import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/generate_barcode.dart';
 import 'package:stockall/constants/subscription/sales_auth.dart';
+import 'package:stockall/helpers/appointment_documents.dart';
 import 'package:stockall/local_database/orders_func/orders_func.dart';
 import 'package:stockall/local_database/orders_func/unsync_funcs/created/created_orders_func.dart';
 import 'package:stockall/local_database/orders_func/unsync_funcs/deleted/deleted_orders_func.dart';
@@ -117,6 +118,8 @@ class OrdersProvider extends ChangeNotifier {
       order.barcode = barcode;
       final recordType = order.bookingUuid != null
           ? BusinessSessionRecordTypes.bookingOrders
+          : order.isAppointmentsOnly
+          ? BusinessSessionRecordTypes.serviceAppointments
           : BusinessSessionRecordTypes.orders;
       order.sessionUuid ??= returnBusinessSessionProviderSingle()
           .activeSessionUuidForNewRecord(
@@ -217,6 +220,60 @@ class OrdersProvider extends ChangeNotifier {
         'Error Fetching Single Order: ${e.toString()}',
       );
     }
+  }
+
+  // Loads the orders with an appointment on the days [from] to [to]
+  // (from then on without [to]), whenever they were made, beside those
+  // already here. Does nothing offline, or while a change on this
+  // device is waiting to upload.
+  Future<void> loadAppointmentOrders(
+    int shopId, {
+    required DateTime from,
+    DateTime? to,
+  }) async {
+    if (!await connectivity.isOnline() || !OrdersFunc().isSynced()) return;
+    // As they are now, to tell which change while the server answers.
+    final before = {
+      for (final order in _orders)
+        if (order.uuid != null &&
+            hasAppointmentInDays(order.orderItems, from: from, to: to))
+          order.uuid!: order.toJson().toString(),
+    };
+    try {
+      final found = await fetchAppointmentDocuments(
+        supabase: supabase,
+        table: tableName,
+        shopId: shopId,
+        from: from,
+        to: to,
+        known: before.keys,
+      );
+      if (!OrdersFunc().isSynced()) return;
+      final merged = mergeAppointmentDocuments(
+        local: _orders,
+        fetched: found.rows.map(Orders.fromJson).toList(),
+        gone: found.gone,
+        uuidOf: (order) => order.uuid,
+        createdAtOf: (order) => order.createdAt,
+        changed: {
+          for (final order in _orders)
+            if (before.containsKey(order.uuid) &&
+                before[order.uuid] != order.toJson().toString())
+              order.uuid!,
+        },
+      );
+      _orders = merged.all;
+      for (final order in merged.saved) {
+        await OrdersFunc().createOrder(order);
+      }
+      for (final uuid in merged.removed) {
+        await OrdersFunc().deleteOrder(uuid);
+      }
+      await mainLocalLog('Appointment Orders Gotten ${found.rows.length}');
+    } catch (e) {
+      await mainLocalLog('Error Getting Appointment Orders: $e');
+    }
+    notifyListeners();
   }
 
   // READ orders for a shop (defaults to current business day; fetches older ranges on demand)
@@ -1045,7 +1102,7 @@ class OrdersProvider extends ChangeNotifier {
       final orderItem = order.getOrderItem(
         newItem: deliveryItem,
       );
-      if (orderItem == null) {
+      if (orderItem == null || orderItem.isCalledOff) {
         return false;
       }
 

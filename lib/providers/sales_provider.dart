@@ -7,8 +7,10 @@ import 'package:stockall/classes/online_cart/online_cart.dart';
 import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/providers/online_carts_provider.dart';
+import 'package:stockall/providers/subscription_provider.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
+import 'package:stockall/classes/services/service_appointments.dart';
 import 'package:stockall/classes/services/service_cart_mapper.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
@@ -1248,8 +1250,9 @@ class SalesProvider extends ChangeNotifier {
         action: performAction,
       );
     } else if (value == 3) {
-      SalesAuthAction().manageOrdersAction(
+      SalesAuthAction().orderCartAction(
         context: context,
+        lines: currentCart().getCartItems(),
         action: performAction,
       );
     } else {
@@ -1314,8 +1317,8 @@ class SalesProvider extends ChangeNotifier {
     // required double receiptOriginalCost,
     required double fixedDiscountAmount,
     required double itemCost,
+    required double sub,
   }) {
-    double sub = calcSubTotal();
     if (sub <= 0) return 0;
     double itemPercent =
         ((fixedDiscountAmount * 100) / sub);
@@ -1325,7 +1328,10 @@ class SalesProvider extends ChangeNotifier {
     return result;
   }
 
-  void addFixedDiscount(double? discount) {
+  // [sameDiscount]: the cart's own discount again, after its lines
+  // changed. A line that was called off then keeps its part of it, as
+  // on the saved order. A new discount is only for the other lines.
+  void addFixedDiscount(double? discount, {bool sameDiscount = false}) {
     if (discount == null || discount <= 0) {
       currentCart().fixedDiscount = null;
       currentCart().discount = null;
@@ -1336,12 +1342,31 @@ class SalesProvider extends ChangeNotifier {
     } else {
       currentCart().fixedDiscount = discount;
       currentCart().discount = null;
-      for (var item in currentCart().getCartItems()) {
+      final lines = currentCart().getCartItems();
+      var calledOff =
+          lines
+              .where((item) => isCalledOffLine(currentCart(), item))
+              .toList();
+      if (calledOff.length == lines.length) calledOff = [];
+      var toSpread = discount;
+      for (var item in calledOff) {
+        item.discount = null;
+        item.fixedDiscount = sameDiscount ? item.fixedDiscount ?? 0 : 0;
+        toSpread -= item.discountCost();
+      }
+      final others =
+          lines.where((item) => !calledOff.contains(item)).toList();
+      final sub = others.fold<double>(
+        0,
+        (total, item) => total + item.totalCost(),
+      );
+      for (var item in others) {
         item.discount = null;
         item.fixedDiscount =
             calcSalesRecalcFixedDiscountPercentageAmountcordRevenue(
-              fixedDiscountAmount: discount,
+              fixedDiscountAmount: toSpread.clamp(0.0, discount),
               itemCost: item.totalCost(),
+              sub: sub,
             );
       }
     }
@@ -1426,7 +1451,10 @@ class SalesProvider extends ChangeNotifier {
       addPercentageDiscount(currentCart().discount);
     }
     if (currentCart().fixedDiscount != null) {
-      addFixedDiscount(currentCart().fixedDiscount);
+      addFixedDiscount(
+        currentCart().fixedDiscount,
+        sameDiscount: true,
+      );
     }
     CartFunc().updateMainCart(currentMainCart());
   }
@@ -1999,6 +2027,29 @@ class SalesProvider extends ChangeNotifier {
     }
   }
 
+  // The plan rule for saving this cart as an order: the Orders plan,
+  // or only appointments. An order that already held something else is
+  // edited as before. Shows the plan message when it refuses.
+  bool _planAllowsOrderCart(BuildContext context) {
+    if (SubscriptionProvider().subscription?.plan == null) return true;
+    final editUuid = currentCart().orderUuidEdit;
+    if (editUuid != null) {
+      final saved =
+          OrdersFunc()
+              .getOrders()
+              .where((order) => order.uuid == editUuid)
+              .firstOrNull;
+      if (saved != null && !holdsOnlyAppointments(saved.orderItems)) {
+        return true;
+      }
+    }
+    return SalesAuthAction().orderCartAction(
+      context: context,
+      lines: currentCart().getCartItems(),
+      action: () {},
+    );
+  }
+
   Future<CheckoutResponse?> checkoutMain({
     required BuildContext context,
     required TempCart salesCartItem,
@@ -2138,36 +2189,73 @@ class SalesProvider extends ChangeNotifier {
           currentCart().id ??
           uuidGen();
       await mainLocalLog('🌹🌹 Created Date: $createdAt');
+      // What an edit doesn't change is kept from the saved receipt.
+      final receiptDepartmentUuid =
+          existingReceipt != null
+              ? existingReceipt.departmentUuidNew
+              : departmentUuid();
+      final receiptDepartmentName =
+          existingReceipt != null
+              ? existingReceipt.departmentName
+              : departmentName();
+      // The exact time it was created, unless the edit sets another
+      // date or time (returnDate drops the seconds).
+      final receiptCreatedAt =
+          existingReceipt != null &&
+                  currentCart().customDate == null &&
+                  currentCart().timeOfDay == null
+              ? existingReceipt.createdAt
+              : createdAt;
+      final previousPayment = existingReceipt?.paymentBreakdown();
+      final samePayment =
+          previousPayment != null &&
+          previousPayment.label == breakdown.label &&
+          previousPayment.bank == breakdown.bank &&
+          previousPayment.cash == breakdown.cash &&
+          previousPayment.account == breakdown.account;
       TempMainReceipt receipt = TempMainReceipt(
         id: existingReceipt?.id,
         barcode: existingReceipt?.barcode,
         tempItems: null,
         salesTypeIndex: existingReceipt?.salesTypeIndex ?? 1,
-        orderUuid: salesCartItem.orderUuid,
+        orderUuid:
+            salesCartItem.orderUuid ?? existingReceipt?.orderUuid,
         // A sale from a booking's cart, or an edit of one.
-        bookingUuid: currentCart().bookingUuid,
+        bookingUuid:
+            currentCart().bookingUuid ??
+            existingReceipt?.bookingUuid,
+        roomUuid: existingReceipt?.roomUuid,
+        roomName: existingReceipt?.roomName,
+        bookingStart: existingReceipt?.bookingStart,
+        bookingEnd: existingReceipt?.bookingEnd,
         sessionUuid: existingReceipt?.sessionUuid,
         invoiceUuid: existingReceipt?.invoiceUuid,
         comment: currentCart().comment,
         subStaffName:
             currentCart().subStaffName ??
             currentMainCart().subStaff?.staffName,
-        departmentName: departmentName(),
-        departmentUuidNew: departmentUuid(),
-        createdAt: createdAt,
+        departmentName: receiptDepartmentName,
+        departmentUuidNew: receiptDepartmentUuid,
+        departmentUuid: existingReceipt?.departmentUuid,
+        createdAt: receiptCreatedAt,
         shopId: shopId,
         staffId: salesCartItem.staffId ?? staffUuid(), // staffId,
         staffName: salesCartItem.staffName ?? staffName(), // staffName,
-        checkoutStaffUuid: currentActorUuid,
+        checkoutStaffUuid:
+            existingReceipt?.checkoutStaffUuid ??
+            currentActorUuid,
         checkoutStaffName:
-            currentActorName.isNotEmpty ? currentActorName : staffName(),
+            existingReceipt?.checkoutStaffName ??
+            (currentActorName.isNotEmpty ? currentActorName : staffName()),
         paymentMethod:
             breakdown.label == PaymentMethods.bank
                 ? (currentCart()
                         .selectedBank
                         ?.displayName ??
                     currentCart().selectedBankName ??
-                    breakdown.label)
+                    (samePayment
+                        ? existingReceipt!.paymentMethod
+                        : breakdown.label))
                 : breakdown.label,
         customerAccount: breakdown.account,
         bank: breakdown.bank,
@@ -2175,6 +2263,10 @@ class SalesProvider extends ChangeNotifier {
         isInvoice:
             existingReceipt?.isInvoice ??
             (salesCartItem.cartItemTypeIndex == 2),
+        customerId:
+            existingReceipt?.customerUuid == customerUuid()
+                ? existingReceipt?.customerId
+                : null,
         customerName: customerName(),
         customerUuid: customerUuid(),
         uuid: uuid,
@@ -2190,11 +2282,12 @@ class SalesProvider extends ChangeNotifier {
                 ? returnShopProvider().getServiceChargePercent()
                 : null,
         originalCost: calcSubTotal(),
-        balance: null,
+        balance: existingReceipt?.balance,
         subStaffUuid:
             currentCart().subStaffUuid ??
             currentMainCart().subStaff?.uuid,
-        cartName: currentCart().cartName,
+        cartName:
+            currentCart().cartName ?? existingReceipt?.cartName,
         paymentEntries: payments,
         selectedBank:
             currentCart().selectedBank ??
@@ -2202,20 +2295,22 @@ class SalesProvider extends ChangeNotifier {
                 ? PaymentMethod(
                   bankName: currentCart().selectedBankName!,
                 )
+                : samePayment
+                ? existingReceipt?.selectedBank
                 : null),
       );
       // Built before the receipt is saved so the same lines are
       // stored in receipt.items and in product_sales.
       final productSaleRecords = buildSaleRecords(
         cartItems: salesCartItem.getCartItemsAll(),
-        createdAt: createdAt,
+        createdAt: receiptCreatedAt,
         shopId: shopId,
         staffId: staffUuid(), // staffId,
         staffName: staffName(), // staffName,
         customerUuid: customerUuid(),
         customerName: customerName(),
-        departmentName: departmentName(),
-        departmentUuid: departmentUuid(),
+        departmentName: receiptDepartmentName,
+        departmentUuid: receiptDepartmentUuid,
         receiptId: receipt.id ?? 0,
         receiptUuid: receipt.uuid,
         previousLines: existingReceipt?.getItems() ?? const [],
@@ -2225,7 +2320,7 @@ class SalesProvider extends ChangeNotifier {
         final tempProductSaleRecords = buildSaleRecords(
           cartItems:
               salesCartItem.tempCartItems?.toList() ?? [],
-          createdAt: createdAt,
+          createdAt: receiptCreatedAt,
           shopId: shopId,
           staffId: staffUuid(), // staffId,
           staffName: staffName(), // staffName,
@@ -3564,10 +3659,15 @@ class SalesProvider extends ChangeNotifier {
       }
     } else {
       await mainLocalLog('Order Creation Begin');
+      if (context.mounted && !_planAllowsOrderCart(context)) {
+        return null;
+      }
       if (bookingRecordType == null &&
           currentCart().orderUuidEdit == null) {
         final orderRecordType = currentCart().bookingUuid != null
             ? BusinessSessionRecordTypes.bookingOrders
+            : holdsOnlyAppointments(currentCart().getCartItems())
+            ? BusinessSessionRecordTypes.serviceAppointments
             : BusinessSessionRecordTypes.orders;
         final isOpen = await ensureBusinessOpenForRecord(
           context,
@@ -3588,21 +3688,7 @@ class SalesProvider extends ChangeNotifier {
       // (barcode, session, department...) is kept from it.
       final existingOrder =
           isOrderEdit
-              ? returnOrdersProvider().orders
-                      .where(
-                        (o) =>
-                            o.uuid ==
-                            currentCart().orderUuidEdit,
-                      )
-                      .firstOrNull ??
-                  OrdersFunc()
-                      .getOrders()
-                      .where(
-                        (o) =>
-                            o.uuid ==
-                            currentCart().orderUuidEdit,
-                      )
-                      .firstOrNull
+              ? _savedOrder(currentCart().orderUuidEdit!)
               : null;
       final orderDepartmentUuid =
           existingOrder != null
@@ -3664,8 +3750,10 @@ class SalesProvider extends ChangeNotifier {
             currentCart().bookingUuid ??
             existingOrder?.bookingUuid,
       );
+      // Order lines have no void mark, so a voided cart line saved
+      // here could be delivered. Invoices leave them out too.
       final orderItems =
-          salesCartItem.getCartItemsAll().map((cartItem) {
+          salesCartItem.getCartItems().map((cartItem) {
             final product = cartItem.getItem();
 
             mainLocalLog(
@@ -4359,14 +4447,16 @@ class SalesProvider extends ChangeNotifier {
     if (sub <= 0) return 0;
     double raw;
     if (currentCart().fixedDiscount != null) {
-      raw = currentCart().fixedDiscount ?? 0;
+      raw = chargedFixedDiscount(currentCart()) ?? 0;
     } else if (currentCart().discount != null) {
       final pct = (currentCart().discount ?? 0).clamp(0.0, 100.0);
       raw = sub * (pct / 100);
     } else {
       raw = 0;
       for (var item in currentCart().getCartItems()) {
-        raw += item.discountCost();
+        raw +=
+            item.discountCost() *
+            chargedShareOf(currentCart(), item);
       }
     }
     return raw.clamp(0.0, sub);
@@ -4613,9 +4703,121 @@ class SalesProvider extends ChangeNotifier {
   double calcSubTotal() {
     double tempTotal = 0;
     for (var item in currentCart().getCartItems()) {
-      tempTotal += item.totalCost();
+      tempTotal +=
+          item.totalCost() * chargedShareOf(currentCart(), item);
     }
     return tempTotal;
+  }
+
+  // -------------------------------------------------------------
+  // LINES CALLED OFF (an order being edited)
+  //
+  // A service that was cancelled, or whose customer didn't show up,
+  // stays in the cart but isn't charged, as on the saved order.
+
+  Orders? _savedOrder(String uuid) =>
+      returnOrdersProvider().orders
+          .where((order) => order.uuid == uuid)
+          .firstOrNull ??
+      OrdersFunc()
+          .getOrders()
+          .where((order) => order.uuid == uuid)
+          .firstOrNull;
+
+  // The saved line a service [line] edits, when [cart] edits an order.
+  OrderItems? savedOrderLineOf(TempCart cart, TempCartItem line) {
+    if (cart.cartItemTypeIndex != 3 ||
+        cart.orderUuidEdit == null ||
+        !line.isServiceLine) {
+      return null;
+    }
+    return _savedOrder(cart.orderUuidEdit!)?.orderItems
+        .where((saved) => saved.uuid == line.uuid)
+        .firstOrNull;
+  }
+
+  // Whether saving [cart] leaves [line] called off. A new time in the
+  // cart books it again.
+  bool isCalledOffLine(TempCart cart, TempCartItem line) {
+    final saved = savedOrderLineOf(cart, line);
+    return saved != null &&
+        calledOffStatuses.contains(
+          orderLineServiceStatus(line: line, previous: saved),
+        );
+  }
+
+  // The part of [line] that [cart] charges for: all of it, or only
+  // what was delivered before it was called off.
+  double chargedShareOf(TempCart cart, TempCartItem line) {
+    if (!isCalledOffLine(cart, line)) return 1;
+    if (line.quantity <= 0) return 0;
+    final saved = savedOrderLineOf(cart, line)!;
+    final delivered =
+        saved.quantity - (saved.remainingQuantity ?? saved.quantity);
+    return (delivered / line.quantity).clamp(0.0, 1.0);
+  }
+
+  // [cart]'s fixed discount. A line's part of it leaves with the line.
+  double? chargedFixedDiscount(TempCart cart) {
+    final lines = cart.getCartItems();
+    if (cart.fixedDiscount == null ||
+        !lines.any((line) => isCalledOffLine(cart, line))) {
+      return cart.fixedDiscount;
+    }
+    return lines.fold<double>(
+      0,
+      (total, line) =>
+          total + line.discountCost() * chargedShareOf(cart, line),
+    );
+  }
+
+  // [lines] of [cart] as they are charged, for the customer display
+  // and the printed bill.
+  List<TempCartItem> chargedLines(
+    TempCart cart,
+    List<TempCartItem> lines,
+  ) => [
+    for (final line in lines)
+      if (!isCalledOffLine(cart, line))
+        line
+      else if (chargedShareOf(cart, line) > 0)
+        line.copyWith(
+          quantity: line.quantity * chargedShareOf(cart, line),
+          customPrice:
+              line.setTotalPrice && line.customPrice != null
+                  ? line.customPrice! * chargedShareOf(cart, line)
+                  : null,
+          fixedDiscount:
+              line.fixedDiscount == null
+                  ? null
+                  : line.fixedDiscount! * chargedShareOf(cart, line),
+        ),
+  ];
+
+  // Called when a line of the order [orderUuid] is saved outside its
+  // cart: an open cart that edits the order shows the new total.
+  Future<void> refreshOrderCart(String orderUuid) async {
+    final cart =
+        mainCartQueue
+            .expand((mainCart) => mainCart.cartQueue)
+            .where((cart) => cart.orderUuidEdit == orderUuid)
+            .firstOrNull;
+    if (cart == null) return;
+    notifyListeners();
+    final shop = returnShopProvider().userShop();
+    if (shop == null || cart.id == null || cart.id != cartIdCache) return;
+    await returnMultiDisplayProvider().updateWindow(
+      cartClass: AltCartClass(
+        manageCustomerReward: shop.manageCustomerReward ?? false,
+        cashBack: shop.customerPercentageReward,
+        cartId: cart.id!,
+        currency: shop.currency,
+        cartItems: cart.getCartItemsAll().reversed.toList(),
+        fixedDiscount: cart.fixedDiscount,
+        percentDiscount: cart.discount,
+        vat: shop.applyVAT == true ? vat : 0,
+      ),
+    );
   }
 
   double calcFinalTotal() {

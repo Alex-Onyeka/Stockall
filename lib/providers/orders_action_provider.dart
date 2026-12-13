@@ -37,7 +37,8 @@ class OrdersActionProvider extends ChangeNotifier {
   int addAllItemsToList({required List<OrderItems> items}) {
     var value = 1;
     for (var item in items) {
-      if (item.getActualRemainingQuantity() != 0) {
+      if (item.getActualRemainingQuantity() != 0 &&
+          !item.isCalledOff) {
         var products = returnData().productListMain.where(
           (it) => it.uuid == item.productUuid,
         );

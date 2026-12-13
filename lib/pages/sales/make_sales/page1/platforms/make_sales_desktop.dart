@@ -3638,8 +3638,9 @@ class SalesTypeSwitchButton extends StatelessWidget {
                 context: context,
               )
               : index == 3
-              ? !SalesAuthAction().manageOrdersAction(
+              ? !SalesAuthAction().orderCartAction(
                 context: context,
+                lines: currentCart().getCartItems(),
               )
               : false,
     );

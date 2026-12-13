@@ -382,7 +382,9 @@ Future<Uint8List> _buildPdfRollOrder({
                 ),
                 totalRow(
                   'Status:',
-                  status == 0
+                  order.isCancelled
+                      ? 'Cancelled'
+                      : status == 0
                       ? 'Unpaid'
                       : status == 1
                       ? 'Partial'

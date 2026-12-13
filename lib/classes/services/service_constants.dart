@@ -670,6 +670,13 @@ class ServiceStatusCatalog {
     scope: ServiceStatusScope.transaction,
   );
 
+  static const ServiceStatusDefinition noShow = ServiceStatusDefinition(
+    key: 'no_show',
+    label: 'No Show',
+    colorValue: 0xFF6D4C41, // Brown
+    scope: ServiceStatusScope.transaction,
+  );
+
   /// All predefined local statuses.
   static const List<ServiceStatusDefinition> defaults = [
     available,
@@ -685,6 +692,7 @@ class ServiceStatusCatalog {
     completed,
     onHold,
     cancelled,
+    noShow,
   ];
 
   /// Default catalogue-level availability statuses.
@@ -706,6 +714,7 @@ class ServiceStatusCatalog {
     completed,
     onHold,
     cancelled,
+    noShow,
   ];
 
   /// [statuses] in catalogue order ([defaults]), then any custom statuses

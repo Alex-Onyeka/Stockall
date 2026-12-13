@@ -9,6 +9,9 @@ class BusinessSessionRecordTypes {
   static const String orders = 'orders';
   static const String bookingOrders = 'booking_orders';
   static const String extraServiceOrders = 'extra_service_orders';
+  // Orders that hold only appointments, so a shop can keep taking
+  // bookings while it is closed.
+  static const String serviceAppointments = 'service_appointments';
   static const String drafts = 'drafts';
   static const String expenses = 'expenses';
   static const String purchases = 'purchases';
@@ -27,6 +30,7 @@ class BusinessSessionRecordTypes {
     orders,
     bookingOrders,
     extraServiceOrders,
+    serviceAppointments,
     drafts,
     expenses,
     purchases,
@@ -38,6 +42,13 @@ class BusinessSessionRecordTypes {
     materialQuantityUpdates,
     productionItemQuantityUpdates,
   ];
+
+  /// The types a shop controls until it chooses: every type except
+  /// [serviceAppointments], which is off until it is ticked.
+  static Set<String> get controlledByDefault => {
+    for (final key in all)
+      if (key != serviceAppointments) key,
+  };
 
   static const Set<String> _legacyDefaultKeys = {
     receipts,
@@ -79,11 +90,13 @@ class BusinessSessionRecordTypes {
   };
 
   /// The record types [saved] controls, with the types added since it was
-  /// saved filled in as described above. Null when [saved] is null (every
-  /// type is controlled); the legacy 6-item list reads as every type.
-  static Set<String>? controlledKeys(List<String>? saved) {
-    if (saved == null) return null;
-    if (isLegacyAllSelected(saved)) return all.toSet();
+  /// saved filled in as described above. Null and the legacy 6-item list
+  /// read as [controlledByDefault]. [serviceAppointments] is controlled
+  /// only when it is in [saved].
+  static Set<String> controlledKeys(List<String>? saved) {
+    if (saved == null || isLegacyAllSelected(saved)) {
+      return controlledByDefault;
+    }
     final keys = saved.toSet();
     if (keys.containsAll(_keysBeforeExtraServiceOrders)) {
       keys.add(extraServiceOrders);
@@ -103,6 +116,8 @@ class BusinessSessionRecordTypes {
         return 'Room Booking Orders';
       case extraServiceOrders:
         return 'Extra Service Orders';
+      case serviceAppointments:
+        return 'Service Appointments';
       case drafts:
         return 'Drafts';
       case expenses:

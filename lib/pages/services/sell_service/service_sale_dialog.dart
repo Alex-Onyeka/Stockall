@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/services/service_appointments.dart';
 import 'package:stockall/classes/services/service_cart_mapper.dart';
 import 'package:stockall/classes/services/service_constants.dart';
+import 'package:stockall/classes/services/service_line_status.dart';
 import 'package:stockall/classes/services/temp_service.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
+import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/small_button_main.dart';
 import 'package:stockall/components/discount_setter.dart/discount_setter_widget.dart';
@@ -13,10 +16,14 @@ import 'package:stockall/constants/app_version_compare.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
+import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/components/text_fields/edit_cart_text_field.dart';
 import 'package:stockall/components/text_fields/money_textfield.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/customers/customers_list/customer_list.dart';
 import 'package:stockall/pages/products/product_details/platforms/components/price_selection_widget.dart';
+import 'package:stockall/pages/services/components/appointment_time_fields.dart';
+import 'package:stockall/pages/services/components/service_staff_picker.dart';
 import 'package:stockall/pages/services/sell_service/service_tile_cart_search.dart';
 
 const String serviceUnavailableTitle = 'Service Unavailable';
@@ -138,6 +145,25 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
   late bool customPriceOn;
   bool isSaving = false;
 
+  // The line's time and who does it. Both optional.
+  late final AppointmentTime appointment;
+  ServiceStaffAssignment? staff;
+  // For the clash note: those on the device, then those other devices
+  // booked for the chosen day, once they load.
+  late List<Appointment> knownAppointments =
+      returnServicesProvider().appointments();
+  DateTime? checkedDay;
+
+  Future<void> checkDay() async {
+    final day = appointment.date;
+    if (day == null || day == checkedDay) return;
+    checkedDay = day;
+    final services = returnServicesProvider();
+    await services.loadAppointments(from: day, to: day);
+    if (!mounted) return;
+    setState(() => knownAppointments = services.appointments());
+  }
+
   // The field the keypad types into.
   _KeypadTarget keypadTarget = _KeypadTarget.quantity;
   // The keypad's first digit replaces the field's text, as in the
@@ -167,6 +193,8 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
             ? serviceAllowsCustomPrice(service)
             : base.item.setCustomPrice;
     allowsDiscount = service?.allowDiscount ?? true;
+    appointment = AppointmentTime.of(base.scheduledStart, base.scheduledEnd);
+    staff = base.assignedStaff;
     priceUuid = base.priceUuid;
     quantityController.text = formatDimension(base.quantity);
     if (base.customPrice != null) {
@@ -235,6 +263,104 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
       manageSalesWastage: null,
       isPercentageWastage: null,
       wastageAmount: null,
+      scheduledStart: appointment.start,
+      scheduledEnd: appointment.end,
+      assignedStaffType: staff?.staffType.value,
+      assignedStaffId: staff?.effectiveId,
+      assignedStaffName: staff?.staffName,
+    );
+  }
+
+  // The appointment fields show for a service that uses scheduling,
+  // and on a line that has a time already.
+  bool get showsAppointment =>
+      widget.service?.enableScheduling == true || base.isAppointment;
+
+  // Moving a saved appointment through Edit needs the permission, as
+  // rescheduling it does.
+  bool get canChangeTime =>
+      !base.isAppointment ||
+      !returnSalesProvider().currentCart().isReceiptEdit ||
+      userCanManageAppointments();
+
+  bool get canChangeStaff => userCanAssignServiceStaff();
+
+  // Paying on arrival is an order: said on a sale's cart when this
+  // user can switch it to one. A booking's cart is never an order.
+  bool get showsOrderHint {
+    final cart = returnSalesProvider().currentCart();
+    return appointment.start != null &&
+        cart.cartItemTypeIndex == 1 &&
+        !cart.isReceiptEdit &&
+        cart.bookingUuid == null &&
+        authorization(authorized: Authorizations().manageOrders);
+  }
+
+  // Who else the chosen person is down for at this time, or null.
+  String? clashNote(TempCartItem line) {
+    if (!line.isAppointment || line.assignedStaff == null) return null;
+    final name = line.assignedStaffName ?? 'This person';
+    final saved = clashingAppointments(
+      line,
+      knownAppointments,
+      exceptLineUuid: line.uuid,
+    ).firstOrNull;
+    if (saved != null) {
+      return appointmentClashText(line.assignedStaffName, saved);
+    }
+    final inCart =
+        returnSalesProvider()
+            .currentCart()
+            .getCartItems()
+            .where(
+              (other) =>
+                  other.uuid != line.uuid && appointmentsClash(line, other),
+            )
+            .firstOrNull;
+    return inCart == null
+        ? null
+        : '$name already has ${inCart.item.name} at '
+            '${appointmentTimeText(inCart.scheduledStart!)} in this cart.';
+  }
+
+  Future<void> pickStaff() async {
+    final picked = await showServiceStaffPicker(
+      context: context,
+      current: staff,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => staff = picked.staff);
+  }
+
+  // An appointment usually has a customer. Asks for one when the cart
+  // has none; it can go on without.
+  Future<void> askForCustomer() async {
+    final cart = returnSalesProvider().currentCart();
+    if (cart.selectedCustomer != null ||
+        (cart.selectedCustomerName ?? '').trim().isNotEmpty ||
+        cart.bookingUuid != null ||
+        !SalesAuthAction().addCustomerToSaleAction(context: context)) {
+      return;
+    }
+    final choose = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogContext) => ConfirmationAlert(
+            key: const ValueKey('appointmentCustomerPrompt'),
+            theme: returnTheme(context, listen: false),
+            title: 'Add a Customer?',
+            message:
+                'This appointment has no customer. Add one so you know '
+                'who is coming.',
+            actionButtonText: 'Select Customer',
+            cancelButtonText: 'Continue Without',
+            action: () => Navigator.of(dialogContext).pop(true),
+          ),
+    );
+    if (choose != true || !mounted) return;
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CustomerList(isSales: true)),
     );
   }
 
@@ -272,6 +398,15 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
       return (
         title: 'Invalid Price',
         message: 'The price can\'t be negative.',
+      );
+    }
+    if (appointment.isUnfinished) {
+      return (
+        title: 'Appointment Not Complete',
+        message:
+            appointment.date == null
+                ? 'Choose the date too, or tap Clear for no appointment.'
+                : 'Choose the time too, or tap Clear for no appointment.',
       );
     }
     final discountValue = _parse(discountController);
@@ -359,6 +494,10 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
     setState(() => isSaving = false);
     if (result.isNotEmpty &&
         result != 'Quantity Limit Exceeded') {
+      if (line.isAppointment && !base.isAppointment) {
+        await askForCustomer();
+        if (!mounted) return;
+      }
       Navigator.of(context).pop(true);
     }
   }
@@ -450,6 +589,79 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
         onTap: onTap,
         child: SizedBox(height: 30, width: 50, child: Icon(icon)),
       ),
+    );
+  }
+
+  Widget sectionTitle(String text) {
+    final theme = returnTheme(context, listen: false);
+    return Text(
+      text,
+      style: TextStyle(
+        fontSize: theme.mobileTexts.b3.fontSize,
+        fontWeight: FontWeight.bold,
+      ),
+    );
+  }
+
+  // The appointment time and who does the service.
+  Widget detailsFields(TempCartItem line) {
+    final theme = returnTheme(context, listen: false);
+    final clash = clashNote(line);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 8,
+      children: [
+        if (showsAppointment) ...[
+          sectionTitle('Appointment (Optional)'),
+          if (canChangeTime)
+            AppointmentTimeFields(
+              value: appointment,
+              theme: theme,
+              onChanged: () {
+                setState(() {});
+                checkDay();
+              },
+            )
+          else
+            ServiceChoiceBox(
+              key: const ValueKey('appointmentReadOnly'),
+              theme: theme,
+              icon: Icons.calendar_month_outlined,
+              text: appointmentTimeText(base.scheduledStart!),
+              isEmpty: false,
+              onTap: null,
+            ),
+          if (showsOrderHint)
+            Text(
+              'Paying on arrival? Save this cart as an Order.',
+              key: const ValueKey('appointmentOrderHint'),
+              style: TextStyle(
+                fontSize: theme.mobileTexts.b4.fontSize,
+                color: Colors.grey.shade700,
+              ),
+            ),
+        ],
+        if (canChangeStaff || staff != null) ...[
+          const SizedBox(height: 2),
+          sectionTitle('Staff (Optional)'),
+          ServiceChoiceBox(
+            key: const ValueKey('serviceStaffField'),
+            theme: theme,
+            icon: Icons.person_outline,
+            text: staff == null ? 'Unassigned' : (staff!.staffName ?? 'Staff'),
+            isEmpty: staff == null,
+            onTap: canChangeStaff ? pickStaff : null,
+          ),
+        ],
+        if (clash != null)
+          ServiceNote(
+            key: const ValueKey('appointmentClashNote'),
+            theme: theme,
+            icon: Icons.warning_amber_rounded,
+            text: clash,
+          ),
+      ],
     );
   }
 
@@ -652,6 +864,10 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
             controller: discountController,
             theme: theme,
           ),
+        ],
+        if (showsAppointment || canChangeStaff || staff != null) ...[
+          const SizedBox(height: 20),
+          detailsFields(line),
         ],
         const SizedBox(height: 20),
         Container(

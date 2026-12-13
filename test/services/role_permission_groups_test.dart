@@ -16,12 +16,14 @@ void main() {
     'Delete Items',
   ];
 
-  test('The four Services permissions have the expected names', () {
+  test('The six Services permissions have the expected names', () {
     expect(servicesPermissions(), [
       'Add Services',
       'Update Services',
       'Delete Services',
       'Update Service Status',
+      'Manage Appointments',
+      'Assign Service Staff',
     ]);
   });
 
@@ -139,7 +141,7 @@ void main() {
       servicesOn: true,
     );
     expect(groups.general, isEmpty);
-    expect(groups.services.length, 4);
+    expect(groups.services.length, 6);
   });
 
   // The page passes general + services to GroupedPermissionsList.

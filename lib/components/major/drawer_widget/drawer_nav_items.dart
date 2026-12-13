@@ -7,6 +7,7 @@ import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/appointments/appointments_page.dart';
 import 'package:stockall/pages/bookings/bookings_list/bookings_page.dart';
 import 'package:stockall/pages/calculator_page/calculator_page.dart';
 import 'package:stockall/pages/customers/customers_list/customer_list.dart';
@@ -372,6 +373,22 @@ class DrawerNavItems extends StatelessWidget {
                 ),
             title: 'Orders',
             icon: Icons.article_outlined,
+          ),
+        ),
+        // Without Manage Appointments the page lists only the user's
+        // own, so it needs no permission.
+        Visibility(
+          visible: returnShopProvider().isServicesOn(),
+          child: buildTile(
+            itemIndex: appointmentsNavIndex,
+            height: 14,
+            action:
+                () => _pushPage(
+                  context,
+                  const AppointmentsPage(fromMenu: true),
+                ),
+            title: 'Appointments',
+            icon: Icons.event_available_outlined,
           ),
         ),
         const SizedBox(height: 5),

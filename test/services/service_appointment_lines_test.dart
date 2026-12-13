@@ -13,6 +13,7 @@ import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/classes/temp_drafts/draft_items.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
+import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_orders/order_items.dart';
 import 'package:stockall/classes/temp_orders/orders.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
@@ -23,6 +24,7 @@ import 'package:stockall/providers/drafts_provider.dart';
 import 'package:stockall/providers/invoices_provider.dart';
 import 'package:stockall/providers/orders_action_provider.dart';
 import 'package:stockall/providers/orders_provider.dart';
+import 'package:stockall/providers/receipts_provider.dart';
 
 import '../hotel_screen_harness.dart';
 import 'service_sale_fixtures.dart';
@@ -405,6 +407,7 @@ void main() {
     required DateTime createdDate,
     String? orderUuid,
     String? invoiceUuid,
+    String? receiptUuid,
   }) =>
       cart(
           'edit-$id',
@@ -415,6 +418,7 @@ void main() {
         )
         ..orderUuidEdit = orderUuid
         ..invoiceUuidEdit = invoiceUuid
+        ..receiptUuidEdit = receiptUuid
         ..isReceiptEdit = true
         ..createdDate = createdDate
         ..tempCartItems = lines.map((l) => l.copyWith()).toList();
@@ -747,6 +751,173 @@ void main() {
     expect(after.checkoutStaffName, 'Zara');
     expect(after.createdAt, createdAt);
     expectDetails(after.getItems().singleWhere((l) => l.isServiceLine));
+  });
+
+  testWidgets('editing a receipt keeps its checkout staff, room and every '
+      'other field it doesn\'t change', (tester) async {
+    final context = await host(tester);
+    final placed = await checkout(
+      tester,
+      context,
+      cart(
+        'appt7788-0000',
+        items: [booked(uuid: 'ten')],
+        customerUuid: adaUuid,
+        customerName: longCustomerName,
+      ),
+      payments: [PaymentEntry(method: PaymentMethods.bank, amount: 5000)],
+    );
+    final uuid = placed!.receipt!.uuid!;
+    TempMainReceipt stored() =>
+        MainReceiptFunc().getReceipts().singleWhere((r) => r.uuid == uuid);
+    final saved =
+        stored()
+          ..customerId = 5
+          ..balance = 12
+          ..sessionUuid = 'session-1'
+          ..departmentUuidNew = 'dept-a'
+          ..departmentUuid = 7
+          ..departmentName = 'Salon'
+          ..cartName = 'Ada at ten'
+          ..bookingUuid = 'booking-x'
+          ..roomUuid = 'room-1'
+          ..roomName = 'Room 1'
+          ..bookingStart = tenAm
+          ..bookingEnd = noon
+          ..paymentMethod = 'GTB'
+          ..selectedBank = PaymentMethod(uuid: 'bank-1', bankName: 'GTB')
+          ..checkoutStaffUuid = 'staff-z'
+          ..checkoutStaffName = 'Zara';
+    final barcode = saved.barcode;
+    final createdAt = saved.createdAt;
+    await quiet(tester, () async {
+      await MainReceiptFunc().createReceipt(saved);
+      await ReceiptsProvider().loadReceiptsOffline(1);
+    });
+
+    Future<void> edit(double paid, List<TempCartItem> extra) async {
+      final before = stored();
+      final lines = sales.convertReceiptToCartItems(
+        receipt: before,
+        saleRecords: before.getItems().map((l) => l.copy()).toList(),
+        context: context,
+      );
+      final res = await checkout(
+        tester,
+        context,
+        editCart(
+          id: '$uuid-$paid',
+          type: 1,
+          lines: [...lines, ...extra],
+          createdDate: createdAt,
+          receiptUuid: uuid,
+        ),
+        payments: [PaymentEntry(method: PaymentMethods.bank, amount: paid)],
+      );
+      expect(res?.receipt?.uuid, uuid);
+    }
+
+    void expectKept(TempMainReceipt after) {
+      expect(after.barcode, barcode);
+      expect(after.createdAt, createdAt);
+      expect(after.customerId, 5);
+      expect(after.balance, 12);
+      expect(after.sessionUuid, 'session-1');
+      expect(after.departmentUuidNew, 'dept-a');
+      expect(after.departmentUuid, 7);
+      expect(after.departmentName, 'Salon');
+      expect(after.cartName, 'Ada at ten');
+      expect(after.bookingUuid, 'booking-x');
+      expect(after.roomUuid, 'room-1');
+      expect(after.roomName, 'Room 1');
+      expect(after.bookingStart, tenAm);
+      expect(after.bookingEnd, noon);
+      expect(after.checkoutStaffUuid, 'staff-z');
+      expect(after.checkoutStaffName, 'Zara');
+      expectDetails(after.getItems().singleWhere((l) => l.isServiceLine));
+    }
+
+    // The same payment: the bank stays too.
+    await edit(5000, const []);
+    expectKept(stored());
+    expect(stored().paymentMethod, 'GTB');
+    expect(stored().selectedBank?.bankName, 'GTB');
+
+    // Another amount, with an item added.
+    await edit(6000, [sodaLine(2)]);
+    expectKept(stored());
+    expect(stored().getItems(), hasLength(2));
+    expect(stored().bank, 6000);
+  });
+
+  testWidgets('a voided line is not saved into an order: not in its total, '
+      'remaining quantity, delivery or stock', (tester) async {
+    final context = await host(tester);
+    final voided =
+        sodaLine(3)
+          ..uuid = 'voided-soda'
+          ..isVoid = true;
+    final placed = await checkout(
+      tester,
+      context,
+      cart(
+        'appt7799-0000',
+        type: 3,
+        items: [booked(uuid: 'ten'), sodaLine(2)..uuid = 'soda', voided],
+      ),
+    );
+    final uuid = placed!.order!.uuid!;
+    final order = storedOrder(uuid);
+    expect(order.orderItems.map((l) => l.uuid), ['ten', 'soda']);
+    expect(order.total, 6000);
+    expect(
+      order.orderItems.fold<double>(0, (s, l) => s + l.remainingQuantity!),
+      3,
+    );
+
+    // An edit that removes the soda leaves no line behind.
+    final lines = OrdersProvider().convertOrderToCartItems(
+      order: order,
+      saleRecords: order.orderItems,
+      context: context,
+    );
+    for (final line in lines.where((l) => !l.isServiceLine)) {
+      line.isVoid = true;
+    }
+    await checkout(
+      tester,
+      context,
+      editCart(
+        id: uuid,
+        type: 3,
+        lines: lines,
+        createdDate: order.createdAt,
+        orderUuid: uuid,
+      ),
+    );
+    final edited = storedOrder(uuid);
+    expect(edited.orderItems.map((l) => l.uuid), ['ten']);
+    expect(edited.total, 5000);
+
+    final stock = sodaStock();
+    OrdersActionProvider()
+      ..clearAll()
+      ..addAllItemsToList(items: edited.orderItems);
+    await quiet(
+      tester,
+      () => OrdersProvider().makeOrderItemDelivery(
+        order: edited,
+        context: context,
+        cashAmount: 5000,
+        bankAmount: 0,
+        customerAmount: 0,
+      ),
+    );
+    final receipt = MainReceiptFunc().getReceipts().singleWhere(
+      (r) => r.orderUuid == uuid,
+    );
+    expect(receipt.getItems().single.serviceUuid, consultUuid);
+    expect(sodaStock(), stock);
   });
 
   testWidgets('saving a draft again keeps its session and department', (

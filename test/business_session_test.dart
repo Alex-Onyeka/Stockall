@@ -76,13 +76,35 @@ void main() {
       );
     });
 
-    test('returns true for all record types when enabled and list is null', () {
+    // Service Appointments is off until a shop ticks it; every other type
+    // is on in the three default cases below.
+    void expectDefaults(TempShopClass shop) {
+      for (final type in BusinessSessionRecordTypes.all) {
+        expect(
+          shop.isRecordTypeControlled(type),
+          type != BusinessSessionRecordTypes.serviceAppointments,
+          reason: type,
+        );
+      }
+    }
+
+    test('every type but Service Appointments when enabled and list is '
+        'null', () {
+      expectDefaults(
+        _makeShop(
+          enableBusinessSessions: true,
+          sessionControlledRecords: null,
+        ),
+      );
+    });
+
+    test('Service Appointments is controlled once ticked', () {
       final shop = _makeShop(
         enableBusinessSessions: true,
-        sessionControlledRecords: null,
+        sessionControlledRecords: BusinessSessionRecordTypes.all.toList(),
       );
       for (final type in BusinessSessionRecordTypes.all) {
-        expect(shop.isRecordTypeControlled(type), isTrue);
+        expect(shop.isRecordTypeControlled(type), isTrue, reason: type);
       }
     });
 
@@ -104,7 +126,7 @@ void main() {
       );
     });
 
-    test('treats legacy 6-item all-selected list as all selected', () {
+    test('treats legacy 6-item all-selected list as the defaults', () {
       final shop = _makeShop(
         enableBusinessSessions: true,
         sessionControlledRecords: const [
@@ -116,9 +138,7 @@ void main() {
           BusinessSessionRecordTypes.inventoryUpdates,
         ],
       );
-      for (final type in BusinessSessionRecordTypes.all) {
-        expect(shop.isRecordTypeControlled(type), isTrue);
-      }
+      expectDefaults(shop);
     });
 
     // The 14 keys saved before Extra Service Orders was added.
@@ -145,9 +165,7 @@ void main() {
         enableBusinessSessions: true,
         sessionControlledRecords: before,
       );
-      for (final type in BusinessSessionRecordTypes.all) {
-        expect(shop.isRecordTypeControlled(type), isTrue, reason: type);
-      }
+      expectDefaults(shop);
     });
 
     test('a shop that left any earlier box off keeps Extra Service Orders '
@@ -202,10 +220,14 @@ void main() {
       );
     });
 
-    test('controlledKeys: null stays null, the list itself is not changed', () {
-      expect(BusinessSessionRecordTypes.controlledKeys(null), isNull);
+    test('controlledKeys: null is the default set, the saved list is not '
+        'changed', () {
+      expect(
+        BusinessSessionRecordTypes.controlledKeys(null),
+        BusinessSessionRecordTypes.controlledByDefault,
+      );
       final saved = [...before];
-      final keys = BusinessSessionRecordTypes.controlledKeys(saved)!;
+      final keys = BusinessSessionRecordTypes.controlledKeys(saved);
       expect(keys, contains(BusinessSessionRecordTypes.extraServiceOrders));
       expect(
         saved,
@@ -263,8 +285,8 @@ void main() {
   });
 
   group('BusinessSessionRecordTypes', () {
-    test('exposes all 15 distinct record types with readable labels', () {
-      expect(BusinessSessionRecordTypes.all.length, 15);
+    test('exposes all 16 distinct record types with readable labels', () {
+      expect(BusinessSessionRecordTypes.all.length, 16);
       expect(
         BusinessSessionRecordTypes.all.toSet().length,
         BusinessSessionRecordTypes.all.length,
@@ -277,6 +299,7 @@ void main() {
           BusinessSessionRecordTypes.orders,
           BusinessSessionRecordTypes.bookingOrders,
           BusinessSessionRecordTypes.extraServiceOrders,
+          BusinessSessionRecordTypes.serviceAppointments,
           BusinessSessionRecordTypes.drafts,
           BusinessSessionRecordTypes.expenses,
           BusinessSessionRecordTypes.purchases,

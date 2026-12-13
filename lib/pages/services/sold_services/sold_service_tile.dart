@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/services/sold_service_lines.dart';
 import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/pages/services/components/service_line_info.dart';
 import 'package:stockall/pages/services/components/service_status_control.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
@@ -90,6 +91,12 @@ class SoldServiceTile extends StatelessWidget {
                       ),
                     ),
                   ],
+                ),
+                ServiceLineInfo(
+                  line: sold.line,
+                  receiptUuid: sold.receipt?.uuid,
+                  invoiceUuid: sold.invoice?.uuid,
+                  theme: theme,
                 ),
                 Text(
                   '${sold.documentLabel} #${sold.number} · '

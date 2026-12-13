@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_orders/order_items.dart';
 import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/pages/services/components/service_line_info.dart';
+import 'package:stockall/pages/services/components/service_status_control.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/classes/services/service_line_status.dart';
 
@@ -9,10 +11,16 @@ class OrderItemListTileOrderPage extends StatelessWidget {
     super.key,
     required this.theme,
     required this.record,
+    this.orderUuid,
+    this.onChanged,
   });
 
   final ThemeProvider theme;
   final OrderItems record;
+  // The order the line is on; after its status or staff changes,
+  // [onChanged].
+  final String? orderUuid;
+  final VoidCallback? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -45,6 +53,24 @@ class OrderItemListTileOrderPage extends StatelessWidget {
                   ),
                   '${record.productName}${record.dimensionsLabel()}',
                 ),
+                if (record.isServiceLine)
+                  ServiceLineInfo(
+                    line: record,
+                    orderUuid: orderUuid,
+                    readOnly: orderUuid == null,
+                    theme: theme,
+                    onChanged: onChanged,
+                  ),
+                // A walk-in service gets its status when delivered.
+                if (record.isServiceLine &&
+                    record.isAppointment &&
+                    !isDeliveredOrderLine(record))
+                  ServiceStatusControl(
+                    line: record,
+                    orderUuid: orderUuid,
+                    theme: theme,
+                    onChanged: (_) => onChanged?.call(),
+                  ),
                 Column(
                   spacing: 3,
                   children: [

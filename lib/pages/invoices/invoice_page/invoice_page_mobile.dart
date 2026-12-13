@@ -22,6 +22,7 @@ import 'package:stockall/services/printing/app_printer_service.dart';
 import 'package:stockall/services/printing/printer_service_mobile.dart';
 import 'package:stockall/classes/services/service_line_status.dart';
 import 'package:stockall/pages/services/components/document_line_sections.dart';
+import 'package:stockall/pages/services/components/service_line_info.dart';
 import 'package:stockall/pages/services/components/service_status_control.dart';
 
 class InvoicePageMobile extends StatefulWidget {
@@ -1021,6 +1022,12 @@ class _InvoicePageMobileState
                                                                     ),
                                                                   ],
                                                                 ),
+                                                                if (record.isServiceLine)
+                                                                  ServiceLineInfo(
+                                                                    line: record,
+                                                                    invoiceUuid: invoice.uuid,
+                                                                    theme: theme,
+                                                                  ),
                                                                 if (record.isServiceLine)
                                                                   ServiceStatusControl(
                                                                     line: record,

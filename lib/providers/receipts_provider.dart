@@ -13,6 +13,7 @@ import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/functions.dart';
+import 'package:stockall/helpers/appointment_documents.dart';
 import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/constants/generate_barcode.dart';
 import 'package:stockall/local_database/customer_account_receipts/customer_account_receipts_func.dart';
@@ -461,6 +462,81 @@ class ReceiptsProvider extends ChangeNotifier {
         'Error Fetching Receipts For Invoices: ${e.toString()}',
       );
     }
+  }
+
+  // Loads the receipts with an appointment on the days [from] to [to]
+  // (from then on without [to]), whenever they were made, beside those
+  // already here, and the receipts of [orderUuids] (what has been paid
+  // on partly delivered orders). Does nothing offline, or while a
+  // change on this device is waiting to upload.
+  Future<void> loadAppointmentReceipts(
+    int shopId, {
+    required DateTime from,
+    DateTime? to,
+    List<String> orderUuids = const [],
+  }) async {
+    if (!await connectivity.isOnline() || !canPullFromServer()) return;
+    // Rejected receipts are only on this device, so they aren't asked
+    // for and never removed.
+    final queued = {
+      for (final created in CreatedReceiptsFunc().getReceipts())
+        created.receipt.uuid,
+    };
+    // As they are now, to tell which change while the server answers.
+    final before = {
+      for (final receipt in _receipts)
+        if (receipt.uuid != null &&
+            !queued.contains(receipt.uuid) &&
+            hasAppointmentInDays(receipt.getItems(), from: from, to: to))
+          receipt.uuid!: receipt.toJson().toString(),
+    };
+    try {
+      final found = await fetchAppointmentDocuments(
+        supabase: supabase,
+        table: 'receipts',
+        shopId: shopId,
+        from: from,
+        to: to,
+        known: before.keys,
+      );
+      final ofOrders = await fetchDocumentsBy(
+        supabase: supabase,
+        table: 'receipts',
+        shopId: shopId,
+        column: 'order_uuid',
+        values: orderUuids,
+      );
+      if (!canPullFromServer()) return;
+      final merged = mergeAppointmentDocuments(
+        local: _receipts,
+        fetched:
+            [
+              ...found.rows,
+              ...ofOrders,
+            ].map(TempMainReceipt.fromJson).toList(),
+        gone: found.gone,
+        uuidOf: (receipt) => receipt.uuid,
+        createdAtOf: (receipt) => receipt.createdAt,
+        changed: {
+          ...queued.whereType<String>(),
+          for (final receipt in _receipts)
+            if (before.containsKey(receipt.uuid) &&
+                before[receipt.uuid] != receipt.toJson().toString())
+              receipt.uuid!,
+        },
+      );
+      _receipts = merged.all;
+      for (final receipt in merged.saved) {
+        await MainReceiptFunc().createReceipt(receipt);
+      }
+      for (final uuid in merged.removed) {
+        await MainReceiptFunc().deleteReceipt(uuid);
+      }
+      await mainLocalLog('Appointment Receipts Gotten ${found.rows.length}');
+    } catch (e) {
+      await mainLocalLog('Error Getting Appointment Receipts: $e');
+    }
+    notifyListeners();
   }
 
   //

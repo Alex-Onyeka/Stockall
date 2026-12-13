@@ -26,6 +26,7 @@ import 'package:stockall/services/auth_service.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 import 'package:stockall/classes/services/service_line_status.dart';
 import 'package:stockall/pages/services/components/document_line_sections.dart';
+import 'package:stockall/pages/services/components/service_line_info.dart';
 import 'package:stockall/pages/services/components/service_status_control.dart';
 
 class ReceiptPageMobile extends StatefulWidget {
@@ -896,6 +897,15 @@ class _ReceiptDetailsContainerState
                                                           ),
                                                         ],
                                                       ),
+                                                      if (productRecord.isServiceLine)
+                                                        ServiceLineInfo(
+                                                          line: productRecord,
+                                                          receiptUuid: widget.mainReceipt.uuid,
+                                                          readOnly: isInvoicePaymentReceipt(
+                                                            widget.mainReceipt,
+                                                          ),
+                                                          theme: widget.theme,
+                                                        ),
                                                       if (productRecord.isServiceLine &&
                                                           !isInvoicePaymentReceipt(
                                                             widget.mainReceipt,
