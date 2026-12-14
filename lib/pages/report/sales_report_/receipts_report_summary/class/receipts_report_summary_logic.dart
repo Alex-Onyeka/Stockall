@@ -435,7 +435,8 @@ class ReceiptsSummaryBuilder {
   }
 
   /// Sales, Invoice Payment and Order Delivery always; Booking
-  /// Payment, Booking Refund and Unknown only when there is one.
+  /// Payment, Booking Refund, Service Refund and Unknown only when
+  /// there is one.
   static List<ReceiptsTypeSummary> types(
     List<ReceiptsReportRow> rows,
   ) {
@@ -507,6 +508,7 @@ class ReceiptsTrendPoint {
   int orderDeliveries = 0;
   int bookingPayments = 0;
   int bookingRefunds = 0;
+  int serviceRefunds = 0;
   int unknown = 0;
 
   ReceiptsTrendPoint(this.start);
@@ -517,6 +519,7 @@ class ReceiptsTrendPoint {
       orderDeliveries +
       bookingPayments +
       bookingRefunds +
+      serviceRefunds +
       unknown;
 }
 
@@ -700,6 +703,9 @@ class ReceiptsTrendBuilder {
         break;
       case ReceiptType.bookingRefund:
         p.bookingRefunds++;
+        break;
+      case ReceiptType.serviceRefund:
+        p.serviceRefunds++;
         break;
       case ReceiptType.unknown:
         p.unknown++;

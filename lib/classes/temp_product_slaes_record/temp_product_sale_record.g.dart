@@ -72,13 +72,14 @@ class TempProductSaleRecordAdapter extends TypeAdapter<TempProductSaleRecord> {
       assignedStaffId: fields[53] as String?,
       assignedStaffName: fields[54] as String?,
       orderLineUuid: fields[55] as String?,
+      serviceSettlement: (fields[56] as Map?)?.cast<String, dynamic>(),
     );
   }
 
   @override
   void write(BinaryWriter writer, TempProductSaleRecord obj) {
     writer
-      ..writeByte(55)
+      ..writeByte(56)
       ..writeByte(0)
       ..write(obj.productRecordId)
       ..writeByte(1)
@@ -188,7 +189,9 @@ class TempProductSaleRecordAdapter extends TypeAdapter<TempProductSaleRecord> {
       ..writeByte(54)
       ..write(obj.assignedStaffName)
       ..writeByte(55)
-      ..write(obj.orderLineUuid);
+      ..write(obj.orderLineUuid)
+      ..writeByte(56)
+      ..write(obj.serviceSettlement);
   }
 
   @override

@@ -527,6 +527,8 @@ class _MainReceiptTileDesktopState
                                 ? (widget.mainReceipt.isBookingRefund
                                     ? 'Refund'
                                     : 'Booking')
+                                : widget.mainReceipt.isServiceRefund
+                                ? 'Service Refund'
                                 : '${getProductRecord().length} Item(s)',
                         theme: theme,
                       ),

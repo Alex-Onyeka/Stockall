@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/temp_expenses/sub_expense.dart';
 import 'package:stockall/classes/temp_expenses/temp_expenses_class.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
@@ -323,8 +324,10 @@ class _AddExpensesFormState extends State<AddExpensesForm> {
             final staffFullName =
                 _selectedStaff == null
                     ? null
-                    : '${_selectedStaff!.name} ${_selectedStaff!.lastName ?? ''}'
-                        .trim();
+                    : serviceStaffFullName(
+                      _selectedStaff!.name,
+                      _selectedStaff!.lastName,
+                    );
             final paymentEntries =
                 useSubs
                     ? SubExpense.paymentEntriesOf(_subExpenses)

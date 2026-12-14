@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/services/service_line_details.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
@@ -190,6 +191,12 @@ class TempProductSaleRecord with ServiceLineDetails {
   @HiveField(55)
   String? orderLineUuid;
 
+  // What became of this service's money when it was cancelled or the
+  // customer didn't show up (ServiceSettlement.toJson), or null.
+  @override
+  @HiveField(56)
+  Map<String, dynamic>? serviceSettlement;
+
   TempProductSaleRecord({
     this.productRecordId,
     required this.createdAt,
@@ -199,7 +206,7 @@ class TempProductSaleRecord with ServiceLineDetails {
     required this.staffId,
     this.customerId,
     this.customerName,
-    required this.staffName,
+    required String? staffName,
     required this.recepitId,
     required this.quantity,
     required this.revenue,
@@ -246,7 +253,8 @@ class TempProductSaleRecord with ServiceLineDetails {
     this.assignedStaffId,
     this.assignedStaffName,
     this.orderLineUuid,
-  });
+    this.serviceSettlement,
+  }) : staffName = cleanCashierName(staffName);
 
   bool get isServiceLine => serviceUuid != null;
 
@@ -341,6 +349,9 @@ class TempProductSaleRecord with ServiceLineDetails {
           json['assigned_staff_id'] as String?,
       assignedStaffName:
           json['assigned_staff_name'] as String?,
+      serviceSettlement: settlementFromJson(
+        json['service_settlement'],
+      ),
       orderLineUuid: json['order_line_uuid'] as String?,
     );
   }
@@ -497,6 +508,7 @@ class TempProductSaleRecord with ServiceLineDetails {
     String? assignedStaffId,
     String? assignedStaffName,
     String? orderLineUuid,
+    Map<String, dynamic>? serviceSettlement,
   }) {
     return TempProductSaleRecord(
       productRecordId:
@@ -567,6 +579,8 @@ class TempProductSaleRecord with ServiceLineDetails {
           assignedStaffId ?? this.assignedStaffId,
       assignedStaffName:
           assignedStaffName ?? this.assignedStaffName,
+      serviceSettlement:
+          serviceSettlement ?? this.serviceSettlement,
       orderLineUuid: orderLineUuid ?? this.orderLineUuid,
     );
   }

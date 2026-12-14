@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
+import 'package:stockall/classes/services/service_settlement.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
@@ -113,7 +114,8 @@ class InvoiceReportRow {
   /// Profit margin percentage: (profit / netRevenue) * 100.
   final double? margin;
 
-  /// Invoice status index: 0 = Unpaid, 1 = Partial, 2 = Paid, -1 = Unavailable.
+  /// Invoice status index: 0 = Unpaid, 1 = Partial, 2 = Paid,
+  /// 3 = Cancelled (every service called off), -1 = Unavailable.
   final int status;
 
   InvoiceReportRow({
@@ -269,7 +271,7 @@ class InvoiceReportRowBuilder {
     if (invoice.fixedDiscount != null &&
         invoice.fixedDiscount! > 0) {
       discountDisplay = formatAmount(
-        invoice.fixedDiscount!,
+        chargedInvoiceDiscount(invoice)!,
       );
     } else if (invoice.generalDiscount != null &&
         invoice.generalDiscount! > 0) {
@@ -375,7 +377,9 @@ class InvoiceReportRowBuilder {
       final double grossItems = lines.fold<double>(
         0,
         (sum, item) =>
-            sum + (item.originalCost ?? item.revenue),
+            sum +
+            (item.originalCost ?? item.revenue) *
+                item.invoiceChargedShare,
       );
       invoiceTotal =
           (grossItems - discountAmount) + vatAmount;
@@ -403,7 +407,7 @@ class InvoiceReportRowBuilder {
       for (final line in lines) {
         if (line.isVoid == true) continue;
         if (line.costPrice != null) {
-          sumCost += line.costPrice!;
+          sumCost += line.costPrice! * line.invoiceChargedShare;
           hasAnyCost = true;
         }
       }
@@ -432,6 +436,8 @@ class InvoiceReportRowBuilder {
     final int status;
     if (invoiceTotal == null) {
       status = -1; // Unavailable
+    } else if (isInvoiceCancelled(invoice)) {
+      status = 3; // Cancelled
     } else if (amountPaid <= 0) {
       status = 0; // Unpaid
     } else if (amountPaid < invoiceTotal &&

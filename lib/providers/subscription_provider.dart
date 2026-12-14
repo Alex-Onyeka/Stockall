@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/subscription/subscription_class.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/classes/temp_sub_payment/temp_sub_payment_class.dart';
@@ -79,8 +80,10 @@ class SubscriptionProvider extends ChangeNotifier {
         subscriptionId: uuidGen(),
         userId: AuthService().currentUser!,
         email: AuthService().currentUserEmail,
-        userName:
-            "${returnUserProvider(context, listen: false).currentUserMain!.name} ${returnUserProvider(context, listen: false).currentUserMain!.lastName ?? ''}",
+        userName: serviceStaffFullName(
+          returnUserProvider(context, listen: false).currentUserMain!.name,
+          returnUserProvider(context, listen: false).currentUserMain!.lastName,
+        ),
       );
       var subTemp =
           await supabase

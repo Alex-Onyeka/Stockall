@@ -299,14 +299,14 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
   // Who else the chosen person is down for at this time, or null.
   String? clashNote(TempCartItem line) {
     if (!line.isAppointment || line.assignedStaff == null) return null;
-    final name = line.assignedStaffName ?? 'This person';
+    final name = line.staffDisplayName ?? 'This person';
     final saved = clashingAppointments(
       line,
       knownAppointments,
       exceptLineUuid: line.uuid,
     ).firstOrNull;
     if (saved != null) {
-      return appointmentClashText(line.assignedStaffName, saved);
+      return appointmentClashText(line.staffDisplayName, saved);
     }
     final inCart =
         returnSalesProvider()

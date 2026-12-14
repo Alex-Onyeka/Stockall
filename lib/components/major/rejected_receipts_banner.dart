@@ -31,6 +31,7 @@ class RejectedReceiptsBanner extends StatelessWidget {
             final lines = rejected.map((r) {
               final type = switch (r.salesTypeIndex) {
                 4 => 'Booking payment',
+                5 when r.isServiceRefund => 'Service refund',
                 5 => 'Booking refund',
                 2 => 'Invoice payment',
                 3 => 'Order delivery',

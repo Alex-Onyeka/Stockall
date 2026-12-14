@@ -12,6 +12,8 @@ import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
 import 'package:stockall/classes/services/service_appointments.dart';
 import 'package:stockall/classes/services/service_cart_mapper.dart';
+import 'package:stockall/classes/services/service_constants.dart';
+import 'package:stockall/classes/services/service_settlement.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/classes/temp_customer_account_receipts/customer_account_receipts.dart';
@@ -244,7 +246,10 @@ class SalesProvider extends ChangeNotifier {
             departmentName: null,
             departmentUuid: null,
             staffId: currentUser().userId,
-            staffName: "${currentUser().name} ${currentUser().lastName}",
+            staffName: serviceStaffFullName(
+              currentUser().name,
+              currentUser().lastName,
+            ),
             cartItems: [],
             cartItemTypeIndex: 1,
             id: uuidGen(),
@@ -396,8 +401,10 @@ class SalesProvider extends ChangeNotifier {
               departmentName: null,
               departmentUuid: null,
               staffId: currentUser().userId,
-              staffName:
-                  "${currentUser().name} ${currentUser().lastName}",
+              staffName: serviceStaffFullName(
+                currentUser().name,
+                currentUser().lastName,
+              ),
               cartItems: [],
               cartItemTypeIndex: 1,
               id: cartId,
@@ -562,8 +569,10 @@ class SalesProvider extends ChangeNotifier {
                   departmentName: null,
                   departmentUuid: null,
                   staffId: currentUser().userId,
-                  staffName:
-                      "${currentUser().name} ${currentUser().lastName}",
+                  staffName: serviceStaffFullName(
+                    currentUser().name,
+                    currentUser().lastName,
+                  ),
                   cartItems: [],
                   cartItemTypeIndex: 1,
                   id: cartId,
@@ -933,8 +942,10 @@ class SalesProvider extends ChangeNotifier {
           departmentName: null,
           departmentUuid: null,
           staffId: currentUser().userId,
-          staffName:
-              "${currentUser().name} ${currentUser().lastName}",
+          staffName: serviceStaffFullName(
+            currentUser().name,
+            currentUser().lastName,
+          ),
           cartItems: [],
           cartItemTypeIndex: 1,
           id: uuidGen(),
@@ -1192,6 +1203,22 @@ class SalesProvider extends ChangeNotifier {
     required BuildContext context,
   }) {
     if (value == 4 && !currentCart().canUseDraft()) {
+      return;
+    }
+    // A settled service's money belongs to the document being edited.
+    if (value != currentCart().cartItemTypeIndex &&
+        currentCart().getCartItems().any((line) => line.isSettled)) {
+      showDialog(
+        context: context,
+        builder:
+            (_) => InfoAlert(
+              theme: returnTheme(context, listen: false),
+              title: 'Can\'t Change the Sale Type',
+              message:
+                  'A cancelled service here had its money settled. Undo '
+                  'that settlement first.',
+            ),
+      );
       return;
     }
 
@@ -1532,11 +1559,14 @@ class SalesProvider extends ChangeNotifier {
   }
 
   String staffName() {
+    final name = serviceStaffFullName(
+      currentUser().name,
+      currentUser().lastName,
+    );
     if (currentCart().invoiceUuidEdit != null) {
-      return currentCart().staffName ??
-          "${currentUser().name} ${currentUser().lastName}";
+      return cleanServiceStaffName(currentCart().staffName) ?? name;
     } else {
-      return "${currentUser().name} ${currentUser().lastName}";
+      return name;
     }
   }
 
@@ -1639,6 +1669,12 @@ class SalesProvider extends ChangeNotifier {
         assignedStaffType: cartItem.assignedStaffType,
         assignedStaffId: cartItem.assignedStaffId,
         assignedStaffName: cartItem.assignedStaffName,
+        serviceSettlement:
+            cartItem.settlement?.onInvoice == true
+                ? cartItem.settlement!
+                    .withFull(settledLineFull(cartItem))
+                    .toJson()
+                : cartItem.serviceSettlement,
         isPercentageWastage: cartItem.isPercentageWastage,
         wastageAmount: cartItem.wastageAmount,
         wastageUnitUuid: cartItem.wastageUnitUuid,
@@ -2139,8 +2175,10 @@ class SalesProvider extends ChangeNotifier {
     }
 
     final currentActorUuid = currentUser().userId;
-    final currentActorName =
-        '${currentUser().name} ${currentUser().lastName}'.trim();
+    final currentActorName = serviceStaffFullName(
+      currentUser().name,
+      currentUser().lastName,
+    );
 
     final createdAt = currentCart().returnDate();
     final breakdown = PaymentBreakdown(payments);
@@ -4406,7 +4444,10 @@ class SalesProvider extends ChangeNotifier {
               departmentName: null,
               departmentUuid: null,
               staffId: currentUser().userId,
-              staffName: '${currentUser().name} ${currentUser().lastName}',
+              staffName: serviceStaffFullName(
+                currentUser().name,
+                currentUser().lastName,
+              ),
               cartItems: [],
               cartItemTypeIndex: 1,
               id: uuidGen(),
@@ -4710,10 +4751,27 @@ class SalesProvider extends ChangeNotifier {
   }
 
   // -------------------------------------------------------------
-  // LINES CALLED OFF (an order being edited)
+  // LINES CALLED OFF (an order or invoice being edited)
   //
   // A service that was cancelled, or whose customer didn't show up,
-  // stays in the cart but isn't charged, as on the saved order.
+  // stays in the cart but isn't charged, as on the saved order. On an
+  // invoice that is so once its money was settled; the line is then
+  // locked, and charges what the shop kept.
+
+  // What a settled invoice line comes to in full in this cart: its
+  // price less its discount, with VAT and service charge.
+  double settledLineFull(TempCartItem line) =>
+      line.revenue() *
+      (1 +
+          returnShopProvider().getVat() / 100 +
+          returnShopProvider().getServiceChargePercent() / 100);
+
+  // Why [line] can't be changed or removed in the cart, or null.
+  String? lockedLineError(TempCartItem line) =>
+      line.isSettled
+          ? 'This service was cancelled and its money settled, so it can\'t '
+              'be changed here. To change it, undo the settlement first.'
+          : null;
 
   Orders? _savedOrder(String uuid) =>
       returnOrdersProvider().orders
@@ -4739,6 +4797,7 @@ class SalesProvider extends ChangeNotifier {
   // Whether saving [cart] leaves [line] called off. A new time in the
   // cart books it again.
   bool isCalledOffLine(TempCart cart, TempCartItem line) {
+    if (line.settlement?.onInvoice == true) return true;
     final saved = savedOrderLineOf(cart, line);
     return saved != null &&
         calledOffStatuses.contains(
@@ -4747,8 +4806,13 @@ class SalesProvider extends ChangeNotifier {
   }
 
   // The part of [line] that [cart] charges for: all of it, or only
-  // what was delivered before it was called off.
+  // what was delivered before it was called off (what the shop kept, on
+  // an invoice).
   double chargedShareOf(TempCart cart, TempCartItem line) {
+    final settlement = line.settlement;
+    if (settlement?.onInvoice == true) {
+      return settlement!.withFull(settledLineFull(line)).chargedShare;
+    }
     if (!isCalledOffLine(cart, line)) return 1;
     if (line.quantity <= 0) return 0;
     final saved = savedOrderLineOf(cart, line)!;
@@ -5581,6 +5645,8 @@ class SalesProvider extends ChangeNotifier {
     required TempCartItem newItem,
     required bool isCustomEdit,
   }) async {
+    final locked = lockedLineError(existingLine);
+    if (locked != null) return locked;
     var item = existingLine;
     var voidItem = findVoidLine(currentCart(), newItem);
 
@@ -6068,6 +6134,7 @@ class SalesProvider extends ChangeNotifier {
     required bool setCustomPrice,
     String? voidReason,
   }) async {
+    if (lockedLineError(cartItem) != null) return false;
     final originalLine =
         currentCart()
             .getCartItems()
@@ -6184,6 +6251,7 @@ class SalesProvider extends ChangeNotifier {
     BuildContext context, {
     String? voidReason,
   }) async {
+    if (lockedLineError(item) != null) return;
     if (returnShopProvider().userShop()!.trackCart ==
         true) {
       var newItem = item.copyWith(
@@ -6467,6 +6535,7 @@ class SalesProvider extends ChangeNotifier {
       assignedStaffType: record.assignedStaffType,
       assignedStaffId: record.assignedStaffId,
       assignedStaffName: record.assignedStaffName,
+      serviceSettlement: record.serviceSettlement,
     );
   }
 
@@ -6599,6 +6668,23 @@ class SalesProvider extends ChangeNotifier {
     if (receipt.orderUuid != null || receipt.invoiceUuid != null) {
       await mainLocalLog(
         'Cannot edit order delivery or invoice payment receipt via onEditReceipt: ${receipt.uuid}',
+      );
+      return;
+    }
+    // Money was given back for a service on it, or it is the refund.
+    final settled =
+        receipt.isServiceRefund
+            ? 'A refund can\'t be edited. Delete it to undo it.'
+            : settledReceiptError(receipt);
+    if (settled != null) {
+      showDialog(
+        context: context,
+        builder:
+            (_) => InfoAlert(
+              theme: returnTheme(context, listen: false),
+              title: 'Can\'t Edit This Receipt',
+              message: settled,
+            ),
       );
       return;
     }
@@ -6753,8 +6839,10 @@ class SalesProvider extends ChangeNotifier {
                     cartItems: [],
                     cartItemTypeIndex: 1,
                     staffId: currentUser().userId,
-                    staffName:
-                        "${currentUser().name} ${currentUser().lastName}",
+                    staffName: serviceStaffFullName(
+                      currentUser().name,
+                      currentUser().lastName,
+                    ),
                     id: uuidGen(),
                     orderUuidEdit: null,
                   ),

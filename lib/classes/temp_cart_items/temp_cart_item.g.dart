@@ -50,13 +50,14 @@ class TempCartItemAdapter extends TypeAdapter<TempCartItem> {
       assignedStaffType: fields[31] as String?,
       assignedStaffId: fields[32] as String?,
       assignedStaffName: fields[33] as String?,
+      serviceSettlement: (fields[34] as Map?)?.cast<String, dynamic>(),
     );
   }
 
   @override
   void write(BinaryWriter writer, TempCartItem obj) {
     writer
-      ..writeByte(33)
+      ..writeByte(34)
       ..writeByte(0)
       ..write(obj.item)
       ..writeByte(1)
@@ -122,7 +123,9 @@ class TempCartItemAdapter extends TypeAdapter<TempCartItem> {
       ..writeByte(32)
       ..write(obj.assignedStaffId)
       ..writeByte(33)
-      ..write(obj.assignedStaffName);
+      ..write(obj.assignedStaffName)
+      ..writeByte(34)
+      ..write(obj.serviceSettlement);
   }
 
   @override

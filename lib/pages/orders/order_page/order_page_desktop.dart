@@ -5,6 +5,7 @@ import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
 import 'package:stockall/classes/temp_orders/order_items.dart';
 import 'package:stockall/classes/temp_orders/orders.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
+import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/alert_dialogues/printer_settings_dialog.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/functions.dart';
@@ -23,6 +24,7 @@ import 'package:stockall/services/printing/app_printer_service.dart';
 import 'package:stockall/services/printing/printer_service_mobile.dart'
     show scanBluetoothPrintersOrder;
 import 'package:stockall/pages/services/components/document_line_sections.dart';
+import 'package:stockall/providers/services_provider.dart';
 
 class OrderPageDesktop extends StatefulWidget {
   final CheckoutResponse checkoutResponse;
@@ -470,6 +472,20 @@ class _OrderPageDesktopState
                           child: ActionButtonSmall(
                             isLoading: isDeleteLoading,
                             action: () {
+                              final settlementBlock = ServicesProvider()
+                                  .orderSettlementDeleteError(order.uuid);
+                              if (settlementBlock != null) {
+                                showDialog(
+                                  context: context,
+                                  builder:
+                                      (_) => InfoAlert(
+                                        theme: theme,
+                                        title: 'Undo the Settlement First',
+                                        message: settlementBlock,
+                                      ),
+                                );
+                                return;
+                              }
                               showDialog(
                                 context: context,
                                 builder: (confirmDialog) {

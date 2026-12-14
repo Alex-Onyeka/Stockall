@@ -1862,6 +1862,9 @@ class _InvoiceReportTableViewState
           if (r.status == 1)
             return _badge('Partial', amber);
           if (r.status == 2) return _badge('Paid', green);
+          if (r.status == 3) {
+            return _badge('Cancelled', Colors.grey);
+          }
           return _badge('N/A', Colors.grey);
         },
       ),

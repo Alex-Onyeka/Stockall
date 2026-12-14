@@ -123,6 +123,12 @@ class TempCartItem extends HiveObject
   @HiveField(33)
   String? assignedStaffName;
 
+  // What became of this service's money when it was cancelled or the
+  // customer didn't show up (ServiceSettlement.toJson), or null.
+  @override
+  @HiveField(34)
+  Map<String, dynamic>? serviceSettlement;
+
   TempCartItem({
     required this.item,
     required this.itemUuid,
@@ -157,6 +163,7 @@ class TempCartItem extends HiveObject
     this.assignedStaffType,
     this.assignedStaffId,
     this.assignedStaffName,
+    this.serviceSettlement,
   });
 
   bool get isServiceLine => serviceUuid != null;
@@ -252,6 +259,9 @@ class TempCartItem extends HiveObject
           json['assigned_staff_id'] as String?,
       assignedStaffName:
           json['assigned_staff_name'] as String?,
+      serviceSettlement: settlementFromJson(
+        json['service_settlement'],
+      ),
     );
   }
 
@@ -322,6 +332,7 @@ class TempCartItem extends HiveObject
     String? assignedStaffType,
     String? assignedStaffId,
     String? assignedStaffName,
+    Map<String, dynamic>? serviceSettlement,
   }) {
     return TempCartItem(
       item: item ?? this.item,
@@ -368,6 +379,8 @@ class TempCartItem extends HiveObject
           assignedStaffId ?? this.assignedStaffId,
       assignedStaffName:
           assignedStaffName ?? this.assignedStaffName,
+      serviceSettlement:
+          serviceSettlement ?? this.serviceSettlement,
     );
   }
 
@@ -891,6 +904,7 @@ class TempCartItem extends HiveObject
       assignedStaffType: assignedStaffType,
       assignedStaffId: assignedStaffId,
       assignedStaffName: assignedStaffName,
+      serviceSettlement: serviceSettlement,
     );
   }
 

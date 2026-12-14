@@ -61,7 +61,7 @@ class _RescheduleDialogState extends State<RescheduleDialog> {
     return clash == null
         ? null
         : appointmentClashText(
-          widget.appointment.line.assignedStaffName,
+          widget.appointment.line.staffDisplayName,
           clash,
         );
   }

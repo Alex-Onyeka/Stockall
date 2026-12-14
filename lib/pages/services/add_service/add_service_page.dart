@@ -1340,7 +1340,7 @@ class _AddServicePageState extends State<AddServicePage> {
                         .where((u) => u.userId == _selectedUserId)
                         .map(
                           (u) =>
-                              '${u.name}${u.lastName != null && u.lastName!.isNotEmpty ? ' ${u.lastName}' : ''}',
+                              serviceStaffFullName(u.name, u.lastName),
                         )
                         .firstOrNull ??
                     'Select Real User',
@@ -1351,7 +1351,7 @@ class _AddServicePageState extends State<AddServicePage> {
                       (u) => (
                         id: u.userId!,
                         name:
-                            '${u.name}${u.lastName != null && u.lastName!.isNotEmpty ? ' ${u.lastName}' : ''}',
+                            serviceStaffFullName(u.name, u.lastName),
                       ),
                     )
                     .toList(),

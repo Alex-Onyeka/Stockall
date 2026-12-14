@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
 import 'package:stockall/classes/temp_expenses/temp_expenses_class.dart';
@@ -704,9 +705,8 @@ class StaffReportRow {
 
   /// "First Last" as saved, else 'Not Set'.
   static String nameOf(TempUserClass user) {
-    final parts =
-        [_name(user.name), _name(user.lastName)].whereType<String>().toList();
-    return parts.isEmpty ? 'Not Set' : parts.join(' ');
+    final name = serviceStaffFullName(user.name, user.lastName);
+    return name.isEmpty ? 'Not Set' : name;
   }
 }
 

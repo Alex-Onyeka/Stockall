@@ -143,6 +143,12 @@ class DraftItems extends HiveObject
   @HiveField(41)
   String? assignedStaffName;
 
+  // What became of this service's money when it was cancelled or the
+  // customer didn't show up (ServiceSettlement.toJson), or null.
+  @override
+  @HiveField(42)
+  Map<String, dynamic>? serviceSettlement;
+
   DraftItems({
     required this.uuid,
     required this.draftId,
@@ -185,6 +191,7 @@ class DraftItems extends HiveObject
     this.assignedStaffType,
     this.assignedStaffId,
     this.assignedStaffName,
+    this.serviceSettlement,
   });
 
   bool get isServiceLine => serviceUuid != null;
@@ -266,6 +273,9 @@ class DraftItems extends HiveObject
           json['assigned_staff_id'] as String?,
       assignedStaffName:
           json['assigned_staff_name'] as String?,
+      serviceSettlement: settlementFromJson(
+        json['service_settlement'],
+      ),
     );
   }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/temp_departments_class/department_class.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/helpers/business_session_helper.dart';
@@ -406,7 +407,7 @@ class BusinessSessionProvider extends ChangeNotifier {
     try {
       final user = returnUserProviderSingle().currentUserMain;
       if (user != null) {
-        final fullName = '${user.name} ${user.lastName}'.trim();
+        final fullName = serviceStaffFullName(user.name, user.lastName);
         return (
           user.userId,
           fullName.isNotEmpty ? fullName : (user.email ?? 'Staff'),

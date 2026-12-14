@@ -10,7 +10,7 @@ import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/orders/order_page/deliver_order_items/deliver_order_page.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
-import 'package:stockall/providers/services_provider.dart';
+import 'package:stockall/pages/services/components/service_settlement_dialog.dart';
 
 // What can be done with an appointment from the Appointments page, and
 // who may. Once an order's line is delivered its receipt has the
@@ -80,9 +80,15 @@ String cancelAppointmentText(Appointment appointment, String amountPaid) {
         '${paid ? ' The $amountPaid already paid on this order stays as '
                 'it is.' : ''}';
   }
-  return 'Only the status changes. '
-      '${paid ? '$amountPaid has been paid on this $document, and nothing '
-              'is refunded.' : 'The $document\'s total stays the same.'}';
+  // Money paid for the service itself is asked about instead
+  // (changeSoldServiceStatus): what is paid here is for the others.
+  if (paid) {
+    return 'Only the status changes. $amountPaid has been paid on this '
+        '$document, and nothing is refunded.';
+  }
+  return appointment.invoice != null
+      ? 'It is marked Cancelled and left out of the invoice\'s total.'
+      : 'Only the status changes. The $document\'s total stays the same.';
 }
 
 Future<bool> confirmCancelAppointment(
@@ -114,15 +120,16 @@ Future<void> cancelAppointment(
   BuildContext context,
   Appointment appointment,
 ) async {
-  if (!await confirmCancelAppointment(context, appointment)) return;
-  final result = await ServicesProvider().setServiceLineStatus(
+  final result = await changeSoldServiceStatus(
+    context: context,
+    line: appointment.line,
     orderUuid: appointment.order?.uuid,
     invoiceUuid: appointment.invoice?.uuid,
     receiptUuid: appointment.receipt?.uuid,
-    lineUuid: appointment.lineUuid ?? '',
     statusKey: ServiceStatusCatalog.cancelled.key,
+    confirm: () => confirmCancelAppointment(context, appointment),
   );
-  if (result.saved || !context.mounted) return;
+  if (result == null || result.saved || !context.mounted) return;
   await showDialog(
     context: context,
     builder:

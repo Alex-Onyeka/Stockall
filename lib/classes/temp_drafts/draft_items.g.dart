@@ -58,13 +58,14 @@ class DraftItemsAdapter extends TypeAdapter<DraftItems> {
       assignedStaffType: fields[39] as String?,
       assignedStaffId: fields[40] as String?,
       assignedStaffName: fields[41] as String?,
+      serviceSettlement: (fields[42] as Map?)?.cast<String, dynamic>(),
     );
   }
 
   @override
   void write(BinaryWriter writer, DraftItems obj) {
     writer
-      ..writeByte(41)
+      ..writeByte(42)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -146,7 +147,9 @@ class DraftItemsAdapter extends TypeAdapter<DraftItems> {
       ..writeByte(40)
       ..write(obj.assignedStaffId)
       ..writeByte(41)
-      ..write(obj.assignedStaffName);
+      ..write(obj.assignedStaffName)
+      ..writeByte(42)
+      ..write(obj.serviceSettlement);
   }
 
   @override

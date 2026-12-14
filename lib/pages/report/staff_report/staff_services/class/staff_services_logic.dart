@@ -1,6 +1,7 @@
 import 'package:stockall/classes/services/service_appointments.dart';
 import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/services/service_quantity_label.dart';
+import 'package:stockall/classes/services/service_settlement.dart';
 import 'package:stockall/classes/services/sold_service_lines.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
@@ -262,8 +263,11 @@ class StaffServices {
     }
     double unpaidShare(TempInvoice invoice) {
       final total = invoice.getTotalMainRevenueInvoice();
-      if (total <= 0) return 0;
-      return ((total - (paid[invoice.uuid] ?? 0)) / total).clamp(0.0, 1.0);
+      // Money kept on a cancelled service is paid already, and is not
+      // part of what the other services cost.
+      final open = total - invoiceKept(invoice.items ?? const []);
+      if (open <= 0.005) return 0;
+      return ((total - (paid[invoice.uuid] ?? 0)) / open).clamp(0.0, 1.0);
     }
 
     final sold =
@@ -280,7 +284,7 @@ class StaffServices {
     // one it was saved with.
     final savedNames = <String, String>{};
     for (final line in sold) {
-      final name = line.line.assignedStaffName?.trim() ?? '';
+      final name = line.line.staffDisplayName ?? '';
       if (name.isNotEmpty) {
         savedNames.putIfAbsent(appointmentStaffKey(line.line), () => name);
       }

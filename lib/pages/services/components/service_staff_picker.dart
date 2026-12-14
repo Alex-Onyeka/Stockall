@@ -31,7 +31,7 @@ serviceStaffChoices() {
         if (user.userId != null)
           ServiceStaffAssignment.realUser(
             userId: user.userId!,
-            staffName: '${user.name} ${user.lastName}'.trim(),
+            staffName: serviceStaffFullName(user.name, user.lastName),
           ),
     ]..sort(byName),
   );

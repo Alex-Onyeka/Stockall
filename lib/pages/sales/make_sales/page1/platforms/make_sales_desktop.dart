@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
@@ -2362,8 +2363,10 @@ class _MakeSalesDesktopState
                                                               null,
                                                           staffId:
                                                               currentUser().userId,
-                                                          staffName:
-                                                              "${currentUser().name} ${currentUser().lastName}",
+                                                          staffName: serviceStaffFullName(
+                                                            currentUser().name,
+                                                            currentUser().lastName,
+                                                          ),
                                                           cartItems:
                                                               [],
                                                           cartItemTypeIndex:

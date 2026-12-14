@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
 import 'package:stockall/classes/receipt_printer_class/receipt_printer_class.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/temp_generated_prints/custom_label_printer_class/custom_label_printer_local.dart';
 import 'package:stockall/classes/temp_generated_prints/custom_label_printer_class/custom_label_printer_settings/custom_label_printer_settings.dart';
 import 'package:stockall/classes/temp_generated_prints/temp_barcode_printer_class/barcode_printer_local.dart';
@@ -732,8 +733,10 @@ class ShopProvider extends ChangeNotifier {
                 .from('subscription')
                 .update({
                   'user_id': newEmployeeId,
-                  'user_name':
-                      '${currUser.name} ${currUser.lastName ?? ''}',
+                  'user_name': serviceStaffFullName(
+                    currUser.name,
+                    currUser.lastName,
+                  ),
                 })
                 .eq(
                   'subscription_id',

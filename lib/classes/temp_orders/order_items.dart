@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 import 'package:stockall/classes/services/service_appointments.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/services/service_line_details.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
@@ -187,7 +188,7 @@ class OrderItems extends HiveObject
     required this.productName,
     required this.productUuid,
     required this.createdAt,
-    required this.staffName,
+    required String staffName,
     required this.staffId,
     required this.costPrice,
     required this.customerName,
@@ -234,7 +235,7 @@ class OrderItems extends HiveObject
     this.assignedStaffId,
     this.assignedStaffName,
     this.serviceStatus,
-  });
+  }) : staffName = cleanCashierName(staffName)!;
 
   bool get isServiceLine => serviceUuid != null;
 

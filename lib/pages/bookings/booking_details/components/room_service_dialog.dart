@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_booking_records/booking_room_service.dart';
@@ -121,7 +122,7 @@ Future<BookingRoomService?> showRoomServiceDialog({
                       staff.userId,
                   staffName:
                       editing?.staffName ??
-                      '${staff.name} ${staff.lastName ?? ''}'.trim(),
+                      serviceStaffFullName(staff.name, staff.lastName),
                 ),
               );
             },

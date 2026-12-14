@@ -45,7 +45,7 @@ String appointmentLengthText(Duration length) {
 // "Mon 14 Dec, 10:00 AM · Amaka": a line's time and who does it, or
 // empty for a walk-in with no one assigned.
 String serviceLineDetailsText(ServiceLineDetails line) {
-  final staff = line.assignedStaffName?.trim() ?? '';
+  final staff = line.staffDisplayName ?? '';
   return [
     if (line.scheduledStart != null)
       appointmentTimeText(line.scheduledStart!),
@@ -58,11 +58,11 @@ String serviceLineDetailsText(ServiceLineDetails line) {
 // one assigned.
 List<String> serviceLineNotes(ServiceLineDetails line) => serviceNotes(
   start: line.scheduledStart,
-  staffName: line.assignedStaff == null ? null : line.assignedStaffName,
+  staffName: line.assignedStaff == null ? null : line.staffDisplayName,
 );
 
 List<String> serviceNotes({DateTime? start, String? staffName}) {
-  final staff = staffName?.trim() ?? '';
+  final staff = cleanServiceStaffName(staffName) ?? '';
   return [
     if (start != null)
       DateFormat('EEE d MMM yyyy, h:mm a').format(start.toLocal()),

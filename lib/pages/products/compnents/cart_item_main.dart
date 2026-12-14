@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:stockall/classes/services/service_appointments.dart';
+import 'package:stockall/classes/services/service_settlement.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -48,6 +49,10 @@ class _CartItemMainState extends State<CartItemMain> {
               widget.cartItem,
             )
             : null;
+    // On an invoice or receipt being edited, a cancelled service whose
+    // money was settled can't be changed here.
+    final settlement = widget.cartItem.settlement;
+    final locked = sales.lockedLineError(widget.cartItem);
     final newStart = widget.cartItem.scheduledStart;
     // A new time in this cart books the service again when saved, so
     // the saved status no longer applies.
@@ -57,14 +62,14 @@ class _CartItemMainState extends State<CartItemMain> {
             savedLine!.scheduledStart?.isAtSameMomentAs(newStart) ==
                 true);
     final chargedShare =
-        savedLine == null
+        savedLine == null && settlement == null
             ? 1.0
             : sales.chargedShareOf(
               sales.currentCart(),
               widget.cartItem,
             );
     final calledOff =
-        savedLine != null &&
+        (savedLine != null || settlement != null) &&
         sales.isCalledOffLine(sales.currentCart(), widget.cartItem);
     return Padding(
       padding: const EdgeInsets.all(5.0),
@@ -221,6 +226,27 @@ class _CartItemMainState extends State<CartItemMain> {
                                             widget.cartItem,
                                           ),
                                         ),
+                                      if (settlement != null)
+                                        Text(
+                                          style: TextStyle(
+                                            fontSize:
+                                                theme.mobileTexts.b4.fontSize,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.orange.shade800,
+                                          ),
+                                          [
+                                            'Cancelled',
+                                            settlementText(
+                                              settlement,
+                                              (amount) => formatMoneyBig(
+                                                amount: amount,
+                                                context: context,
+                                              ),
+                                            ),
+                                          ].where((t) => t.isNotEmpty).join(
+                                            ' - ',
+                                          ),
+                                        ),
                                       if (showStatus)
                                         Padding(
                                           padding: const EdgeInsets.only(
@@ -326,6 +352,7 @@ class _CartItemMainState extends State<CartItemMain> {
                                 visible:
                                     widget.deleteCartItem !=
                                         null &&
+                                    locked == null &&
                                     widget
                                             .cartItem
                                             .isVoid !=
@@ -492,7 +519,8 @@ class _CartItemMainState extends State<CartItemMain> {
                           ),
                           Visibility(
                             visible:
-                                widget.editAction != null,
+                                widget.editAction != null &&
+                                locked == null,
                             child: Material(
                               color: Colors.transparent,
                               child: Ink(

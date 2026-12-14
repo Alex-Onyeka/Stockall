@@ -1,5 +1,6 @@
 import 'package:hive/hive.dart';
 import 'package:stockall/classes/services/service_appointments.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/services/service_line_details.dart';
 import 'package:stockall/classes/temp_orders/order_items.dart';
 import 'package:stockall/constants/generate_barcode.dart';
@@ -93,7 +94,7 @@ class Orders extends HiveObject {
     required this.createdAt,
     required this.shopId,
     this.staffId,
-    this.staffName,
+    String? staffName,
     this.departmentName,
     this.departmentUuid,
     this.uuid,
@@ -115,8 +116,9 @@ class Orders extends HiveObject {
     this.bookingUuid,
     this.sessionUuid,
     this.checkoutStaffUuid,
-    this.checkoutStaffName,
-  });
+    String? checkoutStaffName,
+  }) : staffName = cleanCashierName(staffName),
+       checkoutStaffName = cleanCashierName(checkoutStaffName);
 
   factory Orders.fromJson(Map<String, dynamic> json) {
     return Orders(

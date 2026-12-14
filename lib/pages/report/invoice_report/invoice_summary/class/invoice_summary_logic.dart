@@ -619,6 +619,7 @@ class InvoiceSummaryBuilder {
     int partiallyPaidInvoices = 0;
     int unpaidInvoices = 0;
     int unresolvedInvoices = 0;
+    int cancelledInvoices = 0;
     double totalDiscounts = 0;
     double totalVat = 0;
     double sumCost = 0;
@@ -660,6 +661,9 @@ class InvoiceSummaryBuilder {
           break;
         case 0:
           unpaidInvoices++;
+          break;
+        case 3:
+          cancelledInvoices++;
           break;
         default:
           unresolvedInvoices++;
@@ -1313,6 +1317,8 @@ class InvoiceSummaryBuilder {
           unpaidValue += v;
           unpaidBalance += b;
           break;
+        case 3: // Cancelled: nothing charged or paid.
+          break;
         default:
           unresolvedValue += v;
           unresolvedPaid += p;
@@ -1357,6 +1363,17 @@ class InvoiceSummaryBuilder {
         percentageOfInvoices:
             (unpaidInvoices / totalInvoicesDbl) * 100,
       ),
+      if (cancelledInvoices > 0)
+        InvoicePaymentStatusSummary(
+          statusName: 'Cancelled',
+          statusCode: 3,
+          invoiceCount: cancelledInvoices,
+          totalInvoiceValue: 0,
+          amountPaid: 0,
+          outstandingBalance: 0,
+          percentageOfInvoices:
+              (cancelledInvoices / totalInvoicesDbl) * 100,
+        ),
       if (unresolvedInvoices > 0)
         InvoicePaymentStatusSummary(
           statusName: 'Unresolved',

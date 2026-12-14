@@ -21,6 +21,7 @@ import 'package:stockall/services/auth_service.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 import 'package:stockall/services/printing/printer_service_mobile.dart';
 import 'package:stockall/classes/services/service_line_status.dart';
+import 'package:stockall/classes/services/service_settlement.dart';
 import 'package:stockall/pages/services/components/document_line_sections.dart';
 import 'package:stockall/pages/services/components/service_line_info.dart';
 import 'package:stockall/pages/services/components/service_status_control.dart';
@@ -1027,12 +1028,14 @@ class _InvoicePageMobileState
                                                                     line: record,
                                                                     invoiceUuid: invoice.uuid,
                                                                     theme: theme,
+                                                                    onChanged: () => setState(() {}),
                                                                   ),
                                                                 if (record.isServiceLine)
                                                                   ServiceStatusControl(
                                                                     line: record,
                                                                     invoiceUuid: invoice.uuid,
                                                                     theme: theme,
+                                                                    onChanged: (_) => setState(() {}),
                                                                   ),
                                                               ],
                                                             ),
@@ -1053,7 +1056,8 @@ class _InvoicePageMobileState
                                                                   ),
                                                                   formatMoneyBig(
                                                                     amount:
-                                                                        (invoice.fixedDiscount ==
+                                                                        record.invoiceChargedShare *
+                                                                        ((invoice.fixedDiscount ==
                                                                                         null &&
                                                                                     invoice.generalDiscount ==
                                                                                         null) &&
@@ -1064,7 +1068,7 @@ class _InvoicePageMobileState
                                                                                 (record.discountedAmount ??
                                                                                     0))
                                                                             : (record.originalCost ??
-                                                                                0),
+                                                                                0)),
                                                                     context:
                                                                         context,
                                                                   ),
@@ -1089,7 +1093,8 @@ class _InvoicePageMobileState
                                                                     ),
                                                                     formatMoneyMid(
                                                                       amount:
-                                                                          record.originalCost!,
+                                                                          record.originalCost! *
+                                                                            record.invoiceChargedShare,
                                                                       context:
                                                                           context,
                                                                     ),
@@ -1506,7 +1511,9 @@ class _InvoicePageMobileState
                                                           ),
                                                       border: Border.all(
                                                         color:
-                                                            invoice.getInvoiceStatus() ==
+                                                            isInvoiceCancelled(invoice)
+                                                                ? Colors.grey
+                                                                : invoice.getInvoiceStatus() ==
                                                                     0
                                                                 ? Colors.red
                                                                 : invoice.getInvoiceStatus() ==
@@ -1527,7 +1534,9 @@ class _InvoicePageMobileState
                                                         fontWeight:
                                                             FontWeight.bold,
                                                         color:
-                                                            invoice.getInvoiceStatus() ==
+                                                            isInvoiceCancelled(invoice)
+                                                                ? Colors.grey
+                                                                : invoice.getInvoiceStatus() ==
                                                                     0
                                                                 ? Colors.red
                                                                 : invoice.getInvoiceStatus() ==
@@ -1540,7 +1549,9 @@ class _InvoicePageMobileState
                                                                 )
                                                                 : Colors.green,
                                                       ),
-                                                      invoice.getInvoiceStatus() ==
+                                                      isInvoiceCancelled(invoice)
+                                                          ? 'Cancelled'
+                                                          : invoice.getInvoiceStatus() ==
                                                               0
                                                           ? 'Unpaid'
                                                           : invoice.getInvoiceStatus() ==

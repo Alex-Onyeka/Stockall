@@ -11,6 +11,7 @@ import 'package:stockall/classes/temp_orders/orders.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/classes/services/service_appointments.dart';
+import 'package:stockall/classes/services/service_settlement.dart';
 import 'package:stockall/classes/services/service_quantity_label.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
@@ -141,7 +142,7 @@ EscPosBuilder buildReceiptEscPos({
         0,
       );
     }
-    for (final note in serviceLineNotes(record)) {
+    for (final note in saleLineNotes(record, money)) {
       b.smallUnderColumn(note, _itemFlex, 0);
     }
   }
@@ -218,6 +219,8 @@ EscPosBuilder buildInvoiceEscPos({
   required int printerType,
   bool printLogo = true,
 }) {
+  // Only what was kept of a settled service.
+  records = chargedInvoiceLines(records);
   final b = EscPosBuilder(
     paperDots: _paperDots(printerType),
   );
@@ -320,7 +323,7 @@ EscPosBuilder buildInvoiceEscPos({
         0,
       );
     }
-    for (final note in serviceLineNotes(record)) {
+    for (final note in saleLineNotes(record, money)) {
       b.smallUnderColumn(note, _itemFlex, 0);
     }
     // The PDF strikes through the original price; ESC/POS can't.

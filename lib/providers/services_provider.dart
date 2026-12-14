@@ -4,13 +4,24 @@ import 'package:stockall/classes/services/service_appointments.dart';
 import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/services/service_line_details.dart';
 import 'package:stockall/classes/services/service_line_status.dart';
+import 'package:stockall/classes/services/service_settlement.dart';
 import 'package:stockall/classes/services/sold_service_lines.dart';
 import 'package:stockall/classes/services/temp_service.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
+import 'package:stockall/classes/payment_entry/payment_entry.dart';
+import 'package:stockall/classes/temp_customer_account_receipts/customer_account_receipts.dart';
 import 'package:stockall/classes/temp_event_log/temp_event_log_class.dart';
+import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
+import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
+import 'package:stockall/classes/temp_rooms/room_pricing.dart' show roundMoney;
 import 'package:stockall/classes/temp_sub_staff/temp_sub_staff.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
+import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/functions.dart';
+import 'package:stockall/constants/subscription/general_settings_auth.dart';
 import 'package:stockall/helpers/appointment_documents.dart';
+import 'package:stockall/local_database/customer_account_receipts/customer_account_receipts_func.dart';
 import 'package:stockall/local_database/invoices/invoices_func.dart';
 import 'package:stockall/local_database/logged_in_user/logged_in_user_func.dart';
 import 'package:stockall/local_database/main_receipt/main_receipt_func.dart';
@@ -61,13 +72,8 @@ class ServicesProvider extends ChangeNotifier {
   // STAFF ASSIGNMENT RESOLUTION (Real User vs Sub-Staff + Default)
   // -------------------------------------------------------------
 
-  static String _formatUserName(TempUserClass user) {
-    final last = user.lastName?.trim();
-    if (last != null && last.isNotEmpty) {
-      return '${user.name} $last'.trim();
-    }
-    return user.name.trim();
-  }
+  static String _formatUserName(TempUserClass user) =>
+      serviceStaffFullName(user.name, user.lastName);
 
   /// Resolves the staff assignment for a service or service record.
   ///
@@ -724,7 +730,11 @@ class ServicesProvider extends ChangeNotifier {
   // the existing queues sync it. A status change leaves the customer's
   // reward and account entries alone. On an order, cancelling an
   // appointment takes it out of the order's total, and any other
-  // status puts it back. Writes an event log entry and returns it.
+  // status puts it back. On an invoice, calling off a service nothing
+  // was paid for takes it out of the total; money paid for it stays
+  // until it is settled (settleServiceLine). Booking a settled service
+  // again charges it in full again. Writes an event log entry and
+  // returns it.
   Future<ServiceStatusChange> setServiceLineStatus({
     String? receiptUuid,
     String? invoiceUuid,
@@ -747,32 +757,8 @@ class ServicesProvider extends ChangeNotifier {
       invoicePaymentError: 'Change the status on the invoice.',
       failedError: 'The status could not be saved.',
       change: (line) {
-        final choices = serviceStatusChoices(
-          line.serviceUuid,
-          isAppointment: line.isAppointment,
-        );
-        if (choices == null) {
-          return (
-            error: 'This service was deleted; its status is read-only.',
-            message: null,
-          );
-        }
-        if (!choices.any((status) => status.key == statusKey)) {
-          return (
-            error: 'Not one of this service\'s statuses.',
-            message: null,
-          );
-        }
-        // Calling an appointment off, or bringing it back.
-        final cancelled = ServiceStatusCatalog.cancelled.key;
-        if (line.isAppointment &&
-            (statusKey == cancelled || serviceLineSavedStatus(line) == cancelled) &&
-            !userCanManageAppointments()) {
-          return (
-            error: 'You need the Manage Appointments permission.',
-            message: null,
-          );
-        }
+        final error = _statusError(line, statusKey);
+        if (error != null) return (error: error, message: null);
         final oldStatus = serviceLineSavedStatus(line);
         setServiceLineSavedStatus(line, statusKey);
         return (
@@ -781,6 +767,28 @@ class ServicesProvider extends ChangeNotifier {
         );
       },
     );
+  }
+
+  // Why [line] can't be set to [statusKey], or null.
+  String? _statusError(ServiceLineDetails line, String statusKey) {
+    final choices = serviceStatusChoices(
+      line.serviceUuid,
+      isAppointment: line.isAppointment,
+    );
+    if (choices == null) {
+      return 'This service was deleted; its status is read-only.';
+    }
+    if (!choices.any((status) => status.key == statusKey)) {
+      return 'Not one of this service\'s statuses.';
+    }
+    // Calling an appointment off, or bringing it back.
+    final cancelled = ServiceStatusCatalog.cancelled.key;
+    if (line.isAppointment &&
+        (statusKey == cancelled || serviceLineSavedStatus(line) == cancelled) &&
+        !userCanManageAppointments()) {
+      return 'You need the Manage Appointments permission.';
+    }
+    return null;
   }
 
   // Sets who does a sold service ([staff]; null for no one), as
@@ -886,12 +894,21 @@ class ServicesProvider extends ChangeNotifier {
         if (latest == null) {
           return const ServiceStatusChange.refused('Receipt not found.');
         }
+        if (latest.isServiceRefund) {
+          return const ServiceStatusChange.refused(
+            'This is a refund. Change the service on the sale it was for.',
+          );
+        }
         if (isInvoicePaymentReceipt(latest)) {
           return ServiceStatusChange.refused(invoicePaymentError);
         }
         final changed = _changedLines(latest.getItems(), lineUuid, change);
         if (changed.error != null) {
           return ServiceStatusChange.refused(changed.error!);
+        }
+        final reopenError = _reopenReceiptLine(changed.line!);
+        if (reopenError != null) {
+          return ServiceStatusChange.refused(reopenError);
         }
         final updated = latest.copyWith(items: changed.lines);
         final saved = await returnReceiptProviderSingle().updateReceipt(
@@ -925,7 +942,21 @@ class ServicesProvider extends ChangeNotifier {
         if (changed.error != null) {
           return ServiceStatusChange.refused(changed.error!);
         }
+        // The invoice's total may change with it.
+        if (changed.line!.isSettled !=
+            isCalledOffStatus(changed.line!.serviceStatus)) {
+          final openError = _openInCartError(invoiceUuid: invoiceUuid);
+          if (openError != null) return ServiceStatusChange.refused(openError);
+        }
         latest.items = changed.lines;
+        // Whether anything was paid for it decides what happens next.
+        if (isCalledOffStatus(changed.line!.serviceStatus) &&
+            !changed.line!.isSettled) {
+          await returnReceiptProviderSingle().loadReceiptsForInvoices([
+            invoiceUuid,
+          ]);
+        }
+        _recountInvoiceLine(latest, changed.line!);
         final saved = await returnInvoicesProvider().updateInvoice(
           invoice: latest,
         );
@@ -957,6 +988,814 @@ class ServicesProvider extends ChangeNotifier {
       return ServiceStatusChange.refused(failedError);
     }
   }
+
+  // -------------------------------------------------------------
+  // SETTLING THE MONEY ON A SERVICE THAT WAS CALLED OFF
+  // -------------------------------------------------------------
+
+  // A receipt's service booked again. What the shop kept simply counts
+  // as paid again; money that went back can't be taken back here.
+  String? _reopenReceiptLine(TempProductSaleRecord line) {
+    final settlement = line.settlement;
+    if (settlement == null || isCalledOffStatus(line.serviceStatus)) {
+      return null;
+    }
+    if (settlement.gaveBack) {
+      return 'The money for this service was given back, so it can\'t be '
+          'booked again here. Make a new booking, or undo the settlement.';
+    }
+    line.serviceSettlement = settlement.reopened().toJson();
+    return null;
+  }
+
+  // An invoice's service after its status changed: booked again, it is
+  // charged in full; called off with nothing paid for it, not at all.
+  void _recountInvoiceLine(TempInvoice invoice, TempProductSaleRecord line) {
+    if (!isCalledOffStatus(line.serviceStatus)) {
+      reopenInvoiceLine(invoice, line);
+      return;
+    }
+    if (line.isSettled) return;
+    final quote = _invoiceQuote(invoice, line);
+    if (quote.hasMoney) return;
+    settleInvoiceLine(
+      invoice,
+      line,
+      _settlement(
+        line,
+        choice: SettlementChoice.unpaid,
+        onInvoice: true,
+        quote: quote,
+        bankShare: invoiceBankShare(invoice),
+      ),
+    );
+  }
+
+  SettlementQuote _invoiceQuote(
+    TempInvoice invoice,
+    TempProductSaleRecord line,
+  ) => invoiceSettlementQuote(
+    invoice,
+    line,
+    // A refund left by a settlement that didn't finish isn't counted: it
+    // is the one being settled.
+    paid: invoicePaid(
+      invoice,
+      returnReceiptProviderSingle().receipts.where(
+        (receipt) =>
+            receipt.uuid !=
+            settlementReceiptUuid(
+              documentUuid: invoice.uuid ?? '',
+              lineUuid: line.uuid ?? '',
+              attempt: line.nextSettlementAttempt,
+            ),
+      ),
+    ),
+  );
+
+  ServiceSettlement _settlement(
+    TempProductSaleRecord line, {
+    required SettlementChoice choice,
+    required bool onInvoice,
+    required SettlementQuote quote,
+    double returned = 0,
+    String? method,
+    String? receiptUuid,
+    String? previousStatus,
+    double? bankShare,
+  }) => ServiceSettlement(
+    attempt: line.nextSettlementAttempt,
+    choice: choice,
+    onInvoice: onInvoice,
+    full: quote.full,
+    paid: quote.paid,
+    returned: returned,
+    kept: roundMoney(quote.paid - returned),
+    method: method,
+    receiptUuid: receiptUuid,
+    previousStatus: previousStatus,
+    bankShare: bankShare,
+    at: DateTime.now(),
+    byUuid: currentUser().userId,
+    byName: serviceStaffFullName(currentUser().name, currentUser().lastName),
+  );
+
+  // Saving a cart opened before the settlement would undo it, but not
+  // its refund.
+  String? _openInCartError({String? invoiceUuid, String? receiptUuid}) {
+    final open = returnSalesProvider().mainCartQueue
+        .expand((main) => main.cartQueue)
+        .any(
+          (cart) =>
+              (invoiceUuid != null && cart.invoiceUuidEdit == invoiceUuid) ||
+              (receiptUuid != null && cart.receiptUuidEdit == receiptUuid),
+        );
+    return open
+        ? 'This ${invoiceUuid != null ? 'invoice' : 'receipt'} is open in a '
+            'cart. Save it or clear that cart first.'
+        : null;
+  }
+
+  TempMainReceipt? _receiptHere(String? uuid) =>
+      uuid == null
+          ? null
+          : MainReceiptFunc().getSingleReceipt(uuid: uuid) ??
+              returnReceiptProviderSingle().receipts
+                  .where((r) => r.uuid == uuid)
+                  .firstOrNull;
+
+  TempInvoice? _invoiceHere(String? uuid) =>
+      uuid == null
+          ? null
+          : InvoicesFunc()
+              .getInvoices()
+              .where((invoice) => invoice.uuid == uuid)
+              .firstOrNull;
+
+  // The money on a service as saved now, or null when the document or
+  // the line isn't here or can't be settled (an invoice's payment
+  // receipt). Reads an invoice's older payments from the server first.
+  Future<SettlementQuote?> settlementQuote({
+    String? receiptUuid,
+    String? invoiceUuid,
+    required String lineUuid,
+  }) async {
+    if (invoiceUuid != null) {
+      await returnReceiptProviderSingle().loadReceiptsForInvoices([
+        invoiceUuid,
+      ]);
+    }
+    return settlementQuoteHere(
+      receiptUuid: receiptUuid,
+      invoiceUuid: invoiceUuid,
+      lineUuid: lineUuid,
+    );
+  }
+
+  // The same, from what is on this device.
+  SettlementQuote? settlementQuoteHere({
+    String? receiptUuid,
+    String? invoiceUuid,
+    required String lineUuid,
+  }) {
+    final receipt = _receiptHere(receiptUuid);
+    final invoice = _invoiceHere(invoiceUuid);
+    final line = savedServiceLine(
+      receiptUuid: receiptUuid,
+      invoiceUuid: invoiceUuid,
+      lineUuid: lineUuid,
+    );
+    if (line == null || (invoice == null && _paysInvoice(receipt!))) {
+      return null;
+    }
+    return invoice != null
+        ? _invoiceQuote(invoice, line)
+        : receiptSettlementQuote(receipt!, line);
+  }
+
+  // A service line as saved on its receipt or invoice.
+  TempProductSaleRecord? savedServiceLine({
+    String? receiptUuid,
+    String? invoiceUuid,
+    required String lineUuid,
+  }) => (_invoiceHere(invoiceUuid)?.getItems() ??
+          _receiptHere(receiptUuid)?.getItems() ??
+          const <TempProductSaleRecord>[])
+      .where((line) => line.uuid == lineUuid && line.isServiceLine)
+      .firstOrNull;
+
+  // Who the document's money would go back to.
+  ({String? uuid, String? name}) settlementCustomer({
+    String? receiptUuid,
+    String? invoiceUuid,
+  }) {
+    final invoice = _invoiceHere(invoiceUuid);
+    final receipt = _receiptHere(receiptUuid);
+    return (
+      uuid: invoice?.customerUuid ?? receipt?.customerUuid,
+      name: invoice?.customerName ?? receipt?.customerName,
+    );
+  }
+
+  // Not a sale of its own: its services are settled on their invoice.
+  bool _paysInvoice(TempMainReceipt receipt) =>
+      receipt.isServiceRefund || isInvoicePaymentReceipt(receipt);
+
+  // Why [choice] can't be used for this document, or null. Shown beside
+  // the greyed-out choice, and checked again when saving.
+  String? settlementChoiceError(
+    SettlementChoice choice, {
+    required String? customerUuid,
+  }) {
+    switch (choice) {
+      case SettlementChoice.refund:
+        return authorization(authorized: Authorizations().makeRefund)
+            ? null
+            : 'You need the Make Refund permission.';
+      case SettlementChoice.account:
+        if (customerUuid == null || customerUuid.isEmpty) {
+          return 'This sale has no saved customer.';
+        }
+        // Their balance couldn't be changed.
+        if (!returnCustomersSingle().customers.any(
+          (customer) => customer.uuid == customerUuid,
+        )) {
+          return 'The customer isn\'t on this device.';
+        }
+        if (returnShopProvider().userShop()?.manageCustomerAccount != true ||
+            !GeneralSettingsAuthAction().manageCustomersAccountAndPoints(
+              context: null,
+            )) {
+          return 'Customer accounts are off for this shop.';
+        }
+        return authorization(
+              authorized: Authorizations().creditCustomersAccount,
+            )
+            ? null
+            : 'You need the Credit Customers Account permission.';
+      case SettlementChoice.kept:
+      case SettlementChoice.unpaid:
+        return null;
+    }
+  }
+
+  // The department a document's refund goes to: its own, or the current
+  // one when it has none.
+  ({String? uuid, String? name}) settlementDepartment({
+    String? receiptUuid,
+    String? invoiceUuid,
+  }) {
+    if (returnShopProvider().userShop()?.manageDepartments != true) {
+      return (uuid: null, name: null);
+    }
+    final invoice = _invoiceHere(invoiceUuid);
+    final receipt = _receiptHere(receiptUuid);
+    final uuid = invoice?.departmentUuidNew ?? receipt?.departmentUuidNew;
+    if (uuid != null && uuid.isNotEmpty) {
+      return (
+        uuid: uuid,
+        name: invoice?.departmentName ?? receipt?.departmentName,
+      );
+    }
+    final current = returnDepartmentProvider().currentDepartment();
+    return (uuid: current?.uuid, name: current?.name);
+  }
+
+  // The session record types a choice writes: business must be open for
+  // them.
+  List<String> settlementRecordTypes(SettlementChoice choice) => [
+    if (choice.givesBack) BusinessSessionRecordTypes.receipts,
+    if (choice == SettlementChoice.account)
+      BusinessSessionRecordTypes.customerAccountReceipts,
+  ];
+
+  // Moving money to an account needs a connection: two devices that are
+  // both offline could each credit the customer. Tests replace these.
+  Future<bool> Function()? settlementOnlineCheck;
+  Future<bool> Function(String receiptUuid)? settlementOnServerCheck;
+
+  Future<bool> _isOnServer(String receiptUuid) async {
+    final check = settlementOnServerCheck;
+    if (check != null) return check(receiptUuid);
+    final row =
+        await _supabase
+            .from('receipts')
+            .select('uuid')
+            .eq('uuid', receiptUuid)
+            .maybeSingle();
+    return row != null;
+  }
+
+  // Lines being settled now, so a second tap does nothing.
+  final Set<String> _settling = {};
+
+  // Settles the money on a service line of a receipt or invoice, as
+  // staff chose ([request]). With [statusKey], also calls the service
+  // off, in the same save; without it the line must be called off
+  // already.
+  //
+  // Money going back is saved first, as a refund receipt of its own (and
+  // the customer's credit), then the line. If the app stops in between,
+  // settling again finds the same receipt: its id is worked out from the
+  // line. If the line can't be saved, the refund is taken back.
+  Future<ServiceStatusChange> settleServiceLine({
+    String? receiptUuid,
+    String? invoiceUuid,
+    required String lineUuid,
+    String? statusKey,
+    required SettlementRequest request,
+  }) async {
+    ServiceStatusChange refuse(String error) =>
+        ServiceStatusChange.refused(error);
+    if (!userCanUpdateServiceStatus()) {
+      return refuse('You need the Update Service Status permission.');
+    }
+    final openError = _openInCartError(
+      invoiceUuid: invoiceUuid,
+      receiptUuid: receiptUuid,
+    );
+    if (openError != null) return refuse(openError);
+    if (!_settling.add(lineUuid)) return refuse('This is being saved already.');
+    TempMainReceipt? refund;
+    var refundIsNew = false;
+    try {
+      final quote = await settlementQuote(
+        receiptUuid: receiptUuid,
+        invoiceUuid: invoiceUuid,
+        lineUuid: lineUuid,
+      );
+      final invoice = _invoiceHere(invoiceUuid);
+      final receipt = invoice == null ? _receiptHere(receiptUuid) : null;
+      if (quote == null || (invoice == null && receipt == null)) {
+        return refuse('This service could not be found.');
+      }
+      final customerUuid = invoice?.customerUuid ?? receipt?.customerUuid;
+
+      String? oldStatus;
+      final changed = _changedLines(
+        invoice?.getItems() ?? receipt!.getItems(),
+        lineUuid,
+        (line) {
+          if (line.isSettled) {
+            return (
+              error: 'The money for this service was settled already.',
+              message: null,
+            );
+          }
+          oldStatus = serviceLineSavedStatus(line);
+          if (statusKey != null) {
+            final error = _statusError(line, statusKey);
+            if (error != null) return (error: error, message: null);
+            setServiceLineSavedStatus(line, statusKey);
+          }
+          if (!isCalledOffStatus(serviceLineSavedStatus(line))) {
+            return (
+              error: 'Only a cancelled service can be settled.',
+              message: null,
+            );
+          }
+          return (
+            error: null,
+            message:
+                statusKey == null || statusKey == oldStatus
+                    ? 'Service Settled: ${serviceLineName(line)}'
+                    : _statusMessage(line, oldStatus, statusKey),
+          );
+        },
+      );
+      if (changed.error != null) return refuse(changed.error!);
+      final line = changed.line!;
+
+      var choice = request.choice;
+      var returned = 0.0;
+      if (!quote.hasMoney) {
+        choice = SettlementChoice.unpaid;
+      } else if (choice.givesBack) {
+        returned = request.amount ?? quote.paid;
+        final error =
+            settlementChoiceError(choice, customerUuid: customerUuid) ??
+            settlementAmountError(returned, quote);
+        if (error != null) return refuse(error);
+        if (returned > quote.paid) returned = quote.paid;
+      }
+
+      final number =
+          invoice != null
+              ? SoldServiceLine.onInvoice(invoice, line).number
+              : SoldServiceLine.onReceipt(receipt!, line).number;
+      var method =
+          choice == SettlementChoice.account
+              ? PaymentMethods.account
+              : request.method ?? PaymentMethods.cash;
+      String money(double amount) =>
+          '${returnShopProvider().userShop()?.currency ?? ''}'
+          '${formatLargeNumberDouble(amount)}';
+      if (returned > 0) {
+        final department = settlementDepartment(
+          receiptUuid: receiptUuid,
+          invoiceUuid: invoiceUuid,
+        );
+        final sessions = returnBusinessSessionProviderSingle();
+        for (final type in settlementRecordTypes(choice)) {
+          if (!sessions.canCreateRecord(type, department.uuid)) {
+            return refuse('Open business before giving money back.');
+          }
+        }
+        final refundUuid = settlementReceiptUuid(
+          documentUuid: invoice?.uuid ?? receipt!.uuid!,
+          lineUuid: lineUuid,
+          attempt: line.nextSettlementAttempt,
+        );
+        // A receipt left by a settlement that didn't finish is the one
+        // to finish, as it was made.
+        refund = _receiptHere(refundUuid);
+        refundIsNew = refund == null;
+        if (refund != null) {
+          returned = -refund.getTotalRevenue();
+          method = refund.paymentMethod;
+          choice = ServiceRefundSource.of(refund)?.choice ?? choice;
+        }
+        if (choice == SettlementChoice.account) {
+          if (!await (settlementOnlineCheck ??
+              ConnectivityProvider().isOnline)()) {
+            return refuse(
+              'Moving money to a customer\'s account needs an internet '
+              'connection. Connect and try again, or refund it.',
+            );
+          }
+          if (refundIsNew && await _isOnServer(refundUuid)) {
+            return refuse(
+              'This was settled on another device. Refresh to see it.',
+            );
+          }
+        }
+        refund ??= await returnReceiptProviderSingle().createReceipt(
+          buildServiceRefundReceipt(
+            line: line,
+            receipt: receipt,
+            invoice: invoice,
+            number: number,
+            choice: choice,
+            quote: quote,
+            amount: returned,
+            method: method,
+            uuid: refundUuid,
+            createdAt: DateTime.now(),
+            staffId: currentUser().userId!,
+            staffName: serviceStaffFullName(
+              currentUser().name,
+              currentUser().lastName,
+            ),
+            departmentUuid: department.uuid,
+            departmentName: department.name,
+            selectedBank: request.bank,
+            comment: '${calledOffLabel(line.serviceStatus)}: '
+                '${serviceLineName(line)}',
+          ),
+        );
+        if (refund == null) {
+          return refuse('The refund could not be saved. Please try again.');
+        }
+        if (choice == SettlementChoice.account &&
+            _creditsOf(refundUuid).isEmpty) {
+          final credit = await returnCustomerAccountReceiptsProvider()
+              .createCustomerAccountReceipts(
+                customerAccountReceipt: CustomerAccountReceipts(
+                  receiptUuid: refundUuid,
+                  isBalance: true,
+                  isAdd: true,
+                  amount: returned,
+                  customerName: refund.customerName,
+                  customerUuid: customerUuid,
+                  comment: refund.comment,
+                  sessionUuid: sessions.activeSessionUuidForNewRecord(
+                    BusinessSessionRecordTypes.customerAccountReceipts,
+                    department.uuid,
+                  ),
+                ),
+              );
+          if (credit == null) {
+            await _takeBackRefund(refund, isNew: refundIsNew);
+            return refuse(
+              'The customer\'s account could not be credited. '
+              'Please try again.',
+            );
+          }
+        }
+      }
+
+      final settlement = _settlement(
+        line,
+        choice: choice,
+        onInvoice: invoice != null,
+        quote: quote,
+        returned: returned,
+        method: returned > 0 ? method : null,
+        receiptUuid: refund?.uuid,
+        previousStatus: oldStatus,
+        bankShare: invoice == null ? null : invoiceBankShare(invoice),
+      );
+      final saved = await _saveSettledDocument(
+        invoice: invoice,
+        receipt: receipt,
+        lines: changed.lines,
+        apply: () {
+          if (invoice != null) {
+            settleInvoiceLine(invoice, line, settlement);
+          } else {
+            line.serviceSettlement = settlement.toJson();
+          }
+        },
+      );
+      if (saved == null) {
+        if (refund != null) await _takeBackRefund(refund, isNew: refundIsNew);
+        return refuse('The settlement could not be saved. Please try again.');
+      }
+      if (refund != null) {
+        await returnReceiptProviderSingle().loadReceiptsOffline(shopId());
+      }
+      final done = [
+        if (returned > 0)
+          choice == SettlementChoice.account
+              ? '${money(returned)} Moved to Customer\'s Account'
+              : '${money(returned)} Refunded ($method)',
+        if (settlement.kept > 0) '${money(settlement.kept)} Kept',
+        if (choice == SettlementChoice.unpaid) 'Nothing Paid',
+      ].join(', ');
+      return await _logServiceLineChange(
+        saved('${changed.message}, $done #$number', line.productName),
+      );
+    } catch (e) {
+      await mainLocalLog('Error settling service: $e');
+      if (refund != null) {
+        try {
+          await _takeBackRefund(refund, isNew: refundIsNew);
+        } catch (e) {
+          await mainLocalLog('Error taking back a refund: $e');
+        }
+      }
+      return refuse('The settlement could not be saved. Please try again.');
+    } finally {
+      _settling.remove(lineUuid);
+    }
+  }
+
+  // Saves a receipt's or invoice's lines after [apply]. Returns how to
+  // log the change, or null when it wasn't saved: the invoice, which is
+  // the device's own copy, is then put back as it was.
+  Future<TempEventLogClass Function(String message, String name)?>
+  _saveSettledDocument({
+    required TempInvoice? invoice,
+    required TempMainReceipt? receipt,
+    required List<TempProductSaleRecord> lines,
+    required void Function() apply,
+  }) async {
+    if (invoice != null) {
+      final before = (
+        items: invoice.items,
+        bank: invoice.bank,
+        cash: invoice.cashAlt,
+        subtotal: invoice.originalCost,
+        entries: invoice.paymentEntries,
+      );
+      invoice.items = lines;
+      apply();
+      if (await returnInvoicesProvider().updateInvoice(invoice: invoice) !=
+          1) {
+        invoice
+          ..items = before.items
+          ..bank = before.bank
+          ..cashAlt = before.cash
+          ..originalCost = before.subtotal
+          ..paymentEntries = before.entries;
+        return null;
+      }
+      return (message, name) => returnEventsLogProvider().invoiceAdapter(
+        invoice,
+        [name],
+        2,
+        message: message,
+      );
+    }
+    apply();
+    final updated = receipt!.copyWith(items: lines);
+    final saved = await returnReceiptProviderSingle().updateReceipt(
+      updated,
+      refreshCustomerAccounts: false,
+    );
+    if (saved == null) return null;
+    return (message, name) => returnEventsLogProvider().receiptAdapter(
+      updated,
+      [name],
+      2,
+      message: message,
+    );
+  }
+
+  List<CustomerAccountReceipts> _creditsOf(String receiptUuid) {
+    bool isIts(CustomerAccountReceipts entry) =>
+        entry.receiptUuid == receiptUuid && entry.isBalance == true;
+    final loaded =
+        returnCustomerAccountReceiptsProvider().customerAccountReceipts
+            .where(isIts)
+            .toList();
+    return loaded.isNotEmpty
+        ? loaded
+        : CustomerAccountReceiptsFunc()
+            .getCustomerAccountReceipts()
+            .where(isIts)
+            .toList();
+  }
+
+  // Deletes a refund receipt, with the customer's credit.
+  Future<void> _takeBackRefund(
+    TempMainReceipt refund, {
+    bool isNew = true,
+  }) async {
+    if (!isNew) return;
+    await returnReceiptProviderSingle().deleteReceiptWithoutUpdatingInventory(
+      receipt: refund,
+    );
+  }
+
+  bool userCanUndoSettlement() =>
+      authorization(authorized: Authorizations().deleteSale);
+
+  // Undoes a settlement: deletes the refund receipt and the customer's
+  // credit, charges the service in full again, and puts back the status
+  // it had before. Refused when the customer has spent the credit.
+  Future<ServiceStatusChange> undoSettlement({
+    String? receiptUuid,
+    String? invoiceUuid,
+    required String lineUuid,
+  }) async {
+    ServiceStatusChange refuse(String error) =>
+        ServiceStatusChange.refused(error);
+    if (!userCanUndoSettlement()) {
+      return refuse('You need the Delete Sales permission.');
+    }
+    final openError = _openInCartError(
+      invoiceUuid: invoiceUuid,
+      receiptUuid: receiptUuid,
+    );
+    if (openError != null) return refuse(openError);
+    if (!_settling.add(lineUuid)) return refuse('This is being saved already.');
+    try {
+      final invoice = _invoiceHere(invoiceUuid);
+      final receipt = invoice == null ? _receiptHere(receiptUuid) : null;
+      if (invoice == null && receipt == null) {
+        return refuse('This service could not be found.');
+      }
+      ServiceSettlement? settlement;
+      final changed = _changedLines(
+        invoice?.getItems() ?? receipt!.getItems(),
+        lineUuid,
+        (line) {
+          settlement = line.settlement;
+          if (settlement == null) {
+            return (error: 'There is nothing to undo.', message: null);
+          }
+          return (
+            error: null,
+            message: 'Settlement Undone: ${serviceLineName(line)}',
+          );
+        },
+      );
+      if (changed.error != null) return refuse(changed.error!);
+      final line = changed.line!;
+
+      TempMainReceipt? refund;
+      if (settlement!.receiptUuid != null) {
+        refund = _receiptHere(settlement!.receiptUuid);
+        if (refund == null) {
+          await returnReceiptProviderSingle().loadSingleReceipt(
+            uuid: settlement!.receiptUuid!,
+          );
+          refund = _receiptHere(settlement!.receiptUuid);
+        }
+        if (refund == null) {
+          return refuse(
+            'Its refund receipt isn\'t on this device. Connect to the '
+            'internet and try again.',
+          );
+        }
+        final error = _creditSpentError(refund);
+        if (error != null) return refuse(error);
+      }
+
+      final saved = await _saveSettledDocument(
+        invoice: invoice,
+        receipt: receipt,
+        lines: changed.lines,
+        apply: () {
+          if (invoice != null) {
+            reopenInvoiceLine(invoice, line);
+          } else {
+            line.serviceSettlement = settlement!.reopened().toJson();
+          }
+          final previous = settlement!.previousStatus;
+          if (previous != null) setServiceLineSavedStatus(line, previous);
+        },
+      );
+      if (saved == null) {
+        return refuse('The settlement could not be undone. Please try again.');
+      }
+      if (refund != null) await _takeBackRefund(refund);
+      return await _logServiceLineChange(
+        saved(
+          '${changed.message} #${invoice != null ? SoldServiceLine.onInvoice(invoice, line).number : SoldServiceLine.onReceipt(receipt!, line).number}',
+          line.productName,
+        ),
+      );
+    } catch (e) {
+      await mainLocalLog('Error undoing a settlement: $e');
+      return refuse('The settlement could not be undone. Please try again.');
+    } finally {
+      _settling.remove(lineUuid);
+    }
+  }
+
+  // Undoing a move to the customer's account takes the money off it
+  // again, so it has to be there still.
+  String? _creditSpentError(TempMainReceipt refund) {
+    final credits = _creditsOf(refund.uuid ?? '');
+    final credited = credits.fold<double>(0, (sum, c) => sum + (c.amount ?? 0));
+    if ((refund.customerAccount ?? 0) >= 0) return null;
+    if (credits.isEmpty) {
+      return 'The customer\'s account entry isn\'t on this device. Connect to '
+          'the internet and try again.';
+    }
+    final customer =
+        returnCustomersSingle().customers
+            .where((c) => c.uuid == refund.customerUuid)
+            .firstOrNull;
+    if (customer == null) {
+      return 'The customer isn\'t on this device, so their account can\'t be '
+          'changed.';
+    }
+    return customer.getBalance() + 0.01 < credited
+        ? 'The customer has already used some of this money, so it can\'t be '
+            'undone.'
+        : null;
+  }
+
+  // Delete on a refund receipt's own page: undoes the settlement it
+  // belongs to. When the service was booked again since, only the refund
+  // is deleted, and the money counts as paid again.
+  Future<ServiceStatusChange> deleteServiceRefund(
+    TempMainReceipt refund,
+  ) async {
+    final source = ServiceRefundSource.of(refund);
+    if (source == null || refund.uuid == null) {
+      return const ServiceStatusChange.refused(
+        'What this refund was for could not be found.',
+      );
+    }
+    final lines =
+        _invoiceHere(source.invoiceUuid)?.getItems() ??
+        _receiptHere(source.receiptUuid)?.getItems();
+    if (lines == null) {
+      return ServiceStatusChange.refused(
+        'Its ${source.documentLabel.toLowerCase()} isn\'t on this device. '
+        'Connect to the internet and try again.',
+      );
+    }
+    final line = lines.where((l) => l.uuid == source.lineUuid).firstOrNull;
+    if (line?.settlement?.receiptUuid == refund.uuid) {
+      return undoSettlement(
+        receiptUuid: source.receiptUuid,
+        invoiceUuid: source.invoiceUuid,
+        lineUuid: source.lineUuid,
+      );
+    }
+    if (!userCanUndoSettlement()) {
+      return const ServiceStatusChange.refused(
+        'You need the Delete Sales permission.',
+      );
+    }
+    final error = _creditSpentError(refund);
+    if (error != null) return ServiceStatusChange.refused(error);
+    try {
+      await _takeBackRefund(refund);
+      return await _logServiceLineChange(
+        returnEventsLogProvider().receiptAdapter(
+          refund,
+          [line?.productName ?? 'Service'],
+          3,
+          message: 'Service Refund Deleted #${source.number}',
+        ),
+      );
+    } catch (e) {
+      await mainLocalLog('Error deleting a service refund: $e');
+      return const ServiceStatusChange.refused(
+        'The refund could not be deleted. Please try again.',
+      );
+    }
+  }
+
+  // Why [receipt] can't be deleted, or null: money was given back for a
+  // service on it, or it paid for a settlement. [newAmount]: why an
+  // invoice's payment can't be lowered to it.
+  String? settlementDeleteError(
+    TempMainReceipt receipt, {
+    double newAmount = 0,
+  }) =>
+      settledReceiptError(receipt) ??
+      invoicePaymentDeleteError(
+        payment: receipt,
+        invoice: _invoiceHere(receipt.invoiceUuid),
+        receipts: returnReceiptProviderSingle().receipts,
+        newAmount: newAmount,
+      );
+
+  // Why an order can't be deleted, or null: money was given back for a
+  // service on one of its deliveries.
+  String? orderSettlementDeleteError(String? orderUuid) =>
+      returnReceiptProviderSingle().receipts
+          .where((r) => orderUuid != null && r.orderUuid == orderUuid)
+          .map(settledReceiptError)
+          .nonNulls
+          .firstOrNull;
 
   Future<ServiceStatusChange> _changeOrderLine({
     required String orderUuid,

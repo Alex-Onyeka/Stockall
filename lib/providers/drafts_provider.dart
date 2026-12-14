@@ -268,6 +268,7 @@ class DraftsProvider extends ChangeNotifier {
         assignedStaffType: cartItem.assignedStaffType,
         assignedStaffId: cartItem.assignedStaffId,
         assignedStaffName: cartItem.assignedStaffName,
+        serviceSettlement: cartItem.serviceSettlement,
         isPercentageWastage: cartItem.isPercentageWastage,
         wastageAmount: cartItem.wastageAmount,
         wastageUnitUuid: cartItem.wastageUnitUuid,
@@ -357,6 +358,7 @@ class DraftsProvider extends ChangeNotifier {
       assignedStaffType: record.assignedStaffType,
       assignedStaffId: record.assignedStaffId,
       assignedStaffName: record.assignedStaffName,
+      serviceSettlement: record.serviceSettlement,
     );
   }
 

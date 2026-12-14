@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -76,8 +77,10 @@ class _MakeSalesPageState extends State<MakeSalesPage> {
               departmentName: null,
               departmentUuid: null,
               staffId: currentUser().userId,
-              staffName:
-                  "${currentUser().name} ${currentUser().lastName}",
+              staffName: serviceStaffFullName(
+                currentUser().name,
+                currentUser().lastName,
+              ),
               cartItems: [],
               id: uuidGen(),
               cartItemTypeIndex:

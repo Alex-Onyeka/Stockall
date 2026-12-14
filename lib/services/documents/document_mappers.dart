@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:stockall/classes/document_templates/document_template.dart';
 import 'package:stockall/classes/services/service_appointments.dart';
+import 'package:stockall/classes/services/service_settlement.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
 import 'package:stockall/classes/temp_item_purchase_record/temp_item_purchase_record.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
@@ -161,6 +162,16 @@ SalesDocument receiptDocument({
       parentNumber: parentNumber,
     );
   }
+  if (kind == DocReceiptKind.serviceRefund) {
+    return _serviceRefundDocument(
+      receipt: receipt,
+      records: records,
+      staffName: staffName,
+      shop: shop,
+      fmt: fmt,
+      footerText: footerText,
+    );
+  }
   if (kind != DocReceiptKind.sale) {
     return _paymentReceiptDocument(
       receipt: receipt,
@@ -177,7 +188,11 @@ SalesDocument receiptDocument({
       receipt.fixedDiscount != null || receipt.generalDiscount != null;
   final lines = [
     for (final record in records)
-      saleDocLine(record, documentDiscount: documentDiscount),
+      saleDocLine(
+        record,
+        documentDiscount: documentDiscount,
+        money: fmt.money,
+      ),
   ];
   final subtotal = receipt.originalCost ?? _sumAmounts(lines);
   final discount = _discount(
@@ -247,6 +262,8 @@ DocReceiptKind receiptKindOf(TempMainReceipt receipt) {
       return DocReceiptKind.bookingPayment;
     case 5 when receipt.bookingUuid != null:
       return DocReceiptKind.bookingRefund;
+    case 5 when receipt.isServiceRefund:
+      return DocReceiptKind.serviceRefund;
     default:
       return DocReceiptKind.sale;
   }
@@ -299,6 +316,8 @@ SalesDocument _paymentReceiptDocument({
           documentDiscount:
               receipt.fixedDiscount != null ||
               receipt.generalDiscount != null,
+          // What was settled is on the invoice, not on its payments.
+          money: isPayment ? null : fmt.money,
         ),
     ],
     // Only the payment: it is the saved total, with nothing to add up.
@@ -402,6 +421,72 @@ SalesDocument _bookingReceiptDocument({
   );
 }
 
+// Money given back for a cancelled service (salesTypeIndex 5, no booking):
+// the service, what was given back, and the invoice or receipt it was on.
+// Its amounts and payment rows are negative, as a booking refund's.
+SalesDocument _serviceRefundDocument({
+  required TempMainReceipt receipt,
+  required List<TempProductSaleRecord> records,
+  required String staffName,
+  required DocShop shop,
+  required DocFormat fmt,
+  required String? footerText,
+}) {
+  final source = ServiceRefundSource.of(receipt);
+  final number = _documentNumber(receipt.barcode, receipt.uuid);
+  final amount = receipt.getTotalRevenue();
+  final parent =
+      source == null ? null : '${source.documentLabel} #${source.number}';
+
+  final info = <DocField>[];
+  _add(info, 'Receipt No', number);
+  _add(info, 'Date', fmt.dateTime(receipt.createdAt));
+  _add(info, 'Staff', staffName);
+  _add(info, 'For', parent);
+  _add(info, 'Customer', receipt.customerName);
+  _add(info, 'Department', receipt.departmentName);
+
+  return SalesDocument(
+    type: DocType.receipt,
+    receiptKind: DocReceiptKind.serviceRefund,
+    title: receiptDocumentTitle,
+    titleLine: serviceRefundLabel(receipt),
+    number: number,
+    date: receipt.createdAt,
+    shop: shop,
+    info: info,
+    lines: [
+      DocLine(
+        name: records.firstOrNull?.productName ?? 'Service',
+        quantity: 1,
+        unit: 'Refund',
+        unitPrice: amount,
+        amount: amount,
+        notes: [
+          if (records.isNotEmpty) ...serviceLineNotes(records.first),
+        ],
+      ),
+    ],
+    // Only what was given back: there is nothing to add up.
+    totals: DocTotals(
+      subtotal: amount,
+      itemDiscounts: 0,
+      discount: 0,
+      discountLabel: 'Discount',
+      vatRate: null,
+      vat: 0,
+      total: amount,
+    ),
+    payments: [
+      for (final payment in receipt.displayPayments())
+        DocPayment(method: payment.method, amount: payment.amount),
+    ],
+    notes: _text(receipt.comment),
+    barcode: _barcode(number),
+    footerText: _text(footerText),
+  );
+}
+
 // receipts: the payments made against the invoice (receipts whose
 // invoiceUuid is the invoice's). Others in the list are ignored.
 SalesDocument invoiceDocument({
@@ -417,12 +502,17 @@ SalesDocument invoiceDocument({
       invoice.fixedDiscount != null || invoice.generalDiscount != null;
   final lines = [
     for (final record in records)
-      saleDocLine(record, documentDiscount: documentDiscount),
+      saleDocLine(
+        record,
+        documentDiscount: documentDiscount,
+        money: fmt.money,
+        chargedShare: record.invoiceChargedShare,
+      ),
   ];
   final subtotal = invoice.originalCost ?? _sumAmounts(lines);
   final discount = _discount(
     fmt: fmt,
-    fixed: invoice.fixedDiscount,
+    fixed: chargedInvoiceDiscount(invoice),
     rate: invoice.generalDiscount,
     subtotal: subtotal,
   );
@@ -433,7 +523,10 @@ SalesDocument invoiceDocument({
     invoice.uuid,
   );
   final paid = _sum(linked.map((receipt) => receipt.getTotalRevenue()));
-  final status = docPaymentStatus(total: total, paid: paid);
+  final status =
+      isInvoiceCancelled(invoice)
+          ? DocPaymentStatus.cancelled
+          : docPaymentStatus(total: total, paid: paid);
   final number = _documentNumber(invoice.barcode, invoice.uuid);
 
   final info = <DocField>[];
@@ -463,7 +556,9 @@ SalesDocument invoiceDocument({
       vatRate: invoice.vat,
       vat: cartVat(
         subtotal: subtotal,
-        lineDiscounts: records.map((r) => r.discountedAmount),
+        lineDiscounts: records.map(
+          (r) => (r.discountedAmount ?? 0) * r.invoiceChargedShare,
+        ),
         docDiscount: discount.$1,
         rate: invoice.vat,
       ),
@@ -627,10 +722,14 @@ SalesDocument purchaseDocument({
   );
 }
 
-// One receipt or invoice line.
+// One receipt or invoice line. [money]: prints what became of the money
+// on a cancelled service. [chargedShare]: the part of the line its
+// invoice still charges; the unit price stays the full one.
 DocLine saleDocLine(
   TempProductSaleRecord record, {
   required bool documentDiscount,
+  String Function(double amount)? money,
+  double chargedShare = 1,
 }) {
   final sized = record.quantityType == 2;
   // Lines saved without a units list: the saved quantity and unit, as
@@ -646,8 +745,9 @@ DocLine saleDocLine(
   final amount = record.originalCost ?? 0;
   final discount = _ownDiscount(
     documentDiscount: documentDiscount,
-    discounted: record.discountedAmount,
+    discounted: (record.discountedAmount ?? 0) * chargedShare,
   );
+  final charged = amount * chargedShare;
 
   final notes = <String>[];
   final wastage = record.wastageNote();
@@ -660,18 +760,20 @@ DocLine saleDocLine(
     );
     if (note != null) notes.add(note);
   }
-  notes.addAll(serviceLineNotes(record));
+  notes.addAll(
+    money == null ? serviceLineNotes(record) : saleLineNotes(record, money),
+  );
 
   return DocLine(
     name: '${record.productName.trim()}${record.dimensionsLabel()}',
     quantity: quantity,
     unit: unit,
     unitPrice: priceQuantity > 0 ? amount / priceQuantity : null,
-    amount: amount,
+    amount: charged,
     discount: discount,
     discountRate: _discountRate(
       discount: discount,
-      amount: amount,
+      amount: charged,
       rate: record.fixedDiscount == null ? record.discount : null,
     ),
     notes: notes,

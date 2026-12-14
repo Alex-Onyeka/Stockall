@@ -29,6 +29,7 @@ String invoiceStatusLabel(int status) => switch (status) {
   0 => 'Unpaid',
   1 => 'Partial',
   2 => 'Paid',
+  3 => 'Cancelled',
   _ => 'N/A',
 };
 

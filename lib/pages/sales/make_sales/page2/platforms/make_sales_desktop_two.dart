@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
@@ -536,8 +537,10 @@ class _MakeSalesDesktopTwoState
                                                           null,
                                                       staffId:
                                                           currentUser().userId,
-                                                      staffName:
-                                                          "${currentUser().name} ${currentUser().lastName}",
+                                                      staffName: serviceStaffFullName(
+                                                        currentUser().name,
+                                                        currentUser().lastName,
+                                                      ),
                                                       cartItems:
                                                           [],
                                                       cartItemTypeIndex:

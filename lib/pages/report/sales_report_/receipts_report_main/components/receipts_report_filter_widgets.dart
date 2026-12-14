@@ -203,7 +203,8 @@ class ReceiptsReportPeriodButton extends StatelessWidget {
 /// Staff, Customer, Sub-Staff, Department, Channel and Type
 /// dropdowns, for a filter panel's Wrap. Each change goes through
 /// [onApply]. The booking types are offered with
-/// [showBookingTypes] (Manage Hotel on), or while one is selected.
+/// [showBookingTypes] (Manage Hotel on), or while one is selected;
+/// service refunds likewise with [showServiceRefunds] (Services on).
 List<Widget> receiptsKeyFilterFields({
   required ThemeProvider theme,
   required ReceiptsReportFilters filters,
@@ -212,9 +213,12 @@ List<Widget> receiptsKeyFilterFields({
   required bool subStaffEnabled,
   required void Function(VoidCallback change) onApply,
   bool showBookingTypes = false,
+  bool showServiceRefunds = false,
 }) {
   final bookingTypes =
       showBookingTypes || filters.type?.isBooking == true;
+  final serviceRefunds =
+      showServiceRefunds || filters.type == ReceiptType.serviceRefund;
   Widget keyDropdown({
     required String title,
     required String allLabel,
@@ -316,6 +320,9 @@ List<Widget> receiptsKeyFilterFields({
           ),
           ...ReceiptType.values
               .where((t) => bookingTypes || !t.isBooking)
+              .where(
+                (t) => serviceRefunds || t != ReceiptType.serviceRefund,
+              )
               .map(
                 (t) => ReportSearchableOption<ReceiptType?>(
                   value: t,

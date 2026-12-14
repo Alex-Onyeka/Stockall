@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
@@ -16,10 +17,8 @@ class ExpenseStaffSelector extends StatelessWidget {
     required this.onSelected,
   });
 
-  String _fullName(TempUserClass u) {
-    final last = u.lastName?.trim() ?? '';
-    return last.isEmpty ? u.name : '${u.name} $last';
-  }
+  String _fullName(TempUserClass u) =>
+      serviceStaffFullName(u.name, u.lastName);
 
   String _subtitle(TempUserClass u) {
     final parts = <String>[

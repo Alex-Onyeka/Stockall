@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
 import 'package:stockall/classes/services/service_cart_mapper.dart';
+import 'package:stockall/classes/services/service_constants.dart';
+import 'package:stockall/classes/services/service_settlement.dart';
 import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
@@ -764,8 +766,10 @@ class InvoicesProvider extends ChangeNotifier {
         createdAt: createdAt,
         shopId: invoice.shopId,
         staffId: AuthService().currentUser!,
-        staffName:
-            "${returnUserProviderSingle().currentUserMain!.name} ${returnUserProviderSingle().currentUserMain!.lastName}",
+        staffName: serviceStaffFullName(
+          returnUserProviderSingle().currentUserMain!.name,
+          returnUserProviderSingle().currentUserMain!.lastName,
+        ),
         paymentMethod: effectivePaymentMethod,
         bank: bankAmount,
         customerAccount: customerAmount,
@@ -814,8 +818,13 @@ class InvoicesProvider extends ChangeNotifier {
 
       // Built before the receipt is saved so the same lines are
       // stored in receipt.items and in product_sales.
+      // What the shop kept on a settled service is paid already, so
+      // this pays for the other lines only.
+      final splitTotal =
+          invoice.getTotalMainRevenueInvoice() -
+          invoiceKept(invoice.getItems());
       final productSaleRecords =
-          salesRecords.map((record) {
+          salesRecords.where((record) => !record.isSettled).map((record) {
             mainLocalLog(
               'Sales Record about to be Created',
             );
@@ -852,8 +861,10 @@ class InvoicesProvider extends ChangeNotifier {
               productName: record.productName,
               shopId: invoice.shopId,
               staffId: AuthService().currentUser!,
-              staffName:
-                  "${returnUserProviderSingle().currentUserMain!.name} ${returnUserProviderSingle().currentUserMain!.lastName}",
+              staffName: serviceStaffFullName(
+                returnUserProviderSingle().currentUserMain!.name,
+                returnUserProviderSingle().currentUserMain!.lastName,
+              ),
               // customerId: customerId,
               customerUuid: invoice.customerUuid,
               customerName: invoice.customerName,
@@ -861,30 +872,25 @@ class InvoicesProvider extends ChangeNotifier {
               receiptUuid: receipt.uuid,
               quantity: record.quantity,
               revenue: calcSalesRecordRevenue(
-                invoceTotalAmount:
-                    invoice.getTotalMainRevenueInvoice(),
+                invoceTotalAmount: splitTotal,
                 receiptPayment: currentPayment,
                 salesRecodRevenue: record.revenue,
               ),
               costPrice: calcSalesRecordCostPrice(
-                invoceTotalAmount:
-                    invoice.getTotalMainRevenueInvoice(),
+                invoceTotalAmount: splitTotal,
                 receiptPayment: currentPayment,
                 salesRecodCostPrice:
                     (record.costPrice ?? 0),
               ),
               discountedAmount:
                   calcSalesRecordDiscountedAmount(
-                    invoceTotalAmount:
-                        invoice
-                            .getTotalMainRevenueInvoice(),
+                    invoceTotalAmount: splitTotal,
                     receiptPayment: currentPayment,
                     salesRecodDiscountedAmount:
                         (record.discountedAmount ?? 0),
                   ),
               originalCost: calcSalesRecordOriginalCost(
-                invoceTotalAmount:
-                    invoice.getTotalMainRevenueInvoice(),
+                invoceTotalAmount: splitTotal,
                 receiptPayment: currentPayment,
                 salesRecodOriginalCost:
                     (record.originalCost ?? 0),
@@ -1219,6 +1225,7 @@ class InvoicesProvider extends ChangeNotifier {
       assignedStaffType: record.assignedStaffType,
       assignedStaffId: record.assignedStaffId,
       assignedStaffName: record.assignedStaffName,
+      serviceSettlement: record.serviceSettlement,
     );
   }
 
@@ -1419,8 +1426,10 @@ class InvoicesProvider extends ChangeNotifier {
                     cartItemTypeIndex: 2,
                     orderUuidEdit: null,
                     staffId: currentUser().userId,
-                    staffName:
-                        "${currentUser().name} ${currentUser().lastName}",
+                    staffName: serviceStaffFullName(
+                      currentUser().name,
+                      currentUser().lastName,
+                    ),
                     id: uuidGen(),
                   ),
                 );

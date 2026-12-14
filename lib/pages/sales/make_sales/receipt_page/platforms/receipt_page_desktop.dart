@@ -21,12 +21,14 @@ import 'package:stockall/pages/sales/make_sales/receipt_page/components/edit_inv
 import 'package:stockall/pages/sales/make_sales/receipt_page/components/receipt_template_header.dart';
 import 'package:stockall/services/documents/document_downloads.dart'
     show receiptTemplateType;
+import 'package:stockall/providers/services_provider.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/auth_service.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 import 'package:stockall/services/printing/import_helper.dart'
     show scanBluetoothPrinters;
 import 'package:stockall/classes/services/service_line_status.dart';
+import 'package:stockall/classes/services/service_settlement.dart';
 import 'package:stockall/pages/services/components/document_line_sections.dart';
 import 'package:stockall/pages/services/components/service_line_info.dart';
 import 'package:stockall/pages/services/components/service_status_control.dart';
@@ -859,7 +861,9 @@ class _ReceiptDetailsContainerState
                                     fontWeight:
                                         FontWeight.bold,
                                   ),
-                                  'Item Record:',
+                                  widget.mainReceipt.isServiceRefund
+                                      ? 'Refund For:'
+                                      : 'Item Record:',
                                 ),
                               ],
                             ),
@@ -933,7 +937,9 @@ class _ReceiptDetailsContainerState
                                                           fontWeight:
                                                               FontWeight.bold,
                                                         ),
-                                                        productRecord.isServiceLine
+                                                        widget.mainReceipt.isServiceRefund
+                                                            ? serviceRefundLabel(widget.mainReceipt)
+                                                            : productRecord.isServiceLine
                                                             ? 'Qty: ${serviceQuantityLabel(productRecord.quantity, productRecord.unit)}'
                                                             : 'Qty: ${productRecord.quantityText()} ${productRecord.unit == 'Others' || productRecord.unit == null ? 'Unit(s)' : productRecord.unit}',
                                                       ),
@@ -941,12 +947,16 @@ class _ReceiptDetailsContainerState
                                                         ServiceLineInfo(
                                                           line: productRecord,
                                                           receiptUuid: widget.mainReceipt.uuid,
-                                                          readOnly: isInvoicePaymentReceipt(
-                                                            widget.mainReceipt,
-                                                          ),
+                                                          readOnly:
+                                                              widget.mainReceipt.isServiceRefund ||
+                                                              isInvoicePaymentReceipt(
+                                                                widget.mainReceipt,
+                                                              ),
+                                                          onChanged: () => setState(() {}),
                                                           theme: widget.theme,
                                                         ),
                                                       if (productRecord.isServiceLine &&
+                                                          !widget.mainReceipt.isServiceRefund &&
                                                           !isInvoicePaymentReceipt(
                                                             widget.mainReceipt,
                                                           ))
@@ -954,6 +964,7 @@ class _ReceiptDetailsContainerState
                                                           line: productRecord,
                                                           receiptUuid: widget.mainReceipt.uuid,
                                                           theme: widget.theme,
+                                                          onChanged: (_) => setState(() {}),
                                                         ),
                                                     ],
                                                   ),
@@ -1494,6 +1505,20 @@ class _ReceiptDetailsContainerState
                           );
                           return;
                         }
+                        final settlementBlock = ServicesProvider()
+                            .settlementDeleteError(widget.mainReceipt);
+                        if (settlementBlock != null) {
+                          showDialog(
+                            context: context,
+                            builder:
+                                (_) => InfoAlert(
+                                  theme: widget.theme,
+                                  title: 'Undo the Settlement First',
+                                  message: settlementBlock,
+                                ),
+                          );
+                          return;
+                        }
                         final receiptP =
                             returnReceiptProvider(
                               context,
@@ -1505,7 +1530,9 @@ class _ReceiptDetailsContainerState
                             return ConfirmationAlert(
                               theme: widget.theme,
                               message:
-                                  'This action cannot be recovered. Are you sure you want to delete this sale receipt?',
+                                  widget.mainReceipt.isServiceRefund
+                                      ? 'This undoes the refund: the service goes back to how it was before. Make sure the shop has the money.'
+                                      : 'This action cannot be recovered. Are you sure you want to delete this sale receipt?',
                               title: 'Delete Receipt?',
                               action: () async {
                                 Navigator.of(
@@ -1515,7 +1542,17 @@ class _ReceiptDetailsContainerState
                                   isLoading = true;
                                 });
                                 var deleteResult = 1;
-                                if (widget.mainReceipt
+                                String? refundError;
+                                if (widget.mainReceipt.isServiceRefund) {
+                                  // Undoes the settlement it was made by.
+                                  refundError =
+                                      (await ServicesProvider()
+                                              .deleteServiceRefund(
+                                                widget.mainReceipt,
+                                              ))
+                                          .error;
+                                  if (refundError != null) deleteResult = 0;
+                                } else if (widget.mainReceipt
                                         .getSalesTypeIndex() ==
                                     1) {
                                   await receiptP.deleteReceipt(
@@ -1579,9 +1616,10 @@ class _ReceiptDetailsContainerState
                                     ).showSnackBar(
                                       SnackBar(
                                         content: Text(
-                                          widget.mainReceipt.isBookingReceipt
-                                              ? 'Receipt was not deleted. Please try again.'
-                                              : 'Receipt was not deleted because its order quantities could not be restored safely.',
+                                          refundError ??
+                                              (widget.mainReceipt.isBookingReceipt
+                                                  ? 'Receipt was not deleted. Please try again.'
+                                                  : 'Receipt was not deleted because its order quantities could not be restored safely.'),
                                         ),
                                       ),
                                     );
@@ -1637,7 +1675,9 @@ class _ReceiptDetailsContainerState
                                 null) &&
                         // A booking receipt is changed from its
                         // booking, not in the cart.
-                        !widget.mainReceipt.isBookingReceipt,
+                        !widget.mainReceipt.isBookingReceipt &&
+                        // A refund is undone, not edited.
+                        !widget.mainReceipt.isServiceRefund,
                     child: BottomActionButton(
                       color: Colors.grey,
                       iconSize: 20,

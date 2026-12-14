@@ -10,6 +10,7 @@ import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/local_database/invoices/invoices_func.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/sales/make_sales/page2/components/set_custom_receipt_created_date_widget.dart';
+import 'package:stockall/providers/services_provider.dart';
 
 Future<void> editInvoicePartPaymentDialog({
   required BuildContext context,
@@ -86,6 +87,23 @@ Future<void> editInvoicePartPaymentDialog({
                       title: 'Amount Exceeds Balance',
                       message:
                           'The entered amount (${formatMoney(parsedAmount, builderContext)}) cannot be more than the available invoice balance (${formatMoney(maxAllowedAmount, builderContext)}).',
+                    );
+                  },
+                );
+                return;
+              }
+
+              // A cancelled service was settled with this payment.
+              final settlementBlock = ServicesProvider()
+                  .settlementDeleteError(receipt, newAmount: parsedAmount);
+              if (settlementBlock != null) {
+                showDialog(
+                  context: builderContext,
+                  builder: (_) {
+                    return InfoAlert(
+                      theme: theme,
+                      title: 'Amount Too Low',
+                      message: settlementBlock,
                     );
                   },
                 );

@@ -19,7 +19,7 @@ import 'package:stockall/services/documents/booking_roll_pdf.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
 import 'package:stockall/services/documents/roll_pdf_header.dart';
 import 'package:stockall/services/documents/document_line_groups.dart';
-import 'package:stockall/classes/services/service_appointments.dart';
+import 'package:stockall/classes/services/service_settlement.dart';
 import 'package:stockall/classes/services/service_quantity_label.dart';
 import 'package:stockall/services/pos_printing/pos_print_dispatcher.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
@@ -760,6 +760,25 @@ Future<Uint8List> _buildPdfRoll(
       printerType: printerType,
     );
   }
+  // A service refund is drawn the same way, with the Receipt roll
+  // template's.
+  if (receipt.isServiceRefund) {
+    return buildBookingRollPdf(
+      receiptDownloadDocument(
+        receipt: receipt,
+        records: records,
+        staffName: staffName,
+        shop: shop,
+        assets: DocShopAssets.current(),
+        template: currentTemplate(
+          TemplateDocType.receipt,
+          TemplateFormat.roll,
+        ),
+      ),
+      docFormatFor(shop),
+      printerType: printerType,
+    );
+  }
   double parText = printerType == 1 ? 7 : 9;
   double parTextAlt = printerType == 1 ? 5 : 7;
   double totalText = printerType == 1 ? 8 : 10;
@@ -1266,7 +1285,7 @@ Future<Uint8List> _buildPdfRoll(
                               style: pw.TextStyle(
                                 fontSize: parText,
                               ),
-                              '${record.productName}${record.dimensionsLabel()} ${record.wastageNote().isEmpty ? '' : '\n${record.wastageNote()}'}${serviceLineNotes(record).map((note) => '\n$note').join()}',
+                              '${record.productName}${record.dimensionsLabel()} ${record.wastageNote().isEmpty ? '' : '\n${record.wastageNote()}'}${saleLineNotes(record, (amount) => formatMoneyMid(amount: amount, context: context)).map((note) => '\n$note').join()}',
                             ),
                           ),
                           pw.Expanded(

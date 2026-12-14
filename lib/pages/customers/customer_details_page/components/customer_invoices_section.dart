@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/checkout_response.dart';
+import 'package:stockall/classes/services/service_settlement.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
@@ -291,6 +292,7 @@ class InvoicePaymentStatusWidget extends StatefulWidget {
 class _InvoicePaymentStatusWidgetState
     extends State<InvoicePaymentStatusWidget> {
   Color mainColor() {
+    if (isInvoiceCancelled(widget.invoice)) return Colors.grey;
     return widget.invoice.getInvoiceStatus() == 1
         ? Colors.amber
         : widget.invoice.getInvoiceStatus() == 2
@@ -299,6 +301,7 @@ class _InvoicePaymentStatusWidgetState
   }
 
   String mainText() {
+    if (isInvoiceCancelled(widget.invoice)) return 'Cancelled';
     return widget.invoice.getInvoiceStatus() == 1
         ? 'Partial'
         : widget.invoice.getInvoiceStatus() == 2

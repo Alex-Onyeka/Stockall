@@ -3,7 +3,7 @@ import 'package:stockall/classes/services/service_line_details.dart';
 import 'package:stockall/classes/services/service_line_status.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
-import 'package:stockall/providers/services_provider.dart';
+import 'package:stockall/pages/services/components/service_settlement_dialog.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 // A sold service line's status, on the receipt, invoice and order
@@ -21,7 +21,8 @@ class ServiceStatusControl extends StatefulWidget {
   final bool onInvoicePayment;
   final ThemeProvider theme;
   final void Function(String statusKey)? onChanged;
-  // Asked before a picked status is saved; false leaves it as it is.
+  // Asked before a picked status is saved; false leaves it as it is. Not
+  // asked when calling the service off asks about its money instead.
   final Future<bool> Function(String statusKey)? confirmChange;
 
   const ServiceStatusControl({
@@ -143,23 +144,21 @@ class _ServiceStatusControlState extends State<ServiceStatusControl> {
           ),
     );
     if (chosen == null || chosen == status || !mounted) return;
-    if (await widget.confirmChange?.call(chosen) == false || !mounted) {
-      return;
-    }
     setState(() => saving = true);
-    final result = await ServicesProvider().setServiceLineStatus(
+    final confirmChange = widget.confirmChange;
+    // The page's copy of the line follows the saved row.
+    final result = await changeSoldServiceStatus(
+      context: context,
+      line: widget.line,
+      statusKey: chosen,
       receiptUuid: widget.receiptUuid,
       invoiceUuid: widget.invoiceUuid,
       orderUuid: widget.orderUuid,
-      lineUuid: serviceLineUuid(widget.line) ?? '',
-      statusKey: chosen,
+      confirm: confirmChange == null ? null : () => confirmChange(chosen),
     );
     if (!mounted) return;
-    setState(() {
-      saving = false;
-      // The page's copy of the line follows the saved row.
-      if (result.saved) setServiceLineSavedStatus(widget.line, chosen);
-    });
+    setState(() => saving = false);
+    if (result == null) return;
     if (result.saved) {
       widget.onChanged?.call(chosen);
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(

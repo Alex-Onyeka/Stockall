@@ -25,6 +25,15 @@ mixin ServiceLineDetails {
   String? get assignedStaffName;
   set assignedStaffName(String? value);
 
+  // What became of the money when the service was called off
+  // (ServiceSettlement). Sale, cart and draft lines save it; an
+  // order's lines are paid for as they are delivered, so they don't.
+  Map<String, dynamic>? get serviceSettlement => null;
+  set serviceSettlement(Map<String, dynamic>? value) {}
+
+  // [assignedStaffName] as it is shown and printed.
+  String? get staffDisplayName => cleanServiceStaffName(assignedStaffName);
+
   bool get isAppointment =>
       serviceUuid != null && scheduledStart != null;
 
@@ -35,11 +44,11 @@ mixin ServiceLineDetails {
             ServiceStaffType.subStaff
         ? ServiceStaffAssignment.subStaff(
           subStaffUuid: id,
-          staffName: assignedStaffName,
+          staffName: staffDisplayName,
         )
         : ServiceStaffAssignment.realUser(
           userId: id,
-          staffName: assignedStaffName,
+          staffName: staffDisplayName,
         );
   }
 
@@ -47,10 +56,10 @@ mixin ServiceLineDetails {
   set assignedStaff(ServiceStaffAssignment? staff) {
     assignedStaffType = staff?.staffType.value;
     assignedStaffId = staff?.effectiveId;
-    assignedStaffName = staff?.staffName;
+    assignedStaffName = cleanServiceStaffName(staff?.staffName);
   }
 
-  // Replaces all five fields with [other]'s, empty ones included
+  // Replaces all these fields with [other]'s, empty ones included
   // (copyWith keeps the old value when given null).
   void setServiceDetailsFrom(ServiceLineDetails other) {
     scheduledStart = other.scheduledStart;
@@ -58,10 +67,14 @@ mixin ServiceLineDetails {
     assignedStaffType = other.assignedStaffType;
     assignedStaffId = other.assignedStaffId;
     assignedStaffName = other.assignedStaffName;
+    serviceSettlement = other.serviceSettlement;
   }
 
+  // A settled line is never joined with another.
   bool hasSameServiceDetails(ServiceLineDetails other) {
-    return _sameMoment(scheduledStart, other.scheduledStart) &&
+    return serviceSettlement == null &&
+        other.serviceSettlement == null &&
+        _sameMoment(scheduledStart, other.scheduledStart) &&
         _sameMoment(scheduledEnd, other.scheduledEnd) &&
         assignedStaffId == other.assignedStaffId;
   }
@@ -81,6 +94,8 @@ mixin ServiceLineDetails {
       'assigned_staff_id': assignedStaffId,
     if (assignedStaffName != null)
       'assigned_staff_name': assignedStaffName,
+    if (serviceSettlement != null)
+      'service_settlement': serviceSettlement,
   };
 }
 
@@ -88,6 +103,9 @@ bool _sameMoment(DateTime? a, DateTime? b) =>
     a == null || b == null
         ? a == b
         : a.isAtSameMomentAs(b);
+
+Map<String, dynamic>? settlementFromJson(dynamic raw) =>
+    raw is Map ? raw.cast<String, dynamic>() : null;
 
 // A time saved by serviceDetailsToJson, as local time.
 DateTime? serviceTimeFromJson(dynamic raw) {

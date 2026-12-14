@@ -264,6 +264,7 @@ void main() {
         assignedStaffId: 'sub-1',
         assignedStaffName: 'Bisi',
         orderLineUuid: 'order-line-1',
+        serviceSettlement: const {'attempt': 1, 'choice': 'kept'},
       );
       final adapter = TempProductSaleRecordAdapter();
       final copied = record.copy();

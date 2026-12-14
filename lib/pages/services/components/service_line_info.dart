@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/services/service_appointments.dart';
 import 'package:stockall/classes/services/service_line_details.dart';
 import 'package:stockall/classes/services/service_line_status.dart';
+import 'package:stockall/classes/services/service_settlement.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
+import 'package:stockall/pages/services/components/service_settlement_dialog.dart';
 import 'package:stockall/pages/services/components/service_staff_picker.dart';
 import 'package:stockall/providers/services_provider.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -11,7 +13,8 @@ import 'package:stockall/providers/theme_provider.dart';
 // invoice, order). Tapping it changes the staff, for users with
 // Assign Service Staff; a line with no one assigned offers "Assign
 // Staff". Read-only on invoice payment receipts ([readOnly]) and once
-// an order line is delivered.
+// an order line is delivered. Under it, what became of the money on a
+// cancelled service.
 class ServiceLineInfo extends StatefulWidget {
   final ServiceLineDetails line;
   // The document the line is on: one of the three.
@@ -90,11 +93,33 @@ class _ServiceLineInfoState extends State<ServiceLineInfo> {
   @override
   Widget build(BuildContext context) {
     final line = widget.line;
+    if (widget.readOnly ||
+        widget.orderUuid != null ||
+        !isCalledOffStatus(serviceLineSavedStatus(line))) {
+      return _staffAndTime(line);
+    }
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _staffAndTime(line),
+        ServiceSettlementRow(
+          line: line,
+          receiptUuid: widget.receiptUuid,
+          invoiceUuid: widget.invoiceUuid,
+          theme: widget.theme,
+          onChanged: widget.onChanged,
+        ),
+      ],
+    );
+  }
+
+  Widget _staffAndTime(ServiceLineDetails line) {
     final text =
         widget.staffOnly
             ? (line.assignedStaff == null
                 ? 'Unassigned'
-                : line.assignedStaffName ?? 'Staff')
+                : line.staffDisplayName ?? 'Staff')
             : serviceLineDetailsText(line);
     final editable = canChange;
     if (text.isEmpty && !editable) return const SizedBox.shrink();

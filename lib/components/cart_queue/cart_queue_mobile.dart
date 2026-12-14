@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/cart_queue/close_cart_helper.dart';
@@ -367,8 +368,10 @@ class _CartQueueMobileState extends State<CartQueueMobile> {
                           departmentName: null,
                           departmentUuid: null,
                           staffId: currentUser().userId,
-                          staffName:
-                              "${currentUser().name} ${currentUser().lastName}",
+                          staffName: serviceStaffFullName(
+                            currentUser().name,
+                            currentUser().lastName,
+                          ),
                           cartItems: [],
                           cartItemTypeIndex: 1,
                           orderUuidEdit: null,

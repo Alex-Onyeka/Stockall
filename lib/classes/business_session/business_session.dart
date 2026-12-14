@@ -1,4 +1,5 @@
 import 'package:hive/hive.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 
 part 'business_session.g.dart';
 
@@ -258,15 +259,16 @@ class BusinessSession {
     this.departmentName,
     required this.openedAt,
     this.openedByUserId,
-    this.openedByName,
+    String? openedByName,
     this.closedAt,
     this.closedByUserId,
-    this.closedByName,
+    String? closedByName,
     this.status = BusinessSessionStatus.open,
     this.openMode = BusinessOpenRule.manual,
     this.closeMode,
     this.updatedAt,
-  });
+  }) : openedByName = cleanServiceStaffName(openedByName),
+       closedByName = cleanServiceStaffName(closedByName);
 
   bool get isOpen => status == BusinessSessionStatus.open && closedAt == null;
 

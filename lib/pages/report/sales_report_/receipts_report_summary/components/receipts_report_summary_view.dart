@@ -330,6 +330,8 @@ class _ReceiptsReportSummaryViewState
         return Colors.indigo;
       case ReceiptType.bookingRefund:
         return Colors.pink.shade700;
+      case ReceiptType.serviceRefund:
+        return Colors.brown;
       case ReceiptType.unknown:
         return Colors.orange.shade800;
     }
@@ -723,6 +725,7 @@ class _ReceiptsReportSummaryViewState
           subStaffEnabled: _subStaffEnabled,
           onApply: _apply,
           showBookingTypes: returnShopProvider().isHotelOn(),
+          showServiceRefunds: returnShopProvider().isServicesOn(),
         ),
       ),
     );
@@ -934,6 +937,11 @@ class _ReceiptsReportSummaryViewState
           stat(
             'Booking Refunds',
             n(s.typeCount(ReceiptType.bookingRefund)),
+          ),
+        if (s.typeCount(ReceiptType.serviceRefund) > 0)
+          stat(
+            'Service Refunds',
+            n(s.typeCount(ReceiptType.serviceRefund)),
           ),
         stat(
           'Total Revenue',
@@ -1210,6 +1218,10 @@ class _ReceiptsReportSummaryViewState
           p.bookingRefunds,
           _typeColor(ReceiptType.bookingRefund),
         ),
+        (
+          p.serviceRefunds,
+          _typeColor(ReceiptType.serviceRefund),
+        ),
         (p.unknown, _typeColor(ReceiptType.unknown)),
       ];
       final stack = <BarChartRodStackItem>[];
@@ -1302,6 +1314,7 @@ class _ReceiptsReportSummaryViewState
                         'Order Deliveries: ${p.orderDeliveries}'
                         '${p.bookingPayments > 0 ? '\nBooking Payments: ${p.bookingPayments}' : ''}'
                         '${p.bookingRefunds > 0 ? '\nBooking Refunds: ${p.bookingRefunds}' : ''}'
+                        '${p.serviceRefunds > 0 ? '\nService Refunds: ${p.serviceRefunds}' : ''}'
                         '${p.unknown > 0 ? '\nUnknown: ${p.unknown}' : ''}',
                         const TextStyle(
                           fontSize: 10,

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/services/service_line_details.dart';
+import 'package:stockall/classes/services/service_settlement.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/main.dart';
@@ -126,7 +128,7 @@ class TempInvoice extends HiveObject {
     required this.createdAt,
     required this.shopId,
     required this.staffId,
-    required this.staffName,
+    required String staffName,
     this.customerName,
     required this.paymentMethod,
     required this.bank,
@@ -154,9 +156,10 @@ class TempInvoice extends HiveObject {
     this.bookingUuid,
     this.sessionUuid,
     this.checkoutStaffUuid,
-    this.checkoutStaffName,
+    String? checkoutStaffName,
     this.serviceCharge,
-  });
+  }) : staffName = cleanCashierName(staffName)!,
+       checkoutStaffName = cleanCashierName(checkoutStaffName);
 
   factory TempInvoice.fromJson(Map<String, dynamic> json) {
     return TempInvoice(
@@ -342,7 +345,7 @@ class TempInvoice extends HiveObject {
     if (sub <= 0) return 0;
     double raw;
     if (fixedDiscount != null) {
-      raw = fixedDiscount ?? 0;
+      raw = chargedInvoiceDiscount(this) ?? 0;
     } else if (generalDiscount != null) {
       final pct = (generalDiscount ?? 0).clamp(0.0, 100.0);
       raw = sub * (pct / 100);

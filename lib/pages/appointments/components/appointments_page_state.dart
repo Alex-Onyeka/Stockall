@@ -180,7 +180,7 @@ mixin AppointmentsPageState<T extends StatefulWidget> on State<T> {
       if (key == unassignedStaffFilter) continue;
       staff.putIfAbsent(
         key,
-        () => appointment.line.assignedStaffName ?? 'Staff',
+        () => appointment.line.staffDisplayName ?? 'Staff',
       );
     }
     final staffKeys =

@@ -226,6 +226,31 @@ enum ServiceStaffType {
   }
 }
 
+// "Ada Obi" from the parts that exist: no "null" and no trailing space
+// when there is no last name.
+String serviceStaffFullName(String? name, String? lastName) => [
+  for (final part in [name, lastName])
+    if (part != null && part.trim().isNotEmpty) part.trim(),
+].join(' ');
+
+// A saved staff name without the " null" that names with no last name
+// used to be saved with. Null when nothing is left.
+String? cleanServiceStaffName(String? saved) {
+  final name = saved?.trim() ?? '';
+  final cleaned =
+      name == 'null'
+          ? ''
+          : name.endsWith(' null')
+          ? name.substring(0, name.length - 5).trim()
+          : name;
+  return cleaned.isEmpty ? null : cleaned;
+}
+
+// The cashier's name on a receipt, an invoice or their lines, cleaned the
+// same way. One saved empty stays empty.
+String? cleanCashierName(String? saved) =>
+    saved == null ? null : cleanServiceStaffName(saved) ?? '';
+
 /// Represents a staff assignment to either a Real User or a Sub-Staff.
 /// Preserves the distinct identifier types rather than conflating them.
 class ServiceStaffAssignment {

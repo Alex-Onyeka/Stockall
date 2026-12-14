@@ -713,7 +713,7 @@ class _SessionDetailReportPageState extends State<SessionDetailReportPage> {
                           title:
                               '${receiptCode.isNotEmpty ? '$receiptCode • ' : ''}$customer',
                           subtitle:
-                              'Staff: $staff  •  $itemCount ${itemCount == 1 ? 'item' : 'items'}${totalQty > 0 ? ' (${fmt.format(totalQty)} qty)' : ''}  •  ${_formatShortTime(r.createdAt)}',
+                              'Staff: $staff  •  ${r.isServiceRefund ? 'Service Refund' : '$itemCount ${itemCount == 1 ? 'item' : 'items'}${totalQty > 0 ? ' (${fmt.format(totalQty)} qty)' : ''}'}  •  ${_formatShortTime(r.createdAt)}',
                           badge: r.paymentMethod,
                           amount: '$currency${fmt.format(r.getTotalRevenue())}',
                           showChevron: true,

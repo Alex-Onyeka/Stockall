@@ -663,6 +663,9 @@ class ItemSalesTrendBuilder {
       case ReceiptType.bookingPayment:
       case ReceiptType.bookingRefund:
         break;
+      // Taken off the money above; nothing was sold.
+      case ReceiptType.serviceRefund:
+        break;
       case ReceiptType.unknown:
         p.unknown++;
         break;

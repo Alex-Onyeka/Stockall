@@ -228,6 +228,19 @@ void main() {
         }
       });
     }
+
+    test('a name saved as "Amaka null" prints without the "null"', () {
+      for (final doc in [
+        receiptDoc(sold(staff: 'Amaka null')),
+        invoiceDoc(sold(staff: 'Amaka null', invoice: true)),
+        orderDoc(order([soda(), consult(staff: 'Amaka null')])),
+      ]) {
+        expect(service(doc).notes, [time, 'Staff: Amaka']);
+        for (final paper in PosPaper.values) {
+          expect(roll(doc, paper), isNot(contains('null')));
+        }
+      }
+    });
   });
 
   group('an order with a service called off', () {
@@ -330,7 +343,7 @@ void main() {
       final lines = sold(invoice: true)..last.serviceStatus = 'cancelled';
       final line = service(invoiceDoc(lines));
       expect(line.amount, 12500);
-      expect(line.notes, [time, 'Staff: Amaka']);
+      expect(line.notes, ['Cancelled', time, 'Staff: Amaka']);
     });
   });
 

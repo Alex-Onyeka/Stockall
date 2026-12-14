@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/services/service_line_details.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
 import 'package:stockall/main.dart';
@@ -149,7 +150,7 @@ class TempMainReceipt extends HiveObject {
     required this.createdAt,
     required this.shopId,
     required this.staffId,
-    required this.staffName,
+    required String? staffName,
     this.customerId,
     this.customerName,
     required this.paymentMethod,
@@ -186,8 +187,9 @@ class TempMainReceipt extends HiveObject {
     this.sessionUuid,
     this.serviceCharge,
     this.checkoutStaffUuid,
-    this.checkoutStaffName,
-  });
+    String? checkoutStaffName,
+  }) : staffName = cleanCashierName(staffName),
+       checkoutStaffName = cleanCashierName(checkoutStaffName);
 
   factory TempMainReceipt.fromJson(
     Map<String, dynamic> json,
@@ -468,6 +470,10 @@ class TempMainReceipt extends HiveObject {
   // Money paid back on a booking (salesTypeIndex 5): listed with the
   // receipts and netted in revenue, but not counted as a sale.
   bool get isBookingRefund => salesTypeIndex == 5;
+
+  // Money paid back for a cancelled service: the same type, with no
+  // booking (ServiceRefundSource says what for).
+  bool get isServiceRefund => isBookingRefund && bookingUuid == null;
 
   double getCustomerReward() {
     // Customer rewards are off for booking receipts.

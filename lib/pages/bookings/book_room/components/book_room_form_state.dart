@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_rooms/room_class.dart';
@@ -202,7 +203,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
                   : BookingStatus.active,
           checkedInAt: isFutureReservation ? null : DateTime.now(),
           staffId: AuthService().currentUser ?? staff.userId,
-          staffName: '${staff.name} ${staff.lastName ?? ''}'.trim(),
+          staffName: serviceStaffFullName(staff.name, staff.lastName),
           departmentUuid: dept?.uuid,
           departmentName: dept?.name,
           createdAt: _openedAt,

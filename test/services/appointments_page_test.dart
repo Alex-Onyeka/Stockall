@@ -906,14 +906,15 @@ void main() {
       'Cancel Appointment',
     ]);
 
-    // Cancelled from the status asks too, and says what was paid.
-    await tapIn(tester, byKey('serviceStatus-deposit'));
+    // Cancelled from the status asks too. (Money on an invoice or
+    // receipt: service_settlement_screens_test.dart.)
+    await tapIn(tester, byKey('serviceStatus-today'));
     await tapIn(tester, byKey('serviceStatusChoice-cancelled'));
     expect(find.text('Cancel Appointment?'), findsOneWidget);
-    expect(find.textContaining('3,000.0 has been paid'), findsOneWidget);
+    expect(find.textContaining('left out of the order'), findsOneWidget);
     await tapIn(tester, find.text('Keep It'));
     expect(
-      find.descendant(of: tile('deposit'), matching: find.text('Booked')),
+      find.descendant(of: tile('today'), matching: find.text('Booked')),
       findsOneWidget,
     );
 

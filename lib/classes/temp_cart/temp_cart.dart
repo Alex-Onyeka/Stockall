@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
 import 'package:stockall/main.dart';
@@ -136,7 +137,7 @@ class TempCart extends HiveObject {
     this.fixedDiscount,
     this.cartName,
     this.subStaffUuid,
-    required this.staffName,
+    required String? staffName,
     required this.staffId,
     required this.departmentName,
     required this.departmentUuid,
@@ -155,7 +156,7 @@ class TempCart extends HiveObject {
     this.selectedBank,
     this.bookingUuid,
     this.draftPayments,
-  });
+  }) : staffName = cleanCashierName(staffName);
 
   double get totalDraftPayments => (draftPayments ?? []).fold<double>(
     0.0,

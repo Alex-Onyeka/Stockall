@@ -21,6 +21,7 @@ enum ReceiptType {
   orderDelivery,
   bookingPayment,
   bookingRefund,
+  serviceRefund,
   unknown,
 }
 
@@ -37,6 +38,8 @@ extension ReceiptTypeLabel on ReceiptType {
         return 'Booking Payment';
       case ReceiptType.bookingRefund:
         return 'Booking Refund';
+      case ReceiptType.serviceRefund:
+        return 'Service Refund';
       case ReceiptType.unknown:
         return 'Unknown';
     }
@@ -47,9 +50,15 @@ extension ReceiptTypeLabel on ReceiptType {
       this == ReceiptType.bookingPayment ||
       this == ReceiptType.bookingRefund;
 
-  /// Unknown and the booking types are left out of type lists
+  /// Money given back on a booking or a cancelled service.
+  bool get isRefund =>
+      this == ReceiptType.bookingRefund ||
+      this == ReceiptType.serviceRefund;
+
+  /// Unknown, the booking types and service refunds are left out of type lists
   /// (summary rows, chart legends) when no receipt has them.
-  bool get hiddenWhenEmpty => this == ReceiptType.unknown || isBooking;
+  bool get hiddenWhenEmpty =>
+      this == ReceiptType.unknown || isBooking || isRefund;
 }
 
 enum ReceiptChannel { cash, bank, customerAccount, split }
@@ -110,7 +119,9 @@ class ReceiptsReportClassifier {
       case 4:
         return ReceiptType.bookingPayment;
       case 5:
-        return ReceiptType.bookingRefund;
+        return receipt.isServiceRefund
+            ? ReceiptType.serviceRefund
+            : ReceiptType.bookingRefund;
       case null:
         return receipt.invoiceUuid != null
             ? ReceiptType.invoicePayment
@@ -261,11 +272,12 @@ class ReceiptsReportRow {
   bool get hidesDocumentTotals =>
       type == ReceiptType.invoicePayment ||
       type == ReceiptType.orderDelivery ||
-      type.isBooking;
+      type.isBooking ||
+      type.isRefund;
 
-  /// Counted in receipt numbers (groups, staff, customers). A booking
+  /// Counted in receipt numbers (groups, staff, customers). A
   /// refund is listed and netted in revenue, but is not a sale.
-  bool get countsAsReceipt => type != ReceiptType.bookingRefund;
+  bool get countsAsReceipt => !type.isRefund;
 
   static String? _key(String? value) =>
       (value == null || value.trim().isEmpty)
@@ -403,7 +415,8 @@ class ReceiptsReportRowBuilder {
     final hidesTotals =
         type == ReceiptType.invoicePayment ||
         type == ReceiptType.orderDelivery ||
-        type.isBooking;
+        type.isBooking ||
+        type.isRefund;
 
     double? items;
     double? profit;

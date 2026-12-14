@@ -1,5 +1,6 @@
 import 'package:hive/hive.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/temp_drafts/draft_items.dart';
 
 part 'drafts.g.dart';
@@ -72,7 +73,7 @@ class Drafts extends HiveObject {
     required this.updatedAt,
     required this.shopId,
     required this.staffId,
-    required this.staffName,
+    required String? staffName,
     required this.subStaffUuid,
     required this.subStaffName,
     required this.customerUuid,
@@ -87,7 +88,7 @@ class Drafts extends HiveObject {
     required this.draftItems,
     this.payments,
     this.sessionUuid,
-  });
+  }) : staffName = cleanCashierName(staffName);
 
   factory Drafts.fromJson(Map<String, dynamic> json) {
     return Drafts(

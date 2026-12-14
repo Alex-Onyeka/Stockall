@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
+import 'package:stockall/classes/services/service_constants.dart';
+import 'package:stockall/classes/services/service_settlement.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
@@ -195,7 +197,7 @@ class BookingRecordsProvider extends ChangeNotifier {
 
   String? _staffName() {
     final user = currentUser();
-    return '${user.name} ${user.lastName ?? ''}'.trim();
+    return serviceStaffFullName(user.name, user.lastName);
   }
 
   RoomClass? _roomOf(BookingRecord booking) =>
@@ -939,8 +941,27 @@ class BookingRecordsProvider extends ChangeNotifier {
       }
     }
 
+    // Money given back for a service on a deleted sale or delivery goes
+    // with it (an invoice's is deleted with its payments).
+    Future<bool> refundsOf(TempMainReceipt receipt) async {
+      var deleted = true;
+      final refunds =
+          receipts.receipts
+              .where(
+                (r) =>
+                    receipt.uuid != null &&
+                    ServiceRefundSource.of(r)?.receiptUuid == receipt.uuid,
+              )
+              .toList();
+      for (final refund in refunds) {
+        if (!await withoutStock(refund)) deleted = false;
+      }
+      return deleted;
+    }
+
     for (final sale in records.sales) {
       final receipt = sale.receipt!;
+      if (!await refundsOf(receipt)) allDeleted = false;
       if (await receipts.deleteReceipt(
             receipt,
             names(receipt.getItemsNoVoid()),
@@ -974,6 +995,7 @@ class BookingRecordsProvider extends ChangeNotifier {
       final deliveries =
           receipts.receipts.where((r) => r.orderUuid == order.uuid).toList();
       for (final delivery in deliveries) {
+        if (!await refundsOf(delivery)) deliveriesDeleted = false;
         if (await returnOrdersProvider().deleteDeliveryReceipt(
               receipt: delivery,
               records: delivery.getItemsNoVoid(),

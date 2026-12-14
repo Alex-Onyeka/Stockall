@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/checkout_response.dart';
 import 'package:stockall/classes/services/service_cart_mapper.dart';
+import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/classes/temp_item_history/item_history.dart';
@@ -1007,8 +1008,10 @@ class OrdersProvider extends ChangeNotifier {
                     cartItemTypeIndex: 2,
                     orderUuidEdit: null,
                     staffId: currentUser().userId,
-                    staffName:
-                        "${currentUser().name} ${currentUser().lastName}",
+                    staffName: serviceStaffFullName(
+                      currentUser().name,
+                      currentUser().lastName,
+                    ),
                     id: uuidGen(),
                   ),
                 );
@@ -1182,8 +1185,10 @@ class OrdersProvider extends ChangeNotifier {
         createdAt: createdAt,
         shopId: order.shopId,
         staffId: currentUser().userId,
-        staffName:
-            "${returnUserProviderSingle().currentUserMain!.name} ${returnUserProviderSingle().currentUserMain!.lastName}",
+        staffName: serviceStaffFullName(
+          returnUserProviderSingle().currentUserMain!.name,
+          returnUserProviderSingle().currentUserMain!.lastName,
+        ),
         paymentMethod: returnSalesProvider()
             .returnPaymentMethod(
               index:
@@ -1265,8 +1270,10 @@ class OrdersProvider extends ChangeNotifier {
               productName: record.productName,
               shopId: order.shopId,
               staffId: currentUser().userId!,
-              staffName:
-                  "${returnUserProviderSingle().currentUserMain!.name} ${returnUserProviderSingle().currentUserMain!.lastName}",
+              staffName: serviceStaffFullName(
+                returnUserProviderSingle().currentUserMain!.name,
+                returnUserProviderSingle().currentUserMain!.lastName,
+              ),
               // customerId: customerId,
               customerUuid: order.customerId,
               customerName: order.customerName,
