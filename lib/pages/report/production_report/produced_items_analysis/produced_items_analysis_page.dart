@@ -4,6 +4,7 @@ import 'package:stockall/pages/report/production_report/produced_items_analysis/
 import 'package:stockall/pages/report/production_report/produced_items_analysis/platforms/produced_items_analysis_mobile.dart';
 import 'package:stockall/pages/report/production_report/stock_shared/components/production_stock_env.dart';
 import 'package:stockall/pages/report/sales_report_/receipts_report_main/class/receipts_report_main_logic.dart';
+import 'package:stockall/services/report_access.dart';
 
 class ProducedItemsAnalysisPage extends StatelessWidget {
   final ReceiptsReportPeriod? initialPeriod;
@@ -17,6 +18,9 @@ class ProducedItemsAnalysisPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (env == null && !canOpenReport(context, ReportId.production)) {
+      return const ReportAccessDenied();
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < tabletScreen) {

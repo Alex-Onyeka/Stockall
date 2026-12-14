@@ -22,6 +22,7 @@ import 'package:stockall/providers/department_provider.dart';
 import 'package:stockall/providers/online_carts_provider.dart';
 import 'package:stockall/providers/shop_provider.dart';
 import 'package:stockall/providers/theme_provider.dart';
+import 'package:stockall/services/report_access.dart';
 
 class _OpenCartEntry {
   final String cartId;
@@ -501,8 +502,7 @@ class _BusinessSessionsControlPageState
     if (!mounted) return;
     setState(() => _busy = false);
 
-    if (closedList.isNotEmpty &&
-        authorization(authorized: Authorizations().viewGeneralReport)) {
+    if (closedList.isNotEmpty && canSeeReport(ReportId.general)) {
       final scopeLabel =
           closedList.length == 1
               ? sessionScopeDisplayName(

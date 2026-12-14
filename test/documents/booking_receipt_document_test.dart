@@ -382,15 +382,11 @@ void main() {
       ).readAsLinesSync().where((l) => !l.trimLeft().startsWith('//')).join(
         '\n',
       );
-      // A4 and the ESC/POS roll.
-      expect('receiptTemplateType(receipt)'.allMatches(code).length, 2);
-      // The booking roll PDF.
-      expect(
-        code,
-        contains(
-          'TemplateDocType.booking,\n          TemplateFormat.roll,',
-        ),
-      );
+      // A4, the ESC/POS roll, and the roll PDF of booking and service
+      // record receipts.
+      expect('receiptTemplateType(receipt)'.allMatches(code).length, 3);
+      expect(receiptTemplateType(_payment()), TemplateDocType.booking);
+      expect(receiptTemplateType(_refund()), TemplateDocType.booking);
       // The on-screen receipt, mobile and desktop.
       for (final page in ['mobile', 'desktop']) {
         final source = File(

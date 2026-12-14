@@ -5,6 +5,7 @@ import 'package:stockall/pages/report/general_report/components/general_report_v
 import 'package:stockall/pages/report/general_report/platforms/general_report_desktop.dart';
 import 'package:stockall/pages/report/general_report/platforms/general_report_mobile.dart';
 import 'package:stockall/pages/report/sales_report_/receipts_report_main/class/receipts_report_main_logic.dart';
+import 'package:stockall/services/report_access.dart';
 
 class GeneralReportPage extends StatelessWidget {
   final ReceiptsReportPeriod? initialPeriod;
@@ -22,6 +23,9 @@ class GeneralReportPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (env == null && !canOpenReport(context, ReportId.general)) {
+      return const ReportAccessDenied();
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < tabletScreen) {

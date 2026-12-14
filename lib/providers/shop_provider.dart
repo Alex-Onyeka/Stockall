@@ -976,6 +976,7 @@ class ShopProvider extends ChangeNotifier {
     returnRoomCategoriesProvider().clearCategories();
     returnRoomsProvider().clearRooms();
     returnBookingRecordsProvider().clearBookings();
+    returnRoomServiceRecordsProvider().clearRecords();
     if (OnlineCartsProvider().isFeatureEnabled) {
       await OnlineCartsProvider().flushPendingDebounces();
       await OnlineCartsProvider().syncPendingCarts();
@@ -2183,6 +2184,7 @@ class ShopProvider extends ChangeNotifier {
             .getCategories();
         await returnRoomsProvider().getRooms();
         await returnBookingRecordsProvider().getBookings();
+        await returnRoomServiceRecordsProvider().getRecords();
       }
       return 1;
     } catch (e) {

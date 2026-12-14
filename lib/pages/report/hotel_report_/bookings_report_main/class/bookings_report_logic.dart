@@ -151,6 +151,7 @@ class BookingsReportRow {
   final String departmentName;
   final double roomAmount;
   final double extraServicesAmount;
+  final double overstayAmount;
   final double ordersAmount;
   final double totalAmount;
   final double amountPaid;
@@ -174,6 +175,7 @@ class BookingsReportRow {
     required this.departmentName,
     required this.roomAmount,
     this.extraServicesAmount = 0.0,
+    this.overstayAmount = 0.0,
     required this.ordersAmount,
     required this.totalAmount,
     required this.amountPaid,
@@ -191,6 +193,7 @@ class BookingsReportTotals {
   final int billedHours;
   final double roomAmount;
   final double extraServicesAmount;
+  final double overstayAmount;
   final double ordersAmount;
   final double totalAmount;
   final double amountPaid;
@@ -204,6 +207,7 @@ class BookingsReportTotals {
     required this.billedHours,
     required this.roomAmount,
     this.extraServicesAmount = 0.0,
+    this.overstayAmount = 0.0,
     required this.ordersAmount,
     required this.totalAmount,
     required this.amountPaid,
@@ -320,6 +324,7 @@ class BookingsReportBuilder {
           departmentName: deptName,
           roomAmount: m.room,
           extraServicesAmount: m.extraServicesTotal,
+          overstayAmount: m.overstay,
           ordersAmount: m.items,
           totalAmount: m.total,
           amountPaid: m.paid,
@@ -432,6 +437,7 @@ class BookingsReportBuilder {
     var hours = 0;
     var roomAmt = 0.0;
     var extraAmt = 0.0;
+    var overstayAmt = 0.0;
     var ordersAmt = 0.0;
     var totalAmt = 0.0;
     var paid = 0.0;
@@ -447,6 +453,7 @@ class BookingsReportBuilder {
       }
       roomAmt += r.roomAmount;
       extraAmt += r.extraServicesAmount;
+      overstayAmt += r.overstayAmount;
       ordersAmt += r.ordersAmount;
       totalAmt += r.totalAmount;
       paid += r.amountPaid;
@@ -461,6 +468,7 @@ class BookingsReportBuilder {
       billedHours: hours,
       roomAmount: roundMoney(roomAmt),
       extraServicesAmount: roundMoney(extraAmt),
+      overstayAmount: roundMoney(overstayAmt),
       ordersAmount: roundMoney(ordersAmt),
       totalAmount: roundMoney(totalAmt),
       amountPaid: roundMoney(paid),

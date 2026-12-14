@@ -4,6 +4,7 @@ import 'package:stockall/pages/report/sales_report_/receipts_report_main/class/r
 import 'package:stockall/pages/report/supplier_report/supplier_analysis/platforms/supplier_analysis_desktop.dart';
 import 'package:stockall/pages/report/supplier_report/supplier_analysis/platforms/supplier_analysis_mobile.dart';
 import 'package:stockall/pages/report/supplier_report/supplier_report_table/components/supplier_report_table_view.dart';
+import 'package:stockall/services/report_access.dart';
 
 /// Supplier Analysis: one supplier's purchases in a period.
 /// [supplierKey] is the supplier's uuid. Without [initialPeriod]
@@ -25,6 +26,9 @@ class SupplierAnalysisPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (env == null && !canOpenReport(context, ReportId.suppliers)) {
+      return const ReportAccessDenied();
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < tabletScreen) {

@@ -93,30 +93,13 @@ class RoomsProvider extends ChangeNotifier {
     roomsMain.clear();
     _statusTimer?.cancel();
     _statusTimer = null;
-    for (final timer in _cleaningTimers.values) {
-      timer.cancel();
-    }
-    _cleaningTimers.clear();
     notifyListeners();
-  }
-
-  final Map<String, Timer> _cleaningTimers = {};
-
-  void scheduleCleaningToReady(RoomClass room, Duration delay) {
-    _cleaningTimers[room.uuid]?.cancel();
-    _cleaningTimers[room.uuid] = Timer(delay, () async {
-      _cleaningTimers.remove(room.uuid);
-      final latest = roomByUuid(room.uuid);
-      if (latest == null) return;
-      if (latest.housekeeping == RoomHousekeepingStatus.cleaning) {
-        await setHousekeepingStatus(latest, RoomHousekeepingStatus.clean);
-      }
-    });
   }
 
   //
   // Live status: rebuild listeners when a booking or unavailable period
-  // starts or ends, so tiles move between tabs without a refresh.
+  // starts or ends, or a room becomes ready by itself, so tiles move
+  // between tabs without a refresh.
   //
 
   Timer? _statusTimer;
@@ -204,6 +187,9 @@ class RoomsProvider extends ChangeNotifier {
         createdAt: now,
       );
       copy.unavailableReason = null;
+      copy.housekeepingStatus = null;
+      copy.housekeepingUpdatedAt = null;
+      copy.housekeepingReadyAt = null;
       if (await createRoom(copy, sync: false) != 1) result = 0;
     }
     syncData();
@@ -255,6 +241,10 @@ class RoomsProvider extends ChangeNotifier {
   Future<int> updateRoom(RoomClass room, {bool sync = true}) async {
     try {
       room.updatedAt = DateTime.now();
+      // Housekeeping has its own updates, so a page opened before one
+      // can't bring the old one back.
+      final stored = RoomsFunc().getByUuid(room.uuid);
+      if (stored != null) room.setHousekeepingFrom(stored);
       await RoomsFunc().put(room);
       // Not uploaded yet: replace the pending create instead.
       if (CreatedRoomsFunc().contains(room.uuid)) {
@@ -304,18 +294,76 @@ class RoomsProvider extends ChangeNotifier {
     return updateRoom(room.copyWith(manualBooked: booked));
   }
 
-  Future<int> setHousekeepingStatus(
+  // Room Details: staff move the room to its next step (Start Cleaning,
+  // Mark Ready, Mark Needs Cleaning). Needs Update Room Housekeeping.
+  // Works on the stored room, so a step taken since the page opened
+  // isn't repeated.
+  Future<int> setHousekeepingStatus(RoomClass room, int status) async {
+    if (!authorization(
+      authorized: Authorizations().updateRoomHousekeeping,
+    )) {
+      return 0;
+    }
+    final stored = roomByUuid(room.uuid);
+    if (stored == null ||
+        status != RoomHousekeepingStatus.next(stored.housekeeping)) {
+      return 0;
+    }
+    return _saveHousekeeping(
+      stored,
+      status,
+      // Cleaning started before the room is due ready: it still is.
+      readyAt:
+          status == RoomHousekeepingStatus.cleaning
+              ? stored.housekeepingReadyAt
+              : null,
+    );
+  }
+
+  // The guest left the room (check out, moved, or an active stay
+  // cancelled). With auto-ready on, it is ready by itself after the
+  // shop's cleaning time. Anyone who may do those may cause this.
+  Future<int> markNeedsCleaning(String roomUuid) async {
+    final room = roomByUuid(roomUuid);
+    if (room == null) return 0;
+    final minutes = returnShopProvider().userShop()?.roomCleaningMinutes;
+    return _saveHousekeeping(
+      room,
+      RoomHousekeepingStatus.dirty,
+      readyAt:
+          minutes != null && minutes > 0
+              ? DateTime.now().add(Duration(minutes: minutes))
+              : null,
+    );
+  }
+
+  Future<int> _saveHousekeeping(
     RoomClass room,
     int status, {
-    bool cancelAutoReady = true,
+    required DateTime? readyAt,
   }) async {
-    if (cancelAutoReady) {
-      _cleaningTimers.remove(room.uuid)?.cancel();
+    try {
+      final updated =
+          room.copyWith()
+            ..housekeepingStatus = status
+            ..housekeepingUpdatedAt = DateTime.now()
+            ..housekeepingReadyAt = readyAt;
+      await RoomsFunc().put(updated);
+      // Not uploaded yet: the create takes it along.
+      if (CreatedRoomsFunc().contains(room.uuid)) {
+        await CreatedRoomsFunc().put(CreatedRoom(room: updated));
+      } else {
+        await UpdatedRoomsFunc().put(
+          UpdatedRoom(room: updated, housekeepingOnly: true),
+        );
+      }
+      await getRoomsOffline();
+      syncData();
+      return 1;
+    } catch (e) {
+      await mainLocalLog('Error Updating Housekeeping: $e');
+      return 0;
     }
-    final updated = room.copyWith(housekeepingStatus: status);
-    await RoomsFunc().put(updated);
-    await getRoomsOffline();
-    return 1;
   }
 
   Future<int> addUnavailablePeriod(
@@ -413,6 +461,9 @@ class RoomsProvider extends ChangeNotifier {
       );
       await RoomsFunc().delete(room.uuid);
       await UpdatedRoomsFunc().delete(room.uuid);
+      await UpdatedRoomsFunc().delete(
+        UpdatedRoomsFunc.housekeepingKey(room.uuid),
+      );
       if (CreatedRoomsFunc().contains(room.uuid)) {
         await CreatedRoomsFunc().delete(room.uuid);
       } else {
@@ -436,15 +487,64 @@ class RoomsProvider extends ChangeNotifier {
       items: CreatedRoomsFunc().getAll().map((c) => c.room).toList(),
       onDone: (uuid) => CreatedRoomsFunc().delete(uuid),
       label: 'Created',
+      withHousekeeping: true,
     );
   }
 
   Future<void> updateRoomsSync() async {
+    final queued = UpdatedRoomsFunc().getAll();
     await _upsertQueue(
-      items: UpdatedRoomsFunc().getAll().map((u) => u.room).toList(),
+      items:
+          queued
+              .where((u) => !u.isHousekeepingOnly)
+              .map((u) => u.room)
+              .toList(),
       onDone: (uuid) => UpdatedRoomsFunc().delete(uuid),
       label: 'Updated',
     );
+    await _updateHousekeepingSync(
+      queued
+          .where((u) => u.isHousekeepingOnly)
+          .map((u) => u.room)
+          .toList(),
+    );
+  }
+
+  // Sends only the housekeeping columns, and only over an older change:
+  // a device that was offline can't undo a newer one.
+  Future<void> _updateHousekeepingSync(List<RoomClass> rooms) async {
+    try {
+      if (rooms.isEmpty || !await connectivity.isOnline()) return;
+      for (final room in rooms) {
+        try {
+          final changedAt =
+              room.housekeepingUpdatedAt!.toUtc().toIso8601String();
+          await supabase
+              .from(tableName)
+              .update(room.housekeepingJson())
+              .eq('uuid', room.uuid)
+              .or(
+                'housekeeping_updated_at.is.null,'
+                'housekeeping_updated_at.lt."$changedAt"',
+              );
+          // Changed again while this was sending: keep the newer one.
+          final queued = UpdatedRoomsFunc().housekeepingOf(room.uuid);
+          if (queued?.room.housekeepingUpdatedAt ==
+              room.housekeepingUpdatedAt) {
+            await UpdatedRoomsFunc().delete(
+              UpdatedRoomsFunc.housekeepingKey(room.uuid),
+            );
+          }
+        } on PostgrestException catch (e) {
+          await mainLocalLog(
+            'Error Syncing Room Housekeeping ${room.uuid}: $e',
+          );
+        }
+      }
+      await mainLocalLog('${rooms.length} Rooms\' housekeeping synced ✅');
+    } catch (e) {
+      await mainLocalLog('Room housekeeping sync failed ❌: $e');
+    }
   }
 
   // Upserts on uuid, so a retried create or an update of a row that
@@ -454,6 +554,7 @@ class RoomsProvider extends ChangeNotifier {
     required List<RoomClass> items,
     required Future<int> Function(String uuid) onDone,
     required String label,
+    bool withHousekeeping = false,
   }) async {
     try {
       if (items.isEmpty || !await connectivity.isOnline()) return;
@@ -467,6 +568,9 @@ class RoomsProvider extends ChangeNotifier {
               room.toJson()
                 ..['updated_at'] =
                     DateTime.now().toUtc().toIso8601String();
+          if (withHousekeeping && room.housekeepingUpdatedAt != null) {
+            payload.addAll(room.housekeepingJson());
+          }
           await supabase
               .from(tableName)
               .upsert(payload, onConflict: 'uuid');
@@ -503,6 +607,21 @@ class RoomsProvider extends ChangeNotifier {
   // Loading
   //
 
+  // Housekeeping never set on the server (from before it was synced):
+  // the room keeps this device's.
+  static void keepLocalHousekeeping({
+    required List<RoomClass> fetched,
+    required List<RoomClass> local,
+  }) {
+    final localByUuid = {for (final r in local) r.uuid: r};
+    for (final room in fetched) {
+      final own = localByUuid[room.uuid];
+      if (room.housekeepingStatus == null && own != null) {
+        room.setHousekeepingFrom(own);
+      }
+    }
+  }
+
   // Loads from Supabase when online, Manage Hotel is on and nothing is
   // waiting to sync (so pending local changes are never overwritten).
   Future<List<RoomClass>> getRooms() async {
@@ -531,14 +650,8 @@ class RoomsProvider extends ChangeNotifier {
       }
       // Re-check: a write may have been queued while fetching.
       if (RoomsFunc().isSynced()) {
-        final existingByUuid = {
-          for (final r in RoomsFunc().getAll()) r.uuid: r.housekeepingStatus,
-        };
-        final merged = [
-          for (final r in fetched)
-            r.copyWith(housekeepingStatus: existingByUuid[r.uuid]),
-        ];
-        await RoomsFunc().insertAll(merged);
+        keepLocalHousekeeping(fetched: fetched, local: RoomsFunc().getAll());
+        await RoomsFunc().insertAll(fetched);
       }
       await mainLocalLog('Rooms Gotten: ${fetched.length}');
     } catch (e) {
@@ -622,7 +735,9 @@ class RoomsProvider extends ChangeNotifier {
         final updatedMatch =
             UpdatedRoomsFunc()
                 .getAll()
-                .where((u) => u.room.uuid == itemUuid)
+                .where(
+                  (u) => u.room.uuid == itemUuid && !u.isHousekeepingOnly,
+                )
                 .toList();
         if (updatedMatch.isNotEmpty) {
           final merged = mergeUrls(

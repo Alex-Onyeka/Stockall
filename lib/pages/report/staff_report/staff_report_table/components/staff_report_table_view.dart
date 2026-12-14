@@ -40,6 +40,7 @@ import 'package:stockall/pages/report/staff_report/staff_report_table/class/staf
 import 'package:stockall/pages/report/staff_report/staff_report_table/class/staff_report_table_logic.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
+import 'package:stockall/services/report_access.dart';
 
 /// Everything the staff report screens read from the app.
 /// [StaffReportEnv.live] uses the providers; tests pass their own,
@@ -509,10 +510,12 @@ class StaffReportEnv {
     );
   }
 
+  /// The page opens without its report's own permission: it was
+  /// reached from one the user can open, such as the employee page.
   static Future<void> _push(BuildContext context, Widget page) {
     return Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => page),
+      MaterialPageRoute(builder: (context) => ReportLink(page)),
     );
   }
 }

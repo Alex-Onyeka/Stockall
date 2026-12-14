@@ -473,6 +473,8 @@ String? bookingOrderTypeBlockedReason({
 // A booking's money with its orders. Each part counts only through its
 // own receipts, so nothing is counted twice:
 //   Room: the booking's amount, paid by its payments less refunds.
+//   Overstay: the charge for leaving late, billed with the room and paid
+//   by its payments, but shown on its own line.
 //   Sales: their total, paid at checkout.
 //   Invoices: their total, paid by their payment receipts.
 //   Orders: only what was delivered (paid on delivery).
@@ -487,6 +489,7 @@ String? bookingOrderTypeBlockedReason({
 // in [invoicesOwed].
 class BookingMoney {
   final double room;
+  final double overstay;
   final double extraServices;
   final double roomPaid;
   final double items;
@@ -498,6 +501,7 @@ class BookingMoney {
 
   const BookingMoney({
     required this.room,
+    this.overstay = 0.0,
     this.extraServices = 0.0,
     required this.roomPaid,
     required this.items,
@@ -512,12 +516,14 @@ class BookingMoney {
   // orders. What Extra Services totals show.
   double get extraServicesTotal => roundMoney(extraServices + services);
 
-  double get total => roundMoney(room + extraServices + services + items);
+  double get total =>
+      roundMoney(room + overstay + extraServices + services + items);
   double get paid => roundMoney(roomPaid + itemsPaid + servicesPaid);
 
-  // Negative when the room + extra services recorded before Services
-  // were overpaid.
-  double get roomBalance => roundMoney(room + extraServices - roomPaid);
+  // Negative when the room, its overstay charge and the extra services
+  // recorded before Services were overpaid.
+  double get roomBalance =>
+      roundMoney(room + overstay + extraServices - roomPaid);
 
   // Negative when overpaid ("Overpaid by X").
   double get balance => roundMoney(roomBalance + invoicesOwed);
@@ -572,6 +578,7 @@ BookingMoney bookingMoneyOf(
   }
   return BookingMoney(
     room: roundMoney(booking.amount),
+    overstay: roundMoney(booking.overstayCharge),
     extraServices: roundMoney(booking.extraServicesTotal),
     roomPaid: roundMoney(booking.paid),
     items: roundMoney(items),

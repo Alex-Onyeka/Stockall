@@ -10,6 +10,7 @@ import 'package:stockall/pages/report/components/export/report_export_button.dar
 import 'package:stockall/pages/report/services_report_/service_table_report_page.dart';
 import 'package:stockall/pages/report/services_report_/services_report_logic.dart';
 import 'package:stockall/providers/theme_provider.dart';
+import 'package:stockall/services/report_access.dart';
 
 class ServiceAnalysisReportPage extends StatefulWidget {
   const ServiceAnalysisReportPage({super.key});
@@ -119,6 +120,9 @@ class _ServiceAnalysisReportPageState extends State<ServiceAnalysisReportPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (!canOpenReport(context, ReportId.services)) {
+      return const ReportAccessDenied();
+    }
     final theme = returnTheme(context);
     final primary = theme.lightModeColor.prColor300;
     final totals = ServicesReportBuilder.computeTotals(_rows);

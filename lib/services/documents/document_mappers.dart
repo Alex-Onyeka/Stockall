@@ -174,11 +174,18 @@ SalesDocument receiptDocument({
   }
   final documentDiscount =
       receipt.fixedDiscount != null || receipt.generalDiscount != null;
+  // A payment or refund on a service record (salesTypeIndex 6 and 7) has
+  // no item lines: the service, for this payment's amount.
+  final isServiceRecord = receipt.isServiceRecordReceipt && records.isEmpty;
   final lines = [
     for (final record in records)
       saleDocLine(record, documentDiscount: documentDiscount),
+    if (isServiceRecord) _serviceRecordLine(receipt),
   ];
-  final subtotal = receipt.originalCost ?? _sumAmounts(lines);
+  final subtotal =
+      isServiceRecord
+          ? _sumAmounts(lines)
+          : receipt.originalCost ?? _sumAmounts(lines);
   final discount = _discount(
     fmt: fmt,
     fixed: receipt.fixedDiscount,
@@ -233,6 +240,18 @@ SalesDocument receiptDocument({
     notes: _text(receipt.comment),
     barcode: _barcode(number),
     footerText: _text(footerText),
+  );
+}
+
+DocLine _serviceRecordLine(TempMainReceipt receipt) {
+  final amount = receipt.getTotalRevenue();
+  return DocLine(
+    name: _text(receipt.serviceRecordServiceName) ?? 'Service',
+    quantity: 1,
+    unit: receipt.isServiceRecordRefund ? 'Refund' : 'Service',
+    unitPrice: amount,
+    amount: amount,
+    isService: true,
   );
 }
 

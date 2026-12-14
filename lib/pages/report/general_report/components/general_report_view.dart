@@ -26,6 +26,7 @@ import 'package:stockall/pages/report/sales_report_/receipts_report_main/class/r
 import 'package:stockall/pages/report/sales_report_/receipts_report_main/components/receipts_report_filter_widgets.dart';
 import 'package:stockall/pages/report/sales_report_/receipts_report_main/receipts_report_main_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
+import 'package:stockall/services/report_access.dart';
 
 /// Everything the view reads from the app. [GeneralReportEnv.live]
 /// uses the providers; tests pass their own, since the providers
@@ -351,8 +352,8 @@ class GeneralReportEnv {
             context,
             MaterialPageRoute(
               builder:
-                  (context) => ReceiptsReportMainPage(
-                    initialPeriod: period,
+                  (context) => ReportLink(
+                    ReceiptsReportMainPage(initialPeriod: period),
                   ),
             ),
           ),
@@ -361,8 +362,8 @@ class GeneralReportEnv {
             context,
             MaterialPageRoute(
               builder:
-                  (context) => PurchaseReportTablePage(
-                    initialPeriod: period,
+                  (context) => ReportLink(
+                    PurchaseReportTablePage(initialPeriod: period),
                   ),
             ),
           ),

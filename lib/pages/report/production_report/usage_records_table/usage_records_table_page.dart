@@ -5,6 +5,7 @@ import 'package:stockall/pages/report/production_report/usage_records_table/comp
 import 'package:stockall/pages/report/production_report/usage_records_table/platforms/usage_records_table_desktop.dart';
 import 'package:stockall/pages/report/production_report/usage_records_table/platforms/usage_records_table_mobile.dart';
 import 'package:stockall/pages/report/sales_report_/receipts_report_main/class/receipts_report_main_logic.dart';
+import 'package:stockall/services/report_access.dart';
 
 /// [initialFilters] and [initialPeriod] open the table on a given set,
 /// e.g. one material's usage from the summary.
@@ -24,6 +25,9 @@ class UsageRecordsTablePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (env == null && !canOpenReport(context, ReportId.production)) {
+      return const ReportAccessDenied();
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < tabletScreen) {

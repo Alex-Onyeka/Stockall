@@ -7,6 +7,7 @@ import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart'
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_booking_records/booking_room_service.dart';
 import 'package:stockall/classes/temp_customer_account_receipts/customer_account_receipts.dart';
+import 'package:stockall/classes/temp_event_log/temp_event_log_class.dart';
 import 'package:stockall/classes/temp_main_cart/temp_main_cart.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_record.dart';
@@ -459,6 +460,7 @@ class BookingRecordsProvider extends ChangeNotifier {
         'The booking could not be saved. Please try again.',
       );
     }
+    if (previous.roomUuid != edited.roomUuid) await _markLeftRoom(previous);
     return BookingResult.ok(booking: edited);
   }
 
@@ -483,7 +485,16 @@ class BookingRecordsProvider extends ChangeNotifier {
   // the time stayed, never below what was paid (checkOutFor). Works on
   // the stored booking, so a payment or cancel saved since the page
   // opened is kept.
-  Future<BookingResult> checkOut(BookingRecord shown) async {
+  //
+  // [overstay]: the charge staff were shown for leaving late
+  // (overstayChargeOf), and [overstayAmount] what they chose: the amount
+  // to add to the bill, or 0 to skip it. Left out when the booking has
+  // since been extended past now.
+  Future<BookingResult> checkOut(
+    BookingRecord shown, {
+    OverstayCharge? overstay,
+    double overstayAmount = 0,
+  }) async {
     final booking = bookingByUuid(shown.uuid);
     if (booking == null) {
       return BookingResult.error('This booking no longer exists.');
@@ -498,6 +509,11 @@ class BookingRecordsProvider extends ChangeNotifier {
             : 'Only an active booking can be checked out.',
       );
     }
+    if (overstayAmount < 0) {
+      return BookingResult.error('The overstay charge can\'t be below 0.');
+    }
+    final minutesOver = now.difference(booking.end).inMinutes;
+    final decided = minutesOver > 0 ? overstay : null;
     final out = checkOutFor(booking, now);
     final updated = booking.copyWith(
       status: BookingStatus.checkedOut,
@@ -505,34 +521,62 @@ class BookingRecordsProvider extends ChangeNotifier {
       amount: out.amount,
       billedHours: out.billedHours,
       subtotal: out.subtotal,
+      checkedOutAt: now,
+      // The time the charge was worked out for, so both agree.
+      overstayMinutes:
+          decided?.minutes ?? (minutesOver > 0 ? minutesOver : null),
+      overstayAmount: decided == null ? null : roundMoney(overstayAmount),
     );
     if (await updateBooking(updated) != 1) {
       return BookingResult.error(
         'The booking could not be checked out. Please try again.',
       );
     }
-    final room = _roomOf(updated);
-    if (room != null) {
-      final cleaningMinutes =
-          returnShopProvider().userShop()?.roomCleaningMinutes;
-      if (cleaningMinutes != null && cleaningMinutes > 0) {
-        await returnRoomsProvider().setHousekeepingStatus(
-          room,
-          RoomHousekeepingStatus.cleaning,
-          cancelAutoReady: false,
-        );
-        returnRoomsProvider().scheduleCleaningToReady(
-          room,
-          Duration(minutes: cleaningMinutes),
-        );
-      } else {
-        await returnRoomsProvider().setHousekeepingStatus(
-          room,
-          RoomHousekeepingStatus.dirty,
-        );
-      }
-    }
+    if (decided != null) await _logOverstay(updated, decided);
+    await returnRoomsProvider().markNeedsCleaning(updated.roomUuid);
     return BookingResult.ok(booking: updated);
+  }
+
+  // What checking [booking] out now would charge for leaving late. Null
+  // by its booked end and within the grace period.
+  OverstayCharge? overstayChargeOf(BookingRecord booking) => overstayChargeFor(
+    booking: booking,
+    prices: _roomOf(booking)?.getPrices() ?? const [],
+    now: DateTime.now(),
+  );
+
+  // Who charged, changed or skipped it, and what was suggested.
+  Future<void> _logOverstay(
+    BookingRecord booking,
+    OverstayCharge suggested,
+  ) async {
+    final amount = booking.overstayCharge;
+    final department = returnDepartmentProvider().currentDepartment();
+    final ref = booking.uuid.split('-').first;
+    await returnEventsLogProvider().createLog(
+      TempEventLogClass(
+        shopId: booking.shopId,
+        tableName: 'booking_records',
+        title: booking.roomName,
+        event: 'updated',
+        message:
+            'Overstay Charge #${(ref.length > 5 ? ref.substring(0, 5) : ref).toUpperCase()} '
+            '(${overstayTimeText(suggested.minutes)}): '
+            '${amount > 0 ? 'added ${formatLargeNumberDouble(amount)}' : 'skipped'}, '
+            '${suggested.amount == null ? 'no price to suggest' : 'suggested ${formatLargeNumberDouble(suggested.amount!)}'}',
+        amount: amount,
+        staffName: _staffName(),
+        departmentName: department?.name,
+        departmentUuid: department?.uuid,
+      ),
+    );
+  }
+
+  // A guest who was in the room is no longer in it, other than by check
+  // out: moved to another room, or the stay was cancelled.
+  Future<void> _markLeftRoom(BookingRecord stay) async {
+    if (!stay.isCheckedIn || stay.start.isAfter(DateTime.now())) return;
+    await returnRoomsProvider().markNeedsCleaning(stay.roomUuid);
   }
 
   Future<BookingResult> checkIn(BookingRecord shown) async {
@@ -1364,6 +1408,7 @@ class BookingRecordsProvider extends ChangeNotifier {
         await updateBooking(updated, sync: false);
         await returnReceiptProviderSingle().loadReceiptsOffline(shopId());
       }
+      await _markLeftRoom(booking);
       syncData();
       return BookingResult.ok(booking: updated, receipt: receipt);
     } catch (e) {

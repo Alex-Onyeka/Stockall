@@ -27,6 +27,7 @@ import 'package:stockall/providers/production_folder/production_record_provider.
 import 'package:stockall/providers/receipts_provider.dart';
 import 'package:stockall/providers/shop_provider.dart';
 import 'package:stockall/providers/theme_provider.dart';
+import 'package:stockall/services/report_access.dart';
 
 class GeneralReportDepartmentsSection extends StatelessWidget {
   final ReceiptsReportPeriod period;
@@ -116,7 +117,10 @@ class GeneralReportDepartmentsSection extends StatelessWidget {
   }
 
   void _openPage(BuildContext context, Widget page) {
-    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => ReportLink(page)),
+    );
   }
 
   @override

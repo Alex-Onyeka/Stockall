@@ -28,6 +28,7 @@ import 'package:stockall/pages/settings/components/manage_access_pin.dart';
 import 'package:stockall/pages/settings/components/view_app_logs_widget.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/auth_service.dart';
+import 'package:stockall/services/report_access.dart';
 
 class RightSideBar extends StatelessWidget {
   const RightSideBar({
@@ -352,14 +353,7 @@ class RightSideBar extends StatelessWidget {
                   ),
                 ),
           ),
-          if (authorization(
-                authorized:
-                    Authorizations().viewReceiptSalesReport,
-              ) ||
-              authorization(
-                authorized:
-                    Authorizations().viewItemSalesReport,
-              ))
+          if (canSeeReport(ReportId.sales))
             _buildWaitressMenuTile(
               context: context,
               title: 'Sales Report',

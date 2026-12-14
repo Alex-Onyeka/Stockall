@@ -20,6 +20,7 @@ import 'package:stockall/pages/report/supplier_report/supplier_analysis/class/su
 import 'package:stockall/pages/report/supplier_report/supplier_report_table/class/supplier_report_table_logic.dart';
 import 'package:stockall/pages/report/supplier_report/supplier_report_table/components/supplier_report_table_view.dart';
 import 'package:stockall/providers/theme_provider.dart';
+import 'package:stockall/services/report_access.dart';
 
 /// Shared body of the Supplier Analysis page (desktop + mobile):
 /// one supplier's KPIs, spend trend, top items and recent
@@ -172,9 +173,11 @@ class _SupplierAnalysisViewState
       context,
       MaterialPageRoute(
         builder:
-            (context) => PurchaseReportTablePage(
-              initialFilters: filters,
-              initialPeriod: period,
+            (context) => ReportLink(
+              PurchaseReportTablePage(
+                initialFilters: filters,
+                initialPeriod: period,
+              ),
             ),
       ),
     );

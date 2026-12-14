@@ -4,6 +4,7 @@ import 'package:stockall/pages/report/purchase_report/purchase_report_table/comp
 import 'package:stockall/pages/report/purchase_report/purchase_summary/platforms/purchase_summary_desktop.dart';
 import 'package:stockall/pages/report/purchase_report/purchase_summary/platforms/purchase_summary_mobile.dart';
 import 'package:stockall/pages/report/sales_report_/receipts_report_main/class/receipts_report_main_logic.dart';
+import 'package:stockall/services/report_access.dart';
 
 class PurchaseSummaryPage extends StatelessWidget {
   final ReceiptsReportPeriod? initialPeriod;
@@ -19,6 +20,9 @@ class PurchaseSummaryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (env == null && !canOpenReport(context, ReportId.purchases)) {
+      return const ReportAccessDenied();
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < tabletScreen) {

@@ -192,7 +192,7 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
                 _sectionTitle(theme, 'Housekeeping After Check-Out'),
                 const SizedBox(height: 4),
                 Text(
-                  'Automatically switch a room from Cleaning to Ready after check-out, or keep it manual.',
+                  'A room needs cleaning after check-out. It can become Ready by itself after a set time, or when staff mark it Ready.',
                   style: TextStyle(
                     fontSize: theme.mobileTexts.b4.fontSize,
                     color: Colors.grey.shade600,
@@ -221,7 +221,7 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
                                 ),
                                 Text(
                                   autoReadyEnabled
-                                      ? 'Room switches from Cleaning to Ready automatically after the set minutes.'
+                                      ? 'The room becomes Ready the set minutes after check-out, unless staff mark it Ready sooner.'
                                       : 'Manual: staff must mark the room Ready on Room Details.',
                                   style: TextStyle(
                                     fontSize: theme.mobileTexts.b4.fontSize,

@@ -8,6 +8,7 @@ const Map<RoomsSortField, String> roomsSortLabels = {
   RoomsSortField.category: 'Category',
   RoomsSortField.defaultRate: 'Default Rate',
   RoomsSortField.totalBookings: 'Bookings',
+  RoomsSortField.roomServices: 'Room Services',
   RoomsSortField.billedHours: 'Billed Hours',
   RoomsSortField.roomRevenue: 'Room Revenue',
   RoomsSortField.ordersRevenue: 'Orders Revenue',
@@ -62,6 +63,7 @@ ReportExportSpec roomsReportExportSpec({
     final t = RoomsReportBuilder.computeTotals(subset);
     return {
       'bookings': t.totalBookings,
+      'room_services': t.roomServices,
       'hours': t.billedHours,
       'room_rev': t.roomRevenue,
       'orders_rev': t.ordersRevenue,
@@ -111,6 +113,14 @@ ReportExportSpec roomsReportExportSpec({
       format: ExportFormat.integer,
       value: (r) => r.totalBookings,
       width: 1.1,
+    ),
+    ExportColumn(
+      id: 'room_services',
+      label: 'Room Services',
+      format: ExportFormat.integer,
+      value: (r) => r.roomServices,
+      width: 1.1,
+      inPdf: false,
     ),
     ExportColumn(
       id: 'hours',

@@ -94,6 +94,10 @@ import 'package:stockall/local_database/room_categories/room_categories_func.dar
 import 'package:stockall/local_database/room_categories/unsync_funcs/created/created_room_categories_func.dart';
 import 'package:stockall/local_database/room_categories/unsync_funcs/deleted/deleted_room_categories_func.dart';
 import 'package:stockall/local_database/room_categories/unsync_funcs/updated/updated_room_categories_func.dart';
+import 'package:stockall/local_database/room_service_records/room_service_records_func.dart';
+import 'package:stockall/local_database/room_service_records/unsync_funcs/created/created_room_service_records_func.dart';
+import 'package:stockall/local_database/room_service_records/unsync_funcs/deleted/deleted_room_service_records_func.dart';
+import 'package:stockall/local_database/room_service_records/unsync_funcs/updated/updated_room_service_records_func.dart';
 import 'package:stockall/local_database/rooms/rooms_func.dart';
 import 'package:stockall/local_database/rooms/unsync_funcs/created/created_rooms_func.dart';
 import 'package:stockall/local_database/rooms/unsync_funcs/deleted/deleted_rooms_func.dart';
@@ -1720,6 +1724,24 @@ class DataProvider extends ChangeNotifier {
               await mainLocalLog('Finished Syncing Deleted Bookings');
               setSyncProgress(81);
             }
+            if (CreatedRoomServiceRecordsFunc().getAll().isNotEmpty &&
+                isOnline) {
+              await returnRoomServiceRecordsProvider()
+                  .createRoomServiceRecordsSync();
+              await mainLocalLog('Finished Syncing Created Room Services');
+            }
+            if (UpdatedRoomServiceRecordsFunc().getAll().isNotEmpty &&
+                isOnline) {
+              await returnRoomServiceRecordsProvider()
+                  .updateRoomServiceRecordsSync();
+              await mainLocalLog('Finished Syncing Updated Room Services');
+            }
+            if (DeletedRoomServiceRecordsFunc().getAll().isNotEmpty &&
+                isOnline) {
+              await returnRoomServiceRecordsProvider()
+                  .deleteRoomServiceRecordsSync();
+              await mainLocalLog('Finished Syncing Deleted Room Services');
+            }
             // Services: replay the queued creates, updates and deletes.
             if (!ServicesFunc().isSynced() && isOnline) {
               await returnServicesProvider().syncPendingOperations();
@@ -1959,6 +1981,7 @@ class DataProvider extends ChangeNotifier {
           !RoomAttendantsFunc().hasPendingChanges() &&
           !RoomsFunc().hasPendingChanges() &&
           !BookingRecordsFunc().hasPendingChanges() &&
+          !RoomServiceRecordsFunc().hasPendingChanges() &&
           ServicesFunc().isSynced() &&
           !ServiceRecordsFunc().hasPendingChanges() &&
           !ServiceCategoriesFunc().hasPendingChanges()) {
@@ -2823,6 +2846,12 @@ class DataProvider extends ChangeNotifier {
       'Created Bookings': CreatedBookingRecordsFunc().getAll().length,
       'Updated Bookings': UpdatedBookingRecordsFunc().getAll().length,
       'Deleted Bookings': DeletedBookingRecordsFunc().getAll().length,
+      'Created Room Services':
+          CreatedRoomServiceRecordsFunc().getAll().length,
+      'Updated Room Services':
+          UpdatedRoomServiceRecordsFunc().getAll().length,
+      'Deleted Room Services':
+          DeletedRoomServiceRecordsFunc().getAll().length,
     };
     hotelQueues.forEach((name, count) {
       if (count > 0) {

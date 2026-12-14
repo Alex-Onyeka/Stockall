@@ -36,6 +36,7 @@ import 'package:stockall/pages/production/production_page.dart';
 import 'package:stockall/pages/products/storage_page/storage_page.dart';
 import 'package:stockall/pages/report/report_page.dart';
 import 'package:stockall/services/auth_service.dart';
+import 'package:stockall/services/report_access.dart';
 
 class DashboardMobile extends StatefulWidget {
   // final int? shopId;
@@ -545,6 +546,7 @@ class _DashboardMobileState extends State<DashboardMobile> {
                                     authorization(
                                       authorized: Authorizations().viewReports,
                                     ) &&
+                                    canSeeAnyReport(context) &&
                                     !(authorization(
                                           authorized:
                                               Authorizations().viewSales,
@@ -718,6 +720,9 @@ class _DashboardMobileState extends State<DashboardMobile> {
                                                         );
                                                       },
                                                     ),
+                                                    if (canSeeAnyReport(
+                                                      context,
+                                                    ))
                                                     ButtonTab(
                                                       theme:
                                                           theme,
@@ -1063,6 +1068,9 @@ class _DashboardMobileState extends State<DashboardMobile> {
                                                             15,
                                                       ),
                                                     ),
+                                                    if (canSeeAnyReport(
+                                                      context,
+                                                    ))
                                                     ButtonTab(
                                                       theme:
                                                           theme,

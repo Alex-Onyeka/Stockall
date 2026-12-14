@@ -4,6 +4,7 @@ import 'package:stockall/pages/report/expenses_report/expenses_report_table/comp
 import 'package:stockall/pages/report/expenses_report/expenses_summary/platforms/expenses_summary_desktop.dart';
 import 'package:stockall/pages/report/expenses_report/expenses_summary/platforms/expenses_summary_mobile.dart';
 import 'package:stockall/pages/report/sales_report_/receipts_report_main/class/receipts_report_main_logic.dart';
+import 'package:stockall/services/report_access.dart';
 
 class ExpensesSummaryPage extends StatelessWidget {
   final ReceiptsReportPeriod? initialPeriod;
@@ -15,6 +16,9 @@ class ExpensesSummaryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (env == null && !canOpenReport(context, ReportId.expenses)) {
+      return const ReportAccessDenied();
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < tabletScreen) {

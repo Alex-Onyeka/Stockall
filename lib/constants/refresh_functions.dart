@@ -1312,6 +1312,7 @@ Future<void> loadAllDataOffline({
 Future<void> loadHotelDataOffline() async {
   await returnRoomsProvider().getRoomsOffline();
   await returnBookingRecordsProvider().getBookingsOffline();
+  await returnRoomServiceRecordsProvider().getRecordsOffline();
 }
 
 Future<void> loadServicesOffline() async {

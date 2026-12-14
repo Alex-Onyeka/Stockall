@@ -353,6 +353,21 @@ class Authorizations {
   String viewOrders = 'View Orders';
   String viewReports = 'View Reports';
 
+  // Report Permissions: who sees which report is in
+  // services/report_access.dart.
+  String viewBusinessSessionsReport =
+      'View Business Sessions Report';
+  String viewServicesReport = 'View Services Report';
+  String viewProductionReport = 'View Production Report';
+  String viewOrderReport = 'View Order Report';
+  String viewPurchaseReport = 'View Purchase Report';
+  String viewSupplierReport = 'View Supplier Report';
+  String viewCustomerReport = 'View Customer Report';
+  String viewStaffReport = 'View Staff Report';
+  String viewExpensesReport = 'View Expenses Report';
+  String viewEventsLog = 'View Events Log';
+  String viewErrorLog = 'View Error Log';
+
   // Services Permissions
   String addServices = 'Add Services';
   String updateServices = 'Update Services';
@@ -745,8 +760,10 @@ Future<Uint8List> _buildPdfRoll(
 ) async {
   // Booking payments and refunds have no item lines; their roll is drawn
   // from the shared document (lib/services/documents/booking_roll_pdf.dart),
-  // with the Booking roll template's header and remark.
-  if (receipt.isBookingReceipt) {
+  // with the Booking roll template's header and remark. Service record
+  // payments and refunds too, with the Receipt roll template's.
+  if (receipt.isBookingReceipt ||
+      (receipt.isServiceRecordReceipt && records.isEmpty)) {
     return buildBookingRollPdf(
       receiptDownloadDocument(
         receipt: receipt,
@@ -755,7 +772,7 @@ Future<Uint8List> _buildPdfRoll(
         shop: shop,
         assets: DocShopAssets.current(),
         template: currentTemplate(
-          TemplateDocType.booking,
+          receiptTemplateType(receipt),
           TemplateFormat.roll,
         ),
       ),

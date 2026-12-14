@@ -71,6 +71,7 @@ import 'package:stockall/local_database/suppliers_func/suppliers_func.dart';
 import 'package:stockall/local_database/booking_records/booking_records_func.dart';
 import 'package:stockall/local_database/room_attendants/room_attendants_func.dart';
 import 'package:stockall/local_database/room_categories/room_categories_func.dart';
+import 'package:stockall/local_database/room_service_records/room_service_records_func.dart';
 import 'package:stockall/local_database/rooms/rooms_func.dart';
 import 'package:stockall/local_database/users/user_func.dart';
 import 'package:stockall/local_database/utility_constants/utility_constants_func.dart';
@@ -353,6 +354,10 @@ class MainDatabase extends ChangeNotifier {
         () => RoomAttendantsFunc().init(),
       );
       await _safeInit(
+        'RoomServiceRecordsFunc',
+        () => RoomServiceRecordsFunc().init(),
+      );
+      await _safeInit(
         'BookingRecordsFunc',
         () => BookingRecordsFunc().init(),
       );
@@ -513,6 +518,10 @@ class MainDatabase extends ChangeNotifier {
       () => RoomAttendantsFunc().clear(),
     );
     await _safeClear(
+      'RoomServiceRecordsFunc',
+      () => RoomServiceRecordsFunc().clear(),
+    );
+    await _safeClear(
       'BookingRecordsFunc',
       () => BookingRecordsFunc().clear(),
     );
@@ -563,9 +572,10 @@ class MainDatabase extends ChangeNotifier {
 // 160-164 are used by feat/lan-sync; hotel uses 170-188; document
 // templates use 189-190; 191 is BusinessSession and 192 is
 // UnsyncedBusinessSession; Services use 193-202 (195-198 service records,
-// 199-202 service categories, each with its unsynced types).
+// 199-202 service categories, each with its unsynced types); room service
+// records use 203-206.
 // feat/group-sales reserved 191 for GroupProductItem, so it must renumber
-// GroupProductItem when it merges.
+// GroupProductItem (to 207 or later) when it merges.
 //
 // No code reads this: it only records the number to continue from.
-int highestHiveClassIndex = 202;
+int highestHiveClassIndex = 206;

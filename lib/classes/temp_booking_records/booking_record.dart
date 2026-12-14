@@ -153,6 +153,22 @@ class BookingRecord extends HiveObject {
   @HiveField(33)
   String? sessionUuid;
 
+  // When the guest was checked out. [end] stays the booked end when they
+  // left after it.
+  @HiveField(34)
+  DateTime? checkedOutAt;
+
+  // How long after the booked end the guest left, in minutes. Null when
+  // they left by it.
+  @HiveField(35)
+  int? overstayMinutes;
+
+  // Charged for that time, on top of [amount] (the discount doesn't
+  // apply to it). Null: never asked (within the grace period). 0: staff
+  // skipped the charge.
+  @HiveField(36)
+  double? overstayAmount;
+
   BookingRecord({
     required this.uuid,
     required this.shopId,
@@ -188,9 +204,14 @@ class BookingRecord extends HiveObject {
     this.roomServices,
     this.checkedInAt,
     this.sessionUuid,
+    this.checkedOutAt,
+    this.overstayMinutes,
+    this.overstayAmount,
   });
 
   double get paid => amountPaid ?? 0;
+
+  double get overstayCharge => overstayAmount ?? 0;
 
   List<BookingRoomService> getRoomServices() => roomServices ?? [];
 
@@ -267,6 +288,9 @@ class BookingRecord extends HiveObject {
               ? null
               : BookingRoomService.listFromJson(json['room_services']),
       sessionUuid: json['session_uuid'] as String?,
+      checkedOutAt: date('checked_out_at'),
+      overstayMinutes: (json['overstay_minutes'] as num?)?.toInt(),
+      overstayAmount: (json['overstay_amount'] as num?)?.toDouble(),
     );
   }
 
@@ -308,6 +332,11 @@ class BookingRecord extends HiveObject {
       if (roomServices != null)
         'room_services': roomServices!.map((e) => e.toJson()).toList(),
       if (sessionUuid != null) 'session_uuid': sessionUuid,
+      // Set at check out, so sent only then (as room_services).
+      if (checkedOutAt != null)
+        'checked_out_at': checkedOutAt!.toUtc().toIso8601String(),
+      if (overstayMinutes != null) 'overstay_minutes': overstayMinutes,
+      if (overstayAmount != null) 'overstay_amount': overstayAmount,
     };
   }
 
@@ -341,6 +370,9 @@ class BookingRecord extends HiveObject {
     List<BookingRoomService>? roomServices,
     DateTime? checkedInAt,
     String? sessionUuid,
+    DateTime? checkedOutAt,
+    int? overstayMinutes,
+    double? overstayAmount,
     // Removes the customer (both fields), which the ?? fallbacks can't.
     bool clearCustomer = false,
   }) {
@@ -379,6 +411,9 @@ class BookingRecord extends HiveObject {
       roomServices: roomServices ?? this.roomServices,
       checkedInAt: checkedInAt ?? this.checkedInAt,
       sessionUuid: sessionUuid ?? this.sessionUuid,
+      checkedOutAt: checkedOutAt ?? this.checkedOutAt,
+      overstayMinutes: overstayMinutes ?? this.overstayMinutes,
+      overstayAmount: overstayAmount ?? this.overstayAmount,
     );
   }
 }

@@ -134,6 +134,7 @@ class _RoomsReportViewState extends State<RoomsReportView> {
     try {
       if (refresh && mounted) {
         await RefreshFunctions(context).getHotelData();
+        await returnRoomServiceRecordsProvider().getRecords();
       }
       if (!mounted) return;
       final roomsProvider = returnRoomsProvider();
@@ -152,6 +153,17 @@ class _RoomsReportViewState extends State<RoomsReportView> {
                     ),
                   )
                   .toList();
+      final allServices = returnRoomServiceRecordsProvider().history();
+      final services =
+          _selectedSession == null
+              ? allServices
+              : allServices.where(
+                (s) => sessionMatchesRecord(
+                  session: _selectedSession!,
+                  recordSessionUuid: null,
+                  recordCreatedAt: s.service.time,
+                ),
+              );
       _baseRows = RoomsReportBuilder.buildRows(
         rooms: roomsProvider.rooms(),
         bookings: bookings,
@@ -160,6 +172,7 @@ class _RoomsReportViewState extends State<RoomsReportView> {
         categoryNames: _categoryNames,
         departmentNames: _departmentNames,
         attendantNames: _attendantNames,
+        services: services,
         range: _isAllTime ? null : _range,
       );
     } catch (e) {
@@ -794,6 +807,18 @@ class _RoomsReportViewState extends State<RoomsReportView> {
               style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
             ),
         totalText: (t) => '${t.totalBookings}',
+      ),
+      _Col(
+        label: 'Room Services',
+        width: 130,
+        sort: RoomsSortField.roomServices,
+        align: TextAlign.right,
+        cell:
+            (r, _) => Text(
+              '${r.roomServices}',
+              style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+            ),
+        totalText: (t) => '${t.roomServices}',
       ),
       _Col(
         label: 'Hours',

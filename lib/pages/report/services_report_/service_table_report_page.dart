@@ -12,6 +12,7 @@ import 'package:stockall/pages/report/components/report_pager.dart';
 import 'package:stockall/pages/report/services_report_/services_report_logic.dart';
 import 'package:stockall/pages/services/service_record_details/service_record_details_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
+import 'package:stockall/services/report_access.dart';
 
 class ServiceTableReportPage extends StatefulWidget {
   final ServiceRecordState? initialState;
@@ -144,6 +145,9 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (!canOpenReport(context, ReportId.services)) {
+      return const ReportAccessDenied();
+    }
     final theme = returnTheme(context);
     final primary = theme.lightModeColor.prColor300;
     final filtered = ServicesReportBuilder.sortRows(

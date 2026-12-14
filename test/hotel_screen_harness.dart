@@ -41,6 +41,7 @@ import 'package:stockall/providers/notifications_provider.dart';
 import 'package:stockall/providers/orders_provider.dart';
 import 'package:stockall/providers/receipts_provider.dart';
 import 'package:stockall/providers/room_categories_provider.dart';
+import 'package:stockall/providers/room_service_records_provider.dart';
 import 'package:stockall/providers/rooms_provider.dart';
 import 'package:stockall/providers/sales_provider.dart';
 import 'package:stockall/providers/services_provider.dart';
@@ -251,6 +252,9 @@ Future<void> setUpHotelHarness() async {
       manageCustomerReward: false,
       manageCustomerAccount: true,
       manageHotel: true,
+      // Auto-ready off: the room checked out below would otherwise keep
+      // the rooms' status timer waiting for it in every screen test.
+      roomCleaningMinutes: null,
       customPaymentMethods: [gtbBank, opayPos],
     ),
   ];
@@ -638,6 +642,10 @@ Future<void> pumpHotel(
         ),
         ChangeNotifierProvider<BookingRecordsProvider>.value(
           value: BookingRecordsProvider(),
+        ),
+        // Room Details' Room Services.
+        ChangeNotifierProvider<RoomServiceRecordsProvider>.value(
+          value: RoomServiceRecordsProvider(),
         ),
         ChangeNotifierProvider<SubStaffProvider>.value(
           value: SubStaffProvider(),

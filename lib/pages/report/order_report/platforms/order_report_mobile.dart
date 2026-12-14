@@ -59,7 +59,7 @@ class OrderReportMobile extends StatelessWidget {
                           visible: authorization(
                                 authorized:
                                     Authorizations()
-                                        .viewInvoiceSalesReport,
+                                        .viewOrderReport,
                               ) &&
                               SalesAuthAction().manageOrdersAction(
                                 context: context,
@@ -86,7 +86,7 @@ class OrderReportMobile extends StatelessWidget {
                           visible: authorization(
                                 authorized:
                                     Authorizations()
-                                        .viewInvoiceSalesReport,
+                                        .viewOrderReport,
                               ) &&
                               SalesAuthAction().manageOrdersAction(
                                 context: context,

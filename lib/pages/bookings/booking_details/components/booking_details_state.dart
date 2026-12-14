@@ -29,6 +29,7 @@ import 'package:stockall/pages/bookings/booking_details/components/booking_order
 import 'package:stockall/pages/bookings/booking_details/components/booking_order_tile.dart';
 import 'package:stockall/pages/bookings/booking_details/components/booking_payment_dialog.dart';
 import 'package:stockall/pages/bookings/booking_details/components/extra_service_dialog.dart';
+import 'package:stockall/pages/bookings/booking_details/components/overstay_charge_dialog.dart';
 import 'package:stockall/pages/bookings/booking_details/components/room_service_dialog.dart';
 import 'package:stockall/pages/bookings/components/booking_chips.dart';
 import 'package:stockall/pages/bookings/components/booking_customer_picker.dart';
@@ -89,6 +90,7 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
       'booking_type_label':
           '${BookingType.label(booking.bookingType)} • ${billedTimeText(bookingPriceOf(booking), booking.bookingType)}',
       'room_amount': money.room,
+      'overstay_amount': money.overstay,
       'extra_services_amount': money.extraServicesTotal,
       'items_amount': money.items,
       'total': money.total,
@@ -760,6 +762,8 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     }
     final record = await showRoomServiceDialog(
       context: context,
+      roomUuid: booking.roomUuid,
+      roomName: booking.roomName,
       booking: booking,
       editing: editing,
     );
@@ -942,14 +946,30 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
   Future<void> checkInBooking(ThemeProvider theme, BookingRecord booking) async {
     final now = DateTime.now();
     final isEarly = now.isBefore(booking.start);
+    final message =
+        isEarly
+            ? '${bookingCustomerText(booking)} is checking in early. The stay start will update from ${formatDateWithTime(booking.start)} to Now and the bill will recalculate for the extra time.'
+            : 'Check in ${bookingCustomerText(booking)} to ${booking.roomName}?';
+    // As in Book Room: a room that isn't Ready is allowed, after a warning.
+    final housekeeping =
+        returnRoomsProvider().roomByUuid(booking.roomUuid)?.housekeeping ??
+        RoomHousekeepingStatus.clean;
+    final isReady = housekeeping == RoomHousekeepingStatus.clean;
+    final label = RoomHousekeepingStatus.label(housekeeping);
     final ok = await confirmHotelAction(
       context: context,
       theme: theme,
-      title: isEarly ? 'Early Check-In?' : 'Check In Guest?',
+      title:
+          !isReady
+              ? 'Room $label'
+              : isEarly
+              ? 'Early Check-In?'
+              : 'Check In Guest?',
       message:
-          isEarly
-              ? '${bookingCustomerText(booking)} is checking in early. The stay start will update from ${formatDateWithTime(booking.start)} to Now and the bill will recalculate for the extra time.'
-              : 'Check in ${bookingCustomerText(booking)} to ${booking.roomName}?',
+          isReady
+              ? message
+              : '${booking.roomName} is currently marked "$label". $message',
+      actionButtonText: isReady ? null : 'Check In Anyway',
     );
     if (!ok || !mounted) return;
     _setBusy(true);
@@ -1052,6 +1072,24 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
   Future<void> checkOut(ThemeProvider theme, BookingRecord booking) async {
     if (!await _newOrderCleared(theme, booking)) return;
     if (!mounted) return;
+    // Past the booked end and the grace period: the charge comes first.
+    final overstay = returnBookingRecordsProvider().overstayChargeOf(booking);
+    var overstayAmount = 0.0;
+    if (overstay != null) {
+      final chosen = await showOverstayChargeDialog(
+        context: context,
+        booking: booking,
+        charge: overstay,
+      );
+      if (chosen == null || !mounted) return;
+      overstayAmount = chosen;
+    }
+    final overstayText =
+        overstay == null
+            ? ''
+            : overstayAmount > 0
+            ? ' An overstay charge of ${formatMoneyMid(amount: overstayAmount, context: context)} is added to the bill.'
+            : ' No overstay charge is added.';
     final out = checkOutFor(booking, DateTime.now());
     showDialog(
       context: context,
@@ -1060,12 +1098,14 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
           theme: theme,
           title: 'Check Out?',
           message:
-              'The booking ends at ${formatDateWithTime(out.end)} and ${booking.roomName} is free from then. ${_checkOutAmountText(booking, out)} Are you sure you want to proceed?',
+              'The booking ends at ${formatDateWithTime(out.end)} and ${booking.roomName} is free from then. ${_checkOutAmountText(booking, out)}$overstayText Are you sure you want to proceed?',
           action: () async {
             Navigator.of(confirmContext).pop();
             _setBusy(true);
             final result = await returnBookingRecordsProvider().checkOut(
               booking,
+              overstay: overstay,
+              overstayAmount: overstayAmount,
             );
             _setBusy(false);
             if (result.isOk) {
@@ -1713,6 +1753,8 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     final overpaid = status == BookingPaymentStatus.overpaid;
     final rows = <(String, String, Color?)>[
       ('Room', money(totals.room), null),
+      if (totals.overstay > 0)
+        (overstayChargeLabel(booking), money(totals.overstay), null),
       if (totals.extraServicesTotal > 0)
         ('Extra Services', money(totals.extraServicesTotal), null),
       ('Items', money(totals.items), null),
