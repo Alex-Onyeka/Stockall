@@ -93,21 +93,25 @@ class SalesProvider extends ChangeNotifier {
   // Order Service (services), by TempMainCart.bookingCartKind. They count
   // in the stock-across-carts checks.
   List<TempMainCart> bookingMainCarts = [];
+  List<TempMainCart> serviceRecordMainCarts = [];
 
   // Every cart, for the stock-across-carts checks.
   Iterable<TempMainCart> get _allMainCarts => [
     ...mainCartQueue,
     ...bookingMainCarts,
+    ...serviceRecordMainCarts,
   ];
 
   Future<String> fetchMainCart() async {
     try {
       final stored = CartFunc().getMainCart();
-      mainCartQueue = stored.where((c) => !c.isBookingCart).toList();
+      mainCartQueue = stored.where((c) => !c.isLinkedCart).toList();
       bookingMainCarts = stored.where((c) => c.isBookingCart).toList();
-      // A booking's cart is current while its dialog is open; Make Sales'
-      // current cart comes back when it closes (endBookingCart).
-      if (isBookingCartActive) {
+      serviceRecordMainCarts =
+          stored.where((c) => c.isServiceRecordCart).toList();
+      // A booking or service record cart is current while its dialog is open;
+      // Make Sales' current cart comes back when it closes.
+      if (isBookingCartActive || isServiceRecordCartActive) {
         notifyListeners();
         return cartIdCache;
       }
@@ -149,7 +153,9 @@ class SalesProvider extends ChangeNotifier {
     await CartFunc().clearMainCart();
     mainCartQueue.clear();
     bookingMainCarts.clear();
+    serviceRecordMainCarts.clear();
     _clearBookingSession();
+    _clearServiceRecordSession();
     mainCartIdCache = '';
     cartIdCache = '';
     notifyListeners();
@@ -339,6 +345,120 @@ class SalesProvider extends ChangeNotifier {
         : BusinessSessionRecordTypes.bookingOrders;
   }
 
+  //
+  // Service Record carts (Service Record Details -> Add Items).
+  // Mirrors Booking carts: Pay Now (Real Sale) or Add to Record (Invoice).
+  //
+
+  String? activeServiceRecordUuid;
+
+  bool get isServiceRecordCartActive => activeServiceRecordUuid != null;
+
+  TempMainCart? serviceRecordMainCartFor(String serviceRecordUuid) {
+    for (final mainCart in serviceRecordMainCarts) {
+      if (mainCart.serviceRecordUuid == serviceRecordUuid) return mainCart;
+    }
+    return null;
+  }
+
+  int serviceRecordCartItemCount(String serviceRecordUuid) {
+    final mainCart = serviceRecordMainCartFor(serviceRecordUuid);
+    if (mainCart == null) return 0;
+    return mainCart.cartQueue.fold<int>(
+      0,
+      (count, cart) => count + cart.getCartItems().length,
+    );
+  }
+
+  void _clearServiceRecordSession() {
+    activeServiceRecordUuid = null;
+    _returnMainCartId = '';
+    _returnCartId = '';
+  }
+
+  Future<void> startServiceRecordCart({
+    required String serviceRecordUuid,
+    String? customerUuid,
+    String? customerName,
+  }) async {
+    if (isBookingCartActive) endBookingCart();
+    if (isServiceRecordCartActive) endServiceRecordCart();
+    var mainCart = serviceRecordMainCartFor(serviceRecordUuid);
+    if (mainCart == null || mainCart.cartQueue.isEmpty) {
+      if (mainCart != null) serviceRecordMainCarts.remove(mainCart);
+      mainCart = TempMainCart(
+        mainCartId: uuidGen(),
+        serviceRecordUuid: serviceRecordUuid,
+        cartQueue: [
+          TempCart(
+            tempCartItems: null,
+            comment: null,
+            timeOfDay: null,
+            hasPrintedDocket: false,
+            subStaffName: null,
+            customDate: null,
+            departmentName: null,
+            departmentUuid: null,
+            staffId: currentUser().userId,
+            staffName: "${currentUser().name} ${currentUser().lastName}",
+            cartItems: [],
+            cartItemTypeIndex: 1,
+            id: uuidGen(),
+            orderUuidEdit: null,
+          ),
+        ],
+      );
+      serviceRecordMainCarts.add(mainCart);
+    }
+    final cart = mainCart.cartQueue.first;
+    if (cart.cartItemTypeIndex != 1 && cart.cartItemTypeIndex != 2) {
+      cart.cartItemTypeIndex = 1;
+    }
+    cart.selectedCustomer = customerUuid;
+    cart.selectedCustomerName = customerName;
+    await CartFunc().updateMainCart(mainCart);
+    _returnMainCartId = mainCartIdCache;
+    _returnCartId = cartIdCache;
+    activeServiceRecordUuid = serviceRecordUuid;
+    mainCartIdCache = mainCart.mainCartId!;
+    cartIdCache = cart.id!;
+    notifyListeners();
+  }
+
+  void endServiceRecordCart() {
+    if (!isServiceRecordCartActive) return;
+    mainCartIdCache = _returnMainCartId;
+    cartIdCache = _returnCartId;
+    _clearServiceRecordSession();
+    notifyListeners();
+  }
+
+  Future<void> closeServiceRecordCart() async {
+    final recordUuid = activeServiceRecordUuid;
+    if (recordUuid == null) return;
+    final mainCart = serviceRecordMainCartFor(recordUuid);
+    endServiceRecordCart();
+    if (mainCart != null) {
+      serviceRecordMainCarts.remove(mainCart);
+      await CartFunc().deleteMainCart(mainCart.mainCartId!);
+    }
+    notifyListeners();
+  }
+
+  Future<void> discardServiceRecordCart(String serviceRecordUuid) async {
+    if (activeServiceRecordUuid == serviceRecordUuid) endServiceRecordCart();
+    final carts =
+        serviceRecordMainCarts
+            .where((c) => c.serviceRecordUuid == serviceRecordUuid)
+            .toList();
+    if (carts.isEmpty) return;
+    for (final mainCart in carts) {
+      serviceRecordMainCarts.remove(mainCart);
+      await CartFunc().deleteMainCart(mainCart.mainCartId!);
+    }
+    notifyListeners();
+  }
+
   // The end of every checkout. Make Sales (as before): the cart is
   // deleted, [reload] runs, then Make Sales goes back to its first tab.
   // A booking's cart: it is closed instead (closeBookingCart), [reload]
@@ -350,6 +470,11 @@ class SalesProvider extends ChangeNotifier {
   }) async {
     if (isBookingCartActive) {
       await closeBookingCart();
+      await reload();
+      return;
+    }
+    if (isServiceRecordCartActive) {
+      await closeServiceRecordCart();
       await reload();
       return;
     }
@@ -445,6 +570,11 @@ class SalesProvider extends ChangeNotifier {
     // A booking's dialog is open: its cart is current.
     if (isBookingCartActive) {
       return bookingMainCarts.firstWhere(
+        (cart) => cart.mainCartId == mainCartIdCache,
+      );
+    }
+    if (isServiceRecordCartActive) {
+      return serviceRecordMainCarts.firstWhere(
         (cart) => cart.mainCartId == mainCartIdCache,
       );
     }
@@ -2146,6 +2276,10 @@ class SalesProvider extends ChangeNotifier {
         orderUuid: salesCartItem.orderUuid,
         // A sale from a booking's cart, or an edit of one.
         bookingUuid: currentCart().bookingUuid,
+        serviceRecordUuid:
+            activeServiceRecordUuid ??
+            currentMainCart().serviceRecordUuid ??
+            existingReceipt?.serviceRecordUuid,
         sessionUuid: existingReceipt?.sessionUuid,
         invoiceUuid: existingReceipt?.invoiceUuid,
         comment: currentCart().comment,
@@ -2887,6 +3021,10 @@ class SalesProvider extends ChangeNotifier {
             'Cart ${currentMainCart().cartQueue.length + 1}',
         // An invoice from a booking's cart, or an edit of one.
         bookingUuid: currentCart().bookingUuid,
+        serviceRecordUuid:
+            activeServiceRecordUuid ??
+            currentMainCart().serviceRecordUuid ??
+            existingInvoice?.serviceRecordUuid,
         sessionUuid: existingInvoice?.sessionUuid,
       );
       TempInvoice? invoiceRes;
@@ -3646,6 +3784,9 @@ class SalesProvider extends ChangeNotifier {
         total: orderFinalTotal,
         // An order from a booking's cart, or an edit of one.
         bookingUuid: currentCart().bookingUuid,
+        serviceRecordUuid:
+            activeServiceRecordUuid ??
+            currentMainCart().serviceRecordUuid,
       );
       final orderItems =
           salesCartItem.getCartItems().map((cartItem) {

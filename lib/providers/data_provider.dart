@@ -80,6 +80,8 @@ import 'package:stockall/local_database/booking_records/booking_records_func.dar
 import 'package:stockall/local_database/booking_records/unsync_funcs/created/created_booking_records_func.dart';
 import 'package:stockall/local_database/booking_records/unsync_funcs/deleted/deleted_booking_records_func.dart';
 import 'package:stockall/local_database/booking_records/unsync_funcs/updated/updated_booking_records_func.dart';
+import 'package:stockall/local_database/service_categories/service_categories_func.dart';
+import 'package:stockall/local_database/service_records/service_records_func.dart';
 import 'package:stockall/local_database/services/services_func.dart';
 import 'package:stockall/local_database/room_attendants/room_attendants_func.dart';
 import 'package:stockall/local_database/room_attendants/unsync_funcs/created/created_room_attendants_func.dart';
@@ -1706,6 +1708,14 @@ class DataProvider extends ChangeNotifier {
               await returnServicesProvider().syncPendingOperations();
               await mainLocalLog('Finished Syncing Services');
             }
+            if (ServiceRecordsFunc().hasPendingChanges() && isOnline) {
+              await returnServiceRecordsProvider().syncPending();
+              await mainLocalLog('Finished Syncing Service Records');
+            }
+            if (ServiceCategoriesFunc().hasPendingChanges() && isOnline) {
+              await returnServiceCategoriesProvider().syncPending();
+              await mainLocalLog('Finished Syncing Service Categories');
+            }
           } else {
             // await ShopFunc().clearShop();
           }
@@ -1932,7 +1942,9 @@ class DataProvider extends ChangeNotifier {
           !RoomAttendantsFunc().hasPendingChanges() &&
           !RoomsFunc().hasPendingChanges() &&
           !BookingRecordsFunc().hasPendingChanges() &&
-          ServicesFunc().isSynced()) {
+          ServicesFunc().isSynced() &&
+          !ServiceRecordsFunc().hasPendingChanges() &&
+          !ServiceCategoriesFunc().hasPendingChanges()) {
         return 1;
       } else {
         return 0;

@@ -51,6 +51,8 @@ import 'package:stockall/local_database/products/products_func.dart';
 import 'package:stockall/local_database/products/unsync_funcs/quantity_update/quantity_update_func.dart';
 import 'package:stockall/local_database/purchases/purchase_func.dart';
 import 'package:stockall/local_database/receipt_printer_func/receipt_printer_func.dart';
+import 'package:stockall/local_database/service_categories/service_categories_func.dart';
+import 'package:stockall/local_database/service_records/service_records_func.dart';
 import 'package:stockall/local_database/services/services_func.dart';
 import 'package:stockall/local_database/services_view_prefs/services_view_prefs.dart';
 import 'package:stockall/local_database/shop/shop_func.dart';
@@ -362,6 +364,14 @@ class MainDatabase extends ChangeNotifier {
       await _safeInit(
         'ServicesFunc',
         () => ServicesFunc().init(),
+      );
+      await _safeInit(
+        'ServiceRecordsFunc',
+        () => ServiceRecordsFunc().init(),
+      );
+      await _safeInit(
+        'ServiceCategoriesFunc',
+        () => ServiceCategoriesFunc().init(),
       );
       await _safeInit(
         'ServicesViewPrefs',

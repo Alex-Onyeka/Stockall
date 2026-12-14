@@ -17,6 +17,7 @@ import 'package:stockall/components/text_fields/edit_cart_text_field.dart';
 import 'package:stockall/components/text_fields/money_textfield.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/product_details/platforms/components/price_selection_widget.dart';
+import 'package:stockall/pages/services/record_service/record_service_page.dart';
 import 'package:stockall/pages/services/sell_service/service_tile_cart_search.dart';
 
 const String serviceUnavailableTitle = 'Service Unavailable';
@@ -73,11 +74,24 @@ Future<void> addServiceToCartFromList({
     );
     return;
   }
-  final added = await showDialog<bool>(
-    context: context,
-    builder: (_) => ServiceSaleDialog(service: service),
+  // Inside a Hotel Booking's "Order Service" cart, keep adding as a cart line.
+  // From the main Cart / Make Sales Services tab, open the full Record / Book
+  // Service page (date/time calendar, all settings, add items, create record).
+  if (returnSalesProvider().isBookingCartActive) {
+    final added = await showDialog<bool>(
+      context: context,
+      builder: (_) => ServiceSaleDialog(service: service),
+    );
+    if (added == true) onAdded?.call();
+    return;
+  }
+  onAdded?.call();
+  if (!context.mounted) return;
+  await Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => RecordServicePage(service: service),
+    ),
   );
-  if (added == true) onAdded?.call();
 }
 
 // Tapping a service line in the cart: edit it in the sale dialog.

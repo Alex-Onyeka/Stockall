@@ -456,10 +456,15 @@ class _DashboardDesktopState
                                                       context: context,
                                                     ).isHotelOn()) ...[
                                                   if (authorization(
-                                                    authorized:
-                                                        Authorizations()
-                                                            .viewRooms,
-                                                  )) ...[
+                                                        authorized:
+                                                            Authorizations()
+                                                                .viewRooms,
+                                                      ) ||
+                                                      authorization(
+                                                        authorized:
+                                                            Authorizations()
+                                                                .viewAllRooms,
+                                                      )) ...[
                                                     Expanded(
                                                       child: RoomsInfoTab(
                                                         theme: theme,
@@ -468,10 +473,15 @@ class _DashboardDesktopState
                                                     const SizedBox(width: 10),
                                                   ],
                                                   if (authorization(
-                                                    authorized:
-                                                        Authorizations()
-                                                            .viewBookings,
-                                                  )) ...[
+                                                        authorized:
+                                                            Authorizations()
+                                                                .viewBookings,
+                                                      ) ||
+                                                      authorization(
+                                                        authorized:
+                                                            Authorizations()
+                                                                .viewAllBookings,
+                                                      )) ...[
                                                     Expanded(
                                                       child: RoomBookingsInfoTab(
                                                         theme: theme,

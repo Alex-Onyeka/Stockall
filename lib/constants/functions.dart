@@ -304,6 +304,7 @@ class Authorizations {
 
   // Hotel Management Permissions
   String viewRooms = 'View Rooms';
+  String viewAllRooms = 'View All Rooms';
   String createRooms = 'Create Rooms';
   String updateRooms = 'Update Rooms';
   String deleteRooms = 'Delete Rooms';
@@ -320,6 +321,7 @@ class Authorizations {
   String updateRoomAttendants = 'Update Room Attendants';
   String deleteRoomAttendants = 'Delete Room Attendants';
   String viewBookings = 'View Bookings';
+  String viewAllBookings = 'View All Bookings';
   String createBookings = 'Create Bookings';
   String updateBookings = 'Update Bookings';
   String deleteBookings = 'Delete Bookings';

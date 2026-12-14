@@ -190,6 +190,7 @@ class GroupedPermissionsList extends StatelessWidget {
         keys: {
           a.toggleManageHotel,
           a.viewRooms,
+          a.viewAllRooms,
           a.createRooms,
           a.updateRooms,
           a.deleteRooms,
@@ -215,6 +216,7 @@ class GroupedPermissionsList extends StatelessWidget {
         title: 'Bookings',
         keys: {
           a.viewBookings,
+          a.viewAllBookings,
           a.createBookings,
           a.updateBookings,
           a.deleteBookings,

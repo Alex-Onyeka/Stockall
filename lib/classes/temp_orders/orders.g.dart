@@ -43,13 +43,14 @@ class OrdersAdapter extends TypeAdapter<Orders> {
       sessionUuid: fields[23] as String?,
       checkoutStaffUuid: fields[24] as String?,
       checkoutStaffName: fields[25] as String?,
+      serviceRecordUuid: fields[26] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, Orders obj) {
     writer
-      ..writeByte(26)
+      ..writeByte(27)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -101,7 +102,9 @@ class OrdersAdapter extends TypeAdapter<Orders> {
       ..writeByte(24)
       ..write(obj.checkoutStaffUuid)
       ..writeByte(25)
-      ..write(obj.checkoutStaffName);
+      ..write(obj.checkoutStaffName)
+      ..writeByte(26)
+      ..write(obj.serviceRecordUuid);
   }
 
   @override

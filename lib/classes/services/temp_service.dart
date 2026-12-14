@@ -102,6 +102,9 @@ class ServiceModel extends HiveObject {
   @HiveField(44)
   List<ProductPricesClass>? pricesList;
 
+  @HiveField(45)
+  String? unavailableReason;
+
   ServiceModel({
     required this.uuid,
     required this.shopId,
@@ -133,6 +136,7 @@ class ServiceModel extends HiveObject {
     this.setCustomPrice = false,
     this.useMultiplePrices = false,
     this.pricesList,
+    this.unavailableReason,
   }) : status = status ??
             (isActive == false
                 ? ServiceStatus.unavailable.value
@@ -344,6 +348,7 @@ class ServiceModel extends HiveObject {
           ?.whereType<Map>()
           .map((e) => ProductPricesClass.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
+      unavailableReason: json['unavailable_reason']?.toString(),
     );
   }
 
@@ -373,6 +378,7 @@ class ServiceModel extends HiveObject {
       'use_multiple_prices': useMultiplePrices,
       'prices_list': pricesList?.map((p) => p.toJson()).toList() ?? [],
       'allow_discount': allowDiscount,
+      if (unavailableReason != null) 'unavailable_reason': unavailableReason,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };
@@ -409,6 +415,8 @@ class ServiceModel extends HiveObject {
     bool? setCustomPrice,
     bool? useMultiplePrices,
     List<ProductPricesClass>? pricesList,
+    String? unavailableReason,
+    bool clearUnavailableReason = false,
   }) {
     return ServiceModel(
       uuid: uuid ?? this.uuid,
@@ -441,6 +449,10 @@ class ServiceModel extends HiveObject {
       setCustomPrice: setCustomPrice ?? this.setCustomPrice,
       useMultiplePrices: useMultiplePrices ?? this.useMultiplePrices,
       pricesList: pricesList ?? this.pricesList,
+      unavailableReason:
+          clearUnavailableReason
+              ? null
+              : (unavailableReason ?? this.unavailableReason),
     );
   }
 

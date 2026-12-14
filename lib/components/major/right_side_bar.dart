@@ -370,10 +370,13 @@ class RightSideBar extends StatelessWidget {
                     const SalesReportPage(),
                   ),
             ),
-          if (returnShopProvider().isHotelOn() &&
-              authorization(
-                authorized: Authorizations().viewRooms,
-              ))
+          if (returnShopProvider(context: context).isHotelOn() &&
+              (authorization(
+                    authorized: Authorizations().viewRooms,
+                  ) ||
+                  authorization(
+                    authorized: Authorizations().viewAllRooms,
+                  )))
             _buildWaitressMenuTile(
               context: context,
               title: 'Rooms',
@@ -384,10 +387,13 @@ class RightSideBar extends StatelessWidget {
                     const RoomsPage(),
                   ),
             ),
-          if (returnShopProvider().isHotelOn() &&
-              authorization(
-                authorized: Authorizations().viewBookings,
-              ))
+          if (returnShopProvider(context: context).isHotelOn() &&
+              (authorization(
+                    authorized: Authorizations().viewBookings,
+                  ) ||
+                  authorization(
+                    authorized: Authorizations().viewAllBookings,
+                  )))
             _buildWaitressMenuTile(
               context: context,
               title: 'Room Bookings',

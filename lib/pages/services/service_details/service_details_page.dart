@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:stockall/classes/services/service_constants.dart';
+import 'package:stockall/classes/services/service_record_logic.dart';
 import 'package:stockall/classes/services/temp_service.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
+import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/toggle_button/my_toggle_button.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -13,6 +16,9 @@ import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/product_details/platforms/components/bottom_info_section.dart';
 import 'package:stockall/pages/products/product_details/platforms/components/edit_button.dart';
 import 'package:stockall/pages/services/add_service/add_service_page.dart';
+import 'package:stockall/pages/services/components/service_date_time_picker.dart';
+import 'package:stockall/pages/services/record_service/record_service_page.dart';
+import 'package:stockall/pages/services/service_record_details/service_record_details_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 class ServiceDetailsPage extends StatefulWidget {
@@ -97,22 +103,86 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
     int shopI,
     bool isAvailable,
   ) async {
+    final theme = returnTheme(context, listen: false);
+    if (isAvailable) {
+      final reasonController = TextEditingController();
+      final activeCount =
+          returnServiceRecordsProvider()
+              .recordsForService(service.uuid)
+              .where((r) => !isServiceRecordEnded(r))
+              .length;
+      final warning =
+          activeCount > 0
+              ? 'Note: This service has $activeCount active/scheduled record(s). '
+              : '';
+      String? pickedReason;
+      final ok = await showDialog<bool>(
+        context: context,
+        builder:
+            (dialogCtx) => DialogTemplate(
+              theme: theme,
+              title: 'Make Service Unavailable?',
+              message:
+                  '${warning}Are you sure you want to make "${service.name}" unavailable? New records cannot be booked while unavailable.',
+              actionButtonText: 'Proceed',
+              cancelText: 'Cancel',
+              cancelAction: () => Navigator.of(dialogCtx).pop(false),
+              action: () {
+                pickedReason = reasonController.text.trim();
+                Navigator.of(dialogCtx).pop(true);
+              },
+              widget: TextField(
+                controller: reasonController,
+                decoration: const InputDecoration(
+                  labelText: 'Reason (Optional)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ),
+      );
+      reasonController.dispose();
+      if (ok != true || !mounted) return;
+      await returnServicesProvider().updateServiceCatalogStatus(
+        serviceUuid: service.uuid,
+        shopId: shopI,
+        status: ServiceStatus.unavailable,
+        unavailableReason: pickedReason,
+      );
+      return;
+    }
+
     final ok = await _confirm(
-      title:
-          isAvailable
-              ? 'Make Service Unavailable?'
-              : 'Make Service Available?',
-      message:
-          isAvailable
-              ? 'Are you sure you want to make "${service.name}" unavailable? It can\'t be added to a cart while it is unavailable.'
-              : 'Are you sure you want to make "${service.name}" available?',
+      title: 'Make Service Available?',
+      message: 'Are you sure you want to make "${service.name}" available?',
     );
     if (!ok || !mounted) return;
     await returnServicesProvider().updateServiceCatalogStatus(
       serviceUuid: service.uuid,
       shopId: shopI,
-      status:
-          isAvailable ? ServiceStatus.unavailable : ServiceStatus.available,
+      status: ServiceStatus.available,
+    );
+  }
+
+  void _bookService(ThemeProvider theme, ServiceModel service) {
+    if (service.serviceStatusEnum == ServiceStatus.unavailable ||
+        !service.isActive) {
+      showDialog(
+        context: context,
+        builder:
+            (_) => InfoAlert(
+              theme: theme,
+              title: 'Service Unavailable',
+              message:
+                  'Turn "${service.name}" available first before booking a new service record.',
+            ),
+      );
+      return;
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => RecordServicePage(service: service),
+      ),
     );
   }
 
@@ -406,7 +476,7 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
     final catUuids = service.categories ?? [];
     if (catUuids.isNotEmpty) {
       final allCats =
-          returnCategoriesProvider(context: context).categories();
+          returnServiceCategoriesProvider(context: context).categories();
       if (catUuids.length == 1) {
         return allCats
                 .where((c) => c.uuid == catUuids.first)
@@ -538,6 +608,20 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
   ) {
     final statusDef = service.serviceStatusDefinition;
     final isAvailable = service.serviceStatusEnum == ServiceStatus.available;
+    final recordsProvider = returnServiceRecordsProvider(context: context);
+    final serviceRecords = recordsProvider.recordsForService(service.uuid);
+    final liveStatus = serviceLiveStatusAt(
+      service: service,
+      records: serviceRecords,
+    );
+    final badgeLabel =
+        liveStatus == ServiceLiveStatus.inUse
+            ? 'In Use'
+            : statusDef.label;
+    final badgeColor =
+        liveStatus == ServiceLiveStatus.inUse
+            ? Colors.orange.shade700
+            : statusDef.color;
     final canUpdate = authorization(
       authorized: Authorizations().updateServices,
     );
@@ -578,20 +662,72 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                       vertical: 5,
                     ),
                     decoration: BoxDecoration(
-                      color: statusDef.color.withValues(alpha: 0.12),
+                      color: badgeColor.withValues(alpha: 0.12),
                       border: Border.all(
-                        color: statusDef.color.withValues(alpha: 0.5),
+                        color: badgeColor.withValues(alpha: 0.5),
                       ),
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      statusDef.label,
+                      badgeLabel,
                       style: TextStyle(
                         fontSize: theme.mobileTexts.b3.fontSize,
                         fontWeight: FontWeight.bold,
-                        color: statusDef.color,
+                        color: badgeColor,
                       ),
                     ),
+                  ),
+                  if (!isAvailable &&
+                      (service.unavailableReason?.isNotEmpty ?? false)) ...[
+                    const SizedBox(height: 6),
+                    Text(
+                      'Reason: ${service.unavailableReason}',
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b4.fontSize,
+                        color: Colors.grey.shade600,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  Row(
+                    spacing: 10,
+                    children: [
+                      Expanded(
+                        child: MainButtonP(
+                          themeProvider: theme,
+                          action: () => _bookService(theme, service),
+                          text: 'Record / Book Service',
+                        ),
+                      ),
+                      OutlinedButton.icon(
+                        onPressed: () {
+                          showServiceCalendarDialog(
+                            context: context,
+                            service: service,
+                            onOpenRecord: (rec) {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder:
+                                      (_) => ServiceRecordDetailsPage(
+                                        recordUuid: rec.uuid,
+                                      ),
+                                ),
+                              );
+                            },
+                          );
+                        },
+                        icon: const Icon(Icons.calendar_month, size: 18),
+                        label: const Text('Calendar'),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 14,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 18),
                   _buildPricingCard(context, theme, service),
@@ -648,12 +784,6 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                           mainText: service.useMultiplePrices
                               ? '${service.pricesList?.length ?? 0} Price(s)'
                               : 'Disabled',
-                        ),
-                        BottomInfoSection(
-                          theme: theme,
-                          text: 'Scheduling',
-                          mainText:
-                              service.enableScheduling ? 'Enabled' : 'Disabled',
                         ),
                         BottomInfoSection(
                           theme: theme,
@@ -741,6 +871,80 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                     shopI,
                     canUpdate,
                   ),
+                  if (serviceRecords.isNotEmpty) ...[
+                    const SizedBox(height: 18),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: 8,
+                        children: [
+                          Text(
+                            'Recent Service Records (${serviceRecords.length})',
+                            style: TextStyle(
+                              fontSize: theme.mobileTexts.b3.fontSize,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          ...serviceRecords.take(5).map((rec) {
+                            final state = serviceRecordStateOf(rec);
+                            final stateLabel = switch (state) {
+                              ServiceRecordState.active => 'Active',
+                              ServiceRecordState.upcoming => 'Scheduled',
+                              ServiceRecordState.ended => 'Ended',
+                              ServiceRecordState.cancelled => 'Cancelled',
+                            };
+                            final stateColor = switch (state) {
+                              ServiceRecordState.active => Colors.green.shade700,
+                              ServiceRecordState.upcoming => Colors.blue.shade700,
+                              ServiceRecordState.ended => Colors.grey.shade700,
+                              ServiceRecordState.cancelled => Colors.red.shade700,
+                            };
+                            return Card(
+                              elevation: 0,
+                              color: Colors.grey.shade50,
+                              margin: EdgeInsets.zero,
+                              child: ListTile(
+                                dense: true,
+                                title: Text(
+                                  rec.customerName?.isNotEmpty == true
+                                      ? rec.customerName!
+                                      : 'Walk-in Customer',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                subtitle: Text(
+                                  '${DateFormat('d MMM, h:mm a').format(rec.start)} · $stateLabel',
+                                  style: TextStyle(color: stateColor),
+                                ),
+                                trailing: Text(
+                                  formatMoneyMid(
+                                    amount: rec.amount,
+                                    context: context,
+                                  ),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                onTap: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder:
+                                          (_) => ServiceRecordDetailsPage(
+                                            recordUuid: rec.uuid,
+                                          ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            );
+                          }),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 20),
                 ],
               ),

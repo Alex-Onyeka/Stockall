@@ -6,8 +6,7 @@ part of 'temp_purchase.dart';
 // TypeAdapterGenerator
 // **************************************************************************
 
-class TempPurchaseAdapter
-    extends TypeAdapter<TempPurchase> {
+class TempPurchaseAdapter extends TypeAdapter<TempPurchase> {
   @override
   final int typeId = 73;
 
@@ -15,8 +14,7 @@ class TempPurchaseAdapter
   TempPurchase read(BinaryReader reader) {
     final numOfFields = reader.readByte();
     final fields = <int, dynamic>{
-      for (int i = 0; i < numOfFields; i++)
-        reader.readByte(): reader.read(),
+      for (int i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
     };
     return TempPurchase(
       createdAt: fields[1] as DateTime,
@@ -30,12 +28,9 @@ class TempPurchaseAdapter
       supplierId: fields[5] as String?,
       supplierName: fields[11] as String?,
       isCustomPriceSet: fields[9] as bool,
-      purchasePayments:
-          (fields[10] as List).cast<PurchasePayments>(),
+      purchasePayments: (fields[10] as List).cast<PurchasePayments>(),
       updatedAt: fields[12] as DateTime?,
-      items:
-          (fields[13] as List?)
-              ?.cast<TempItemPurchaseRecord>(),
+      items: (fields[13] as List?)?.cast<TempItemPurchaseRecord>(),
       trackingNumber: fields[14] as String?,
       sessionUuid: fields[15] as String?,
     );

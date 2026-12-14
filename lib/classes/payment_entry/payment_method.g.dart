@@ -21,7 +21,7 @@ class PaymentMethodAdapter extends TypeAdapter<PaymentMethod> {
       bankName: fields[1] as String,
       accountNumber: fields[2] as String?,
       accountName: fields[3] as String?,
-      type: fields[4] as int? ?? 1,
+      type: fields[4] == null ? 1 : fields[4] as int,
       note: fields[5] as String?,
     );
   }

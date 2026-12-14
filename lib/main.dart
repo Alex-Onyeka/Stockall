@@ -73,6 +73,8 @@ import 'package:stockall/providers/room_categories_provider.dart';
 import 'package:stockall/providers/rooms_provider.dart';
 import 'package:stockall/providers/report_provider.dart';
 import 'package:stockall/providers/sales_provider.dart';
+import 'package:stockall/providers/service_categories_provider.dart';
+import 'package:stockall/providers/service_records_provider.dart';
 import 'package:stockall/providers/services_provider.dart';
 import 'package:stockall/providers/shop_dashboard_provider.dart';
 import 'package:stockall/providers/shop_provider.dart';
@@ -1406,6 +1408,34 @@ ServicesProvider returnServicesProvider({
   }
 }
 
+ServiceRecordsProvider returnServiceRecordsProvider({
+  BuildContext? context,
+  bool listen = true,
+}) {
+  if (context == null) {
+    return ServiceRecordsProvider();
+  } else {
+    return Provider.of<ServiceRecordsProvider>(
+      context,
+      listen: listen,
+    );
+  }
+}
+
+ServiceCategoriesProvider returnServiceCategoriesProvider({
+  BuildContext? context,
+  bool listen = true,
+}) {
+  if (context == null) {
+    return ServiceCategoriesProvider();
+  } else {
+    return Provider.of<ServiceCategoriesProvider>(
+      context,
+      listen: listen,
+    );
+  }
+}
+
 ServicesViewPrefs returnServicesViewPrefs({
   BuildContext? context,
   bool listen = true,
@@ -1680,6 +1710,12 @@ class _MyAppState extends State<MyApp>
         ),
         ChangeNotifierProvider(
           create: (_) => ServicesProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => ServiceRecordsProvider(),
+        ),
+        ChangeNotifierProvider(
+          create: (_) => ServiceCategoriesProvider(),
         ),
         ChangeNotifierProvider(
           create: (_) => ServicesViewPrefs(),

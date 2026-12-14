@@ -142,6 +142,23 @@ class TempMainReceipt extends HiveObject {
   @HiveField(42)
   String? checkoutStaffName;
 
+  // Service records (mirrors hotel bookings). Set on service record payment
+  // (salesTypeIndex 6), refund (7), and linked item receipts (1).
+  @HiveField(43)
+  String? serviceRecordUuid;
+
+  @HiveField(44)
+  String? serviceRecordServiceUuid;
+
+  @HiveField(45)
+  String? serviceRecordServiceName;
+
+  @HiveField(46)
+  DateTime? serviceRecordStart;
+
+  @HiveField(47)
+  DateTime? serviceRecordEnd;
+
   TempMainReceipt({
     this.id,
     this.barcode,
@@ -186,6 +203,11 @@ class TempMainReceipt extends HiveObject {
     this.serviceCharge,
     this.checkoutStaffUuid,
     this.checkoutStaffName,
+    this.serviceRecordUuid,
+    this.serviceRecordServiceUuid,
+    this.serviceRecordServiceName,
+    this.serviceRecordStart,
+    this.serviceRecordEnd,
   });
 
   factory TempMainReceipt.fromJson(
@@ -264,6 +286,17 @@ class TempMainReceipt extends HiveObject {
       serviceCharge: (json['service_charge'] as num?)?.toDouble(),
       checkoutStaffUuid: json['checkout_staff_uuid'] as String?,
       checkoutStaffName: json['checkout_staff_name'] as String?,
+      serviceRecordUuid: json['service_record_uuid'] as String?,
+      serviceRecordServiceUuid: json['service_record_service_uuid'] as String?,
+      serviceRecordServiceName: json['service_record_service_name'] as String?,
+      serviceRecordStart:
+          json['service_record_start'] != null
+              ? DateTime.parse(json['service_record_start']).toLocal()
+              : null,
+      serviceRecordEnd:
+          json['service_record_end'] != null
+              ? DateTime.parse(json['service_record_end']).toLocal()
+              : null,
     );
   }
 
@@ -321,6 +354,15 @@ class TempMainReceipt extends HiveObject {
       if (serviceCharge != null) 'service_charge': serviceCharge,
       if (checkoutStaffUuid != null) 'checkout_staff_uuid': checkoutStaffUuid,
       if (checkoutStaffName != null) 'checkout_staff_name': checkoutStaffName,
+      if (serviceRecordUuid != null) 'service_record_uuid': serviceRecordUuid,
+      if (serviceRecordServiceUuid != null)
+        'service_record_service_uuid': serviceRecordServiceUuid,
+      if (serviceRecordServiceName != null)
+        'service_record_service_name': serviceRecordServiceName,
+      if (serviceRecordStart != null)
+        'service_record_start': serviceRecordStart!.toUtc().toIso8601String(),
+      if (serviceRecordEnd != null)
+        'service_record_end': serviceRecordEnd!.toUtc().toIso8601String(),
     };
   }
 
@@ -366,6 +408,11 @@ class TempMainReceipt extends HiveObject {
     DateTime? bookingEnd,
     String? sessionUuid,
     double? serviceCharge,
+    String? serviceRecordUuid,
+    String? serviceRecordServiceUuid,
+    String? serviceRecordServiceName,
+    DateTime? serviceRecordStart,
+    DateTime? serviceRecordEnd,
   }) {
     return TempMainReceipt(
       id: id ?? this.id,
@@ -412,6 +459,13 @@ class TempMainReceipt extends HiveObject {
       bookingEnd: bookingEnd ?? this.bookingEnd,
       sessionUuid: sessionUuid ?? this.sessionUuid,
       serviceCharge: serviceCharge ?? this.serviceCharge,
+      serviceRecordUuid: serviceRecordUuid ?? this.serviceRecordUuid,
+      serviceRecordServiceUuid:
+          serviceRecordServiceUuid ?? this.serviceRecordServiceUuid,
+      serviceRecordServiceName:
+          serviceRecordServiceName ?? this.serviceRecordServiceName,
+      serviceRecordStart: serviceRecordStart ?? this.serviceRecordStart,
+      serviceRecordEnd: serviceRecordEnd ?? this.serviceRecordEnd,
     );
   }
 
@@ -459,12 +513,20 @@ class TempMainReceipt extends HiveObject {
   // receipts and netted in revenue, but not counted as a sale.
   bool get isBookingRefund => salesTypeIndex == 5;
 
+  // Service record payment (salesTypeIndex 6) or refund (7).
+  bool get isServiceRecordReceipt =>
+      serviceRecordUuid != null &&
+      (salesTypeIndex == 6 || salesTypeIndex == 7);
+
+  bool get isServiceRecordRefund => salesTypeIndex == 7;
+
   double getCustomerReward() {
-    // Customer rewards are off for invoices and booking receipts,
+    // Customer rewards are off for invoices and booking/service-record receipts,
     // but enabled for regular sales and order deliveries.
     if (invoiceUuid != null ||
         (isInvoice && orderUuid == null) ||
-        isBookingReceipt) {
+        isBookingReceipt ||
+        isServiceRecordReceipt) {
       return 0.0;
     }
     double value =
@@ -551,8 +613,9 @@ class TempMainReceipt extends HiveObject {
 }
 
 // For "Sales Number" style counts: every receipt except a booking
-// refund. Usable as a tear-off: `receipts.where(countsAsSale)`.
-bool countsAsSale(TempMainReceipt receipt) => !receipt.isBookingRefund;
+// or service record refund. Usable as a tear-off: `receipts.where(countsAsSale)`.
+bool countsAsSale(TempMainReceipt receipt) =>
+    !receipt.isBookingRefund && !receipt.isServiceRecordRefund;
 
 class StaffGroupReceipts {
   final String? staffUuid;

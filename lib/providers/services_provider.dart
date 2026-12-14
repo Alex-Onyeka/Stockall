@@ -503,6 +503,7 @@ class ServicesProvider extends ChangeNotifier {
     required String serviceUuid,
     required int shopId,
     required ServiceStatus status,
+    String? unavailableReason,
   }) async {
     if (!status.isCatalogStatus) return false;
     final index = _services.indexWhere(
@@ -515,6 +516,12 @@ class ServicesProvider extends ChangeNotifier {
     if (service == null) return false;
 
     service.serviceStatusEnum = status;
+    service.unavailableReason =
+        status == ServiceStatus.unavailable
+            ? (unavailableReason?.trim().isEmpty == true
+                ? null
+                : unavailableReason?.trim())
+            : null;
     service.updatedAt = DateTime.now();
     return await updateService(service);
   }

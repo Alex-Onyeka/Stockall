@@ -10,6 +10,14 @@ import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
 import 'package:stockall/classes/purchase_payments/unsynced/deleted_purchase_payments/deleted_purchase_payments.dart';
 import 'package:stockall/classes/receipt_printer_class/receipt_printer_class.dart';
+import 'package:stockall/classes/services/service_category_class.dart';
+import 'package:stockall/classes/services/service_record.dart';
+import 'package:stockall/classes/services/unsynced/created_service_category.dart';
+import 'package:stockall/classes/services/unsynced/created_service_record.dart';
+import 'package:stockall/classes/services/unsynced/deleted_service_category.dart';
+import 'package:stockall/classes/services/unsynced/deleted_service_record.dart';
+import 'package:stockall/classes/services/unsynced/updated_service_category.dart';
+import 'package:stockall/classes/services/unsynced/updated_service_record.dart';
 import 'package:stockall/classes/subscription/subscription_class.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
@@ -352,4 +360,14 @@ void registerAllHiveAdapters() {
   safeRegisterAdapter(UnsyncedBusinessSessionAdapter());
   safeRegisterAdapter(ManageServicesLocalAdapter());
   safeRegisterAdapter(ServiceModelAdapter());
+  // Service Records (typeIds 195-198)
+  safeRegisterAdapter(ServiceRecordAdapter());
+  safeRegisterAdapter(CreatedServiceRecordAdapter());
+  safeRegisterAdapter(UpdatedServiceRecordAdapter());
+  safeRegisterAdapter(DeletedServiceRecordAdapter());
+  // Service Categories (typeIds 199-202)
+  safeRegisterAdapter(ServiceCategoryClassAdapter());
+  safeRegisterAdapter(CreatedServiceCategoryAdapter());
+  safeRegisterAdapter(UpdatedServiceCategoryAdapter());
+  safeRegisterAdapter(DeletedServiceCategoryAdapter());
 }

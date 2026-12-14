@@ -15,8 +15,7 @@ class TempItemPurchaseRecordAdapter
   TempItemPurchaseRecord read(BinaryReader reader) {
     final numOfFields = reader.readByte();
     final fields = <int, dynamic>{
-      for (int i = 0; i < numOfFields; i++)
-        reader.readByte(): reader.read(),
+      for (int i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
     };
     return TempItemPurchaseRecord(
       createdAt: fields[1] as DateTime,
@@ -36,8 +35,7 @@ class TempItemPurchaseRecordAdapter
       isGroup: fields[14] as bool?,
       qttyPerGroup: fields[15] as double?,
       unit: fields[16] as String?,
-      unitsList:
-          (fields[17] as List?)?.cast<ProductUnitsClass>(),
+      unitsList: (fields[17] as List?)?.cast<ProductUnitsClass>(),
       unitUuid: fields[18] as String?,
       widthDimension: fields[19] as double?,
       heightDimension: fields[20] as double?,
@@ -50,10 +48,7 @@ class TempItemPurchaseRecordAdapter
   }
 
   @override
-  void write(
-    BinaryWriter writer,
-    TempItemPurchaseRecord obj,
-  ) {
+  void write(BinaryWriter writer, TempItemPurchaseRecord obj) {
     writer
       ..writeByte(26)
       ..writeByte(0)

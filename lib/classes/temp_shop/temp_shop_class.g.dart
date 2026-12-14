@@ -6,8 +6,7 @@ part of 'temp_shop_class.dart';
 // TypeAdapterGenerator
 // **************************************************************************
 
-class TempShopClassAdapter
-    extends TypeAdapter<TempShopClass> {
+class TempShopClassAdapter extends TypeAdapter<TempShopClass> {
   @override
   final int typeId = 7;
 
@@ -15,8 +14,7 @@ class TempShopClassAdapter
   TempShopClass read(BinaryReader reader) {
     final numOfFields = reader.readByte();
     final fields = <int, dynamic>{
-      for (int i = 0; i < numOfFields; i++)
-        reader.readByte(): reader.read(),
+      for (int i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
     };
     return TempShopClass(
       shopId: fields[0] as int?,
@@ -78,31 +76,12 @@ class TempShopClassAdapter
       customerPercentageReward: fields[59] as double?,
       manageCustomerReward: fields[58] as bool?,
       manageCustomerAccount: fields[60] as bool?,
-      customPaymentMethods:
-          (fields[61] as List?)
-              ?.map((e) {
-                if (e is PaymentMethod) {
-                  return e;
-                }
-                if (e is Map) {
-                  return PaymentMethod.fromJson(e);
-                }
-                if (e is String) {
-                  return PaymentMethod(
-                    uuid: e,
-                    bankName: e,
-                  );
-                }
-                return null;
-              })
-              .whereType<PaymentMethod>()
-              .toList(),
+      customPaymentMethods: (fields[61] as List?)?.cast<PaymentMethod>(),
       useItemImages: fields[63] as bool?,
       manageHotel: fields[64] as bool?,
       bookingStartTimeString: fields[65] as String?,
       bookingEndTimeString: fields[66] as String?,
-      roomCleaningMinutes:
-          fields.containsKey(67) ? (fields[67] as num?)?.toInt() : 15,
+      roomCleaningMinutes: fields[67] as int?,
       enableBusinessSessions: fields[68] as bool?,
       businessOpenRule: fields[69] as String?,
       businessCloseRule: fields[70] as String?,
@@ -110,11 +89,8 @@ class TempShopClassAdapter
       autoCloseTimeString: fields[72] as String?,
       sessionControlledRecords: (fields[73] as List?)?.cast<String>(),
       useServiceCharge: fields[74] as bool?,
-      serviceChargePercent: (fields[75] as num?)?.toDouble(),
-      departmentSessionSchedules:
-          (fields[76] as Map?)?.map(
-            (k, v) => MapEntry(k.toString(), v),
-          ),
+      serviceChargePercent: fields[75] as double?,
+      departmentSessionSchedules: (fields[76] as Map?)?.cast<String, dynamic>(),
       manageOnlineCart: fields[77] as bool?,
       allowCloseWithOpenCarts: fields[78] as bool?,
       sessionPerDepartment: fields[79] as bool?,
@@ -230,6 +206,8 @@ class TempShopClassAdapter
       ..write(obj.trackCart)
       ..writeByte(54)
       ..write(obj.accessPin)
+      ..writeByte(62)
+      ..write(obj.accessPinExpiresAt)
       ..writeByte(55)
       ..write(obj.manageProductions)
       ..writeByte(56)
@@ -244,8 +222,6 @@ class TempShopClassAdapter
       ..write(obj.manageCustomerAccount)
       ..writeByte(61)
       ..write(obj.customPaymentMethods)
-      ..writeByte(62)
-      ..write(obj.accessPinExpiresAt)
       ..writeByte(63)
       ..write(obj.useItemImages)
       ..writeByte(64)

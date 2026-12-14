@@ -6,8 +6,7 @@ part of 'temp_main_receipt.dart';
 // TypeAdapterGenerator
 // **************************************************************************
 
-class TempMainReceiptAdapter
-    extends TypeAdapter<TempMainReceipt> {
+class TempMainReceiptAdapter extends TypeAdapter<TempMainReceipt> {
   @override
   final int typeId = 3;
 
@@ -15,8 +14,7 @@ class TempMainReceiptAdapter
   TempMainReceipt read(BinaryReader reader) {
     final numOfFields = reader.readByte();
     final fields = <int, dynamic>{
-      for (int i = 0; i < numOfFields; i++)
-        reader.readByte(): reader.read(),
+      for (int i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
     };
     return TempMainReceipt(
       id: fields[0] as int?,
@@ -49,12 +47,9 @@ class TempMainReceiptAdapter
       customerAccount: fields[27] as double?,
       orderUuid: fields[28] as String?,
       salesTypeIndex: fields[29] as int?,
-      items: (fields[30] as List?)
-          ?.cast<TempProductSaleRecord>(),
-      tempItems: (fields[31] as List?)
-          ?.cast<TempProductSaleRecord>(),
-      paymentEntries: (fields[32] as List?)
-          ?.cast<PaymentEntry>(),
+      items: (fields[30] as List?)?.cast<TempProductSaleRecord>(),
+      tempItems: (fields[31] as List?)?.cast<TempProductSaleRecord>(),
+      paymentEntries: (fields[32] as List?)?.cast<PaymentEntry>(),
       selectedBank: fields[33] as PaymentMethod?,
       bookingUuid: fields[34] as String?,
       roomUuid: fields[35] as String?,
@@ -62,16 +57,21 @@ class TempMainReceiptAdapter
       bookingStart: fields[37] as DateTime?,
       bookingEnd: fields[38] as DateTime?,
       sessionUuid: fields[39] as String?,
-      serviceCharge: (fields[40] as num?)?.toDouble(),
+      serviceCharge: fields[40] as double?,
       checkoutStaffUuid: fields[41] as String?,
       checkoutStaffName: fields[42] as String?,
+      serviceRecordUuid: fields[43] as String?,
+      serviceRecordServiceUuid: fields[44] as String?,
+      serviceRecordServiceName: fields[45] as String?,
+      serviceRecordStart: fields[46] as DateTime?,
+      serviceRecordEnd: fields[47] as DateTime?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempMainReceipt obj) {
     writer
-      ..writeByte(43)
+      ..writeByte(48)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -157,7 +157,17 @@ class TempMainReceiptAdapter
       ..writeByte(41)
       ..write(obj.checkoutStaffUuid)
       ..writeByte(42)
-      ..write(obj.checkoutStaffName);
+      ..write(obj.checkoutStaffName)
+      ..writeByte(43)
+      ..write(obj.serviceRecordUuid)
+      ..writeByte(44)
+      ..write(obj.serviceRecordServiceUuid)
+      ..writeByte(45)
+      ..write(obj.serviceRecordServiceName)
+      ..writeByte(46)
+      ..write(obj.serviceRecordStart)
+      ..writeByte(47)
+      ..write(obj.serviceRecordEnd);
   }
 
   @override

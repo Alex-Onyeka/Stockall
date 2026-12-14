@@ -86,6 +86,9 @@ class Orders extends HiveObject {
   @HiveField(25)
   String? checkoutStaffName;
 
+  @HiveField(26)
+  String? serviceRecordUuid;
+
   Orders({
     required this.createdAt,
     required this.shopId,
@@ -113,6 +116,7 @@ class Orders extends HiveObject {
     this.sessionUuid,
     this.checkoutStaffUuid,
     this.checkoutStaffName,
+    this.serviceRecordUuid,
   });
 
   factory Orders.fromJson(Map<String, dynamic> json) {
@@ -157,6 +161,7 @@ class Orders extends HiveObject {
       sessionUuid: json['session_uuid'] as String?,
       checkoutStaffUuid: json['checkout_staff_uuid'] as String?,
       checkoutStaffName: json['checkout_staff_name'] as String?,
+      serviceRecordUuid: json['service_record_uuid'] as String?,
     );
   }
 
@@ -191,6 +196,7 @@ class Orders extends HiveObject {
       if (sessionUuid != null) 'session_uuid': sessionUuid,
       if (checkoutStaffUuid != null) 'checkout_staff_uuid': checkoutStaffUuid,
       if (checkoutStaffName != null) 'checkout_staff_name': checkoutStaffName,
+      if (serviceRecordUuid != null) 'service_record_uuid': serviceRecordUuid,
     };
   }
 
@@ -220,6 +226,7 @@ class Orders extends HiveObject {
     String? subStaffUuid,
     String? bookingUuid,
     String? sessionUuid,
+    String? serviceRecordUuid,
   }) {
     return Orders(
       uuid: uuid ?? this.uuid,
@@ -247,6 +254,7 @@ class Orders extends HiveObject {
       subStaffUuid: subStaffUuid ?? this.subStaffUuid,
       bookingUuid: bookingUuid ?? this.bookingUuid,
       sessionUuid: sessionUuid ?? this.sessionUuid,
+      serviceRecordUuid: serviceRecordUuid ?? this.serviceRecordUuid,
     );
   }
 

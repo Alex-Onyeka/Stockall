@@ -1,0 +1,340 @@
+import 'package:hive/hive.dart';
+
+part 'service_record.g.dart';
+
+// How ServiceRecord.discount is read.
+class ServiceRecordDiscountType {
+  static const int percentage = 0;
+  // A fixed amount off the subtotal (never more than it).
+  static const int fixed = 1;
+
+  static bool isFixed(int? type) => type == fixed;
+}
+
+// A booked / recorded service instance, modeled like a room BookingRecord.
+// Payments and refunds are receipts linked by serviceRecordUuid with
+// salesTypeIndex 6 (payment) and 7 (refund). Added items are linked via
+// serviceRecordUuid on receipts (Pay Now) or invoices (Add to Record).
+@HiveType(typeId: 195)
+class ServiceRecord extends HiveObject {
+  @HiveField(0)
+  String uuid;
+
+  @HiveField(1)
+  int shopId;
+
+  @HiveField(2)
+  String serviceUuid;
+
+  // Snapshot so the record still reads well if the service is renamed/deleted.
+  @HiveField(3)
+  String serviceName;
+
+  @HiveField(4)
+  String? customerUuid;
+
+  @HiveField(5)
+  String? customerName;
+
+  // When the service starts. Defaults to DateTime.now() if not explicitly picked.
+  @HiveField(6)
+  DateTime start;
+
+  // Optional scheduled end time. Null means open-ended until manually ended.
+  @HiveField(7)
+  DateTime? end;
+
+  // Set when staff manually end the service (before end time or when open-ended).
+  @HiveField(8)
+  DateTime? endedAt;
+
+  // Quantity billed (1 for fixed/custom, N units for unit-based services).
+  @HiveField(9)
+  double quantity;
+
+  // Unit label snapshot (e.g. "Hour", "Session", "kg").
+  @HiveField(10)
+  String? unitName;
+
+  // Selected multiple-price UUID & label, if applicable.
+  @HiveField(11)
+  String? ratePriceUuid;
+
+  @HiveField(12)
+  String? rateName;
+
+  // Unit price applied.
+  @HiveField(13)
+  double unitPrice;
+
+  // True when staff entered a custom price.
+  @HiveField(14)
+  bool isCustomPrice;
+
+  // Amount before discount (quantity * unitPrice).
+  @HiveField(15)
+  double subtotal;
+
+  // Discount value (percentage or fixed depending on discountType).
+  @HiveField(16)
+  double? discount;
+
+  // ServiceRecordDiscountType: null or 0 = percentage, 1 = fixed.
+  @HiveField(17)
+  int? discountType;
+
+  // Final service charge due (subtotal - discount).
+  @HiveField(18)
+  double amount;
+
+  // Cached net paid for the service charge (payment receipts type 6 minus refund type 7).
+  @HiveField(19)
+  double? amountPaid;
+
+  // Customizable service status key (from ServiceModel.saleStatuses, e.g. 'pending',
+  // 'booked', 'in_progress', 'completed', 'cancelled'), or null if service has none.
+  @HiveField(20)
+  String? serviceStatus;
+
+  @HiveField(21)
+  DateTime? cancelledAt;
+
+  @HiveField(22)
+  String? cancelReason;
+
+  @HiveField(23)
+  String? comment;
+
+  @HiveField(24)
+  String? staffId;
+
+  @HiveField(25)
+  String? staffName;
+
+  @HiveField(26)
+  String? subStaffUuid;
+
+  @HiveField(27)
+  String? subStaffName;
+
+  @HiveField(28)
+  String? departmentUuid;
+
+  @HiveField(29)
+  String? departmentName;
+
+  @HiveField(30)
+  String? sessionUuid;
+
+  @HiveField(31)
+  DateTime createdAt;
+
+  @HiveField(32)
+  DateTime? updatedAt;
+
+  ServiceRecord({
+    required this.uuid,
+    required this.shopId,
+    required this.serviceUuid,
+    required this.serviceName,
+    this.customerUuid,
+    this.customerName,
+    required this.start,
+    this.end,
+    this.endedAt,
+    this.quantity = 1.0,
+    this.unitName,
+    this.ratePriceUuid,
+    this.rateName,
+    this.unitPrice = 0.0,
+    this.isCustomPrice = false,
+    required this.subtotal,
+    this.discount,
+    this.discountType,
+    required this.amount,
+    this.amountPaid,
+    this.serviceStatus,
+    this.cancelledAt,
+    this.cancelReason,
+    this.comment,
+    this.staffId,
+    this.staffName,
+    this.subStaffUuid,
+    this.subStaffName,
+    this.departmentUuid,
+    this.departmentName,
+    this.sessionUuid,
+    required this.createdAt,
+    this.updatedAt,
+  });
+
+  double get paid => amountPaid ?? 0;
+
+  bool get isCancelled =>
+      cancelledAt != null ||
+      (serviceStatus?.toLowerCase().trim() == 'cancelled');
+
+  bool get isManuallyEnded => endedAt != null;
+
+  /// Effective end moment if the record has ended or has a scheduled end.
+  /// Null means open-ended and still running.
+  DateTime? get effectiveEnd => endedAt ?? end;
+
+  factory ServiceRecord.fromJson(Map<String, dynamic> json) {
+    DateTime? date(String key) {
+      final raw = json[key];
+      if (raw == null) return null;
+      return DateTime.tryParse(raw.toString())?.toLocal();
+    }
+
+    return ServiceRecord(
+      uuid: json['uuid']?.toString() ?? '',
+      shopId:
+          json['shop_id'] is int
+              ? json['shop_id'] as int
+              : int.tryParse(json['shop_id']?.toString() ?? '0') ?? 0,
+      serviceUuid: json['service_uuid']?.toString() ?? '',
+      serviceName: json['service_name']?.toString() ?? '',
+      customerUuid: json['customer_uuid']?.toString(),
+      customerName: json['customer_name']?.toString(),
+      start: date('record_start') ?? date('created_at') ?? DateTime.now(),
+      end: date('record_end'),
+      endedAt: date('ended_at'),
+      quantity: (json['quantity'] as num?)?.toDouble() ?? 1.0,
+      unitName: json['unit_name']?.toString(),
+      ratePriceUuid: json['rate_price_uuid']?.toString(),
+      rateName: json['rate_name']?.toString(),
+      unitPrice: (json['unit_price'] as num?)?.toDouble() ?? 0.0,
+      isCustomPrice: json['is_custom_price'] == true,
+      subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0.0,
+      discount: (json['discount'] as num?)?.toDouble(),
+      discountType: (json['discount_type'] as num?)?.toInt(),
+      amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
+      amountPaid: (json['amount_paid'] as num?)?.toDouble(),
+      serviceStatus: json['service_status']?.toString(),
+      cancelledAt: date('cancelled_at'),
+      cancelReason: json['cancel_reason']?.toString(),
+      comment: json['comment']?.toString(),
+      staffId: json['staff_id']?.toString(),
+      staffName: json['staff_name']?.toString(),
+      subStaffUuid: json['sub_staff_uuid']?.toString(),
+      subStaffName: json['sub_staff_name']?.toString(),
+      departmentUuid: json['department_uuid']?.toString(),
+      departmentName: json['department_name']?.toString(),
+      sessionUuid: json['session_uuid']?.toString(),
+      createdAt: date('created_at') ?? DateTime.now(),
+      updatedAt: date('updated_at'),
+    );
+  }
+
+  Map<String, dynamic> toJson() {
+    return {
+      'uuid': uuid,
+      'shop_id': shopId,
+      'service_uuid': serviceUuid,
+      'service_name': serviceName,
+      'customer_uuid': customerUuid,
+      'customer_name': customerName,
+      'record_start': start.toUtc().toIso8601String(),
+      'record_end': end?.toUtc().toIso8601String(),
+      'ended_at': endedAt?.toUtc().toIso8601String(),
+      'quantity': quantity,
+      'unit_name': unitName,
+      'rate_price_uuid': ratePriceUuid,
+      'rate_name': rateName,
+      'unit_price': unitPrice,
+      'is_custom_price': isCustomPrice,
+      'subtotal': subtotal,
+      'discount': discount,
+      'discount_type': discountType,
+      'amount': amount,
+      'amount_paid': paid,
+      'service_status': serviceStatus,
+      'cancelled_at': cancelledAt?.toUtc().toIso8601String(),
+      'cancel_reason': cancelReason,
+      'comment': comment,
+      'staff_id': staffId,
+      'staff_name': staffName,
+      'sub_staff_uuid': subStaffUuid,
+      'sub_staff_name': subStaffName,
+      'department_uuid': departmentUuid,
+      'department_name': departmentName,
+      if (sessionUuid != null) 'session_uuid': sessionUuid,
+      'created_at': createdAt.toUtc().toIso8601String(),
+      'updated_at': updatedAt?.toUtc().toIso8601String(),
+    };
+  }
+
+  ServiceRecord copyWith({
+    String? serviceUuid,
+    String? serviceName,
+    String? customerUuid,
+    String? customerName,
+    DateTime? start,
+    DateTime? end,
+    bool clearEnd = false,
+    DateTime? endedAt,
+    bool clearEndedAt = false,
+    double? quantity,
+    String? unitName,
+    String? ratePriceUuid,
+    String? rateName,
+    double? unitPrice,
+    bool? isCustomPrice,
+    double? subtotal,
+    double? discount,
+    int? discountType,
+    double? amount,
+    double? amountPaid,
+    String? serviceStatus,
+    bool clearServiceStatus = false,
+    DateTime? cancelledAt,
+    String? cancelReason,
+    String? comment,
+    String? subStaffUuid,
+    String? subStaffName,
+    bool clearSubStaff = false,
+    String? departmentUuid,
+    String? departmentName,
+    String? sessionUuid,
+    DateTime? updatedAt,
+    bool clearCustomer = false,
+  }) {
+    return ServiceRecord(
+      uuid: uuid,
+      shopId: shopId,
+      serviceUuid: serviceUuid ?? this.serviceUuid,
+      serviceName: serviceName ?? this.serviceName,
+      customerUuid: clearCustomer ? null : (customerUuid ?? this.customerUuid),
+      customerName: clearCustomer ? null : (customerName ?? this.customerName),
+      start: start ?? this.start,
+      end: clearEnd ? null : (end ?? this.end),
+      endedAt: clearEndedAt ? null : (endedAt ?? this.endedAt),
+      quantity: quantity ?? this.quantity,
+      unitName: unitName ?? this.unitName,
+      ratePriceUuid: ratePriceUuid ?? this.ratePriceUuid,
+      rateName: rateName ?? this.rateName,
+      unitPrice: unitPrice ?? this.unitPrice,
+      isCustomPrice: isCustomPrice ?? this.isCustomPrice,
+      subtotal: subtotal ?? this.subtotal,
+      discount: discount ?? this.discount,
+      discountType: discountType ?? this.discountType,
+      amount: amount ?? this.amount,
+      amountPaid: amountPaid ?? this.amountPaid,
+      serviceStatus:
+          clearServiceStatus ? null : (serviceStatus ?? this.serviceStatus),
+      cancelledAt: cancelledAt ?? this.cancelledAt,
+      cancelReason: cancelReason ?? this.cancelReason,
+      comment: comment ?? this.comment,
+      staffId: staffId,
+      staffName: staffName,
+      subStaffUuid: clearSubStaff ? null : (subStaffUuid ?? this.subStaffUuid),
+      subStaffName: clearSubStaff ? null : (subStaffName ?? this.subStaffName),
+      departmentUuid: departmentUuid ?? this.departmentUuid,
+      departmentName: departmentName ?? this.departmentName,
+      sessionUuid: sessionUuid ?? this.sessionUuid,
+      createdAt: createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+    );
+  }
+}

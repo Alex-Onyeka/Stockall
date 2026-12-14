@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/services/service_constants.dart';
+import 'package:stockall/classes/services/service_record_logic.dart';
 import 'package:stockall/classes/services/temp_service.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
+/// Polished service card modeled after Hotel's RoomTile.
 class ServiceTileMain extends StatelessWidget {
   final Function() action;
   final ServiceModel service;
@@ -27,8 +29,7 @@ class ServiceTileMain extends StatelessWidget {
     final config = service.pricingConfig;
     final price = service.effectivePrice;
     final extraCount =
-        service.useMultiplePrices &&
-                (service.pricesList?.length ?? 0) > 1
+        service.useMultiplePrices && (service.pricesList?.length ?? 0) > 1
             ? ' (+${service.pricesList!.length - 1})'
             : '';
     switch (config.method) {
@@ -36,9 +37,7 @@ class ServiceTileMain extends StatelessWidget {
         return '${formatMoneyBig(amount: price, context: context)}$extraCount';
       case ServicePricingMethod.unitBased:
         final unit =
-            (config.unitName?.isNotEmpty ?? false)
-                ? config.unitName!
-                : 'Unit';
+            (config.unitName?.isNotEmpty ?? false) ? config.unitName! : 'Unit';
         return '${formatMoneyBig(amount: price, context: context)} / $unit$extraCount';
       case ServicePricingMethod.custom:
         return price > 0
@@ -47,260 +46,318 @@ class ServiceTileMain extends StatelessWidget {
     }
   }
 
+  String _categoriesText(BuildContext context) {
+    final provider = returnServiceCategoriesProvider(context: context);
+    final names =
+        (service.categories ?? [])
+            .map((uuid) => provider.categoryByUuid(uuid)?.name)
+            .whereType<String>()
+            .toList();
+    return names.isEmpty ? 'Uncategorized' : names.join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) {
-    final statusDef = service.serviceStatusDefinition;
-    final subtitleParts = <String>[
-      service.pricingConfig.method.label,
-      if (service.enableScheduling) 'Schedulable',
-    ];
+    final primary = theme.lightModeColor.prColor300;
+    final activeBorder = theme.lightModeColor.prColor250;
+    final isSelected =
+        uuidList != null && uuidList!.contains(service.uuid);
+    final selectMode = isSelectService == true;
+
+    final recordsProvider = returnServiceRecordsProvider(context: context);
+    final liveStatus = recordsProvider.liveStatusOf(service);
+
+    final (statusLabel, accentColor, chipBg, chipText) = switch (liveStatus) {
+      ServiceLiveStatus.available => (
+        'Available',
+        primary,
+        primary.withValues(alpha: 0.10),
+        primary,
+      ),
+      ServiceLiveStatus.inUse => (
+        'In Use',
+        Colors.green.shade600,
+        Colors.green.shade50,
+        Colors.green.shade800,
+      ),
+      ServiceLiveStatus.unavailable => (
+        'Unavailable',
+        Colors.grey.shade400,
+        Colors.grey.shade200,
+        Colors.grey.shade700,
+      ),
+    };
 
     final deptLabel =
         service.effectiveDepartmentUuids.isEmpty
             ? null
             : returnDepartmentProvider().departments
                 .where(
-                  (d) =>
-                      d.uuid ==
-                      service.effectiveDepartmentUuids.first,
+                  (d) => d.uuid == service.effectiveDepartmentUuids.first,
                 )
                 .firstOrNull
                 ?.name;
 
     return Padding(
-      padding: const EdgeInsets.all(5.0),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(5),
-          color: Colors.white,
-          boxShadow: const [
+          borderRadius: BorderRadius.circular(12),
+          color:
+              isSelected
+                  ? activeBorder.withValues(alpha: 0.06)
+                  : Colors.white,
+          border: Border.all(
+            color: isSelected ? activeBorder : Colors.grey.shade200,
+            width: isSelected ? 1.5 : 1,
+          ),
+          boxShadow: [
             BoxShadow(
-              color: Color.fromARGB(24, 158, 158, 158),
-              blurRadius: 5,
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
             ),
           ],
         ),
         child: Material(
-          borderRadius: BorderRadius.circular(5),
-          elevation: 0,
-          color: Colors.white,
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(12),
           child: InkWell(
             mouseCursor: SystemMouseCursors.click,
-            borderRadius: BorderRadius.circular(5),
+            borderRadius: BorderRadius.circular(12),
             onTap: action,
             onLongPress: longPress,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 8,
-              ),
+            child: IntrinsicHeight(
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Visibility(
-                    visible: isSelectService == true,
-                    child: Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(1),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Colors.grey.shade600,
-                            ),
-                          ),
-                          child: Container(
-                            padding: const EdgeInsets.all(
-                              5,
-                            ),
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color:
-                                  uuidList != null &&
-                                          uuidList!
-                                              .contains(
-                                                service
-                                                    .uuid,
-                                              )
-                                      ? theme
-                                          .lightModeColor
-                                          .prColor250
-                                      : Colors.transparent,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                      ],
-                    ),
-                  ),
+                  // Left status accent bar (matches RoomTile)
                   Container(
-                    height: 50,
-                    width: 30,
+                    width: 4,
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(
-                        5,
+                      color: accentColor,
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(12),
+                        bottomLeft: Radius.circular(12),
                       ),
-                      color: Colors.grey.shade200,
-                    ),
-                    child: const Icon(
-                      Icons.miscellaneous_services_outlined,
                     ),
                   ),
-                  const SizedBox(width: 10),
                   Expanded(
-                    child: Column(
-                      mainAxisAlignment:
-                          MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment
-                                  .spaceBetween,
-                          crossAxisAlignment:
-                              CrossAxisAlignment.start,
-                          children: [
-                            Flexible(
-                              child: Column(
-                                crossAxisAlignment:
-                                    CrossAxisAlignment
-                                        .start,
-                                children: [
-                                  Text(
-                                    service.name,
-                                    style: TextStyle(
-                                      fontSize:
-                                          theme
-                                              .mobileTexts
-                                              .b2
-                                              .fontSize,
-                                      fontWeight:
-                                          FontWeight.bold,
-                                    ),
-                                  ),
-                                  Text(
-                                    subtitleParts.join(
-                                      '  |  ',
-                                    ),
-                                    maxLines: 1,
-                                    overflow:
-                                        TextOverflow
-                                            .ellipsis,
-                                    style: TextStyle(
-                                      fontSize:
-                                          theme
-                                              .mobileTexts
-                                              .b4
-                                              .fontSize,
-                                      fontWeight:
-                                          FontWeight.w600,
-                                      color:
-                                          theme
-                                              .lightModeColor
-                                              .secColor200,
-                                    ),
-                                  ),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+                      child: Row(
+                        children: [
+                          if (selectMode) ...[
+                            Container(
+                              width: 20,
+                              height: 20,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color:
+                                    isSelected
+                                        ? activeBorder
+                                        : Colors.transparent,
+                                border: Border.all(
+                                  color:
+                                      isSelected
+                                          ? activeBorder
+                                          : Colors.grey.shade500,
+                                  width: 1.5,
+                                ),
+                              ),
+                              child:
+                                  isSelected
+                                      ? const Icon(
+                                        Icons.check,
+                                        size: 13,
+                                        color: Colors.white,
+                                      )
+                                      : null,
+                            ),
+                            const SizedBox(width: 10),
+                          ],
+                          // Polished gradient icon box (matches RoomTile)
+                          Container(
+                            height: 54,
+                            width: 54,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(10),
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  accentColor.withValues(alpha: 0.14),
+                                  accentColor.withValues(alpha: 0.04),
                                 ],
                               ),
-                            ),
-                            if (deptLabel != null &&
-                                shop(
-                                      context,
-                                    )?.manageDepartments ==
-                                    true)
-                              Padding(
-                                padding:
-                                    const EdgeInsets.symmetric(
-                                      horizontal: 5.0,
-                                    ),
-                                child: Text(
-                                  cutLongText(
-                                    deptLabel,
-                                    10,
-                                  ),
-                                  style: TextStyle(
-                                    fontSize:
-                                        theme
-                                            .mobileTexts
-                                            .b4
-                                            .fontSize,
-                                    color:
-                                        theme
-                                            .lightModeColor
-                                            .secColor200,
-                                  ),
-                                ),
-                              ),
-                            Visibility(
-                              visible:
-                                  isSelectService != true,
-                              child: Icon(
-                                size: 18,
-                                color: Colors.grey.shade400,
-                                Icons
-                                    .arrow_forward_ios_rounded,
+                              border: Border.all(
+                                color: accentColor.withValues(alpha: 0.2),
                               ),
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 6),
-                        Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment
-                                  .spaceBetween,
-                          children: [
-                            Text(
-                              _formatPrice(context),
-                              style: TextStyle(
-                                fontSize:
-                                    theme
-                                        .mobileTexts
-                                        .b3
-                                        .fontSize,
-                                fontWeight: FontWeight.bold,
-                                color:
-                                    theme
-                                        .lightModeColor
-                                        .prColor300,
-                              ),
+                            child: Icon(
+                              Icons.design_services_rounded,
+                              size: 24,
+                              color: accentColor,
                             ),
-                            Container(
-                              padding:
-                                  const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                              decoration: BoxDecoration(
-                                color: statusDef.color
-                                    .withValues(
-                                      alpha: 0.12,
-                                    ),
-                                border: Border.all(
-                                  color: statusDef.color
-                                      .withValues(
-                                        alpha: 0.5,
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            service.name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize:
+                                                  theme
+                                                      .mobileTexts
+                                                      .b2
+                                                      .fontSize,
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.black87,
+                                            ),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Row(
+                                            children: [
+                                              Icon(
+                                                Icons.label_outline_rounded,
+                                                size: 12,
+                                                color:
+                                                    theme
+                                                        .lightModeColor
+                                                        .secColor200,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Expanded(
+                                                child: Text(
+                                                  _categoriesText(context),
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize:
+                                                        theme
+                                                            .mobileTexts
+                                                            .b4
+                                                            .fontSize,
+                                                    fontWeight: FontWeight.w500,
+                                                    color:
+                                                        theme
+                                                            .lightModeColor
+                                                            .secColor200,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
                                       ),
-                                ),
-                                borderRadius:
-                                    BorderRadius.circular(
-                                      5,
                                     ),
-                              ),
-                              child: Text(
-                                statusDef.label,
-                                style: TextStyle(
-                                  fontSize:
-                                      theme
-                                          .mobileTexts
-                                          .b4
-                                          .fontSize,
-                                  fontWeight:
-                                      FontWeight.bold,
-                                  color: statusDef.color,
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 3,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: chipBg,
+                                        borderRadius: BorderRadius.circular(20),
+                                        border: Border.all(
+                                          color: accentColor.withValues(
+                                            alpha: 0.35,
+                                          ),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        statusLabel,
+                                        style: TextStyle(
+                                          fontSize:
+                                              theme.mobileTexts.b4.fontSize,
+                                          fontWeight: FontWeight.w600,
+                                          color: chipText,
+                                        ),
+                                      ),
+                                    ),
+                                    if (!selectMode) ...[
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        Icons.chevron_right_rounded,
+                                        size: 18,
+                                        color: Colors.grey.shade400,
+                                      ),
+                                    ],
+                                  ],
                                 ),
-                              ),
+                                const SizedBox(height: 8),
+                                Divider(
+                                  height: 1,
+                                  color: Colors.grey.shade100,
+                                ),
+                                const SizedBox(height: 6),
+                                Row(
+                                  children: [
+                                    Text(
+                                      _formatPrice(context),
+                                      style: TextStyle(
+                                        fontSize:
+                                            theme.mobileTexts.b3.fontSize,
+                                        fontWeight: FontWeight.bold,
+                                        color: primary,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 6,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: Colors.grey.shade100,
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        service.pricingConfig.method.label,
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.grey.shade700,
+                                        ),
+                                      ),
+                                    ),
+                                    if (deptLabel != null) ...[
+                                      const Spacer(),
+                                      Flexible(
+                                        child: Text(
+                                          deptLabel,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize:
+                                                theme.mobileTexts.b4.fontSize,
+                                            color: Colors.grey.shade600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                      ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ],

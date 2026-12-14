@@ -282,27 +282,54 @@ class _DashboardMobileState extends State<DashboardMobile> {
                                       ) ||
                                       authorization(
                                         authorized:
+                                            Authorizations().viewAllRooms,
+                                      ) ||
+                                      authorization(
+                                        authorized:
                                             Authorizations().viewBookings,
+                                      ) ||
+                                      authorization(
+                                        authorized:
+                                            Authorizations().viewAllBookings,
                                       ))) ...[
                                 Row(
                                   children: [
                                     if (authorization(
-                                      authorized: Authorizations().viewRooms,
-                                    ))
+                                          authorized: Authorizations().viewRooms,
+                                        ) ||
+                                        authorization(
+                                          authorized:
+                                              Authorizations().viewAllRooms,
+                                        ))
                                       Expanded(
                                         child: RoomsInfoTab(theme: theme),
                                       ),
-                                    if (authorization(
-                                          authorized: Authorizations().viewRooms,
-                                        ) &&
-                                        authorization(
-                                          authorized:
-                                              Authorizations().viewBookings,
-                                        ))
+                                    if ((authorization(
+                                              authorized:
+                                                  Authorizations().viewRooms,
+                                            ) ||
+                                            authorization(
+                                              authorized:
+                                                  Authorizations().viewAllRooms,
+                                            )) &&
+                                        (authorization(
+                                              authorized:
+                                                  Authorizations().viewBookings,
+                                            ) ||
+                                            authorization(
+                                              authorized:
+                                                  Authorizations()
+                                                      .viewAllBookings,
+                                            )))
                                       const SizedBox(width: 10),
                                     if (authorization(
-                                      authorized: Authorizations().viewBookings,
-                                    ))
+                                          authorized:
+                                              Authorizations().viewBookings,
+                                        ) ||
+                                        authorization(
+                                          authorized:
+                                              Authorizations().viewAllBookings,
+                                        ))
                                       Expanded(
                                         child: RoomBookingsInfoTab(
                                           theme: theme,

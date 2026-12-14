@@ -78,8 +78,14 @@ class BookingRecordsProvider extends ChangeNotifier {
 
   bool isLoading = false;
 
-  // Bookings visible in the current department.
+  // Bookings visible to the current user:
+  // - Users with "View All Bookings" see all bookings regardless of department.
+  // - Otherwise, departmental separation only (bookings in their department +
+  //   bookings in no department). Never filtered by who created them.
   List<BookingRecord> bookings() {
+    if (authorization(authorized: Authorizations().viewAllBookings)) {
+      return List<BookingRecord>.from(bookingsMain);
+    }
     return bookingsMain.where((booking) {
       return returnDepartmentProvider().matchesCurrentDepartment(
         departmentUuid: booking.departmentUuid,

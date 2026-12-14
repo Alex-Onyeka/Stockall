@@ -13,6 +13,7 @@ import 'package:stockall/local_database/rooms/unsync_funcs/created/created_rooms
 import 'package:stockall/local_database/rooms/unsync_funcs/deleted/deleted_rooms_func.dart';
 import 'package:stockall/local_database/rooms/unsync_funcs/updated/updated_rooms_func.dart';
 import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/providers/booking_records_provider.dart';
 import 'package:stockall/providers/connectivity_provider.dart';
@@ -52,8 +53,15 @@ class RoomsProvider extends ChangeNotifier {
   // department (without "view all") see only rooms in no department.
   static const bool includeRoomsWithNoDepartment = true;
 
-  // Rooms visible in the current department.
+  // Rooms visible to the current user:
+  // - Users with "View All Rooms" see all rooms regardless of department.
+  // - Otherwise, same rule as items: staff in a department see rooms in their
+  //   department plus rooms in no department; staff in no department see rooms
+  //   in no department. Never filtered by who created the room.
   List<RoomClass> rooms() {
+    if (authorization(authorized: Authorizations().viewAllRooms)) {
+      return List<RoomClass>.from(roomsMain);
+    }
     return roomsMain.where((room) {
       return returnDepartmentProvider().matchesCurrentDepartment(
         departmentUuids: room.departmentUuids,

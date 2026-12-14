@@ -203,7 +203,8 @@ class DrawerNavItems extends StatelessWidget {
         Visibility(
           visible:
               returnShopProvider().isHotelOn() &&
-              authorization(authorized: Authorizations().viewRooms),
+              (authorization(authorized: Authorizations().viewRooms) ||
+                  authorization(authorized: Authorizations().viewAllRooms)),
           child: buildTile(
             itemIndex: roomsNavIndex,
             height: 14,
@@ -215,7 +216,8 @@ class DrawerNavItems extends StatelessWidget {
         Visibility(
           visible:
               returnShopProvider().isHotelOn() &&
-              authorization(authorized: Authorizations().viewBookings),
+              (authorization(authorized: Authorizations().viewBookings) ||
+                  authorization(authorized: Authorizations().viewAllBookings)),
           child: buildTile(
             itemIndex: bookingsNavIndex,
             height: 14,

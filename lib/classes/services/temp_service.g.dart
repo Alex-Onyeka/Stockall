@@ -16,9 +16,6 @@ class ServiceModelAdapter extends TypeAdapter<ServiceModel> {
     final fields = <int, dynamic>{
       for (int i = 0; i < numOfFields; i++) reader.readByte(): reader.read(),
     };
-    final bool legacyActive = (fields[23] as bool?) ?? true;
-    final bool legacyReqSched = (fields[16] as bool?) ?? false;
-    final int? legacyPricingType = fields[13] as int?;
     return ServiceModel(
       uuid: fields[0] as String,
       shopId: fields[1] as int,
@@ -26,12 +23,12 @@ class ServiceModelAdapter extends TypeAdapter<ServiceModel> {
       description: fields[3] as String?,
       serviceCode: fields[4] as String?,
       image: fields[6] as String?,
-      cost: (fields[11] as double?) ?? 0.0,
-      price: (fields[12] as double?) ?? 0.0,
-      pricingType: legacyPricingType,
-      requiresScheduling: legacyReqSched,
-      allowDiscount: (fields[22] as bool?) ?? true,
-      isActive: legacyActive,
+      cost: fields[11] as double,
+      price: fields[12] as double,
+      pricingType: fields[13] as int?,
+      requiresScheduling: fields[16] as bool?,
+      allowDiscount: fields[22] as bool,
+      isActive: fields[23] as bool?,
       createdAt: fields[24] as DateTime,
       updatedAt: fields[25] as DateTime,
       startDate: fields[26] as DateTime?,
@@ -47,16 +44,17 @@ class ServiceModelAdapter extends TypeAdapter<ServiceModel> {
       allowedStatusesRaw: (fields[39] as List?)?.cast<dynamic>(),
       categories: (fields[40] as List?)?.cast<String>(),
       departmentUuids: (fields[41] as List?)?.cast<String>(),
-      setCustomPrice: fields[42] as bool? ?? false,
-      useMultiplePrices: fields[43] as bool? ?? false,
+      setCustomPrice: fields[42] as bool,
+      useMultiplePrices: fields[43] as bool,
       pricesList: (fields[44] as List?)?.cast<ProductPricesClass>(),
+      unavailableReason: fields[45] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, ServiceModel obj) {
     writer
-      ..writeByte(30)
+      ..writeByte(31)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -116,7 +114,9 @@ class ServiceModelAdapter extends TypeAdapter<ServiceModel> {
       ..writeByte(43)
       ..write(obj.useMultiplePrices)
       ..writeByte(44)
-      ..write(obj.pricesList);
+      ..write(obj.pricesList)
+      ..writeByte(45)
+      ..write(obj.unavailableReason);
   }
 
   @override

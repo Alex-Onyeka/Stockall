@@ -23,8 +23,10 @@ import 'package:stockall/pages/products/add_product_one/platforms/components/all
 import 'package:stockall/pages/products/add_product_one/platforms/components/markup_margin_fields.dart';
 import 'package:stockall/pages/products/add_product_one/platforms/components/use_multiple_toggle_add_item_page.dart';
 import 'package:stockall/pages/products/add_product_one/product_prices_page/product_prices_page.dart';
+import 'package:stockall/pages/rooms/components/room_multi_select_sheet.dart';
 import 'package:stockall/pages/services/add_service/components/multi_service_form.dart';
 import 'package:stockall/pages/services/add_service/components/service_draft.dart';
+import 'package:stockall/pages/services/service_categories/service_categories_page.dart';
 
 class AddServicePage extends StatefulWidget {
   final ServiceModel? service;
@@ -50,7 +52,6 @@ class _AddServicePageState extends State<AddServicePage> {
   ServicePricingMethod _pricingMethod =
       ServicePricingMethod.fixed;
   ServiceStatus _catalogStatus = ServiceStatus.available;
-  bool _enableScheduling = false;
 
   final List<ServiceStatusDefinition> _selectedStatuses =
       [];
@@ -95,7 +96,6 @@ class _AddServicePageState extends State<AddServicePage> {
       _descriptionController.text =
           existing.description ?? '';
       _catalogStatus = existing.serviceStatusEnum;
-      _enableScheduling = existing.enableScheduling;
 
       final config = existing.pricingConfig;
       _pricingMethod =
@@ -208,7 +208,6 @@ class _AddServicePageState extends State<AddServicePage> {
       'unit': _unitNameController.text.trim(),
       'method': _pricingMethod.value,
       'status': _catalogStatus.value,
-      'scheduling': _enableScheduling,
       'statuses': _selectedStatuses.map((s) => s.key).toList(),
       'customPrice': data.setCustomPrice,
       'multiplePrices': data.useMultiplePrices,
@@ -259,21 +258,21 @@ class _AddServicePageState extends State<AddServicePage> {
     return ok == true;
   }
 
-  // Back (app bar, system back, any pop): leaves at once when nothing
-  // changed, otherwise asks first.
+  // Back (app bar, system back, any pop): always confirms before exiting.
   Future<void> _handleExit() async {
     if (_isLoading) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    if (_isDirty) {
-      final discard = await _confirm(
-        title: 'Discard changes?',
-        message: 'Your changes will not be saved.',
-        actionButtonText: 'Discard',
-        cancelButtonText: 'Keep editing',
-      );
-      if (!discard || !mounted) return;
-    }
-    if (mounted) Navigator.of(context).pop();
+    final leave = await _confirm(
+      title: _isDirty ? 'Discard changes?' : 'Leave Page?',
+      message:
+          _isDirty
+              ? 'Your changes will not be saved. Are you sure you want to exit?'
+              : 'Are you sure you want to exit this page?',
+      actionButtonText: _isDirty ? 'Discard' : 'Exit',
+      cancelButtonText: 'Stay',
+    );
+    if (!leave || !mounted) return;
+    Navigator.of(context).pop();
   }
 
   //
@@ -644,6 +643,17 @@ class _AddServicePageState extends State<AddServicePage> {
     }
 
     final servicesProvider = returnServicesProvider();
+    final isEdit = widget.service != null;
+
+    final confirmed = await _confirm(
+      title: isEdit ? 'Save Changes?' : 'Create Service?',
+      message:
+          isEdit
+              ? 'Are you sure you want to save changes to "$name"?'
+              : 'Are you sure you want to create the service "$name"?',
+      actionButtonText: isEdit ? 'Save' : 'Create',
+    );
+    if (!confirmed || !mounted) return;
 
     setState(() {
       _loadingMessage = 'Saving Service...';
@@ -651,7 +661,6 @@ class _AddServicePageState extends State<AddServicePage> {
     });
 
     final now = DateTime.now();
-    final isEdit = widget.service != null;
     final ServiceModel model =
         isEdit
             ? widget.service!.copyWith(
@@ -670,8 +679,8 @@ class _AddServicePageState extends State<AddServicePage> {
               setCustomPrice: setCustomPrice,
               useMultiplePrices: useMultiplePrices,
               pricesList: finalPrices,
-              enableScheduling: _enableScheduling,
-              requiresScheduling: _enableScheduling,
+              enableScheduling: true,
+              requiresScheduling: true,
               status: _catalogStatus.value,
               isActive:
                   _catalogStatus == ServiceStatus.available,
@@ -695,7 +704,7 @@ class _AddServicePageState extends State<AddServicePage> {
               setCustomPrice: setCustomPrice,
               useMultiplePrices: useMultiplePrices,
               pricesList: finalPrices,
-              enableScheduling: _enableScheduling,
+              enableScheduling: true,
               status: _catalogStatus.value,
               createdAt: now,
               updatedAt: now,
@@ -877,25 +886,48 @@ class _AddServicePageState extends State<AddServicePage> {
               returnData(
                 context: context,
               ).selectedCategories.isNotEmpty,
-          onTap: () {
-            categoriesBottomSheet(context, () {
-              if (mounted) {
-                setState(() {
-                  _isCategorySheetOpen = false;
-                });
+          onTap: () async {
+            setState(() => _isCategorySheetOpen = true);
+            final picked = await showRoomMultiSelectSheet(
+              context: context,
+              title: 'Service Categories',
+              subtitle: 'Select Service Category(s)',
+              options:
+                  () =>
+                      returnServiceCategoriesProvider()
+                          .categories()
+                          .map(
+                            (c) => RoomSelectOption(uuid: c.uuid, name: c.name),
+                          )
+                          .toList(),
+              selected: List<String>.from(returnData().selectedCategories),
+              emptyTitle: 'No Service Categories',
+              emptyText:
+                  'Tap "Manage Categories" to add one, e.g. Hair Care.',
+              manageText: 'Manage Categories',
+              onManage:
+                  (sheetContext) => Navigator.of(sheetContext).push(
+                    MaterialPageRoute(
+                      builder: (_) => const ServiceCategoriesPage(),
+                    ),
+                  ),
+            );
+            if (!mounted) return;
+            setState(() {
+              _isCategorySheetOpen = false;
+              if (picked != null) {
+                returnData().initCategories(categories: picked);
               }
             });
-            setState(() {
-              _isCategorySheetOpen = !_isCategorySheetOpen;
-            });
+            _onFormChanged();
           },
           isOpen: _isCategorySheetOpen,
-          title: 'Categories (Optional)',
+          title: 'Service Categories (Optional)',
           hint:
               returnData(
                     context: context,
                   ).selectedCategories.isNotEmpty
-                  ? '(${returnData(context: context).selectedCategories.length}) Categories Selected'
+                  ? '(${returnData(context: context).selectedCategories.length}) ${returnData(context: context).selectedCategories.length == 1 ? 'Category' : 'Categories'} Selected'
                   : 'Select Service Categories',
           theme: theme,
         ),
@@ -1397,61 +1429,8 @@ class _AddServicePageState extends State<AddServicePage> {
         ],
         */
 
-        // Scheduling toggle
-        const SizedBox(height: 24),
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 10,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.grey.shade300),
-          ),
-          child: Row(
-            mainAxisAlignment:
-                MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Enable Scheduling',
-                      style: TextStyle(
-                        fontSize:
-                            theme.mobileTexts.b2.fontSize,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    Text(
-                      'Allow start and end date/time on service bookings.',
-                      style: TextStyle(
-                        fontSize:
-                            theme.mobileTexts.b4.fontSize,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              MyToggleButton(
-                isSmall: true,
-                boolValue: _enableScheduling,
-                toggle: () {
-                  setState(() {
-                    _enableScheduling = !_enableScheduling;
-                  });
-                },
-                theme: theme,
-              ),
-            ],
-          ),
-        ),
-
         // Per-service allowed statuses
-        SizedBox(height: 15),
+        const SizedBox(height: 18),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -1593,9 +1572,7 @@ class _AddServicePageState extends State<AddServicePage> {
           () =>
               FocusManager.instance.primaryFocus?.unfocus(),
       child: PopScope(
-        // Nothing changed: back simply leaves (iOS swipe included).
-        // Changed: every pop comes here first and asks.
-        canPop: !_isDirty && !_isLoading,
+        canPop: false,
         onPopInvokedWithResult: (didPop, _) {
           if (!didPop) _handleExit();
         },

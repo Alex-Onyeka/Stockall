@@ -27,15 +27,25 @@ class TempMainCart extends HiveObject {
   @HiveField(4)
   int? bookingCartKind;
 
+  // Set on a service record's cart (Service Record Details -> Add Items).
+  // Kept apart from Make Sales' carts just like booking carts.
+  @HiveField(5)
+  String? serviceRecordUuid;
+
   TempMainCart({
     required this.cartQueue,
     required this.mainCartId,
     this.subStaff,
     this.bookingUuid,
     this.bookingCartKind,
+    this.serviceRecordUuid,
   });
 
   bool get isBookingCart => bookingUuid != null;
+
+  bool get isServiceRecordCart => serviceRecordUuid != null;
+
+  bool get isLinkedCart => isBookingCart || isServiceRecordCart;
 
   bool get isServiceBookingCart =>
       isBookingCart && bookingCartKind == BookingCartKind.services;
