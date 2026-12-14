@@ -1011,6 +1011,14 @@ class SalesProvider extends ChangeNotifier {
     await selectCart(cartId);
   }
 
+  // Whether [cart]'s tab shows its delete button: the current cart only.
+  // The last cart left shows it when it has items (a fresh empty cart
+  // replaces it, see deleteCart); an empty one has nothing to delete.
+  bool canCloseCart(TempCart cart) =>
+      cart.id == cartIdCache &&
+      (currentMainCart().cartQueue.length > 1 ||
+          cart.cartItems.isNotEmpty);
+
   Future<void> deleteCart({
     required String cartId,
     required BuildContext context,
@@ -1040,20 +1048,17 @@ class SalesProvider extends ChangeNotifier {
 
       notifyListeners();
     } else {
-      // await CartFunc().updateMainCart(currentMainCart());
-      currentMainCart().cartQueue.removeWhere(
-        (cart) => cart.id == cartId,
-      );
-      if (deleteFromCloud) {
-        await OnlineCartsProvider().enqueueDeleteCart(cartId);
-      }
-      await addNewCart(
-        context,
-        TempCart(
+      // The last cart: a fresh empty one takes its place and becomes
+      // current in the same step, before anything is awaited, so there is
+      // always a current cart. Not addNewCart: that is checked against the
+      // plan's number of carts, and this doesn't add one.
+      final mainCart = currentMainCart();
+      mainCart.cartQueue.removeWhere((cart) => cart.id == cartId);
+      if (mainCart.cartQueue.isEmpty) {
+        final replacement = TempCart(
           tempCartItems: null,
           comment: null,
           timeOfDay: null,
-          // createdDate: DateTime.now(),
           hasPrintedDocket: false,
           subStaffName: null,
           customDate: null,
@@ -1066,8 +1071,18 @@ class SalesProvider extends ChangeNotifier {
           cartItemTypeIndex: 1,
           id: uuidGen(),
           orderUuidEdit: null,
-        ),
-      );
+        );
+        mainCart.cartQueue.add(replacement);
+        cartIdCache = replacement.id!;
+      }
+      notifyListeners();
+      await CartFunc().updateMainCart(mainCart);
+      if (deleteFromCloud) {
+        await OnlineCartsProvider().enqueueDeleteCart(cartId);
+      }
+      // Moves the customer display to the cart that is current now (another
+      // may have been picked meanwhile).
+      await selectCart(cartIdCache);
       try {
         await returnMultiDisplayProvider().closeWindow(
           cartId: cartId,

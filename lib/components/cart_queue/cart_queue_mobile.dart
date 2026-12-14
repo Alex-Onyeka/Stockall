@@ -181,14 +181,7 @@ class _CartQueueMobileState extends State<CartQueueMobile> {
                         child: Container(
                           padding: EdgeInsets.symmetric(
                             horizontal:
-                                cartItem.id ==
-                                            salesP
-                                                .cartIdCache &&
-                                        salesP
-                                                .currentMainCart()
-                                                .cartQueue
-                                                .length >
-                                            1
+                                salesP.canCloseCart(cartItem)
                                     ? 8
                                     : 12,
                             vertical: 1,
@@ -199,14 +192,7 @@ class _CartQueueMobileState extends State<CartQueueMobile> {
                             // spacing:
                             //     10,
                             mainAxisAlignment:
-                                cartItem.id ==
-                                            salesP
-                                                .cartIdCache &&
-                                        salesP
-                                                .currentMainCart()
-                                                .cartQueue
-                                                .length >
-                                            1
+                                salesP.canCloseCart(cartItem)
                                     ? MainAxisAlignment
                                         .spaceBetween
                                     : MainAxisAlignment
@@ -241,26 +227,12 @@ class _CartQueueMobileState extends State<CartQueueMobile> {
                               ),
                               Visibility(
                                 visible:
-                                    cartItem.id ==
-                                        salesP
-                                            .cartIdCache &&
-                                    salesP
-                                            .currentMainCart()
-                                            .cartQueue
-                                            .length >
-                                        1,
+                                    salesP.canCloseCart(cartItem),
                                 child: SizedBox(width: 6),
                               ),
                               Visibility(
                                 visible:
-                                    cartItem.id ==
-                                        salesP
-                                            .cartIdCache &&
-                                    salesP
-                                            .currentMainCart()
-                                            .cartQueue
-                                            .length >
-                                        1,
+                                    salesP.canCloseCart(cartItem),
                                 child: Material(
                                   color: Colors.transparent,
                                   child: Ink(

@@ -562,7 +562,10 @@ class MainDatabase extends ChangeNotifier {
 
 // 160-164 are used by feat/lan-sync; hotel uses 170-188; document
 // templates use 189-190; 191 is BusinessSession and 192 is
-// UnsyncedBusinessSession; Services use 193-194. feat/group-sales
-// reserved 191 for GroupProductItem, so it must renumber
+// UnsyncedBusinessSession; Services use 193-202 (195-198 service records,
+// 199-202 service categories, each with its unsynced types).
+// feat/group-sales reserved 191 for GroupProductItem, so it must renumber
 // GroupProductItem when it merges.
-int highestHiveClassIndex = 194;
+//
+// No code reads this: it only records the number to continue from.
+int highestHiveClassIndex = 202;
