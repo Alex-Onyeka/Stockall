@@ -53,6 +53,9 @@ import 'package:stockall/local_database/purchases/purchase_func.dart';
 import 'package:stockall/local_database/receipt_printer_func/receipt_printer_func.dart';
 import 'package:stockall/local_database/service_categories/service_categories_func.dart';
 import 'package:stockall/local_database/service_records/service_records_func.dart';
+import 'package:stockall/local_database/service_records/unsync_funcs/created/created_service_records_func.dart';
+import 'package:stockall/local_database/service_records/unsync_funcs/deleted/deleted_service_records_func.dart';
+import 'package:stockall/local_database/service_records/unsync_funcs/updated/updated_service_records_func.dart';
 import 'package:stockall/local_database/services/services_func.dart';
 import 'package:stockall/local_database/services_view_prefs/services_view_prefs.dart';
 import 'package:stockall/local_database/shop/shop_func.dart';
@@ -512,6 +515,38 @@ class MainDatabase extends ChangeNotifier {
     await _safeClear(
       'BookingRecordsFunc',
       () => BookingRecordsFunc().clear(),
+    );
+    await _safeClear(
+      'ServiceRecordsFunc',
+      () => ServiceRecordsFunc().clear(),
+    );
+    await _safeClear(
+      'CreatedServiceRecordsFunc',
+      () => CreatedServiceRecordsFunc().clear(),
+    );
+    await _safeClear(
+      'UpdatedServiceRecordsFunc',
+      () => UpdatedServiceRecordsFunc().clear(),
+    );
+    await _safeClear(
+      'DeletedServiceRecordsFunc',
+      () => DeletedServiceRecordsFunc().clear(),
+    );
+    await _safeClear(
+      'ServiceCategoriesFunc',
+      () => ServiceCategoriesFunc().clear(),
+    );
+    await _safeClear(
+      'CreatedServiceCategoriesFunc',
+      () => CreatedServiceCategoriesFunc().clear(),
+    );
+    await _safeClear(
+      'UpdatedServiceCategoriesFunc',
+      () => UpdatedServiceCategoriesFunc().clear(),
+    );
+    await _safeClear(
+      'DeletedServiceCategoriesFunc',
+      () => DeletedServiceCategoriesFunc().clear(),
     );
     await _safeClear(
       'BusinessSessionFunc',

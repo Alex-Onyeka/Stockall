@@ -222,7 +222,9 @@ class ServicesProvider extends ChangeNotifier {
   }
 
   List<ServiceModel> get filteredServices {
-    return _services.where((service) {
+    // Services behave like products: filtered by department only,
+    // never hidden based on who created them.
+    return servicesInCurrentDepartment.where((service) {
       if (_serviceSearchQuery.isNotEmpty) {
         final nameMatch = service.name
             .toLowerCase()

@@ -626,6 +626,26 @@ class _AddServicePageState extends State<AddServicePage> {
       return;
     }
 
+    if (!setCustomPrice) {
+      final hasValidPrice =
+          useMultiplePrices
+              ? finalPrices.any((p) => p.priceValue > 0)
+              : enteredPrice > 0;
+      if (!hasValidPrice) {
+        showDialog(
+          context: context,
+          builder:
+              (_) => InfoAlert(
+                theme: theme,
+                title: 'Price Required',
+                message:
+                    'Please enter a selling price greater than 0, or turn on "Allow Custom Price" to set the price when booking.',
+              ),
+        );
+        return;
+      }
+    }
+
     final ServicePricingConfig pricingConfig;
     switch (_pricingMethod) {
       case ServicePricingMethod.fixed:

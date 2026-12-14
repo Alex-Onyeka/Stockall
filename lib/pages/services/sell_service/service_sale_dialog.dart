@@ -85,6 +85,19 @@ Future<void> addServiceToCartFromList({
     if (added == true) onAdded?.call();
     return;
   }
+  if (!authorization(authorized: Authorizations().createServiceRecord)) {
+    await showDialog(
+      context: context,
+      builder:
+          (_) => InfoAlert(
+            theme: theme,
+            title: 'Not Allowed',
+            message:
+                'You need the "Create Service Record" permission to record or book a service.',
+          ),
+    );
+    return;
+  }
   onAdded?.call();
   if (!context.mounted) return;
   await Navigator.of(context).push(

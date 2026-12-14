@@ -12,20 +12,18 @@ import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/constants_main.dart';
+import 'package:stockall/constants/functions.dart';
+import 'package:stockall/constants/service_record_print_and_download.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
 import 'package:stockall/pages/services/record_service/record_service_page.dart';
 import 'package:stockall/pages/services/service_record_details/components/service_record_order_dialog.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
-/// Service Record Details page (mirrors Hotel's BookingDetailsPage).
-/// Supports:
-/// - Viewing schedule (start, optional end, endedAt) & live state
-/// - Updating customizable per-service status
-/// - Manually ending the service (before end time or when end time is not set)
-/// - Adding items (Pay Now or Add to Record) via [showServiceRecordOrderDialog]
-/// - Recording payments (allocating across unpaid added items then service charge)
-/// - Editing, Cancelling (with optional refund), and Deleting the record
+/// Polished Service Record Details page modeled after Hotel's BookingDetailsPage.
+/// Every mutating action (status change, end service, payment, cancel, delete,
+/// add items) requires explicit user confirmation.
 class ServiceRecordDetailsPage extends StatefulWidget {
   final String recordUuid;
 
@@ -67,6 +65,32 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
           ),
     );
     return ok == true;
+  }
+
+  Future<void> _changeStatus(
+    ThemeProvider theme,
+    ServiceRecord record,
+    ServiceStatusDefinition nextStatus,
+  ) async {
+    if (nextStatus.key == record.serviceStatus) return;
+    final ok = await _confirm(
+      theme,
+      title: 'Change Status?',
+      message:
+          'Are you sure you want to change the status of "${record.serviceName}" to "${nextStatus.label}"?',
+      actionText: 'Update',
+    );
+    if (!ok || !mounted) return;
+    setState(() => isBusy = true);
+    final res = await returnServiceRecordsProvider().updateServiceStatus(
+      record,
+      nextStatus.key,
+    );
+    if (!mounted) return;
+    setState(() => isBusy = false);
+    if (!res.isOk) {
+      _info(theme, 'Failed', res.error ?? 'Could not update status.');
+    }
   }
 
   Future<void> _endService(
@@ -115,7 +139,11 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
     ServiceRecordMoney money,
   ) async {
     if (money.owed <= 0.01) {
-      _info(theme, 'Fully Paid', 'This service record has no remaining balance.');
+      _info(
+        theme,
+        'Fully Paid',
+        'This service record has no remaining balance.',
+      );
       return;
     }
     final amountController = TextEditingController(
@@ -133,7 +161,7 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
               title: 'Add Payment',
               message:
                   'Balance due: ${formatMoneyMid(amount: money.owed, context: context)}',
-              actionButtonText: 'Record Payment',
+              actionButtonText: 'Continue',
               cancelText: 'Cancel',
               cancelAction: () => Navigator.of(dialogCtx).pop(),
               action: () async {
@@ -144,6 +172,14 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                     0;
                 if (amt <= 0.01) return;
                 Navigator.of(dialogCtx).pop();
+                final confirmed = await _confirm(
+                  theme,
+                  title: 'Confirm Payment?',
+                  message:
+                      'Record a $method payment of ${formatMoneyMid(amount: amt, context: context)} for "${record.serviceName}"?',
+                  actionText: 'Record Payment',
+                );
+                if (!confirmed || !mounted) return;
                 setState(() => isBusy = true);
                 final res = await returnServiceRecordsProvider()
                     .addPaymentWithOrders(
@@ -221,7 +257,7 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
               title: 'Cancel Service Record?',
               message:
                   'This will cancel "${record.serviceName}" and free up the time slot.',
-              actionButtonText: 'Cancel Record',
+              actionButtonText: 'Continue',
               cancelText: 'Keep',
               cancelAction: () => Navigator.of(dialogCtx).pop(),
               action: () async {
@@ -235,15 +271,26 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                                 0)
                             .clamp(0.0, record.paid)
                         : 0.0;
+                final reason =
+                    reasonController.text.trim().isEmpty
+                        ? null
+                        : reasonController.text.trim();
                 Navigator.of(dialogCtx).pop();
+                final confirmed = await _confirm(
+                  theme,
+                  title: 'Confirm Cancellation?',
+                  message:
+                      refundAmt > 0.01
+                          ? 'Cancel "${record.serviceName}" and issue a $refundMethod refund of ${formatMoneyMid(amount: refundAmt, context: context)}?'
+                          : 'Are you sure you want to cancel "${record.serviceName}"?',
+                  actionText: 'Cancel Record',
+                );
+                if (!confirmed || !mounted) return;
                 setState(() => isBusy = true);
                 final res = await returnServiceRecordsProvider()
                     .cancelServiceRecord(
                       record: record,
-                      reason:
-                          reasonController.text.trim().isEmpty
-                              ? null
-                              : reasonController.text.trim(),
+                      reason: reason,
                       refundPayments:
                           refundAmt > 0.01
                               ? [
@@ -324,7 +371,7 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
       theme,
       title: 'Delete Service Record?',
       message:
-          'Are you sure you want to permanently delete this service record?',
+          'Are you sure you want to permanently delete this service record? This action cannot be undone.',
       actionText: 'Delete',
     );
     if (!ok || !mounted) return;
@@ -360,10 +407,7 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
     if (record == null) {
       return Scaffold(
         backgroundColor: Colors.white,
-        appBar: appBar(
-          context: context,
-          title: 'Service Record',
-        ),
+        appBar: appBar(context: context, title: 'Service Record'),
         body: const Center(child: Text('Service record not found.')),
       );
     }
@@ -379,92 +423,103 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
     final paymentReceipts = provider.paymentReceiptsForRecord(record.uuid);
     final fmt = DateFormat('EEE, d MMM yyyy · h:mm a');
     final statuses = service?.saleStatuses ?? const <ServiceStatusDefinition>[];
+    final canUpdateRecord = authorization(
+      authorized: Authorizations().updateServiceRecord,
+    );
+    final canUpdateStatus =
+        canUpdateRecord ||
+        authorization(authorized: Authorizations().updateServiceStatus);
     final canEnd =
+        canUpdateRecord &&
         !record.isCancelled &&
         record.endedAt == null &&
         !isServiceRecordCompletedStatus(record);
+    final isDesktop = MediaQuery.of(context).size.width > mobileScreen;
+    final primary = theme.lightModeColor.prColor300;
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: appBar(
-        context: context,
-        title: 'Service Record Details',
-        widget: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (service != null && !record.isCancelled)
-              IconButton(
-                tooltip: 'Edit Record',
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder:
-                          (_) => RecordServicePage(
-                            service: service,
-                            editingRecord: record,
-                          ),
-                    ),
-                  );
-                },
-                icon: const Icon(Icons.edit_outlined),
-              ),
-            PopupMenuButton<String>(
-              onSelected: (val) {
-                if (val == 'cancel') _cancelRecord(theme, record);
-                if (val == 'delete') _deleteRecord(theme, record);
-              },
-              itemBuilder:
-                  (_) => [
-                    if (!record.isCancelled)
-                      const PopupMenuItem(
-                        value: 'cancel',
-                        child: Text('Cancel Record'),
-                      ),
-                    const PopupMenuItem(
-                      value: 'delete',
-                      child: Text(
-                        'Delete Record',
-                        style: TextStyle(color: Colors.red),
-                      ),
-                    ),
-                  ],
-            ),
-          ],
-        ),
+    final bodyContent = SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(
+        isDesktop ? 24 : 16,
+        14,
+        isDesktop ? 24 : 16,
+        30,
       ),
-      body: Stack(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
         children: [
-          Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 760),
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 14,
-                  children: [
-                    // Header Card
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade50,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey.shade200),
+          // Hero Card (modeled after BookingDetailsPage)
+          Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.grey.shade200),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    width: 4,
+                    decoration: BoxDecoration(
+                      color: badge.color,
+                      borderRadius: const BorderRadius.only(
+                        topLeft: Radius.circular(12),
+                        bottomLeft: Radius.circular(12),
                       ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 8,
+                        spacing: 10,
                         children: [
                           Row(
                             children: [
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  borderRadius: BorderRadius.circular(10),
+                                  color: primary.withValues(alpha: 0.1),
+                                ),
+                                child: Icon(
+                                  Icons.design_services_rounded,
+                                  size: 22,
+                                  color: primary,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
                               Expanded(
-                                child: Text(
-                                  record.serviceName,
-                                  style: TextStyle(
-                                    fontSize: theme.mobileTexts.h3.fontSize,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      record.serviceName,
+                                      style: TextStyle(
+                                        fontSize: theme.mobileTexts.h4.fontSize,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      record.customerName?.isNotEmpty == true
+                                          ? record.customerName!
+                                          : 'Walk-in Customer',
+                                      style: TextStyle(
+                                        fontSize: theme.mobileTexts.b3.fontSize,
+                                        color: Colors.grey.shade700,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                               Container(
@@ -476,7 +531,7 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                                   color: badge.color.withValues(alpha: 0.12),
                                   borderRadius: BorderRadius.circular(20),
                                   border: Border.all(
-                                    color: badge.color.withValues(alpha: 0.4),
+                                    color: badge.color.withValues(alpha: 0.35),
                                   ),
                                 ),
                                 child: Text(
@@ -490,287 +545,264 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                               ),
                             ],
                           ),
-                          Text(
-                            'Customer: ${record.customerName?.isNotEmpty == true ? record.customerName : 'Walk-in Customer'}',
-                            style: TextStyle(
-                              fontSize: theme.mobileTexts.b3.fontSize,
-                              color: Colors.grey.shade800,
-                            ),
+                          Divider(height: 1, color: Colors.grey.shade100),
+                          _InfoLine(
+                            icon: Icons.login_rounded,
+                            label: 'Start',
+                            value: fmt.format(record.start),
                           ),
-                          Text(
-                            'Start: ${fmt.format(record.start)}',
-                            style: TextStyle(
-                              fontSize: theme.mobileTexts.b3.fontSize,
-                              color: Colors.grey.shade700,
-                            ),
-                          ),
-                          Text(
-                            record.endedAt != null
-                                ? 'Ended: ${fmt.format(record.endedAt!)}'
-                                : record.end != null
-                                ? 'Scheduled End: ${fmt.format(record.end!)}'
-                                : 'End: Open-ended (until ended manually)',
-                            style: TextStyle(
-                              fontSize: theme.mobileTexts.b3.fontSize,
-                              color: Colors.grey.shade700,
-                            ),
+                          _InfoLine(
+                            icon: Icons.logout_rounded,
+                            label:
+                                record.endedAt != null
+                                    ? 'Ended'
+                                    : record.end != null
+                                    ? 'Scheduled End'
+                                    : 'End',
+                            value:
+                                record.endedAt != null
+                                    ? fmt.format(record.endedAt!)
+                                    : record.end != null
+                                    ? fmt.format(record.end!)
+                                    : 'Open-ended (manual end)',
                           ),
                           if (record.subStaffName?.isNotEmpty == true)
-                            Text(
-                              'Attendant: ${record.subStaffName}',
-                              style: TextStyle(
-                                fontSize: theme.mobileTexts.b3.fontSize,
-                                color: Colors.grey.shade700,
-                              ),
+                            _InfoLine(
+                              icon: Icons.person_outline,
+                              label: 'Attendant',
+                              value: record.subStaffName!,
                             ),
                           if (record.comment?.isNotEmpty == true)
-                            Text(
-                              'Note: ${record.comment}',
-                              style: TextStyle(
-                                fontSize: theme.mobileTexts.b3.fontSize,
-                                color: Colors.grey.shade700,
-                              ),
+                            _InfoLine(
+                              icon: Icons.notes_rounded,
+                              label: 'Note',
+                              value: record.comment!,
+                            ),
+                          if (record.cancelReason?.isNotEmpty == true)
+                            _InfoLine(
+                              icon: Icons.cancel_outlined,
+                              label: 'Cancel Reason',
+                              value: record.cancelReason!,
+                              valueColor: Colors.red.shade700,
                             ),
                         ],
                       ),
                     ),
+                  ),
+                ],
+              ),
+            ),
+          ),
 
-                    // Customizable Service Status Picker
-                    if (statuses.isNotEmpty && !record.isCancelled)
-                      Container(
-                        padding: const EdgeInsets.all(14),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: Colors.grey.shade200),
-                        ),
-                        child: Row(
-                          children: [
-                            Text(
-                              'Status',
-                              style: TextStyle(
-                                fontSize: theme.mobileTexts.b2.fontSize,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: DropdownButtonFormField<String>(
-                                value:
-                                    statuses.any(
-                                          (s) => s.key == record.serviceStatus,
-                                        )
-                                        ? record.serviceStatus
-                                        : null,
-                                decoration: const InputDecoration(
-                                  isDense: true,
-                                  border: OutlineInputBorder(),
-                                  hintText: 'Select status',
-                                ),
-                                items:
-                                    statuses
-                                        .map(
-                                          (s) => DropdownMenuItem(
-                                            value: s.key,
-                                            child: Row(
-                                              spacing: 8,
-                                              children: [
-                                                CircleAvatar(
-                                                  radius: 4,
-                                                  backgroundColor: s.color,
-                                                ),
-                                                Text(s.label),
-                                              ],
-                                            ),
-                                          ),
-                                        )
-                                        .toList(),
-                                onChanged: (val) async {
-                                  if (val == null ||
-                                      val == record.serviceStatus) {
-                                    return;
-                                  }
-                                  await provider.updateServiceStatus(
-                                    record,
-                                    val,
-                                  );
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                    // Quick Action Buttons (End Service, Add Items, Add Payment)
-                    Wrap(
-                      spacing: 10,
-                      runSpacing: 10,
-                      children: [
-                        if (canEnd)
-                          ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: Colors.orange.shade700,
-                              foregroundColor: Colors.white,
-                            ),
-                            onPressed:
-                                () => _endService(theme, record, service),
-                            icon: const Icon(Icons.stop_circle_outlined, size: 18),
-                            label: const Text('End Service'),
-                          ),
-                        if (!record.isCancelled)
-                          ElevatedButton.icon(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: theme.lightModeColor.prColor300,
-                              foregroundColor: Colors.white,
-                            ),
-                            onPressed: () => _addItems(theme, record),
-                            icon: const Icon(Icons.add_shopping_cart, size: 18),
-                            label: const Text('Add Items'),
-                          ),
-                        if (!record.isCancelled && money.owed > 0.01)
-                          OutlinedButton.icon(
-                            onPressed: () => _addPayment(theme, record, money),
-                            icon: const Icon(Icons.payments_outlined, size: 18),
-                            label: const Text('Add Payment'),
-                          ),
-                      ],
-                    ),
-
-                    // Financial Summary Card
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.grey.shade200),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 8,
-                        children: [
-                          Text(
-                            'Billing Summary',
-                            style: TextStyle(
-                              fontSize: theme.mobileTexts.b2.fontSize,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          _MoneyRow(
-                            label: 'Service Charge',
-                            value: formatMoneyMid(
-                              amount: money.serviceAmount,
-                              context: context,
-                            ),
-                          ),
-                          if (money.itemsTotal > 0)
-                            _MoneyRow(
-                              label: 'Added Items',
-                              value: formatMoneyMid(
-                                amount: money.itemsTotal,
-                                context: context,
-                              ),
-                            ),
-                          const Divider(),
-                          _MoneyRow(
-                            label: 'Total',
-                            value: formatMoneyMid(
-                              amount: money.total,
-                              context: context,
-                            ),
-                            bold: true,
-                          ),
-                          _MoneyRow(
-                            label: 'Paid',
-                            value: formatMoneyMid(
-                              amount: money.paid,
-                              context: context,
-                            ),
-                            valueColor: Colors.green.shade700,
-                          ),
-                          _MoneyRow(
-                            label: 'Balance Due',
-                            value: formatMoneyMid(
-                              amount: money.owed,
-                              context: context,
-                            ),
-                            bold: true,
-                            valueColor:
-                                money.owed > 0.01
-                                    ? Colors.red.shade700
-                                    : Colors.green.shade700,
-                          ),
-                        ],
+          // Quick Actions Row
+          if (canEnd || (!record.isCancelled && (canUpdateRecord || money.owed > 0.01)))
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                if (canEnd)
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.orange.shade700,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
                       ),
                     ),
-
-                    // Added Items Section
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.grey.shade200),
+                    onPressed: () => _endService(theme, record, service),
+                    icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                    label: const Text('End Service'),
+                  ),
+                if (!record.isCancelled && canUpdateRecord)
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: primary,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 8,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Added Items (${orders.length})',
-                                style: TextStyle(
-                                  fontSize: theme.mobileTexts.b2.fontSize,
-                                  fontWeight: FontWeight.bold,
+                    ),
+                    onPressed: () => _addItems(theme, record),
+                    icon: const Icon(Icons.add_shopping_cart, size: 18),
+                    label: const Text('Add Items'),
+                  ),
+                if (!record.isCancelled && money.owed > 0.01)
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: primary,
+                      side: BorderSide(color: primary),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    onPressed: () => _addPayment(theme, record, money),
+                    icon: const Icon(Icons.payments_outlined, size: 18),
+                    label: const Text('Add Payment'),
+                  ),
+              ],
+            ),
+
+          // Customizable Service Status Card (with Confirmation on every change!)
+          if (statuses.isNotEmpty && !record.isCancelled && canUpdateStatus)
+            _SectionCard(
+              icon: Icons.track_changes_rounded,
+              title: 'Service Status',
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children:
+                    statuses.map((s) {
+                      final isSelected = record.serviceStatus == s.key;
+                      return ChoiceChip(
+                        visualDensity: VisualDensity.compact,
+                        label: Text(s.label),
+                        selected: isSelected,
+                        selectedColor: s.color.withValues(alpha: 0.16),
+                        labelStyle: TextStyle(
+                          color: isSelected ? s.color : Colors.grey.shade700,
+                          fontWeight:
+                              isSelected ? FontWeight.bold : FontWeight.normal,
+                          fontSize: theme.mobileTexts.b4.fontSize,
+                        ),
+                        onSelected: (_) => _changeStatus(theme, record, s),
+                      );
+                    }).toList(),
+              ),
+            ),
+
+          // Billing Summary Card (KPI tiles + breakdown like BookingDetailsPage)
+          _SectionCard(
+            icon: Icons.receipt_long_rounded,
+            title: 'Billing Summary',
+            child: Column(
+              spacing: 10,
+              children: [
+                Row(
+                  spacing: 8,
+                  children: [
+                    Expanded(
+                      child: _KpiTile(
+                        label: 'Total',
+                        value: formatMoneyMid(
+                          amount: money.total,
+                          context: context,
+                        ),
+                        color: primary,
+                      ),
+                    ),
+                    Expanded(
+                      child: _KpiTile(
+                        label: 'Paid',
+                        value: formatMoneyMid(
+                          amount: money.paid,
+                          context: context,
+                        ),
+                        color: Colors.green.shade700,
+                      ),
+                    ),
+                    Expanded(
+                      child: _KpiTile(
+                        label: 'Balance',
+                        value: formatMoneyMid(
+                          amount: money.owed,
+                          context: context,
+                        ),
+                        color:
+                            money.owed > 0.01
+                                ? Colors.red.shade700
+                                : Colors.green.shade700,
+                      ),
+                    ),
+                  ],
+                ),
+                Divider(height: 1, color: Colors.grey.shade200),
+                _MoneyRow(
+                  label: 'Service Charge',
+                  value: formatMoneyMid(
+                    amount: money.serviceAmount,
+                    context: context,
+                  ),
+                ),
+                if (money.itemsTotal > 0)
+                  _MoneyRow(
+                    label: 'Added Items',
+                    value: formatMoneyMid(
+                      amount: money.itemsTotal,
+                      context: context,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+
+          // Added Items Section
+          _SectionCard(
+            icon: Icons.shopping_bag_outlined,
+            title: 'Added Items (${orders.length})',
+            trailing:
+                !record.isCancelled && canUpdateRecord
+                    ? TextButton.icon(
+                      onPressed: () => _addItems(theme, record),
+                      icon: const Icon(Icons.add, size: 16),
+                      label: const Text('Add Items'),
+                    )
+                    : null,
+            child:
+                orders.isEmpty
+                    ? Text(
+                      'No items added to this service record yet.',
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b4.fontSize,
+                        color: Colors.grey.shade600,
+                      ),
+                    )
+                    : Column(
+                      spacing: 6,
+                      children:
+                          orders.map((entry) {
+                            final kindLabel =
+                                entry.kind == ServiceRecordOrderKind.sale
+                                    ? 'Paid'
+                                    : entry.isPaid
+                                    ? 'Bill Paid'
+                                    : 'Added to Record';
+                            final kindColor =
+                                entry.isPaid
+                                    ? Colors.green.shade700
+                                    : Colors.orange.shade800;
+                            return Container(
+                              decoration: BoxDecoration(
+                                color: Colors.grey.shade50,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: Colors.grey.shade200,
                                 ),
                               ),
-                              if (!record.isCancelled)
-                                TextButton.icon(
-                                  onPressed: () => _addItems(theme, record),
-                                  icon: const Icon(Icons.add, size: 16),
-                                  label: const Text('Add Items'),
-                                ),
-                            ],
-                          ),
-                          if (orders.isEmpty)
-                            Text(
-                              'No items added to this service record yet.',
-                              style: TextStyle(
-                                fontSize: theme.mobileTexts.b3.fontSize,
-                                color: Colors.grey.shade600,
-                              ),
-                            )
-                          else
-                            ...orders.map((entry) {
-                              final kindLabel =
-                                  entry.kind == ServiceRecordOrderKind.sale
-                                      ? 'Paid'
-                                      : entry.isPaid
-                                      ? 'Bill Paid'
-                                      : 'Added to Record';
-                              final kindColor =
-                                  entry.isPaid
-                                      ? Colors.green.shade700
-                                      : Colors.orange.shade800;
-                              return ListTile(
-                                contentPadding: EdgeInsets.zero,
+                              child: ListTile(
+                                dense: true,
                                 title: Text(
                                   entry.summary,
-                                  style: const TextStyle(
+                                  style: TextStyle(
+                                    fontSize: theme.mobileTexts.b3.fontSize,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
                                 subtitle: Text(
                                   '${DateFormat('d MMM, h:mm a').format(entry.createdAt)} · $kindLabel',
-                                  style: TextStyle(color: kindColor),
+                                  style: TextStyle(
+                                    fontSize: theme.mobileTexts.b4.fontSize,
+                                    color: kindColor,
+                                  ),
                                 ),
                                 trailing: Text(
                                   formatMoneyMid(
                                     amount: entry.total,
                                     context: context,
                                   ),
-                                  style: const TextStyle(
+                                  style: TextStyle(
+                                    fontSize: theme.mobileTexts.b3.fontSize,
                                     fontWeight: FontWeight.bold,
                                   ),
                                 ),
@@ -796,48 +828,45 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                                     );
                                   }
                                 },
-                              );
-                            }),
-                        ],
-                      ),
-                    ),
-
-                    // Payments & Refunds Section
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(color: Colors.grey.shade200),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 8,
-                        children: [
-                          Text(
-                            'Payments (${paymentReceipts.length})',
-                            style: TextStyle(
-                              fontSize: theme.mobileTexts.b2.fontSize,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          if (paymentReceipts.isEmpty)
-                            Text(
-                              'No direct payments recorded yet.',
-                              style: TextStyle(
-                                fontSize: theme.mobileTexts.b3.fontSize,
-                                color: Colors.grey.shade600,
                               ),
-                            )
-                          else
-                            ...paymentReceipts.map((r) {
-                              final isRefund = r.isServiceRecordRefund;
-                              return ListTile(
-                                contentPadding: EdgeInsets.zero,
+                            );
+                          }).toList(),
+                    ),
+          ),
+
+          // Payments & Refunds Section
+          _SectionCard(
+            icon: Icons.payments_outlined,
+            title: 'Payments & Refunds (${paymentReceipts.length})',
+            child:
+                paymentReceipts.isEmpty
+                    ? Text(
+                      'No direct payments recorded yet.',
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b4.fontSize,
+                        color: Colors.grey.shade600,
+                      ),
+                    )
+                    : Column(
+                      spacing: 6,
+                      children:
+                          paymentReceipts.map((r) {
+                            final isRefund = r.isServiceRecordRefund;
+                            return Container(
+                              decoration: BoxDecoration(
+                                color: Colors.grey.shade50,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(
+                                  color: Colors.grey.shade200,
+                                ),
+                              ),
+                              child: ListTile(
+                                dense: true,
                                 leading: Icon(
                                   isRefund
                                       ? Icons.undo
                                       : Icons.check_circle_outline,
+                                  size: 20,
                                   color:
                                       isRefund
                                           ? Colors.red.shade600
@@ -847,17 +876,22 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                                   isRefund
                                       ? 'Refund (${r.paymentMethod})'
                                       : 'Payment (${r.paymentMethod})',
-                                  style: const TextStyle(
+                                  style: TextStyle(
+                                    fontSize: theme.mobileTexts.b3.fontSize,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
                                 subtitle: Text(
                                   DateFormat('d MMM yyyy, h:mm a')
                                       .format(r.createdAt),
+                                  style: TextStyle(
+                                    fontSize: theme.mobileTexts.b4.fontSize,
+                                  ),
                                 ),
                                 trailing: Text(
                                   '${isRefund ? '-' : ''}${formatMoneyMid(amount: r.getTotalRevenue(), context: context)}',
                                   style: TextStyle(
+                                    fontSize: theme.mobileTexts.b3.fontSize,
                                     fontWeight: FontWeight.bold,
                                     color:
                                         isRefund
@@ -865,30 +899,277 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                                             : Colors.green.shade700,
                                   ),
                                 ),
-                              );
-                            }),
-                        ],
-                      ),
+                              ),
+                            );
+                          }).toList(),
                     ),
-
-                    if (!record.isCancelled && money.owed > 0.01)
-                      MainButtonP(
-                        themeProvider: theme,
-                        action: () => _addPayment(theme, record, money),
-                        text:
-                            'Pay Balance (${formatMoneyMid(amount: money.owed, context: context)})',
-                      ),
-                    const SizedBox(height: 20),
-                  ],
-                ),
-              ),
-            ),
           ),
+
+          if (!record.isCancelled && money.owed > 0.01)
+            MainButtonP(
+              themeProvider: theme,
+              action: () => _addPayment(theme, record, money),
+              text:
+                  'Pay Balance (${formatMoneyMid(amount: money.owed, context: context)})',
+            ),
+        ],
+      ),
+    );
+
+    final innerScaffold = Scaffold(
+      backgroundColor: Colors.white,
+      appBar: appBar(
+        context: context,
+        title: 'Service Record Details',
+        widget: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: 'Print Record',
+              onPressed: () {
+                printServiceRecord(
+                  context: context,
+                  theme: theme,
+                  record: record,
+                  money: money,
+                  orders: orders,
+                  payments: paymentReceipts,
+                );
+              },
+              icon: const Icon(Icons.print_outlined, size: 20),
+            ),
+            IconButton(
+              tooltip: 'Download PDF',
+              onPressed: () {
+                downloadServiceRecordPdf(
+                  context: context,
+                  theme: theme,
+                  record: record,
+                  money: money,
+                  orders: orders,
+                  payments: paymentReceipts,
+                );
+              },
+              icon: const Icon(Icons.download_outlined, size: 20),
+            ),
+            if (service != null && !record.isCancelled && canUpdateRecord)
+              IconButton(
+                tooltip: 'Edit Record',
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder:
+                          (_) => RecordServicePage(
+                            service: service,
+                            editingRecord: record,
+                          ),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.edit_outlined),
+              ),
+            if (canUpdateRecord)
+              PopupMenuButton<String>(
+                onSelected: (val) {
+                  if (val == 'cancel') _cancelRecord(theme, record);
+                  if (val == 'delete') _deleteRecord(theme, record);
+                },
+                itemBuilder:
+                    (_) => [
+                      if (!record.isCancelled)
+                        const PopupMenuItem(
+                          value: 'cancel',
+                          child: Text('Cancel Record'),
+                        ),
+                      const PopupMenuItem(
+                        value: 'delete',
+                        child: Text(
+                          'Delete Record',
+                          style: TextStyle(color: Colors.red),
+                        ),
+                      ),
+                    ],
+              ),
+          ],
+        ),
+      ),
+      body: Stack(
+        children: [
+          bodyContent,
           if (isBusy)
             Container(
               color: Colors.black26,
               child: const Center(child: CircularProgressIndicator()),
             ),
+        ],
+      ),
+    );
+
+    if (isDesktop) {
+      return Scaffold(
+        backgroundColor: Colors.grey.shade100,
+        body: Center(
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 780),
+            margin: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(15),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color.fromARGB(39, 4, 1, 41),
+                  blurRadius: 10,
+                ),
+              ],
+            ),
+            child: innerScaffold,
+          ),
+        ),
+      );
+    }
+
+    return innerScaffold;
+  }
+}
+
+class _SectionCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final Widget? trailing;
+  final Widget child;
+
+  const _SectionCard({
+    required this.icon,
+    required this.title,
+    this.trailing,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = returnTheme(context);
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 10,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 17, color: theme.lightModeColor.prColor300),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b3.fontSize,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              if (trailing != null) trailing!,
+            ],
+          ),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+class _InfoLine extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color? valueColor;
+
+  const _InfoLine({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.valueColor,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = returnTheme(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 15, color: Colors.grey.shade600),
+        const SizedBox(width: 8),
+        Text(
+          '$label: ',
+          style: TextStyle(
+            fontSize: theme.mobileTexts.b4.fontSize,
+            fontWeight: FontWeight.w600,
+            color: Colors.grey.shade700,
+          ),
+        ),
+        Expanded(
+          child: Text(
+            value,
+            style: TextStyle(
+              fontSize: theme.mobileTexts.b4.fontSize,
+              color: valueColor ?? Colors.black87,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _KpiTile extends StatelessWidget {
+  final String label;
+  final String value;
+  final Color color;
+
+  const _KpiTile({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = returnTheme(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.withValues(alpha: 0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 2,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w600,
+              color: Colors.grey.shade700,
+            ),
+          ),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: theme.mobileTexts.b3.fontSize,
+              fontWeight: FontWeight.bold,
+              color: color,
+            ),
+          ),
         ],
       ),
     );
@@ -898,32 +1179,27 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
 class _MoneyRow extends StatelessWidget {
   final String label;
   final String value;
-  final bool bold;
-  final Color? valueColor;
 
-  const _MoneyRow({
-    required this.label,
-    required this.value,
-    this.bold = false,
-    this.valueColor,
-  });
+  const _MoneyRow({required this.label, required this.value});
 
   @override
   Widget build(BuildContext context) {
+    final theme = returnTheme(context);
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
           label,
           style: TextStyle(
-            fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+            fontSize: theme.mobileTexts.b4.fontSize,
+            color: Colors.grey.shade700,
           ),
         ),
         Text(
           value,
           style: TextStyle(
-            fontWeight: bold ? FontWeight.bold : FontWeight.w600,
-            color: valueColor,
+            fontSize: theme.mobileTexts.b4.fontSize,
+            fontWeight: FontWeight.w600,
           ),
         ),
       ],

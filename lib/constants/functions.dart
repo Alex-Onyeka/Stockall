@@ -358,6 +358,9 @@ class Authorizations {
   String updateServices = 'Update Services';
   String deleteServices = 'Delete Services';
   String updateServiceStatus = 'Update Service Status';
+  String createServiceRecord = 'Create Service Record';
+  String updateServiceRecord = 'Update Service Record';
+  String viewAllServices = 'View All Services';
 }
 
 /// The Services permissions. The Customize Staff Role page lists them
@@ -369,6 +372,9 @@ List<String> servicesPermissions() {
     auth.updateServices,
     auth.deleteServices,
     auth.updateServiceStatus,
+    auth.createServiceRecord,
+    auth.updateServiceRecord,
+    auth.viewAllServices,
   ];
 }
 

@@ -9,6 +9,7 @@ import 'package:stockall/classes/services/unsynced/deleted_service_record.dart';
 import 'package:stockall/classes/services/unsynced/updated_service_record.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/functions.dart';
 import 'package:stockall/local_database/service_records/service_records_func.dart';
 import 'package:stockall/local_database/service_records/unsync_funcs/created/created_service_records_func.dart';
 import 'package:stockall/local_database/service_records/unsync_funcs/deleted/deleted_service_records_func.dart';
@@ -63,13 +64,27 @@ class ServiceRecordsProvider extends ChangeNotifier {
   List<ServiceRecord> recordsMain = [];
   bool isLoading = false;
 
-  /// Records visible in the current department.
+  /// Records visible to the current user (managed like Receipts):
+  /// - Filtered by department (their department + unassigned).
+  /// - Users with "View All Services" see all records in scope;
+  ///   otherwise restricted to records created by the current user.
   List<ServiceRecord> records() {
+    final canViewAll = authorization(
+      authorized: Authorizations().viewAllServices,
+    );
+    final currentUid =
+        AuthService().currentUser ??
+        returnUserProviderSingle().currentUserMain?.userId;
+
     return recordsMain.where((record) {
-      return returnDepartmentProvider().matchesCurrentDepartment(
+      final deptMatch = returnDepartmentProvider().matchesCurrentDepartment(
         departmentUuid: record.departmentUuid,
         includeUnassignedWhenDeptSelected: true,
       );
+      if (!deptMatch) return false;
+      if (canViewAll) return true;
+      if (currentUid == null || currentUid.isEmpty) return true;
+      return record.staffId == currentUid;
     }).toList();
   }
 

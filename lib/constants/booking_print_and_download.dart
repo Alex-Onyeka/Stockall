@@ -424,18 +424,36 @@ Future<Uint8List> buildBookingDetailsRollPdf({
     ),
   );
 
-  pw.Widget row(String left, String right, {bool bold = false}) => pw.Row(
-    crossAxisAlignment: pw.CrossAxisAlignment.start,
-    children: [
-      pw.Expanded(child: text(left, bold: bold)),
-      pw.SizedBox(width: 4),
-      text(right, bold: bold, align: pw.TextAlign.right),
-    ],
+  pw.Widget infoRow(String label, String value) => pw.Padding(
+    padding: const pw.EdgeInsets.only(bottom: 2),
+    child: pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Expanded(flex: 4, child: text(label, bold: true)),
+        pw.SizedBox(width: 4),
+        pw.Expanded(flex: 6, child: text(value, align: pw.TextAlign.right)),
+      ],
+    ),
+  );
+
+  pw.Widget row(String left, String right, {bool bold = false}) => pw.Padding(
+    padding: const pw.EdgeInsets.only(bottom: 2),
+    child: pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Expanded(child: text(left, bold: bold)),
+        pw.SizedBox(width: 6),
+        pw.Flexible(
+          flex: 0,
+          child: text(right, bold: bold, align: pw.TextAlign.right),
+        ),
+      ],
+    ),
   );
 
   pw.Widget divider() => pw.Padding(
-    padding: const pw.EdgeInsets.symmetric(vertical: 3),
-    child: pw.Divider(height: 1, thickness: 0.5, color: PdfColors.grey600),
+    padding: const pw.EdgeInsets.symmetric(vertical: 4),
+    child: pw.Divider(height: 1, thickness: 0.6, color: PdfColors.grey600),
   );
 
   final pdf = pw.Document(theme: docFonts.theme);
@@ -443,11 +461,12 @@ Future<Uint8List> buildBookingDetailsRollPdf({
     pw.Page(
       pageTheme: docPageTheme(
         pageFormat: narrow ? PdfPageFormat.roll57 : PdfPageFormat.roll80,
-        margin: const pw.EdgeInsets.fromLTRB(4, 5, 4, 10),
+        margin: const pw.EdgeInsets.fromLTRB(5, 6, 5, 12),
         theme: docFonts.theme,
       ),
       build:
           (_) => pw.Column(
+            mainAxisSize: pw.MainAxisSize.min,
             crossAxisAlignment: pw.CrossAxisAlignment.stretch,
             children: [
               rollPdfHeader(
@@ -463,20 +482,21 @@ Future<Uint8List> buildBookingDetailsRollPdf({
                 fontSize: size + 2,
                 align: pw.TextAlign.center,
               ),
+              pw.SizedBox(height: 2),
               text(
                 '${booking.roomName} · $statusText',
                 bold: true,
                 align: pw.TextAlign.center,
               ),
               divider(),
-              row('Booking #:', ref),
-              row('Customer:', bookingCustomerText(booking)),
-              row('Type:', BookingType.label(booking.bookingType)),
-              row('Start:', formatDateWithTime(booking.start)),
-              row('End:', formatDateWithTime(booking.end)),
-              row('Duration:', _bookingDurationText(booking)),
+              infoRow('Booking #:', ref),
+              infoRow('Customer:', bookingCustomerText(booking)),
+              infoRow('Type:', BookingType.label(booking.bookingType)),
+              infoRow('Start:', formatDateWithTime(booking.start)),
+              infoRow('End:', formatDateWithTime(booking.end)),
+              infoRow('Duration:', _bookingDurationText(booking)),
               if (booking.staffName != null && booking.staffName!.isNotEmpty)
-                row('Staff:', booking.staffName!),
+                infoRow('Staff:', booking.staffName!),
               divider(),
               row('Room Total:', fmt.money(money.room)),
               if (money.extraServicesTotal > 0)

@@ -82,6 +82,9 @@ import 'package:stockall/local_database/booking_records/unsync_funcs/deleted/del
 import 'package:stockall/local_database/booking_records/unsync_funcs/updated/updated_booking_records_func.dart';
 import 'package:stockall/local_database/service_categories/service_categories_func.dart';
 import 'package:stockall/local_database/service_records/service_records_func.dart';
+import 'package:stockall/local_database/service_records/unsync_funcs/created/created_service_records_func.dart';
+import 'package:stockall/local_database/service_records/unsync_funcs/deleted/deleted_service_records_func.dart';
+import 'package:stockall/local_database/service_records/unsync_funcs/updated/updated_service_records_func.dart';
 import 'package:stockall/local_database/services/services_func.dart';
 import 'package:stockall/local_database/room_attendants/room_attendants_func.dart';
 import 'package:stockall/local_database/room_attendants/unsync_funcs/created/created_room_attendants_func.dart';
@@ -787,6 +790,20 @@ class DataProvider extends ChangeNotifier {
     await CreatedDraftsFunc().clearDrafts();
     await UpdatedDraftsFunc().clearUpdatedDrafts();
     await DeletedDraftsFunc().clearDeletedDrafts();
+
+    // Service Records & Service Categories queues + cached records
+    await CreatedServiceRecordsFunc().clear();
+    await UpdatedServiceRecordsFunc().clear();
+    await DeletedServiceRecordsFunc().clear();
+    await ServiceRecordsFunc().clear();
+    returnServiceRecordsProvider().clearRecords();
+
+    await CreatedServiceCategoriesFunc().clear();
+    await UpdatedServiceCategoriesFunc().clear();
+    await DeletedServiceCategoriesFunc().clear();
+    await ServiceCategoriesFunc().clear();
+    returnServiceCategoriesProvider().clearCategories();
+
     notifyListeners();
   }
 
@@ -2815,7 +2832,7 @@ class DataProvider extends ChangeNotifier {
       }
     });
 
-    // Services (one queue for creates, updates and deletes)
+    // Services (catalogue, service records, and service categories)
     final pendingServices = ServicesFunc().pendingCount();
     if (pendingServices > 0) {
       tempItems.add(
@@ -2825,6 +2842,27 @@ class DataProvider extends ChangeNotifier {
         ),
       );
     }
+    final serviceQueues = <String, int>{
+      'Created Service Records':
+          CreatedServiceRecordsFunc().getAll().length,
+      'Updated Service Records':
+          UpdatedServiceRecordsFunc().getAll().length,
+      'Deleted Service Records':
+          DeletedServiceRecordsFunc().getAll().length,
+      'Created Service Categories':
+          CreatedServiceCategoriesFunc().getAll().length,
+      'Updated Service Categories':
+          UpdatedServiceCategoriesFunc().getAll().length,
+      'Deleted Service Categories':
+          DeletedServiceCategoriesFunc().getAll().length,
+    };
+    serviceQueues.forEach((name, count) {
+      if (count > 0) {
+        tempItems.add(
+          UnsyncedItems(name: name, quantity: count.toDouble()),
+        );
+      }
+    });
 
     return tempItems;
   }

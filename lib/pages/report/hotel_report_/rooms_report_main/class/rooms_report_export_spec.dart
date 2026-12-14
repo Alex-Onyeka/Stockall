@@ -197,8 +197,8 @@ ReportExportSpec roomsReportExportSpec({
         splits: splits,
         roll: const RollLayout(
           cols58: ['name', 'total_rev'],
-          cols80: ['name', 'bookings', 'total_rev'],
-          sub58: ['status', 'bookings'],
+          cols80: ['name', 'rate', 'bookings', 'total_rev'],
+          sub58: ['status', 'rate', 'bookings'],
           sub80: ['status', 'paid'],
         ),
       ),

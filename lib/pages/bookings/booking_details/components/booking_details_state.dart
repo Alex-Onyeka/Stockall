@@ -419,6 +419,9 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
         authorization(
           authorized: Authorizations().manageBookingExtraServices,
         ) &&
+        authorization(
+          authorized: Authorizations().createServiceRecord,
+        ) &&
         authorization(authorized: Authorizations().makeSale);
   }
 

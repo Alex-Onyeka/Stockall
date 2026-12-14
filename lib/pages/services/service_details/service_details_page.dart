@@ -164,6 +164,19 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
   }
 
   void _bookService(ThemeProvider theme, ServiceModel service) {
+    if (!authorization(authorized: Authorizations().createServiceRecord)) {
+      showDialog(
+        context: context,
+        builder:
+            (_) => InfoAlert(
+              theme: theme,
+              title: 'Not Allowed',
+              message:
+                  'You need the "Create Service Record" permission to record or book a service.',
+            ),
+      );
+      return;
+    }
     if (service.serviceStatusEnum == ServiceStatus.unavailable ||
         !service.isActive) {
       showDialog(
