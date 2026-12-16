@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
+import 'package:stockall/classes/services/service_availability.dart';
 import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/services/service_record.dart';
 import 'package:stockall/classes/services/service_record_logic.dart';
 import 'package:stockall/classes/services/temp_service.dart';
 import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
-import 'package:stockall/classes/temp_sub_staff/temp_sub_staff.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
@@ -15,11 +15,13 @@ import 'package:stockall/components/text_fields/money_textfield.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/components/booking_customer_picker.dart';
 import 'package:stockall/pages/bookings/components/booking_discount_section.dart';
 import 'package:stockall/pages/bookings/components/booking_payment_selector.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
+import 'package:stockall/pages/services/components/service_attendant_picker.dart';
 import 'package:stockall/pages/services/components/service_date_time_picker.dart';
 import 'package:stockall/pages/services/service_record_details/service_record_details_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -48,6 +50,22 @@ class RecordServicePage extends StatefulWidget {
   State<RecordServicePage> createState() => _RecordServicePageState();
 }
 
+// An attendant (uuid), "Myself" (userId) or nobody, with the name to save.
+typedef _Attendant = ({String? uuid, String? userId, String? name});
+
+const _Attendant _nobody = (uuid: null, userId: null, name: null);
+
+typedef _Choice =
+    ({
+      _Attendant attendant,
+      List<AttendantOption> options,
+      AttendantOption? selected,
+      bool needsAttendant,
+      List<ServiceRecord> conflicts,
+      ServiceRecord? stillRunning,
+      DateTime nextFree,
+    });
+
 class _RecordServicePageState extends State<RecordServicePage> {
   final quantityController = TextEditingController(text: '1');
   final customAmountController = TextEditingController();
@@ -57,13 +75,29 @@ class _RecordServicePageState extends State<RecordServicePage> {
   final commentController = TextEditingController();
 
   DateTime? start;
-  DateTime? end;
+
+  // The end picked here (null: open-ended). Until one is, or it is cleared,
+  // the end follows the start and how long the service takes.
+  DateTime? _pickedEnd;
+  bool _endPicked = false;
+
+  DateTime? _endFrom(DateTime from) {
+    if (_endPicked) return _pickedEnd;
+    final length = plannedServiceDuration(service, quantity: _quantity);
+    return length == null ? null : from.add(length);
+  }
+
+  DateTime? get end => _endFrom(start ?? DateTime.now());
 
   ProductPricesClass? selectedPrice;
   int discountType = ServiceRecordDiscountType.percentage;
   BookingCustomer? customer;
-  TempSubStaff? selectedSubStaff;
   String? selectedStatusKey;
+
+  // Who does it, once picked here or already saved on the booking. Until
+  // then a new booking goes to the free attendant with the fewest that day.
+  bool _attendantPicked = false;
+  _Attendant _pickedAttendant = _nobody;
 
   ServiceRecordPayNow payNow = ServiceRecordPayNow.unpaid;
   BookingPaymentChoice paymentChoice = const BookingPaymentChoice();
@@ -78,7 +112,8 @@ class _RecordServicePageState extends State<RecordServicePage> {
     final edit = widget.editingRecord;
     if (edit != null) {
       start = edit.start;
-      end = edit.end;
+      _pickedEnd = edit.end;
+      _endPicked = true;
       quantityController.text =
           edit.quantity == edit.quantity.roundToDouble()
               ? edit.quantity.toInt().toString()
@@ -109,13 +144,12 @@ class _RecordServicePageState extends State<RecordServicePage> {
           name: edit.customerName!,
         );
       }
-      if (edit.subStaffUuid != null) {
-        selectedSubStaff =
-            returnSubStaffProvider()
-                .subStaffsMain
-                .where((s) => s.uuid == edit.subStaffUuid)
-                .firstOrNull;
-      }
+      _attendantPicked = true;
+      _pickedAttendant = (
+        uuid: edit.attendantUuid,
+        userId: edit.attendantUserId,
+        name: edit.attendantName,
+      );
     } else {
       selectedStatusKey = service.startingStatus?.key;
       if (service.useMultiplePrices &&
@@ -126,13 +160,6 @@ class _RecordServicePageState extends State<RecordServicePage> {
             service.pricesList!.first;
       }
     }
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (returnSubStaffProvider().subStaffsMain.isEmpty) {
-        returnSubStaffProvider().getSubStaffsOffline();
-      }
-    });
   }
 
   @override
@@ -149,8 +176,24 @@ class _RecordServicePageState extends State<RecordServicePage> {
   double _parseNum(String text) =>
       double.tryParse(text.replaceAll(',', '').trim()) ?? 0.0;
 
+  // Editing keeps what the booking was sold at, even if the service's price
+  // has changed since, until a rate or a custom price is picked here.
+  bool _repriced = false;
+
+  bool get _keepsBookedPrice => isEditing && !_repriced;
+
+  // The service's price now, when it is no longer the booked one.
+  double? get _newServicePrice {
+    final edit = widget.editingRecord;
+    if (edit == null || _repriced || edit.isCustomPrice) return null;
+    final now = selectedPrice?.priceValue ?? service.effectivePrice;
+    return (now - edit.unitPrice).abs() > 0.01 ? now : null;
+  }
+
   double get _quantity {
-    if (service.pricingMethodEnum != ServicePricingMethod.unitBased) return 1.0;
+    if (service.pricingMethodEnum != ServicePricingMethod.unitBased) {
+      return widget.editingRecord?.quantity ?? 1.0;
+    }
     final q = _parseNum(quantityController.text);
     return q <= 0 ? 1.0 : q;
   }
@@ -159,6 +202,7 @@ class _RecordServicePageState extends State<RecordServicePage> {
       customAmountController.text.trim().isNotEmpty;
 
   double get _unitPrice {
+    if (_keepsBookedPrice) return widget.editingRecord!.unitPrice;
     if ((service.setCustomPrice ||
             service.pricingMethodEnum == ServicePricingMethod.custom) &&
         _hasCustomAmountTyped) {
@@ -169,7 +213,8 @@ class _RecordServicePageState extends State<RecordServicePage> {
   }
 
   double get _discountValue {
-    if (!service.allowDiscount) return 0.0;
+    // A discount already given stays when the service no longer allows one.
+    if (!service.allowDiscount) return widget.editingRecord?.discount ?? 0.0;
     return ServiceRecordDiscountType.isFixed(discountType)
         ? _parseNum(fixedDiscountController.text)
         : _parseNum(percentDiscountController.text);
@@ -195,15 +240,121 @@ class _RecordServicePageState extends State<RecordServicePage> {
     return cust?.balance;
   }
 
-  List<ServiceRecord> _conflicts(List<ServiceRecord> allRecords) {
-    final effectiveStart = start ?? DateTime.now();
-    return serviceRecordConflicts(
+  // Attendants who can do this service, active or not. With none, the
+  // service takes one booking at a time, as before.
+  bool get _hasAttendants =>
+      returnServiceAttendantsProvider().attendantsOf(service).isNotEmpty;
+
+  String? get _myUserId =>
+      AuthService().currentUser ??
+      returnUserProviderSingle().currentUserMain?.userId;
+
+  // Who would do a booking from [from], and whether they are free for it.
+  _Choice _choiceAt(DateTime from, DateTime now) {
+    final records = returnServiceRecordsProvider().recordsMain;
+    final slot = ServiceSlot(
       serviceUuid: service.uuid,
-      start: effectiveStart,
-      end: end,
-      records: allRecords,
+      start: from,
+      end: _endFrom(from),
+      bufferMinutes: _bufferMinutes,
       ignoreUuid: widget.editingRecord?.uuid,
     );
+    final options =
+        _hasAttendants
+            ? attendantOptions(
+              slot: slot,
+              attendants: returnServiceAttendantsProvider().attendantsOf(
+                service,
+              ),
+              records: records,
+              myUserId: _myUserId,
+              now: now,
+            )
+            : const <AttendantOption>[];
+    final auto = _attendantPicked ? null : autoPickAttendant(options);
+    final attendant =
+        _attendantPicked
+            ? _pickedAttendant
+            : auto == null
+            ? _nobody
+            : (uuid: auto.attendantUuid, userId: null, name: auto.name);
+    final isSet = attendant.uuid != null || attendant.userId != null;
+    final selected =
+        options
+            .where(
+              (o) =>
+                  isSet &&
+                  o.attendantUuid == attendant.uuid &&
+                  o.userId == attendant.userId,
+            )
+            .firstOrNull;
+    return (
+      attendant: attendant,
+      options: options,
+      selected: selected,
+      // A new booking of a service with attendants needs one.
+      needsAttendant: options.isNotEmpty && !isSet && !isEditing,
+      conflicts: serviceRecordClashes(
+        slot.bookingFor(
+          attendantUuid: attendant.uuid,
+          userId: attendant.userId,
+        ),
+        records,
+        now: now,
+      ),
+      stillRunning:
+          selected?.stillRunning ??
+          (options.isEmpty && !isSet
+              ? serviceOnlyOption(
+                slot: slot,
+                records: records,
+                now: now,
+              ).stillRunning
+              : null),
+      nextFree: nextFreeStart(
+        slot: slot,
+        records: records,
+        attendantUuid: attendant.uuid,
+        userId: attendant.userId,
+        now: now,
+      ),
+    );
+  }
+
+  // The gap kept after it: what was saved, or the service's for a new one.
+  int? get _bufferMinutes =>
+      isEditing ? widget.editingRecord!.bufferMinutes : service.bufferMinutes;
+
+  void _pickAttendant(AttendantOption option) {
+    setState(() {
+      _attendantPicked = true;
+      _pickedAttendant = (
+        uuid: option.attendantUuid,
+        userId: option.userId,
+        name:
+            option.userId != null
+                ? returnUserProviderSingle().currentUserMain?.name ?? 'Myself'
+                : option.name,
+      );
+    });
+  }
+
+  String _stillRunningText(ServiceRecord running, _Attendant attendant) {
+    final who = attendant.name ?? 'This service';
+    return '$who still has ${running.serviceName} from ${serviceTimeLabel(running.start, from: DateTime.now())} running. End it if it is done.';
+  }
+
+  // The bookings shown while picking a time: the picked attendant's in every
+  // service, or this service's.
+  List<ServiceRecord>? get _pickerRecords {
+    final records = returnServiceRecordsProvider().recordsMain;
+    final attendant = _pickedAttendant;
+    if (attendant.uuid == null && attendant.userId == null) return null;
+    final wanted = ServiceSlot(
+      serviceUuid: service.uuid,
+      start: DateTime.now(),
+    ).bookingFor(attendantUuid: attendant.uuid, userId: attendant.userId);
+    return records.where((r) => serviceRecordsCompete(wanted, r)).toList();
   }
 
   Future<bool> _confirm(
@@ -259,14 +410,19 @@ class _RecordServicePageState extends State<RecordServicePage> {
       title: 'Select Start Date & Time',
       initial: start ?? DateTime.now(),
       ignoreRecordUuid: widget.editingRecord?.uuid,
+      records: _pickerRecords,
     );
     if (picked == null || !mounted) return;
-    setState(() {
-      start = picked;
-      if (end != null && !end!.isAfter(picked)) {
-        end = null;
-      }
-    });
+    setState(() => _moveTo(picked));
+  }
+
+  // Starts at [moved], keeping the length of the time picked.
+  void _moveTo(DateTime moved) {
+    final picked = _pickedEnd;
+    if (_endPicked && picked != null) {
+      _pickedEnd = picked.add(moved.difference(start ?? DateTime.now()));
+    }
+    start = moved;
   }
 
   Future<void> _pickEnd() async {
@@ -278,18 +434,34 @@ class _RecordServicePageState extends State<RecordServicePage> {
       initial: end ?? baseStart.add(const Duration(hours: 1)),
       notBefore: baseStart,
       ignoreRecordUuid: widget.editingRecord?.uuid,
+      records: _pickerRecords,
     );
     if (picked == null || !mounted) return;
     setState(() {
-      end = picked;
+      _pickedEnd = picked;
+      _endPicked = true;
     });
   }
+
+  // "2 hours" of a service priced by the hour also sets the end.
+  void _quantityChanged() {
+    setState(() {
+      if (serviceTimeUnit(service.pricingConfig.unitName) != null) {
+        _endPicked = false;
+      }
+    });
+  }
+
+  // Started more than a few minutes ago: worth a second look when booking.
+  bool _startsInThePast(DateTime at) =>
+      at.isBefore(DateTime.now().subtract(const Duration(minutes: 15)));
 
   Future<void> _save(ThemeProvider theme) async {
     if (isSaving) return;
     FocusManager.instance.primaryFocus?.unfocus();
     final provider = returnServiceRecordsProvider();
     final effectiveStart = start ?? DateTime.now();
+    final end = _endFrom(effectiveStart);
 
     final dateErr = validateServiceRecordDates(
       start: effectiveStart,
@@ -300,18 +472,29 @@ class _RecordServicePageState extends State<RecordServicePage> {
       return;
     }
 
-    final conflicts = serviceRecordConflicts(
-      serviceUuid: service.uuid,
-      start: effectiveStart,
-      end: end,
-      records: provider.recordsMain,
-      ignoreUuid: widget.editingRecord?.uuid,
-    );
-    if (conflicts.isNotEmpty) {
+    final choice = _choiceAt(effectiveStart, DateTime.now());
+    final attendant = choice.attendant;
+    if (choice.needsAttendant) {
+      _info(
+        theme,
+        'Pick an Attendant',
+        'Nobody is free at this time. Choose another time, or pick "Myself" if you are doing it.',
+      );
+      return;
+    }
+    // A booking that already clashes can still have its note edited.
+    final edited = widget.editingRecord;
+    final timeChanged =
+        edited == null ||
+        edited.start != effectiveStart ||
+        edited.end != end ||
+        edited.attendantUuid != attendant.uuid ||
+        edited.attendantUserId != attendant.userId;
+    if (timeChanged && choice.conflicts.isNotEmpty) {
       _info(
         theme,
         'Time Slot Unavailable',
-        'This service already has a record overlapping the selected time. Choose another slot or end the active record first.',
+        '${attendant.name ?? 'This service'} is already booked during the selected time. Choose another time${choice.options.isEmpty ? '' : ' or attendant'}.',
       );
       return;
     }
@@ -347,14 +530,46 @@ class _RecordServicePageState extends State<RecordServicePage> {
       }
     }
 
+    if (!isEditing) {
+      final department =
+          returnShopProvider().userShop()?.manageDepartments == true
+              ? currentDepartment()
+              : null;
+      for (final type in [
+        BusinessSessionRecordTypes.services,
+        if (payments.isNotEmpty) BusinessSessionRecordTypes.receipts,
+      ]) {
+        final isOpen = await ensureBusinessOpenForRecord(
+          context,
+          recordType: type,
+          departmentUuid: department?.uuid,
+          departmentName: department?.name,
+        );
+        if (!isOpen || !mounted) return;
+      }
+    }
+
     final totalStr = formatMoneyMid(amount: pricing.amount, context: context);
+    final moved =
+        !isEditing || effectiveStart != widget.editingRecord!.start;
+    final past =
+        moved && _startsInThePast(effectiveStart)
+            ? ' It starts in the past: ${formatDateWithTime(effectiveStart)}.'
+            : '';
+    final running = choice.stillRunning;
+    final warning =
+        isEditing || running == null
+            ? past
+            : '$past ${_stillRunningText(running, attendant)}';
+    final withWhom =
+        attendant.name == null ? '' : ' with ${attendant.name}';
     final confirmed = await _confirm(
       theme,
       title: isEditing ? 'Save Changes?' : 'Create Service Record?',
       message:
           isEditing
-              ? 'Save changes to "${service.name}" ($totalStr)?'
-              : 'Create service record for "${service.name}" ($totalStr)?',
+              ? 'Save changes to "${service.name}" ($totalStr)?$warning'
+              : 'Create service record for "${service.name}"$withWhom ($totalStr)?$warning',
       actionText: isEditing ? 'Save' : 'Create',
     );
     if (!confirmed || !mounted) return;
@@ -388,9 +603,11 @@ class _RecordServicePageState extends State<RecordServicePage> {
             commentController.text.trim().isEmpty
                 ? null
                 : commentController.text.trim(),
-        subStaffUuid: selectedSubStaff?.uuid,
-        subStaffName: selectedSubStaff?.staffName,
-        clearSubStaff: selectedSubStaff == null,
+        clearComment: commentController.text.trim().isEmpty,
+        clearAttendant: true,
+        attendantUuid: attendant.uuid,
+        attendantUserId: attendant.userId,
+        attendantName: attendant.name,
         updatedAt: DateTime.now(),
       );
       final res = await provider.editServiceRecord(updated);
@@ -439,12 +656,14 @@ class _RecordServicePageState extends State<RecordServicePage> {
               : commentController.text.trim(),
       staffId: user,
       staffName: staffName,
-      subStaffUuid: selectedSubStaff?.uuid,
-      subStaffName: selectedSubStaff?.staffName,
+      attendantUuid: attendant.uuid,
+      attendantUserId: attendant.userId,
+      attendantName: attendant.name,
       departmentUuid: dept?.uuid,
       departmentName: dept?.name,
       createdAt: now,
       updatedAt: now,
+      bufferMinutes: service.bufferMinutes,
     );
 
     final res = await provider.createServiceRecordWithPayment(
@@ -495,6 +714,47 @@ class _RecordServicePageState extends State<RecordServicePage> {
         fontSize: (theme.mobileTexts.b4.fontSize ?? 12),
       ),
       onSelected: (_) => onTap(),
+    );
+  }
+
+  // A coloured note under the time and attendant. With [moveTo], a button
+  // that moves the booking there.
+  Widget _notice(
+    ThemeProvider theme, {
+    required MaterialColor color,
+    required String text,
+    DateTime? moveTo,
+  }) {
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: color.shade50,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: color.shade300),
+      ),
+      child: Row(
+        spacing: 8,
+        children: [
+          Icon(Icons.warning_amber_rounded, color: color.shade700, size: 20),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(
+                color: color.shade900,
+                fontSize: theme.mobileTexts.b4.fontSize,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          if (moveTo != null)
+            TextButton(
+              onPressed: () => setState(() => _moveTo(moveTo)),
+              child: const Text('Use This Time'),
+            ),
+        ],
+      ),
     );
   }
 
@@ -568,13 +828,23 @@ class _RecordServicePageState extends State<RecordServicePage> {
   @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
-    final recordsProvider = returnServiceRecordsProvider(context: context);
-    final subStaffs = returnSubStaffProvider(context: context).subStaffsMain;
-    final conflicts = _conflicts(recordsProvider.recordsMain);
+    // Rebuild when bookings or attendants change.
+    returnServiceRecordsProvider(context: context);
+    returnServiceAttendantsProvider(context: context);
+    final now = DateTime.now();
+    final startsAt = start ?? now;
+    final choice = _choiceAt(startsAt, now);
+    final conflicts = choice.conflicts;
+    final soonest =
+        choice.needsAttendant ? soonestAttendant(choice.options) : null;
     final pricing = _pricing;
     final isUnitBased =
         service.pricingMethodEnum == ServicePricingMethod.unitBased;
-    final statuses = service.saleStatuses;
+    // Cancelling is done on the booking, where the refund is recorded.
+    final statuses =
+        service.saleStatuses
+            .where((s) => s.key != ServiceStatusCatalog.cancelled.key)
+            .toList();
     final payAmount =
         payNow == ServiceRecordPayNow.paid
             ? pricing.amount
@@ -670,45 +940,72 @@ class _RecordServicePageState extends State<RecordServicePage> {
                                   onTap: _pickEnd,
                                   onClear:
                                       end != null
-                                          ? () => setState(() => end = null)
+                                          ? () => setState(() {
+                                            _pickedEnd = null;
+                                            _endPicked = true;
+                                          })
                                           : null,
                                 ),
                               ),
                             ],
                           ),
-
-                          if (conflicts.isNotEmpty) ...[
-                            const SizedBox(height: 10),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: Colors.red.shade50,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: Colors.red.shade300),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.warning_amber_rounded,
-                                    color: Colors.red.shade700,
-                                    size: 20,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      'Overlaps with ${conflicts.length} existing record(s) (e.g. ${DateFormat('d MMM, h:mm a').format(conflicts.first.start)}). No overlapping bookings allowed.',
-                                      style: TextStyle(
-                                        color: Colors.red.shade800,
-                                        fontSize: theme.mobileTexts.b4.fontSize,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                          if (end == null) ...[
+                            const SizedBox(height: 6),
+                            Text(
+                              (service.durationMinutes ?? 0) > 0
+                                  ? 'With no end, this takes 1 hour, or longer until you end it.'
+                                  : 'With no end, this takes 1 hour, or longer until you end it. Add a duration to the service to fill in the end for you.',
+                              style: TextStyle(
+                                fontSize: theme.mobileTexts.b4.fontSize,
+                                color: Colors.grey.shade600,
                               ),
                             ),
                           ],
+
+                          if (choice.options.isNotEmpty) ...[
+                            const SizedBox(height: 18),
+                            _label(theme, 'Attendant'),
+                            const SizedBox(height: 6),
+                            ServiceAttendantPicker(
+                              theme: theme,
+                              at: startsAt,
+                              options: choice.options,
+                              selected: choice.selected,
+                              onSelected: _pickAttendant,
+                              other:
+                                  choice.selected == null
+                                      ? choice.attendant.name
+                                      : null,
+                            ),
+                          ],
+
+                          if (choice.needsAttendant)
+                            _notice(
+                              theme,
+                              color: Colors.red,
+                              text:
+                                  soonest == null
+                                      ? 'None of this service\'s attendants are taking bookings. Pick "Myself" if you are doing it.'
+                                      : 'Nobody is free at this time. ${soonest.name} is free from ${serviceTimeLabel(soonest.nextFree, from: startsAt)}.',
+                              moveTo: soonest?.nextFree,
+                            )
+                          else if (conflicts.isNotEmpty)
+                            _notice(
+                              theme,
+                              color: Colors.red,
+                              text:
+                                  '${choice.attendant.name ?? 'This service'} already has ${conflicts.first.serviceName} at ${serviceTimeLabel(conflicts.first.start, from: startsAt)}. Free from ${serviceTimeLabel(choice.nextFree, from: startsAt)}.',
+                              moveTo: choice.nextFree,
+                            )
+                          else if (!isEditing && choice.stillRunning != null)
+                            _notice(
+                              theme,
+                              color: Colors.orange,
+                              text: _stillRunningText(
+                                choice.stillRunning!,
+                                choice.attendant,
+                              ),
+                            ),
 
                           // Multiple Prices selector
                           if (service.useMultiplePrices &&
@@ -728,6 +1025,7 @@ class _RecordServicePageState extends State<RecordServicePage> {
                                           selectedPrice?.uuid == p.uuid &&
                                               !_hasCustomAmountTyped,
                                           () => setState(() {
+                                            _repriced = true;
                                             selectedPrice = p;
                                             customAmountController.clear();
                                           }),
@@ -747,7 +1045,7 @@ class _RecordServicePageState extends State<RecordServicePage> {
                               hint: 'Enter quantity',
                               lines: 1,
                               controller: quantityController,
-                              onChanged: (_) => setState(() {}),
+                              onChanged: (_) => _quantityChanged(),
                             ),
                           ],
 
@@ -777,7 +1075,30 @@ class _RecordServicePageState extends State<RecordServicePage> {
                               hint: 'Leave empty to use the service price',
                               controller: customAmountController,
                               theme: theme,
-                              onChanged: (_) => setState(() {}),
+                              onChanged:
+                                  (_) => setState(() => _repriced = true),
+                            ),
+                          ],
+
+                          if (_newServicePrice != null) ...[
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    'Booked at ${formatMoneyMid(amount: _unitPrice, context: context)}. The service is now ${formatMoneyMid(amount: _newServicePrice!, context: context)}.',
+                                    style: TextStyle(
+                                      fontSize: theme.mobileTexts.b4.fontSize,
+                                      color: Colors.grey.shade700,
+                                    ),
+                                  ),
+                                ),
+                                TextButton(
+                                  onPressed:
+                                      () => setState(() => _repriced = true),
+                                  child: const Text('Use New Price'),
+                                ),
+                              ],
                             ),
                           ],
 
@@ -869,33 +1190,6 @@ class _RecordServicePageState extends State<RecordServicePage> {
                             customer: customer,
                             onChanged: (c) => setState(() => customer = c),
                           ),
-
-                          // Optional Attendant / Sub-staff
-                          if (subStaffs.isNotEmpty) ...[
-                            const SizedBox(height: 18),
-                            _label(theme, 'Attendant (Optional)'),
-                            const SizedBox(height: 6),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                _chip(
-                                  theme,
-                                  'None',
-                                  selectedSubStaff == null,
-                                  () => setState(() => selectedSubStaff = null),
-                                ),
-                                ...subStaffs.map(
-                                  (s) => _chip(
-                                    theme,
-                                    s.staffName ?? 'Staff',
-                                    selectedSubStaff?.uuid == s.uuid,
-                                    () => setState(() => selectedSubStaff = s),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
 
                           const SizedBox(height: 18),
                           GeneralTextField(

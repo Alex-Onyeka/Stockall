@@ -17,6 +17,7 @@ import 'package:stockall/pages/products/product_details/platforms/components/bot
 import 'package:stockall/pages/products/product_details/platforms/components/edit_button.dart';
 import 'package:stockall/pages/services/add_service/add_service_page.dart';
 import 'package:stockall/pages/services/components/service_date_time_picker.dart';
+import 'package:stockall/pages/services/components/service_record_badge.dart';
 import 'package:stockall/pages/services/record_service/record_service_page.dart';
 import 'package:stockall/pages/services/service_record_details/service_record_details_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -502,6 +503,17 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
     return 'Not Set';
   }
 
+  String _formatAttendants(BuildContext context, ServiceModel service) {
+    final attendants = returnServiceAttendantsProvider(
+      context: context,
+    ).attendantsOf(service);
+    return switch (attendants.length) {
+      0 => 'Not Set',
+      1 => attendants.first.name,
+      final count => '($count) Attendants',
+    };
+  }
+
   String _formatDepartments(BuildContext context, ServiceModel service) {
     final deptUuids = service.effectiveDepartmentUuids;
     if (deptUuids.isEmpty) return 'Not Set';
@@ -623,24 +635,26 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
     final isAvailable = service.serviceStatusEnum == ServiceStatus.available;
     final recordsProvider = returnServiceRecordsProvider(context: context);
     final serviceRecords = recordsProvider.recordsForService(service.uuid);
-    final liveStatus = serviceLiveStatusAt(
-      service: service,
-      records: serviceRecords,
-    );
-    final badgeLabel =
-        liveStatus == ServiceLiveStatus.inUse
-            ? 'In Use'
-            : statusDef.label;
+    // The badge also changes with the attendants.
+    returnServiceAttendantsProvider(context: context);
+    final availability = recordsProvider.availabilityOf(service);
+    final badgeLabel = isAvailable ? availability.label : statusDef.label;
     final badgeColor =
-        liveStatus == ServiceLiveStatus.inUse
-            ? Colors.orange.shade700
-            : statusDef.color;
+        !isAvailable
+            ? statusDef.color
+            : switch (availability.status) {
+              ServiceLiveStatus.available => statusDef.color,
+              ServiceLiveStatus.inUse => Colors.orange.shade700,
+              ServiceLiveStatus.unavailable => Colors.grey.shade600,
+            };
     final canUpdate = authorization(
       authorized: Authorizations().updateServices,
     );
     final canDelete = authorization(
       authorized: Authorizations().deleteServices,
     );
+    final openBookings =
+        serviceRecords.where((r) => !isServiceRecordEnded(r)).length;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 15.0),
@@ -803,6 +817,27 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                           text: 'Categories',
                           mainText: _formatCategories(context, service),
                         ),
+                        if ((service.durationMinutes ?? 0) > 0)
+                          BottomInfoSection(
+                            theme: theme,
+                            text: 'Duration',
+                            mainText: serviceDurationLabel(
+                              service.durationMinutes!,
+                            ),
+                          ),
+                        if ((service.bufferMinutes ?? 0) > 0)
+                          BottomInfoSection(
+                            theme: theme,
+                            text: 'Gap After Each Booking',
+                            mainText: serviceDurationLabel(
+                              service.bufferMinutes!,
+                            ),
+                          ),
+                        BottomInfoSection(
+                          theme: theme,
+                          text: 'Attendants',
+                          mainText: _formatAttendants(context, service),
+                        ),
                         Visibility(
                           visible: shop(context)?.manageDepartments == true,
                           child: BottomInfoSection(
@@ -900,19 +935,7 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                             ),
                           ),
                           ...serviceRecords.take(5).map((rec) {
-                            final state = serviceRecordStateOf(rec);
-                            final stateLabel = switch (state) {
-                              ServiceRecordState.active => 'Active',
-                              ServiceRecordState.upcoming => 'Scheduled',
-                              ServiceRecordState.ended => 'Ended',
-                              ServiceRecordState.cancelled => 'Cancelled',
-                            };
-                            final stateColor = switch (state) {
-                              ServiceRecordState.active => Colors.green.shade700,
-                              ServiceRecordState.upcoming => Colors.blue.shade700,
-                              ServiceRecordState.ended => Colors.grey.shade700,
-                              ServiceRecordState.cancelled => Colors.red.shade700,
-                            };
+                            final badge = serviceRecordBadge(rec);
                             return Card(
                               elevation: 0,
                               color: Colors.grey.shade50,
@@ -928,8 +951,8 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                                   ),
                                 ),
                                 subtitle: Text(
-                                  '${DateFormat('d MMM, h:mm a').format(rec.start)} · $stateLabel',
-                                  style: TextStyle(color: stateColor),
+                                  '${DateFormat('d MMM, h:mm a').format(rec.start)} · ${badge.label}',
+                                  style: TextStyle(color: badge.color),
                                 ),
                                 trailing: Text(
                                   formatMoneyMid(
@@ -1002,7 +1025,9 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                               theme: theme,
                               title: 'Delete Service?',
                               message:
-                                  'Are you sure you want to delete "${service.name}"?',
+                                  openBookings == 0
+                                      ? 'Are you sure you want to delete "${service.name}"?'
+                                      : '"${service.name}" has $openBookings open ${openBookings == 1 ? 'booking' : 'bookings'}. They stay, but can no longer be edited or moved once the service is deleted. Delete it anyway?',
                               action: () async {
                                 Navigator.of(confirmDialog).pop();
                                 setState(() {

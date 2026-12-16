@@ -718,6 +718,7 @@ class RefreshFunctions {
     final shopId = shopProvider.userShop()?.shopId;
     if (shopId == null || !shopProvider.isServicesOn()) return;
     await returnServicesProvider().fetchServices(shopId: shopId);
+    await returnServiceAttendantsProvider().getAttendants();
     await returnServiceRecordsProvider().fetchServiceRecords(
       shopIdOverride: shopId,
     );
@@ -1317,6 +1318,7 @@ Future<void> loadHotelDataOffline() async {
 Future<void> loadServicesOffline() async {
   if (!returnShopProvider().isServicesOn()) return;
   await returnServicesProvider().loadServicesOffline(shopId());
+  await returnServiceAttendantsProvider().getAttendantsOffline();
   await returnServiceRecordsProvider().loadOffline();
   await returnServiceCategoriesProvider().getCategoriesOffline();
 }

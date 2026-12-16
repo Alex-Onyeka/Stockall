@@ -65,23 +65,23 @@ class ServiceTileMain extends StatelessWidget {
     final selectMode = isSelectService == true;
 
     final recordsProvider = returnServiceRecordsProvider(context: context);
-    final liveStatus = recordsProvider.liveStatusOf(service);
+    // The badge also changes with the attendants.
+    returnServiceAttendantsProvider(context: context);
+    final availability = recordsProvider.availabilityOf(service);
+    final statusLabel = availability.label;
 
-    final (statusLabel, accentColor, chipBg, chipText) = switch (liveStatus) {
+    final (accentColor, chipBg, chipText) = switch (availability.status) {
       ServiceLiveStatus.available => (
-        'Available',
         primary,
         primary.withValues(alpha: 0.10),
         primary,
       ),
       ServiceLiveStatus.inUse => (
-        'In Use',
         Colors.green.shade600,
         Colors.green.shade50,
         Colors.green.shade800,
       ),
       ServiceLiveStatus.unavailable => (
-        'Unavailable',
         Colors.grey.shade400,
         Colors.grey.shade200,
         Colors.grey.shade700,

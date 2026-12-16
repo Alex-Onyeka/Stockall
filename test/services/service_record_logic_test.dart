@@ -80,25 +80,27 @@ void main() {
       expect(conflicts, isEmpty);
     });
 
-    test('open-ended active record blocks later bookings until manually ended', () {
+    test('open-ended record blocks 1 hour, or up to now while it runs', () {
       final openEnded = _makeRecord(uuid: 'a', start: t10, end: null);
-      final blocked = serviceRecordConflicts(
-        serviceUuid: 'svc-1',
-        start: t12,
-        end: t13,
-        records: [openEnded],
-      );
-      expect(blocked.length, 1);
+      List<ServiceRecord> conflictsAt(DateTime now, {DateTime? from}) =>
+          serviceRecordConflicts(
+            serviceUuid: 'svc-1',
+            start: from ?? t11,
+            end: t13,
+            records: [openEnded],
+            now: now,
+          );
 
-      // Manually ended at 11:00 -> 12:00-13:00 is now free!
-      final ended = openEnded.copyWith(endedAt: t11);
-      final afterEnd = serviceRecordConflicts(
-        serviceUuid: 'svc-1',
-        start: t12,
-        end: t13,
-        records: [ended],
+      // Just begun: only 10:00-11:00 is taken.
+      expect(conflictsAt(t10), isEmpty);
+      expect(
+        conflictsAt(t10, from: t10.add(const Duration(minutes: 30))),
+        hasLength(1),
       );
-      expect(afterEnd, isEmpty);
+
+      // Still running at 12:00: 10:00-12:00 is taken, later is free.
+      expect(conflictsAt(t12), hasLength(1));
+      expect(conflictsAt(t12, from: t12), isEmpty);
     });
 
     test('manually ending before scheduled end frees up the remaining slot', () {

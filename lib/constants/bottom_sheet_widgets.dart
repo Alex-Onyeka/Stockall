@@ -48,6 +48,9 @@ void unitsBottomSheet(
   Function()? action, {
   String? initialSelectedUnit,
   ValueChanged<String?>? onUnitChanged,
+  // Units of its own, listed before the product units (a service's time
+  // units).
+  List<String> firstUnits = const [],
 }) async {
   await showModalBottomSheet(
     context: context,
@@ -62,6 +65,7 @@ void unitsBottomSheet(
       return _UnitsBottomSheetContent(
         initialSelectedUnit: initialSelectedUnit,
         onUnitChanged: onUnitChanged,
+        firstUnits: firstUnits,
       );
     },
   );
@@ -73,9 +77,11 @@ void unitsBottomSheet(
 class _UnitsBottomSheetContent extends StatefulWidget {
   final String? initialSelectedUnit;
   final ValueChanged<String?>? onUnitChanged;
+  final List<String> firstUnits;
   const _UnitsBottomSheetContent({
     this.initialSelectedUnit,
     this.onUnitChanged,
+    this.firstUnits = const [],
   });
 
   @override
@@ -196,6 +202,7 @@ class _UnitsBottomSheetContentState
         List<String> units = List<String>.from(
           returnData(context: context).units,
         )..sort();
+        units.insertAll(0, widget.firstUnits);
 
         final query =
             searchController.text.trim().toLowerCase();

@@ -81,6 +81,10 @@ import 'package:stockall/local_database/booking_records/unsync_funcs/created/cre
 import 'package:stockall/local_database/booking_records/unsync_funcs/deleted/deleted_booking_records_func.dart';
 import 'package:stockall/local_database/booking_records/unsync_funcs/updated/updated_booking_records_func.dart';
 import 'package:stockall/local_database/service_categories/service_categories_func.dart';
+import 'package:stockall/local_database/service_attendants/service_attendants_func.dart';
+import 'package:stockall/local_database/service_attendants/unsync_funcs/created/created_service_attendants_func.dart';
+import 'package:stockall/local_database/service_attendants/unsync_funcs/deleted/deleted_service_attendants_func.dart';
+import 'package:stockall/local_database/service_attendants/unsync_funcs/updated/updated_service_attendants_func.dart';
 import 'package:stockall/local_database/service_records/service_records_func.dart';
 import 'package:stockall/local_database/service_records/unsync_funcs/created/created_service_records_func.dart';
 import 'package:stockall/local_database/service_records/unsync_funcs/deleted/deleted_service_records_func.dart';
@@ -804,6 +808,12 @@ class DataProvider extends ChangeNotifier {
     await ServiceCategoriesFunc().clear();
     returnServiceCategoriesProvider().clearCategories();
 
+    await CreatedServiceAttendantsFunc().clear();
+    await UpdatedServiceAttendantsFunc().clear();
+    await DeletedServiceAttendantsFunc().clear();
+    await ServiceAttendantsFunc().clear();
+    returnServiceAttendantsProvider().clearAttendants();
+
     notifyListeners();
   }
 
@@ -1113,6 +1123,9 @@ class DataProvider extends ChangeNotifier {
             // server's receipts before the bookings are uploaded below.
             final bookingsToRepair =
                 returnBookingRecordsProvider().bookingsWithQueuedReceipts();
+            // The same for service bookings.
+            final serviceRecordsToRepair =
+                returnServiceRecordsProvider().recordsWithQueuedReceipts();
             if (CreatedReceiptsFunc()
                     .getReceipts()
                     .isNotEmpty &&
@@ -1720,10 +1733,35 @@ class DataProvider extends ChangeNotifier {
               await mainLocalLog('Finished Syncing Deleted Bookings');
               setSyncProgress(81);
             }
+            // Service attendants go before the services that list them.
+            if (CreatedServiceAttendantsFunc().getAll().isNotEmpty &&
+                isOnline) {
+              await returnServiceAttendantsProvider()
+                  .createServiceAttendantsSync();
+              await mainLocalLog('Finished Syncing Created Service Attendants');
+            }
+            if (UpdatedServiceAttendantsFunc().getAll().isNotEmpty &&
+                isOnline) {
+              await returnServiceAttendantsProvider()
+                  .updateServiceAttendantsSync();
+              await mainLocalLog('Finished Syncing Updated Service Attendants');
+            }
+            if (DeletedServiceAttendantsFunc().getAll().isNotEmpty &&
+                isOnline) {
+              await returnServiceAttendantsProvider()
+                  .deleteServiceAttendantsSync();
+              await mainLocalLog('Finished Syncing Deleted Service Attendants');
+            }
             // Services: replay the queued creates, updates and deletes.
             if (!ServicesFunc().isSynced() && isOnline) {
               await returnServicesProvider().syncPendingOperations();
               await mainLocalLog('Finished Syncing Services');
+            }
+            if (serviceRecordsToRepair.isNotEmpty && isOnline) {
+              await returnServiceRecordsProvider().repairAmountPaid(
+                serviceRecordsToRepair,
+              );
+              await mainLocalLog('Finished Checking Service Amounts Paid');
             }
             if (ServiceRecordsFunc().hasPendingChanges() && isOnline) {
               await returnServiceRecordsProvider().syncPending();
@@ -1961,7 +1999,8 @@ class DataProvider extends ChangeNotifier {
           !BookingRecordsFunc().hasPendingChanges() &&
           ServicesFunc().isSynced() &&
           !ServiceRecordsFunc().hasPendingChanges() &&
-          !ServiceCategoriesFunc().hasPendingChanges()) {
+          !ServiceCategoriesFunc().hasPendingChanges() &&
+          !ServiceAttendantsFunc().hasPendingChanges()) {
         return 1;
       } else {
         return 0;
@@ -2855,6 +2894,12 @@ class DataProvider extends ChangeNotifier {
           UpdatedServiceCategoriesFunc().getAll().length,
       'Deleted Service Categories':
           DeletedServiceCategoriesFunc().getAll().length,
+      'Created Service Attendants':
+          CreatedServiceAttendantsFunc().getAll().length,
+      'Updated Service Attendants':
+          UpdatedServiceAttendantsFunc().getAll().length,
+      'Deleted Service Attendants':
+          DeletedServiceAttendantsFunc().getAll().length,
     };
     serviceQueues.forEach((name, count) {
       if (count > 0) {

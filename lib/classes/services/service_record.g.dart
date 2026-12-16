@@ -50,13 +50,19 @@ class ServiceRecordAdapter extends TypeAdapter<ServiceRecord> {
       sessionUuid: fields[30] as String?,
       createdAt: fields[31] as DateTime,
       updatedAt: fields[32] as DateTime?,
+      attendantUuid: fields[34] as String?,
+      attendantUserId: fields[35] as String?,
+      attendantName: fields[36] as String?,
+      startedAt: fields[37] as DateTime?,
+      noShowAt: fields[38] as DateTime?,
+      bufferMinutes: fields[39] as int?,
     );
   }
 
   @override
   void write(BinaryWriter writer, ServiceRecord obj) {
     writer
-      ..writeByte(33)
+      ..writeByte(39)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -122,7 +128,19 @@ class ServiceRecordAdapter extends TypeAdapter<ServiceRecord> {
       ..writeByte(31)
       ..write(obj.createdAt)
       ..writeByte(32)
-      ..write(obj.updatedAt);
+      ..write(obj.updatedAt)
+      ..writeByte(34)
+      ..write(obj.attendantUuid)
+      ..writeByte(35)
+      ..write(obj.attendantUserId)
+      ..writeByte(36)
+      ..write(obj.attendantName)
+      ..writeByte(37)
+      ..write(obj.startedAt)
+      ..writeByte(38)
+      ..write(obj.noShowAt)
+      ..writeByte(39)
+      ..write(obj.bufferMinutes);
   }
 
   @override

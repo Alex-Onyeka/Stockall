@@ -52,12 +52,7 @@ Future<Uint8List> buildServiceRecordRollPdf({
   );
   final dateFmt = DateFormat('d MMM yyyy, h:mm a');
   final ref = _shortServiceRef(record);
-  final stateLabel = switch (serviceRecordStateOf(record)) {
-    ServiceRecordState.active => 'Active',
-    ServiceRecordState.upcoming => 'Scheduled',
-    ServiceRecordState.ended => 'Ended',
-    ServiceRecordState.cancelled => 'Cancelled',
-  };
+  final stateLabel = serviceRecordStateLabel(record);
   final customStatus =
       record.serviceStatus != null
           ? serviceStatusDefinition(record.serviceStatus!, record.serviceUuid)
@@ -157,8 +152,8 @@ Future<Uint8List> buildServiceRecordRollPdf({
               else if (record.end != null)
                 infoRow('Scheduled End:', dateFmt.format(record.end!)),
               if (customStatus != null) infoRow('Status:', customStatus),
-              if (record.subStaffName?.isNotEmpty == true)
-                infoRow('Attendant:', record.subStaffName!),
+              if (record.attendantLabel != null)
+                infoRow('Attendant:', record.attendantLabel!),
               divider(),
               amountRow('Service Charge:', fmt.money(money.serviceAmount)),
               if (money.itemsTotal > 0)
@@ -181,7 +176,7 @@ Future<Uint8List> buildServiceRecordRollPdf({
                 for (final p in payments)
                   amountRow(
                     '${p.isServiceRecordRefund ? 'Refund' : 'Payment'} (${p.paymentMethod})',
-                    '${p.isServiceRecordRefund ? '-' : ''}${fmt.money(p.getTotalRevenue())}',
+                    '${p.isServiceRecordRefund ? '-' : ''}${fmt.money(p.getTotalRevenue().abs())}',
                   ),
               ],
               if (record.comment?.isNotEmpty == true) ...[
@@ -216,12 +211,7 @@ Future<Uint8List> buildServiceRecordA4Pdf({
   final fmt = docFormatFor(shop);
   final dateFmt = DateFormat('EEE, d MMM yyyy · h:mm a');
   final ref = _shortServiceRef(record);
-  final stateLabel = switch (serviceRecordStateOf(record)) {
-    ServiceRecordState.active => 'Active',
-    ServiceRecordState.upcoming => 'Scheduled',
-    ServiceRecordState.ended => 'Ended',
-    ServiceRecordState.cancelled => 'Cancelled',
-  };
+  final stateLabel = serviceRecordStateLabel(record);
 
   pw.Widget infoLine(String label, String value) => pw.Padding(
     padding: const pw.EdgeInsets.only(bottom: 4),
@@ -282,8 +272,8 @@ Future<Uint8List> buildServiceRecordA4Pdf({
                   ? dateFmt.format(record.end!)
                   : 'Open-ended',
             ),
-            if (record.subStaffName?.isNotEmpty == true)
-              infoLine('Attendant:', record.subStaffName!),
+            if (record.attendantLabel != null)
+              infoLine('Attendant:', record.attendantLabel!),
             if (record.comment?.isNotEmpty == true)
               infoLine('Notes:', record.comment!),
             pw.Divider(height: 20),
@@ -321,7 +311,7 @@ Future<Uint8List> buildServiceRecordA4Pdf({
               for (final p in payments)
                 infoLine(
                   '${p.isServiceRecordRefund ? 'Refund' : 'Payment'} (${p.paymentMethod})',
-                  '${p.isServiceRecordRefund ? '-' : ''}${fmt.money(p.getTotalRevenue())}',
+                  '${p.isServiceRecordRefund ? '-' : ''}${fmt.money(p.getTotalRevenue().abs())}',
                 ),
             ],
           ],

@@ -9,6 +9,8 @@ import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
+import 'package:stockall/pages/services/components/service_record_badge.dart';
+import 'package:stockall/pages/services/service_day/service_day_page.dart';
 import 'package:stockall/pages/services/service_record_details/service_record_details_page.dart';
 import 'package:stockall/pages/services/sold_services/sold_service_tile.dart';
 import 'package:stockall/providers/invoices_provider.dart';
@@ -143,13 +145,23 @@ class _SoldServicesViewState extends State<SoldServicesView> {
       );
     }
 
+    // Services sold without a booking stay listed beside the bookings. Those
+    // added to a booking are already in its total.
+    final soldLines = filterSoldServiceLinesByPayment(
+      legacyLines
+          .where((sold) => sold.receipt?.serviceRecordUuid == null)
+          .toList(),
+      paymentMethod: receipts.paymentMethod,
+      customMethod: receipts.selectedCustomPaymentMethod,
+      allReceipts: receipts.receipts,
+    );
+
     final recordStatuses =
-        allRecords
-            .map((r) => r.serviceStatus)
-            .whereType<String>()
-            .where((k) => k.isNotEmpty)
-            .toSet()
-            .toList();
+        {
+          for (final r in allRecords)
+            if (r.serviceStatus?.isNotEmpty == true) r.serviceStatus!,
+          ...soldServiceStatuses(soldLines),
+        }.toList();
     if (statusKey != null && !recordStatuses.contains(statusKey)) {
       statusKey = null;
     }
@@ -158,10 +170,16 @@ class _SoldServicesViewState extends State<SoldServicesView> {
       records: allRecords,
       tab: selectedTab,
       statusKey: statusKey,
+      window: currentWindow(),
     );
+    final shownSold =
+        selectedTab == ServiceRecordListTab.all ||
+                selectedTab == ServiceRecordListTab.past
+            ? filterSoldServiceLines(soldLines, statusKey: statusKey)
+            : const <SoldServiceLine>[];
 
     final totalValue = shownRecords.fold<double>(
-      0.0,
+      soldServicesTotal(shownSold),
       (sum, r) => sum + recordsProvider.moneyOf(r).total,
     );
 
@@ -175,15 +193,26 @@ class _SoldServicesViewState extends State<SoldServicesView> {
                 key: const ValueKey('soldServicesTotal'),
                 'Service records: '
                 '${formatMoneyMid(amount: totalValue, context: context)} · '
-                '${shownRecords.length} record${shownRecords.length == 1 ? '' : 's'}',
+                '${shownRecords.length} record${shownRecords.length == 1 ? '' : 's'}'
+                '${shownSold.isEmpty ? '' : ' · ${shownSold.length} sold'}',
                 style: TextStyle(
                   fontSize: theme.mobileTexts.b3.fontSize,
                   fontWeight: FontWeight.bold,
                 ),
               ),
             ),
+            IconButton(
+              tooltip: 'Day View',
+              visualDensity: VisualDensity.compact,
+              onPressed: () => openServiceDayPage(context),
+              icon: Icon(
+                Icons.calendar_view_day_outlined,
+                size: 20,
+                color: theme.lightModeColor.prColor300,
+              ),
+            ),
             if (recordStatuses.isNotEmpty)
-              _recordStatusMenu(theme, allRecords, recordStatuses),
+              _recordStatusMenu(theme, allRecords, soldLines, recordStatuses),
           ],
         ),
         const SizedBox(height: 8),
@@ -213,13 +242,13 @@ class _SoldServicesViewState extends State<SoldServicesView> {
         const SizedBox(height: 10),
         Expanded(
           child:
-              shownRecords.isEmpty
+              shownRecords.isEmpty && shownSold.isEmpty
                   ? EmptyWidgetDisplayOnly(
                     title: 'No Service Records',
                     subText:
                         allRecords.isEmpty
                             ? 'Book or record a service from its details page or the Cart Services tab'
-                            : 'No service records match this filter',
+                            : 'No service records match these dates and this filter',
                     icon: Icons.design_services_outlined,
                     theme: theme,
                     height: 35,
@@ -248,8 +277,36 @@ class _SoldServicesViewState extends State<SoldServicesView> {
                                   key: ValueKey('serviceRecord-${rec.uuid}'),
                                   record: rec,
                                   money: recordsProvider.moneyOf(rec),
+                                  hasClash:
+                                      recordsProvider
+                                          .clashesOf(rec)
+                                          .isNotEmpty,
                                   theme: theme,
                                   onTap: () => openRecord(rec),
+                                ),
+                              ),
+                            if (shownSold.isNotEmpty)
+                              SizedBox(
+                                width: constraints.maxWidth,
+                                child: Text(
+                                  'Sold Without a Booking',
+                                  style: TextStyle(
+                                    fontSize: theme.mobileTexts.b3.fontSize,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ),
+                            for (final sold in shownSold)
+                              SizedBox(
+                                width: width,
+                                child: SoldServiceTile(
+                                  key: ValueKey(
+                                    'soldService-${sold.line.uuid}',
+                                  ),
+                                  sold: sold,
+                                  theme: theme,
+                                  onTap: () => openLegacy(sold),
+                                  onStatusChanged: (_) => setState(() {}),
                                 ),
                               ),
                           ],
@@ -265,13 +322,15 @@ class _SoldServicesViewState extends State<SoldServicesView> {
   Widget _recordStatusMenu(
     ThemeProvider theme,
     List<ServiceRecord> all,
+    List<SoldServiceLine> sold,
     List<String> statuses,
   ) {
     final style = TextStyle(fontSize: theme.mobileTexts.b3.fontSize);
     String labelFor(String key) {
-      final serviceUuid =
-          all.firstWhere((r) => r.serviceStatus == key).serviceUuid;
-      return serviceStatusDefinition(key, serviceUuid).label;
+      final record = all.where((r) => r.serviceStatus == key).firstOrNull;
+      return record == null
+          ? statusLabel(key, sold)
+          : serviceStatusDefinition(key, record.serviceUuid).label;
     }
 
     return PopupMenuButton<String>(
@@ -506,6 +565,8 @@ class _SoldServicesViewState extends State<SoldServicesView> {
 class _ServiceRecordTile extends StatelessWidget {
   final ServiceRecord record;
   final ServiceRecordMoney money;
+  // Another booking takes the same time.
+  final bool hasClash;
   final ThemeProvider theme;
   final VoidCallback onTap;
 
@@ -513,19 +574,14 @@ class _ServiceRecordTile extends StatelessWidget {
     super.key,
     required this.record,
     required this.money,
+    required this.hasClash,
     required this.theme,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final state = serviceRecordStateOf(record);
-    final (stateLabel, stateColor) = switch (state) {
-      ServiceRecordState.active => ('Active', Colors.green.shade700),
-      ServiceRecordState.upcoming => ('Scheduled', Colors.blue.shade700),
-      ServiceRecordState.ended => ('Ended', Colors.grey.shade700),
-      ServiceRecordState.cancelled => ('Cancelled', Colors.red.shade700),
-    };
+    final (label: stateLabel, color: stateColor) = serviceRecordBadge(record);
     final customStatus =
         record.serviceStatus != null
             ? serviceStatusDefinition(record.serviceStatus!, record.serviceUuid)
@@ -599,6 +655,33 @@ class _ServiceRecordTile extends StatelessWidget {
                   ),
                 ],
               ),
+              if (record.attendantLabel != null || hasClash)
+                Row(
+                  spacing: 8,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        record.attendantLabel == null
+                            ? ''
+                            : 'Attendant: ${record.attendantLabel}',
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: theme.mobileTexts.b4.fontSize,
+                          color: Colors.grey.shade700,
+                        ),
+                      ),
+                    ),
+                    if (hasClash)
+                      Text(
+                        'Booked Twice',
+                        style: TextStyle(
+                          fontSize: theme.mobileTexts.b4.fontSize,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.red.shade700,
+                        ),
+                      ),
+                  ],
+                ),
               Row(
                 children: [
                   Expanded(

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/checkout_response.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/services/service_constants.dart';
@@ -15,10 +16,13 @@ import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/service_record_print_and_download.dart';
+import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
+import 'package:stockall/pages/services/components/service_record_badge.dart';
 import 'package:stockall/pages/services/record_service/record_service_page.dart';
 import 'package:stockall/pages/services/service_record_details/components/service_record_order_dialog.dart';
+import 'package:stockall/providers/service_records_provider.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 /// Polished Service Record Details page modeled after Hotel's BookingDetailsPage.
@@ -39,6 +43,17 @@ class ServiceRecordDetailsPage extends StatefulWidget {
 
 class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
   bool isBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Another device may have taken payments: check the amount paid.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        returnServiceRecordsProvider().refreshPayments(widget.recordUuid);
+      }
+    });
+  }
 
   void _info(ThemeProvider theme, String title, String message) {
     showDialog(
@@ -73,6 +88,10 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
     ServiceStatusDefinition nextStatus,
   ) async {
     if (nextStatus.key == record.serviceStatus) return;
+    // Cancelling asks for the reason and the refund.
+    if (nextStatus.key == ServiceStatusCatalog.cancelled.key) {
+      return _cancelRecord(theme, record);
+    }
     final ok = await _confirm(
       theme,
       title: 'Change Status?',
@@ -121,11 +140,13 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
   }
 
   Future<void> _addItems(ThemeProvider theme, ServiceRecord record) async {
-    if (record.isCancelled) {
+    if (record.isCalledOff) {
       _info(
         theme,
-        'Record Cancelled',
-        'Items cannot be added to a cancelled service record.',
+        record.isNoShow ? 'No-Show' : 'Record Cancelled',
+        record.isNoShow
+            ? 'Items cannot be added to a no-show.'
+            : 'Items cannot be added to a cancelled service record.',
       );
       return;
     }
@@ -146,6 +167,7 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
       );
       return;
     }
+    if (!await _openForReceipts() || !mounted) return;
     final amountController = TextEditingController(
       text: money.owed.toStringAsFixed(2),
     );
@@ -242,8 +264,13 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
 
   Future<void> _cancelRecord(ThemeProvider theme, ServiceRecord record) async {
     final reasonController = TextEditingController();
+    // Without the permission, what was paid stays on the booking for someone
+    // else to refund.
+    final canRefund =
+        record.paid > 0.01 &&
+        authorization(authorized: Authorizations().refundServiceRecord);
     final refundController = TextEditingController(
-      text: record.paid > 0 ? record.paid.toStringAsFixed(2) : '0',
+      text: canRefund ? record.paid.toStringAsFixed(2) : '0',
     );
     String refundMethod = PaymentMethods.cash;
 
@@ -262,7 +289,7 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
               cancelAction: () => Navigator.of(dialogCtx).pop(),
               action: () async {
                 final refundAmt =
-                    record.paid > 0
+                    canRefund
                         ? (double.tryParse(
                                   refundController.text
                                       .replaceAll(',', '')
@@ -286,6 +313,8 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                   actionText: 'Cancel Record',
                 );
                 if (!confirmed || !mounted) return;
+                if (refundAmt > 0.01 && !await _openForReceipts()) return;
+                if (!mounted) return;
                 setState(() => isBusy = true);
                 final res = await returnServiceRecordsProvider()
                     .cancelServiceRecord(
@@ -322,7 +351,15 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                       border: OutlineInputBorder(),
                     ),
                   ),
-                  if (record.paid > 0.01) ...[
+                  if (record.paid > 0.01 && !canRefund)
+                    Text(
+                      '${formatMoneyMid(amount: record.paid, context: context)} was paid and stays on the booking. You need the Refund Service Record permission to refund it.',
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b4.fontSize,
+                        color: Colors.grey.shade700,
+                      ),
+                    ),
+                  if (canRefund) ...[
                     TextField(
                       controller: refundController,
                       keyboardType: const TextInputType.numberWithOptions(
@@ -366,12 +403,109 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
     refundController.dispose();
   }
 
+  // Pays back money still held on a cancelled booking.
+  Future<void> _refundHeld(ThemeProvider theme, ServiceRecord record) async {
+    if (!await _openForReceipts() || !mounted) return;
+    final amountController = TextEditingController(
+      text: record.paid.toStringAsFixed(2),
+    );
+    String method = PaymentMethods.cash;
+    await showDialog(
+      context: context,
+      builder:
+          (dialogCtx) => StatefulBuilder(
+            builder:
+                (ctx, setDialogState) => DialogTemplate(
+                  theme: theme,
+                  title: 'Refund Payment',
+                  message:
+                      'Held on this ${record.isNoShow ? 'no-show' : 'cancelled booking'}: ${formatMoneyMid(amount: record.paid, context: context)}',
+                  actionButtonText: 'Refund',
+                  cancelText: 'Close',
+                  cancelAction: () => Navigator.of(dialogCtx).pop(),
+                  action: () async {
+                    final amount =
+                        double.tryParse(
+                          amountController.text.replaceAll(',', '').trim(),
+                        ) ??
+                        0;
+                    Navigator.of(dialogCtx).pop();
+                    setState(() => isBusy = true);
+                    final res = await returnServiceRecordsProvider()
+                        .refundServiceRecord(
+                          record: record,
+                          payments: [
+                            PaymentEntry(method: method, amount: amount),
+                          ],
+                        );
+                    if (!mounted) return;
+                    setState(() => isBusy = false);
+                    if (!res.isOk) {
+                      _info(
+                        theme,
+                        'Not Refunded',
+                        res.error ?? 'The refund could not be saved.',
+                      );
+                    }
+                  },
+                  widget: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 10,
+                    children: [
+                      TextField(
+                        controller: amountController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: const InputDecoration(
+                          labelText: 'Refund Amount',
+                          border: OutlineInputBorder(),
+                        ),
+                      ),
+                      DropdownButtonFormField<String>(
+                        initialValue: method,
+                        decoration: const InputDecoration(
+                          labelText: 'Refund Method',
+                          border: OutlineInputBorder(),
+                        ),
+                        items: const [
+                          DropdownMenuItem(
+                            value: PaymentMethods.cash,
+                            child: Text('Cash'),
+                          ),
+                          DropdownMenuItem(
+                            value: PaymentMethods.bank,
+                            child: Text('Bank / Transfer'),
+                          ),
+                        ],
+                        onChanged: (v) {
+                          if (v != null) setDialogState(() => method = v);
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+          ),
+    );
+    amountController.dispose();
+  }
+
   Future<void> _deleteRecord(ThemeProvider theme, ServiceRecord record) async {
+    final provider = returnServiceRecordsProvider();
+    final payments = provider.paymentReceiptsForRecord(record.uuid).length;
+    final items = provider.ordersForRecord(record.uuid).length;
+    // What the booking leaves behind in Sales.
+    final kept = [
+      if (payments > 0) '$payments payment or refund receipt(s)',
+      if (items > 0) '$items added item sale(s) or invoice(s)',
+    ].join(' and ');
     final ok = await _confirm(
       theme,
       title: 'Delete Service Record?',
       message:
-          'Are you sure you want to permanently delete this service record? This action cannot be undone.',
+          kept.isEmpty
+              ? 'Are you sure you want to permanently delete this service record? This action cannot be undone.'
+              : 'This booking has $kept. They stay in Sales and still count in your totals. To remove them, delete them first, or cancel the booking to refund it. Delete only the booking?',
       actionText: 'Delete',
     );
     if (!ok || !mounted) return;
@@ -382,17 +516,283 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
     Navigator.of(context).pop();
   }
 
-  ({String label, Color color}) _stateBadge(ServiceRecordState state) {
-    switch (state) {
-      case ServiceRecordState.active:
-        return (label: 'Active', color: Colors.green.shade700);
-      case ServiceRecordState.upcoming:
-        return (label: 'Scheduled', color: Colors.blue.shade700);
-      case ServiceRecordState.ended:
-        return (label: 'Ended', color: Colors.grey.shade700);
-      case ServiceRecordState.cancelled:
-        return (label: 'Cancelled', color: Colors.red.shade700);
+  // Payments and refunds are receipts: the business must be open for them.
+  Future<bool> _openForReceipts() {
+    final department =
+        returnShopProvider().userShop()?.manageDepartments == true
+            ? currentDepartment()
+            : null;
+    return ensureBusinessOpenForRecord(
+      context,
+      recordType: BusinessSessionRecordTypes.receipts,
+      departmentUuid: department?.uuid,
+      departmentName: department?.name,
+    );
+  }
+
+  // Runs [action]; when its time is taken, says by what and asks whether to
+  // go ahead anyway.
+  Future<void> _runOrForce(
+    ThemeProvider theme, {
+    required Future<ServiceRecordResult> Function(bool force) action,
+    required String anywayText,
+    required String failedTitle,
+  }) async {
+    setState(() => isBusy = true);
+    var res = await action(false);
+    if (!mounted) return;
+    setState(() => isBusy = false);
+    if (res.conflicts.isNotEmpty) {
+      final clash = res.conflicts.first;
+      final ok = await _confirm(
+        theme,
+        title: 'Time Already Booked',
+        message:
+            '${res.error} (${clash.serviceName}, ${DateFormat('d MMM, h:mm a').format(clash.start)}${clash.customerName?.isNotEmpty == true ? ', ${clash.customerName}' : ''}). $anywayText?',
+        actionText: anywayText,
+      );
+      if (!ok || !mounted) return;
+      setState(() => isBusy = true);
+      res = await action(true);
+      if (!mounted) return;
+      setState(() => isBusy = false);
     }
+    if (!res.isOk) {
+      _info(theme, failedTitle, res.error ?? 'Please try again.');
+    }
+  }
+
+  Future<void> _startService(ThemeProvider theme, ServiceRecord record) async {
+    final early = DateTime.now().isBefore(record.start);
+    final ok = await _confirm(
+      theme,
+      title: early ? 'Start Early?' : 'Start Service Now?',
+      message:
+          early
+              ? 'This is booked for ${DateFormat('d MMM, h:mm a').format(record.start)}. Starting now moves the booking to now.'
+              : 'This marks "${record.serviceName}" as started.',
+      actionText: 'Start Service',
+    );
+    if (!ok || !mounted) return;
+    await _runOrForce(
+      theme,
+      action:
+          (force) => returnServiceRecordsProvider().startServiceRecord(
+            record,
+            force: force,
+          ),
+      anywayText: 'Start Anyway',
+      failedTitle: 'Not Started',
+    );
+  }
+
+  // What opening [record] again is called.
+  String _reopenLabel(ServiceRecord record) =>
+      record.isCancelled
+          ? 'Undo Cancellation'
+          : record.isNoShow
+          ? 'Undo No-Show'
+          : 'Reopen Record';
+
+  Future<void> _reopen(ThemeProvider theme, ServiceRecord record) async {
+    final refunded = returnServiceRecordsProvider()
+        .paymentReceiptsForRecord(record.uuid)
+        .any((r) => r.isServiceRecordRefund);
+    final ok = await _confirm(
+      theme,
+      title: '${_reopenLabel(record)}?',
+      message:
+          'This opens "${record.serviceName}" again.${refunded ? ' What was refunded stays refunded and becomes owed.' : ''}',
+      actionText: _reopenLabel(record),
+    );
+    if (!ok || !mounted) return;
+    await _runOrForce(
+      theme,
+      action:
+          (force) => returnServiceRecordsProvider().reopenServiceRecord(
+            record,
+            force: force,
+          ),
+      anywayText: 'Reopen Anyway',
+      failedTitle: 'Not Reopened',
+    );
+  }
+
+  // Asks what to do with the deposit, if any. Keep is picked to begin with.
+  Future<void> _markNoShow(
+    ThemeProvider theme,
+    ServiceRecord record, {
+    required bool canRefund,
+  }) async {
+    final hasDeposit = record.paid > 0.01;
+    final deposit = formatMoneyMid(amount: record.paid, context: context);
+    var refund = false;
+    var method = PaymentMethods.cash;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder:
+          (dialogCtx) => StatefulBuilder(
+            builder:
+                (ctx, setDialogState) => DialogTemplate(
+                  theme: theme,
+                  title: 'Mark as No-Show?',
+                  message:
+                      hasDeposit
+                          ? 'The customer paid $deposit. What should happen to it?'
+                          : 'This frees the time of "${record.serviceName}".',
+                  actionButtonText: 'Mark as No-Show',
+                  cancelText: 'Close',
+                  cancelAction: () => Navigator.of(dialogCtx).pop(false),
+                  action: () => Navigator.of(dialogCtx).pop(true),
+                  widget: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    spacing: 10,
+                    children: [
+                      if (hasDeposit)
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            ChoiceChip(
+                              label: const Text('Keep'),
+                              selected: !refund,
+                              onSelected:
+                                  (_) => setDialogState(() => refund = false),
+                            ),
+                            ChoiceChip(
+                              label: const Text('Refund'),
+                              selected: refund,
+                              onSelected:
+                                  canRefund
+                                      ? (_) =>
+                                          setDialogState(() => refund = true)
+                                      : null,
+                            ),
+                          ],
+                        ),
+                      if (hasDeposit && !canRefund)
+                        Text(
+                          'You need the Refund Service Record permission to refund it.',
+                          style: TextStyle(
+                            fontSize: theme.mobileTexts.b4.fontSize,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
+                      if (refund)
+                        DropdownButtonFormField<String>(
+                          initialValue: method,
+                          decoration: const InputDecoration(
+                            labelText: 'Refund Method',
+                            border: OutlineInputBorder(),
+                          ),
+                          items: const [
+                            DropdownMenuItem(
+                              value: PaymentMethods.cash,
+                              child: Text('Cash'),
+                            ),
+                            DropdownMenuItem(
+                              value: PaymentMethods.bank,
+                              child: Text('Bank / Transfer'),
+                            ),
+                          ],
+                          onChanged: (v) {
+                            if (v != null) setDialogState(() => method = v);
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+          ),
+    );
+    if (ok != true || !mounted) return;
+    if (refund && !await _openForReceipts()) return;
+    if (!mounted) return;
+    setState(() => isBusy = true);
+    final res = await returnServiceRecordsProvider().markNoShow(
+      record: record,
+      refundPayments: [
+        if (refund) PaymentEntry(method: method, amount: record.paid),
+      ],
+    );
+    if (!mounted) return;
+    setState(() => isBusy = false);
+    if (!res.isOk) {
+      _info(theme, 'Not Saved', res.error ?? 'Please try again.');
+    }
+  }
+
+  void _openEdit(ServiceModel service, ServiceRecord record) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder:
+            (_) => RecordServicePage(service: service, editingRecord: record),
+      ),
+    );
+  }
+
+  // Another booking takes the same time. Two devices can make them while one
+  // is offline.
+  Widget _clashBanner(
+    ThemeProvider theme,
+    ServiceRecord record,
+    List<ServiceRecord> clashes, {
+    required ServiceModel? service,
+    required bool canEdit,
+  }) {
+    final other = clashes.first;
+    final customer = other.customerName?.trim() ?? '';
+    final more = clashes.length - 1;
+    final who =
+        record.hasAttendant && record.attendantLabel != null
+            ? record.attendantLabel!
+            : 'This service';
+    final hasAttendants =
+        service != null &&
+        returnServiceAttendantsProvider().attendantsOf(service).isNotEmpty;
+    return Container(
+      key: const ValueKey('serviceClashBanner'),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.red.shade50,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.red.shade300),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 8,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 8,
+            children: [
+              Icon(
+                Icons.warning_amber_rounded,
+                size: 20,
+                color: Colors.red.shade700,
+              ),
+              Expanded(
+                child: Text(
+                  '$who is booked twice: ${other.serviceName} for ${customer.isEmpty ? 'a walk-in customer' : customer} at ${formatDateWithTime(other.start)}${more > 0 ? ', and $more more' : ''}.',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b3.fontSize,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.red.shade900,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (canEdit && service != null)
+            OutlinedButton(
+              onPressed: () => _openEdit(service, record),
+              child: Text(
+                hasAttendants ? 'Change Attendant or Time' : 'Reschedule',
+              ),
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -417,23 +817,58 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
             .where((s) => s.uuid == record.serviceUuid)
             .firstOrNull;
     final state = serviceRecordStateOf(record);
-    final badge = _stateBadge(state);
+    final badge = serviceRecordBadge(record);
+    final clashes = provider.clashesOf(record);
     final money = provider.moneyOf(record);
     final orders = provider.ordersForRecord(record.uuid);
     final paymentReceipts = provider.paymentReceiptsForRecord(record.uuid);
     final fmt = DateFormat('EEE, d MMM yyyy · h:mm a');
-    final statuses = service?.saleStatuses ?? const <ServiceStatusDefinition>[];
     final canUpdateRecord = authorization(
       authorized: Authorizations().updateServiceRecord,
+    );
+    final statuses = [
+      for (final status
+          in service?.saleStatuses ?? const <ServiceStatusDefinition>[])
+        if (canUpdateRecord || status.key != ServiceStatusCatalog.cancelled.key)
+          status,
+    ];
+    final canPay =
+        canUpdateRecord && !record.isCalledOff && money.owed > 0.01;
+    final canRefund = authorization(
+      authorized: Authorizations().refundServiceRecord,
+    );
+    final canDelete = authorization(
+      authorized: Authorizations().deleteServiceRecord,
     );
     final canUpdateStatus =
         canUpdateRecord ||
         authorization(authorized: Authorizations().updateServiceStatus);
-    final canEnd =
-        canUpdateRecord &&
-        !record.isCancelled &&
+    final isOpen =
+        !record.isCalledOff &&
         record.endedAt == null &&
         !isServiceRecordCompletedStatus(record);
+    final canEnd =
+        canUpdateRecord && isOpen && serviceRecordEndError(record) == null;
+    final canStart =
+        canUpdateRecord &&
+        isOpen &&
+        record.startedAt == null &&
+        state != ServiceRecordState.ended;
+    final menu = [
+      if (canUpdateRecord && serviceRecordNoShowError(record) == null)
+        const PopupMenuItem(value: 'no_show', child: Text('Mark as No-Show')),
+      if (canUpdateRecord && !isOpen)
+        PopupMenuItem(value: 'reopen', child: Text(_reopenLabel(record))),
+      if (canUpdateRecord && !record.isCalledOff)
+        const PopupMenuItem(value: 'cancel', child: Text('Cancel Record')),
+      if (canRefund && record.isCalledOff && record.paid > 0.01)
+        const PopupMenuItem(value: 'refund', child: Text('Refund Payment')),
+      if (canDelete)
+        const PopupMenuItem(
+          value: 'delete',
+          child: Text('Delete Record', style: TextStyle(color: Colors.red)),
+        ),
+    ];
     final isDesktop = MediaQuery.of(context).size.width > mobileScreen;
     final primary = theme.lightModeColor.prColor300;
 
@@ -448,6 +883,14 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 14,
         children: [
+          if (clashes.isNotEmpty)
+            _clashBanner(
+              theme,
+              record,
+              clashes,
+              service: service,
+              canEdit: canUpdateRecord,
+            ),
           // Hero Card (modeled after BookingDetailsPage)
           Container(
             decoration: BoxDecoration(
@@ -566,11 +1009,17 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                                     ? fmt.format(record.end!)
                                     : 'Open-ended (manual end)',
                           ),
-                          if (record.subStaffName?.isNotEmpty == true)
+                          if (record.startedAt != null)
+                            _InfoLine(
+                              icon: Icons.play_circle_outline,
+                              label: 'Started',
+                              value: fmt.format(record.startedAt!),
+                            ),
+                          if (record.attendantLabel != null)
                             _InfoLine(
                               icon: Icons.person_outline,
                               label: 'Attendant',
-                              value: record.subStaffName!,
+                              value: record.attendantLabel!,
                             ),
                           if (record.comment?.isNotEmpty == true)
                             _InfoLine(
@@ -595,11 +1044,25 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
           ),
 
           // Quick Actions Row
-          if (canEnd || (!record.isCancelled && (canUpdateRecord || money.owed > 0.01)))
+          if (!record.isCalledOff && canUpdateRecord)
             Wrap(
               spacing: 10,
               runSpacing: 10,
               children: [
+                if (canStart)
+                  ElevatedButton.icon(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.green.shade700,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                    ),
+                    onPressed: () => _startService(theme, record),
+                    icon: const Icon(Icons.play_circle_outline, size: 18),
+                    label: const Text('Start Service'),
+                  ),
                 if (canEnd)
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
@@ -614,7 +1077,7 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                     icon: const Icon(Icons.stop_circle_outlined, size: 18),
                     label: const Text('End Service'),
                   ),
-                if (!record.isCancelled && canUpdateRecord)
+                if (!record.isCalledOff && canUpdateRecord)
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
                       backgroundColor: primary,
@@ -628,7 +1091,7 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                     icon: const Icon(Icons.add_shopping_cart, size: 18),
                     label: const Text('Add Items'),
                   ),
-                if (!record.isCancelled && money.owed > 0.01)
+                if (canPay)
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
                       foregroundColor: primary,
@@ -645,7 +1108,7 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
             ),
 
           // Customizable Service Status Card (with Confirmation on every change!)
-          if (statuses.isNotEmpty && !record.isCancelled && canUpdateStatus)
+          if (statuses.isNotEmpty && !record.isCalledOff && canUpdateStatus)
             _SectionCard(
               icon: Icons.track_changes_rounded,
               title: 'Service Status',
@@ -742,7 +1205,7 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
             icon: Icons.shopping_bag_outlined,
             title: 'Added Items (${orders.length})',
             trailing:
-                !record.isCancelled && canUpdateRecord
+                !record.isCalledOff && canUpdateRecord
                     ? TextButton.icon(
                       onPressed: () => _addItems(theme, record),
                       icon: const Icon(Icons.add, size: 16),
@@ -889,7 +1352,7 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                                   ),
                                 ),
                                 trailing: Text(
-                                  '${isRefund ? '-' : ''}${formatMoneyMid(amount: r.getTotalRevenue(), context: context)}',
+                                  '${isRefund ? '-' : ''}${formatMoneyMid(amount: r.getTotalRevenue().abs(), context: context)}',
                                   style: TextStyle(
                                     fontSize: theme.mobileTexts.b3.fontSize,
                                     fontWeight: FontWeight.bold,
@@ -905,7 +1368,7 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                     ),
           ),
 
-          if (!record.isCancelled && money.owed > 0.01)
+          if (canPay)
             MainButtonP(
               themeProvider: theme,
               action: () => _addPayment(theme, record, money),
@@ -952,44 +1415,24 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
               },
               icon: const Icon(Icons.download_outlined, size: 20),
             ),
-            if (service != null && !record.isCancelled && canUpdateRecord)
+            if (service != null && !record.isCalledOff && canUpdateRecord)
               IconButton(
                 tooltip: 'Edit Record',
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder:
-                          (_) => RecordServicePage(
-                            service: service,
-                            editingRecord: record,
-                          ),
-                    ),
-                  );
-                },
+                onPressed: () => _openEdit(service, record),
                 icon: const Icon(Icons.edit_outlined),
               ),
-            if (canUpdateRecord)
+            if (menu.isNotEmpty)
               PopupMenuButton<String>(
                 onSelected: (val) {
+                  if (val == 'no_show') {
+                    _markNoShow(theme, record, canRefund: canRefund);
+                  }
+                  if (val == 'reopen') _reopen(theme, record);
                   if (val == 'cancel') _cancelRecord(theme, record);
+                  if (val == 'refund') _refundHeld(theme, record);
                   if (val == 'delete') _deleteRecord(theme, record);
                 },
-                itemBuilder:
-                    (_) => [
-                      if (!record.isCancelled)
-                        const PopupMenuItem(
-                          value: 'cancel',
-                          child: Text('Cancel Record'),
-                        ),
-                      const PopupMenuItem(
-                        value: 'delete',
-                        child: Text(
-                          'Delete Record',
-                          style: TextStyle(color: Colors.red),
-                        ),
-                      ),
-                    ],
+                itemBuilder: (_) => menu,
               ),
           ],
         ),

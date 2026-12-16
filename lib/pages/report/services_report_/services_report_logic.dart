@@ -23,7 +23,8 @@ enum ServiceReportGroupBy {
   category('Category'),
   customer('Customer'),
   status('Status'),
-  staff('Staff');
+  attendant('Attendant'),
+  staff('Created By');
 
   final String label;
   const ServiceReportGroupBy(this.label);
@@ -84,6 +85,15 @@ class ServiceReportRow {
           ? record.staffName!.trim()
           : 'Unknown';
 
+  // Who did it. Older bookings only have a name.
+  String get attendantLabel => record.attendantLabel ?? 'No Attendant';
+
+  String get attendantKey =>
+      record.attendantUuid ??
+      record.attendantUserId ??
+      record.attendantLabel ??
+      '';
+
   ServiceReportPaymentFilter get paymentStatus {
     if (money.owed <= 0.01) return ServiceReportPaymentFilter.paid;
     if (money.paid > 0.01) return ServiceReportPaymentFilter.partial;
@@ -96,6 +106,8 @@ class ServiceReportFilters {
   ServiceRecordState? state;
   String? serviceUuid;
   String? categoryUuid;
+  // ServiceReportRow.attendantKey; '' is "No Attendant".
+  String? attendantKey;
   ServiceReportPaymentFilter payment = ServiceReportPaymentFilter.all;
 
   bool get hasActive =>
@@ -103,6 +115,7 @@ class ServiceReportFilters {
       state != null ||
       serviceUuid != null ||
       categoryUuid != null ||
+      attendantKey != null ||
       payment != ServiceReportPaymentFilter.all;
 
   void clear() {
@@ -110,6 +123,7 @@ class ServiceReportFilters {
     state = null;
     serviceUuid = null;
     categoryUuid = null;
+    attendantKey = null;
     payment = ServiceReportPaymentFilter.all;
   }
 }
@@ -120,6 +134,7 @@ class ServiceReportTotals {
   final int upcomingCount;
   final int endedCount;
   final int cancelledCount;
+  final int noShowCount;
   final double serviceRevenue;
   final double itemsRevenue;
   final double totalRevenue;
@@ -132,6 +147,7 @@ class ServiceReportTotals {
     required this.upcomingCount,
     required this.endedCount,
     required this.cancelledCount,
+    this.noShowCount = 0,
     required this.serviceRevenue,
     required this.itemsRevenue,
     required this.totalRevenue,
@@ -165,18 +181,8 @@ class ServiceGroupBucket {
 }
 
 class ServicesReportBuilder {
-  static String stateLabel(ServiceRecordState state) {
-    switch (state) {
-      case ServiceRecordState.active:
-        return 'Active';
-      case ServiceRecordState.upcoming:
-        return 'Scheduled';
-      case ServiceRecordState.ended:
-        return 'Ended';
-      case ServiceRecordState.cancelled:
-        return 'Cancelled';
-    }
-  }
+  static String stateLabel(ServiceRecordState state) =>
+      serviceStateLabel(state);
 
   static DateTimeRange? resolveDateRange({
     required ServiceAnalysisPeriod period,
@@ -275,6 +281,16 @@ class ServicesReportBuilder {
     return rows;
   }
 
+  // The attendants on [rows], by key, for the filter: by name, with
+  // "No Attendant" last.
+  static List<(String, String)> attendantOptions(List<ServiceReportRow> rows) {
+    final names = {for (final r in rows) r.attendantKey: r.attendantLabel};
+    return [for (final e in names.entries) (e.key, e.value)]..sort((a, b) {
+      if (a.$1.isEmpty != b.$1.isEmpty) return a.$1.isEmpty ? 1 : -1;
+      return a.$2.toLowerCase().compareTo(b.$2.toLowerCase());
+    });
+  }
+
   static List<ServiceReportRow> applyFilters(
     List<ServiceReportRow> rows,
     ServiceReportFilters filters,
@@ -286,7 +302,8 @@ class ServicesReportBuilder {
             r.record.serviceName.toLowerCase().contains(q) ||
             r.customerLabel.toLowerCase().contains(q) ||
             r.categoryNames.toLowerCase().contains(q) ||
-            r.staffLabel.toLowerCase().contains(q);
+            r.staffLabel.toLowerCase().contains(q) ||
+            (r.record.attendantLabel?.toLowerCase().contains(q) ?? false);
         if (!hit) return false;
       }
       if (filters.state != null && r.state != filters.state) return false;
@@ -296,6 +313,10 @@ class ServicesReportBuilder {
       }
       if (filters.categoryUuid != null &&
           !r.categoryUuids.contains(filters.categoryUuid)) {
+        return false;
+      }
+      if (filters.attendantKey != null &&
+          r.attendantKey != filters.attendantKey) {
         return false;
       }
       if (filters.payment != ServiceReportPaymentFilter.all &&
@@ -344,7 +365,7 @@ class ServicesReportBuilder {
   }
 
   static ServiceReportTotals computeTotals(List<ServiceReportRow> rows) {
-    int active = 0, upcoming = 0, ended = 0, cancelled = 0;
+    int active = 0, upcoming = 0, ended = 0, cancelled = 0, noShow = 0;
     double svcRev = 0, itemsRev = 0, totalRev = 0, paid = 0, bal = 0;
 
     for (final r in rows) {
@@ -361,14 +382,17 @@ class ServicesReportBuilder {
         case ServiceRecordState.cancelled:
           cancelled++;
           break;
+        case ServiceRecordState.noShow:
+          noShow++;
+          break;
       }
-      if (!r.record.isCancelled) {
-        svcRev += r.money.serviceAmount;
-        itemsRev += r.money.itemsTotal;
-        totalRev += r.money.total;
-        paid += r.money.paid;
-        bal += r.money.owed;
-      }
+      // The money of a cancelled booking or a no-show is what was kept of
+      // it (serviceRecordMoneyOf).
+      svcRev += r.money.serviceAmount;
+      itemsRev += r.money.itemsTotal;
+      totalRev += r.money.total;
+      paid += r.money.paid;
+      bal += r.money.owed;
     }
 
     return ServiceReportTotals(
@@ -377,6 +401,7 @@ class ServicesReportBuilder {
       upcomingCount: upcoming,
       endedCount: ended,
       cancelledCount: cancelled,
+      noShowCount: noShow,
       serviceRevenue: svcRev,
       itemsRevenue: itemsRev,
       totalRevenue: totalRev,
@@ -393,7 +418,10 @@ class ServicesReportBuilder {
     final labels = <String, String>{};
 
     for (final r in rows) {
-      if (r.record.isCancelled && groupBy != ServiceReportGroupBy.status) {
+      // Cancelled or a no-show with nothing kept: no money to group.
+      if (r.record.isCalledOff &&
+          r.money.total <= 0.01 &&
+          groupBy != ServiceReportGroupBy.status) {
         continue;
       }
       String key;
@@ -414,6 +442,10 @@ class ServicesReportBuilder {
         case ServiceReportGroupBy.status:
           key = r.state.name;
           label = r.stateLabel;
+          break;
+        case ServiceReportGroupBy.attendant:
+          key = r.attendantKey;
+          label = r.attendantLabel;
           break;
         case ServiceReportGroupBy.staff:
           key = r.record.staffId ?? r.staffLabel;
@@ -461,6 +493,12 @@ class ServicesReportBuilder {
         label: 'Customer',
         value: (r) => r.customerLabel,
         width: 1.8,
+      ),
+      ExportColumn(
+        id: 'attendant',
+        label: 'Attendant',
+        value: (r) => r.attendantLabel,
+        width: 1.5,
       ),
       ExportColumn(
         id: 'state',

@@ -16,12 +16,21 @@ void main() {
     'Delete Items',
   ];
 
-  test('The four Services permissions have the expected names', () {
+  test('The Services permissions have the expected names', () {
     expect(servicesPermissions(), [
       'Add Services',
       'Update Services',
       'Delete Services',
       'Update Service Status',
+      'Create Service Record',
+      'Update Service Record',
+      'Delete Service Record',
+      'Refund Service Record',
+      'View All Services',
+      'View Service Attendants',
+      'Create Service Attendants',
+      'Update Service Attendants',
+      'Delete Service Attendants',
     ]);
   });
 
@@ -58,7 +67,12 @@ void main() {
       servicesOn: true,
     );
     expect(groups.general, ['Update Items']);
-    expect(groups.services, ['Update Services', 'Update Service Status']);
+    expect(groups.services, [
+      'Update Services',
+      'Update Service Status',
+      'Update Service Record',
+      'Update Service Attendants',
+    ]);
 
     final none = groupRolePermissions(
       catalogue: catalogue,
@@ -122,6 +136,7 @@ void main() {
       'Add Services',
       'Update Services',
       'Delete Services',
+      'View All Services',
     ]);
     final searchedOff = groupRolePermissions(
       catalogue: migratedOwner,
@@ -139,7 +154,7 @@ void main() {
       servicesOn: true,
     );
     expect(groups.general, isEmpty);
-    expect(groups.services.length, 4);
+    expect(groups.services, servicesPermissions());
   });
 
   // The page passes general + services to GroupedPermissionsList.
@@ -173,7 +188,7 @@ void main() {
     );
   }
 
-  testWidgets('With Services on, the grouped list shows all four in a '
+  testWidgets('With Services on, the grouped list shows them all in a '
       'Services group and nothing else in it', (tester) async {
     await pumpList(tester, listed(servicesOn: true));
 

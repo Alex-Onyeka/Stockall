@@ -26,6 +26,7 @@ import 'package:stockall/services/auth_service.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 import 'package:stockall/classes/services/service_line_status.dart';
 import 'package:stockall/pages/services/components/document_line_sections.dart';
+import 'package:stockall/pages/services/components/receipt_service_block.dart';
 import 'package:stockall/pages/services/components/service_status_control.dart';
 
 class ReceiptPageMobile extends StatefulWidget {
@@ -795,7 +796,13 @@ class _ReceiptDetailsContainerState
                                 receipt: widget.mainReceipt,
                                 theme: widget.theme,
                               ),
-                            if (!widget.mainReceipt.isBookingReceipt)
+                            if (widget.mainReceipt.isServiceRecordReceipt)
+                              ReceiptServiceBlock(
+                                receipt: widget.mainReceipt,
+                                theme: widget.theme,
+                              ),
+                            if (!widget.mainReceipt.isBookingReceipt &&
+                                !widget.mainReceipt.isServiceRecordReceipt)
                             Row(
                               children: [
                                 Text(
@@ -1011,7 +1018,8 @@ class _ReceiptDetailsContainerState
                       children: [
                         // No subtotal on a booking receipt: the
                         // booking block shows the amount.
-                        if (!widget.mainReceipt.isBookingReceipt)
+                        if (!widget.mainReceipt.isBookingReceipt &&
+                            !widget.mainReceipt.isServiceRecordReceipt)
                         Row(
                           mainAxisAlignment:
                               MainAxisAlignment
@@ -1431,6 +1439,9 @@ class _ReceiptDetailsContainerState
                             widget.mainReceipt.isBookingReceipt
                                 ? returnBookingRecordsProvider()
                                     .deleteBlockedReason(widget.mainReceipt)
+                                : widget.mainReceipt.isServiceRecordReceipt
+                                ? returnServiceRecordsProvider()
+                                    .deleteBlockedReason(widget.mainReceipt)
                                 : null;
                         if (bookingBlock != null) {
                           showDialog(
@@ -1517,6 +1528,16 @@ class _ReceiptDetailsContainerState
                                           .deleteBookingReceipt(
                                             widget.mainReceipt,
                                           );
+                                } else if (widget
+                                    .mainReceipt
+                                    .isServiceRecordReceipt) {
+                                  // The same for a service booking's payment
+                                  // (type 6) or refund (type 7).
+                                  deleteResult =
+                                      await returnServiceRecordsProvider()
+                                          .deleteServiceReceipt(
+                                            widget.mainReceipt,
+                                          );
                                 }
 
                                 if (deleteResult != 1) {
@@ -1529,7 +1550,10 @@ class _ReceiptDetailsContainerState
                                     ).showSnackBar(
                                       SnackBar(
                                         content: Text(
-                                          widget.mainReceipt.isBookingReceipt
+                                          widget.mainReceipt.isBookingReceipt ||
+                                                  widget
+                                                      .mainReceipt
+                                                      .isServiceRecordReceipt
                                               ? 'Receipt was not deleted. Please try again.'
                                               : 'Receipt was not deleted because its order quantities could not be restored safely.',
                                         ),
@@ -1587,7 +1611,8 @@ class _ReceiptDetailsContainerState
                                 null) &&
                         // A booking receipt is changed from its
                         // booking, not in the cart.
-                        !widget.mainReceipt.isBookingReceipt,
+                        !widget.mainReceipt.isBookingReceipt &&
+                        !widget.mainReceipt.isServiceRecordReceipt,
                     child: BottomActionButton(
                       text: 'Edit',
                       color: Colors.grey,

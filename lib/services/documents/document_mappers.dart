@@ -160,6 +160,18 @@ SalesDocument receiptDocument({
       parentNumber: parentNumber,
     );
   }
+  if (kind == DocReceiptKind.servicePayment ||
+      kind == DocReceiptKind.serviceRefund) {
+    return _serviceReceiptDocument(
+      receipt: receipt,
+      kind: kind,
+      staffName: staffName,
+      shop: shop,
+      fmt: fmt,
+      footerText: footerText,
+      parentNumber: parentNumber,
+    );
+  }
   if (kind != DocReceiptKind.sale) {
     return _paymentReceiptDocument(
       receipt: receipt,
@@ -246,6 +258,10 @@ DocReceiptKind receiptKindOf(TempMainReceipt receipt) {
       return DocReceiptKind.bookingPayment;
     case 5 when receipt.bookingUuid != null:
       return DocReceiptKind.bookingRefund;
+    case 6 when receipt.serviceRecordUuid != null:
+      return DocReceiptKind.servicePayment;
+    case 7 when receipt.serviceRecordUuid != null:
+      return DocReceiptKind.serviceRefund;
     default:
       return DocReceiptKind.sale;
   }
@@ -390,6 +406,77 @@ SalesDocument _bookingReceiptDocument({
       vat: 0,
       total: amount,
       receiptBalance: isRefund ? null : receipt.balance,
+    ),
+    payments: [
+      for (final payment in receipt.displayPayments())
+        DocPayment(method: payment.method, amount: payment.amount),
+    ],
+    notes: _text(receipt.comment),
+    barcode: _barcode(number),
+    footerText: _text(footerText),
+  );
+}
+
+// A payment (salesTypeIndex 6) or refund (7) on a service booking, as
+// _bookingReceiptDocument: one line for the service and its time, then
+// what was paid or given back. What is still owed isn't on the receipt.
+SalesDocument _serviceReceiptDocument({
+  required TempMainReceipt receipt,
+  required DocReceiptKind kind,
+  required String staffName,
+  required DocShop shop,
+  required DocFormat fmt,
+  required String? footerText,
+  required String? parentNumber,
+}) {
+  final isRefund = kind == DocReceiptKind.serviceRefund;
+  final bookingNo =
+      parentNumber ?? _documentNumber(null, receipt.serviceRecordUuid);
+  final number = _documentNumber(receipt.barcode, receipt.uuid);
+  final amount = receipt.getTotalRevenue();
+  final start = receipt.serviceRecordStart;
+  final end = receipt.serviceRecordEnd;
+
+  final info = <DocField>[];
+  _add(info, 'Receipt No', number);
+  _add(info, 'Date', fmt.dateTime(receipt.createdAt));
+  _add(info, 'Staff', staffName);
+  _add(info, 'Booking No', bookingNo);
+  _add(info, 'Start', start == null ? null : fmt.dateTime(start));
+  _add(info, 'End', end == null ? null : fmt.dateTime(end));
+  _add(info, 'Attendant', receipt.serviceRecordAttendantName);
+  _add(info, 'Customer', receipt.customerName);
+  _add(info, 'Department', receipt.departmentName);
+
+  return SalesDocument(
+    type: DocType.receipt,
+    receiptKind: kind,
+    title: receiptDocumentTitle,
+    titleLine:
+        isRefund
+            ? 'Refund for Booking #$bookingNo'
+            : 'Payment for Booking #$bookingNo',
+    number: number,
+    date: receipt.createdAt,
+    shop: shop,
+    info: info,
+    lines: [
+      DocLine(
+        name: _text(receipt.serviceRecordServiceName) ?? 'Service',
+        quantity: 1,
+        unit: isRefund ? 'Refund' : 'Booking',
+        unitPrice: amount,
+        amount: amount,
+      ),
+    ],
+    totals: DocTotals(
+      subtotal: amount,
+      itemDiscounts: 0,
+      discount: 0,
+      discountLabel: 'Discount',
+      vatRate: null,
+      vat: 0,
+      total: amount,
     ),
     payments: [
       for (final payment in receipt.displayPayments())

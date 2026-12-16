@@ -10,6 +10,10 @@ import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
 import 'package:stockall/classes/purchase_payments/unsynced/deleted_purchase_payments/deleted_purchase_payments.dart';
 import 'package:stockall/classes/receipt_printer_class/receipt_printer_class.dart';
+import 'package:stockall/classes/service_attendants/service_attendant.dart';
+import 'package:stockall/classes/service_attendants/unsynced/created_service_attendant.dart';
+import 'package:stockall/classes/service_attendants/unsynced/deleted_service_attendant.dart';
+import 'package:stockall/classes/service_attendants/unsynced/updated_service_attendant.dart';
 import 'package:stockall/classes/services/service_category_class.dart';
 import 'package:stockall/classes/services/service_record.dart';
 import 'package:stockall/classes/services/unsynced/created_service_category.dart';
@@ -370,4 +374,9 @@ void registerAllHiveAdapters() {
   safeRegisterAdapter(CreatedServiceCategoryAdapter());
   safeRegisterAdapter(UpdatedServiceCategoryAdapter());
   safeRegisterAdapter(DeletedServiceCategoryAdapter());
+  // Service Attendants (typeIds 207-210)
+  safeRegisterAdapter(ServiceAttendantAdapter());
+  safeRegisterAdapter(CreatedServiceAttendantAdapter());
+  safeRegisterAdapter(UpdatedServiceAttendantAdapter());
+  safeRegisterAdapter(DeletedServiceAttendantAdapter());
 }

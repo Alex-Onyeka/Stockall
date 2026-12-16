@@ -31,6 +31,11 @@ class UpdatedServiceRecordsFunc {
     return box.values.toList();
   }
 
+  UpdatedServiceRecord? getByUuid(String uuid) {
+    if (_box == null || !_box!.isOpen) return null;
+    return box.get(uuid);
+  }
+
   Future<void> put(UpdatedServiceRecord item) async {
     if (_box == null || !_box!.isOpen) return;
     await box.put(item.record.uuid, item);

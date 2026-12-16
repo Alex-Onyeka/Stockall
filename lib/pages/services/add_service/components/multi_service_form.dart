@@ -187,6 +187,7 @@ class _ServiceDraftCardState extends State<ServiceDraftCard> {
       },
       initialSelectedUnit:
           draft.unitName.trim().isEmpty ? null : draft.unitName.trim(),
+      firstUnits: ServicePricingConfig.timeUnits,
       onUnitChanged: (val) {
         if (mounted) setState(() => draft.unitName = val ?? '');
       },

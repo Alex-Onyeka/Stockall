@@ -361,6 +361,12 @@ class Authorizations {
   String createServiceRecord = 'Create Service Record';
   String updateServiceRecord = 'Update Service Record';
   String viewAllServices = 'View All Services';
+  String deleteServiceRecord = 'Delete Service Record';
+  String refundServiceRecord = 'Refund Service Record';
+  String viewServiceAttendants = 'View Service Attendants';
+  String createServiceAttendants = 'Create Service Attendants';
+  String updateServiceAttendants = 'Update Service Attendants';
+  String deleteServiceAttendants = 'Delete Service Attendants';
 }
 
 /// The Services permissions. The Customize Staff Role page lists them
@@ -374,7 +380,13 @@ List<String> servicesPermissions() {
     auth.updateServiceStatus,
     auth.createServiceRecord,
     auth.updateServiceRecord,
+    auth.deleteServiceRecord,
+    auth.refundServiceRecord,
     auth.viewAllServices,
+    auth.viewServiceAttendants,
+    auth.createServiceAttendants,
+    auth.updateServiceAttendants,
+    auth.deleteServiceAttendants,
   ];
 }
 
@@ -745,8 +757,9 @@ Future<Uint8List> _buildPdfRoll(
 ) async {
   // Booking payments and refunds have no item lines; their roll is drawn
   // from the shared document (lib/services/documents/booking_roll_pdf.dart),
-  // with the Booking roll template's header and remark.
-  if (receipt.isBookingReceipt) {
+  // with the Booking roll template's header and remark. A service booking's
+  // are the same, with the Receipt template's.
+  if (receipt.isBookingReceipt || receipt.isServiceRecordReceipt) {
     return buildBookingRollPdf(
       receiptDownloadDocument(
         receipt: receipt,
@@ -755,7 +768,7 @@ Future<Uint8List> _buildPdfRoll(
         shop: shop,
         assets: DocShopAssets.current(),
         template: currentTemplate(
-          TemplateDocType.booking,
+          receiptTemplateType(receipt),
           TemplateFormat.roll,
         ),
       ),

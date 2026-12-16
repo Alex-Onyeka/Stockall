@@ -21,6 +21,9 @@ Future<DateTime?> showServiceDateTimePicker({
   DateTime? initial,
   DateTime? notBefore,
   String? ignoreRecordUuid,
+  // The bookings to show instead of the service's (an attendant's, in every
+  // service).
+  List<ServiceRecord>? records,
 }) {
   return showDialog<DateTime>(
     context: context,
@@ -31,6 +34,7 @@ Future<DateTime?> showServiceDateTimePicker({
           initial: initial,
           notBefore: notBefore,
           ignoreRecordUuid: ignoreRecordUuid,
+          records: records,
         ),
   );
 }
@@ -41,6 +45,7 @@ class _ServiceDateTimeDialog extends StatefulWidget {
   final DateTime? initial;
   final DateTime? notBefore;
   final String? ignoreRecordUuid;
+  final List<ServiceRecord>? records;
 
   const _ServiceDateTimeDialog({
     required this.service,
@@ -48,6 +53,7 @@ class _ServiceDateTimeDialog extends StatefulWidget {
     this.initial,
     this.notBefore,
     this.ignoreRecordUuid,
+    this.records,
   });
 
   @override
@@ -62,8 +68,10 @@ class _ServiceDateTimeDialogState extends State<_ServiceDateTimeDialog> {
   DateTime _local(DateTime day) => DateTime(day.year, day.month, day.day);
 
   List<ServiceRecord> _records() =>
-      returnServiceRecordsProvider()
-          .recordsForService(widget.service.uuid)
+      (widget.records ??
+              returnServiceRecordsProvider().recordsForService(
+                widget.service.uuid,
+              ))
           .where((r) => r.uuid != widget.ignoreRecordUuid)
           .toList();
 
@@ -71,7 +79,14 @@ class _ServiceDateTimeDialogState extends State<_ServiceDateTimeDialog> {
     service: widget.service,
     records: _records(),
     day: _local(day),
+    anyService: widget.records != null,
   );
+
+  // With attendants, a day with bookings can still have someone free.
+  bool get _hasAttendants =>
+      returnServiceAttendantsProvider()
+          .attendantsOf(widget.service)
+          .isNotEmpty;
 
   bool _enabled(DateTime day) {
     final limit = widget.notBefore;
@@ -254,7 +269,7 @@ class _ServiceDateTimeDialogState extends State<_ServiceDateTimeDialog> {
                   runSpacing: 6,
                   children: [
                     _LegendDot(color: Colors.white, border: Colors.grey.shade400, label: 'Available'),
-                    _LegendDot(color: Colors.green.shade100, border: Colors.green.shade400, label: 'Booked'),
+                    _LegendDot(color: Colors.green.shade100, border: Colors.green.shade400, label: _hasAttendants ? 'Has Bookings' : 'Booked'),
                     _LegendDot(color: Colors.grey.shade300, border: Colors.grey.shade500, label: 'Unavailable'),
                   ],
                 ),
@@ -321,7 +336,7 @@ class _ServiceDateTimeDialogState extends State<_ServiceDateTimeDialog> {
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 3),
                       child: Text(
-                        '• ${timeFmt.format(r.start)} – $endTxt (${r.customerName?.isNotEmpty == true ? r.customerName : 'Walk-in'})',
+                        '• ${timeFmt.format(r.start)} – $endTxt (${r.customerName?.isNotEmpty == true ? r.customerName : 'Walk-in'}${r.hasAttendant && r.attendantLabel != null ? ', ${r.attendantLabel}' : ''})',
                         style: TextStyle(
                           fontSize: theme.mobileTexts.b4.fontSize,
                           color: Colors.green.shade800,
@@ -592,7 +607,7 @@ class _ServiceCalendarOverviewDialogState
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         subtitle: Text(
-                          '${timeFmt.format(r.start)} – $endTxt',
+                          '${timeFmt.format(r.start)} – $endTxt${r.attendantLabel == null ? '' : ' · ${r.attendantLabel}'}',
                         ),
                         trailing: const Icon(Icons.chevron_right, size: 18),
                         onTap: () {
