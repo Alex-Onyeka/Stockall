@@ -14,8 +14,6 @@ import 'package:stockall/classes/services/service_record_logic.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
-import 'package:stockall/components/alert_dialogues/printer_settings_dialog.dart';
-import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
@@ -25,7 +23,8 @@ import 'package:stockall/services/printing/app_printer_service.dart';
 
 String _shortServiceRef(ServiceRecord record) {
   final head = record.uuid.split('-').first;
-  return (head.length > 6 ? head.substring(0, 6) : head).toUpperCase();
+  return (head.length > 6 ? head.substring(0, 6) : head)
+      .toUpperCase();
 }
 
 Future<Uint8List> buildServiceRecordRollPdf({
@@ -55,8 +54,10 @@ Future<Uint8List> buildServiceRecordRollPdf({
   final stateLabel = serviceRecordStateLabel(record);
   final customStatus =
       record.serviceStatus != null
-          ? serviceStatusDefinition(record.serviceStatus!, record.serviceUuid)
-              .label
+          ? serviceStatusDefinition(
+            record.serviceStatus!,
+            record.serviceUuid,
+          ).label
           : null;
 
   pw.Widget text(
@@ -73,51 +74,73 @@ Future<Uint8List> buildServiceRecordRollPdf({
     ),
   );
 
-  pw.Widget infoRow(String label, String value) => pw.Padding(
-    padding: const pw.EdgeInsets.only(bottom: 2),
-    child: pw.Row(
-      crossAxisAlignment: pw.CrossAxisAlignment.start,
-      children: [
-        pw.Expanded(flex: 4, child: text(label, bold: true)),
-        pw.SizedBox(width: 4),
-        pw.Expanded(flex: 6, child: text(value, align: pw.TextAlign.right)),
-      ],
-    ),
-  );
-
-  pw.Widget amountRow(String left, String right, {bool bold = false}) =>
+  pw.Widget infoRow(String label, String value) =>
       pw.Padding(
         padding: const pw.EdgeInsets.only(bottom: 2),
         child: pw.Row(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            pw.Expanded(child: text(left, bold: bold)),
-            pw.SizedBox(width: 6),
-            pw.Flexible(
-              flex: 0,
-              child: text(right, bold: bold, align: pw.TextAlign.right),
+            pw.Expanded(
+              flex: 4,
+              child: text(label, bold: true),
+            ),
+            pw.SizedBox(width: 4),
+            pw.Expanded(
+              flex: 6,
+              child: text(value, align: pw.TextAlign.right),
             ),
           ],
         ),
       );
 
+  pw.Widget amountRow(
+    String left,
+    String right, {
+    bool bold = false,
+  }) => pw.Padding(
+    padding: const pw.EdgeInsets.only(bottom: 2),
+    child: pw.Row(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        pw.Expanded(child: text(left, bold: bold)),
+        pw.SizedBox(width: 6),
+        pw.Flexible(
+          flex: 0,
+          child: text(
+            right,
+            bold: bold,
+            align: pw.TextAlign.right,
+          ),
+        ),
+      ],
+    ),
+  );
+
   pw.Widget divider() => pw.Padding(
     padding: const pw.EdgeInsets.symmetric(vertical: 4),
-    child: pw.Divider(height: 1, thickness: 0.6, color: PdfColors.grey600),
+    child: pw.Divider(
+      height: 1,
+      thickness: 0.6,
+      color: PdfColors.grey600,
+    ),
   );
 
   final pdf = pw.Document(theme: docFonts.theme);
   pdf.addPage(
     pw.Page(
       pageTheme: docPageTheme(
-        pageFormat: narrow ? PdfPageFormat.roll57 : PdfPageFormat.roll80,
+        pageFormat:
+            narrow
+                ? PdfPageFormat.roll57
+                : PdfPageFormat.roll80,
         margin: const pw.EdgeInsets.fromLTRB(5, 6, 5, 12),
         theme: docFonts.theme,
       ),
       build:
           (_) => pw.Column(
             mainAxisSize: pw.MainAxisSize.min,
-            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+            crossAxisAlignment:
+                pw.CrossAxisAlignment.stretch,
             children: [
               rollPdfHeader(
                 docShop,
@@ -146,29 +169,57 @@ Future<Uint8List> buildServiceRecordRollPdf({
                     ? record.customerName!
                     : 'Walk-in Customer',
               ),
-              infoRow('Start:', dateFmt.format(record.start)),
+              infoRow(
+                'Start:',
+                dateFmt.format(record.start),
+              ),
               if (record.endedAt != null)
-                infoRow('Ended:', dateFmt.format(record.endedAt!))
+                infoRow(
+                  'Ended:',
+                  dateFmt.format(record.endedAt!),
+                )
               else if (record.end != null)
-                infoRow('Scheduled End:', dateFmt.format(record.end!)),
-              if (customStatus != null) infoRow('Status:', customStatus),
+                infoRow(
+                  'Scheduled End:',
+                  dateFmt.format(record.end!),
+                ),
+              if (customStatus != null)
+                infoRow('Status:', customStatus),
               if (record.attendantLabel != null)
-                infoRow('Attendant:', record.attendantLabel!),
+                infoRow(
+                  'Attendant:',
+                  record.attendantLabel!,
+                ),
               divider(),
-              amountRow('Service Charge:', fmt.money(money.serviceAmount)),
+              amountRow(
+                'Service Charge:',
+                fmt.money(money.serviceAmount),
+              ),
               if (money.itemsTotal > 0)
-                amountRow('Added Items:', fmt.money(money.itemsTotal)),
-              amountRow('Total:', fmt.money(money.total), bold: true),
+                amountRow(
+                  'Added Items:',
+                  fmt.money(money.itemsTotal),
+                ),
+              amountRow(
+                'Total:',
+                fmt.money(money.total),
+                bold: true,
+              ),
               amountRow('Paid:', fmt.money(money.paid)),
               amountRow(
-                money.owed > 0.01 ? 'Balance Due:' : 'Balance:',
-                money.owed > 0.01 ? fmt.money(money.owed) : 'Settled',
+                money.owed > 0.01
+                    ? 'Balance Due:'
+                    : 'Balance:',
+                money.owed > 0.01
+                    ? fmt.money(money.owed)
+                    : 'Settled',
                 bold: money.owed > 0.01,
               ),
               if (orders.isNotEmpty) ...[
                 divider(),
                 text('ADDED ITEMS', bold: true),
-                for (final o in orders) amountRow(o.summary, fmt.money(o.total)),
+                for (final o in orders)
+                  amountRow(o.summary, fmt.money(o.total)),
               ],
               if (payments.isNotEmpty) ...[
                 divider(),
@@ -213,26 +264,33 @@ Future<Uint8List> buildServiceRecordA4Pdf({
   final ref = _shortServiceRef(record);
   final stateLabel = serviceRecordStateLabel(record);
 
-  pw.Widget infoLine(String label, String value) => pw.Padding(
-    padding: const pw.EdgeInsets.only(bottom: 4),
-    child: pw.Row(
-      children: [
-        pw.SizedBox(
-          width: 120,
-          child: pw.Text(
-            label,
-            style: pw.TextStyle(font: docFonts.bold, fontSize: 10),
-          ),
+  pw.Widget infoLine(String label, String value) =>
+      pw.Padding(
+        padding: const pw.EdgeInsets.only(bottom: 4),
+        child: pw.Row(
+          children: [
+            pw.SizedBox(
+              width: 120,
+              child: pw.Text(
+                label,
+                style: pw.TextStyle(
+                  font: docFonts.bold,
+                  fontSize: 10,
+                ),
+              ),
+            ),
+            pw.Expanded(
+              child: pw.Text(
+                value,
+                style: pw.TextStyle(
+                  font: docFonts.regular,
+                  fontSize: 10,
+                ),
+              ),
+            ),
+          ],
         ),
-        pw.Expanded(
-          child: pw.Text(
-            value,
-            style: pw.TextStyle(font: docFonts.regular, fontSize: 10),
-          ),
-        ),
-      ],
-    ),
-  );
+      );
 
   final pdf = pw.Document(theme: docFonts.theme);
   pdf.addPage(
@@ -243,7 +301,10 @@ Future<Uint8List> buildServiceRecordA4Pdf({
           (_) => [
             pw.Text(
               shop.name,
-              style: pw.TextStyle(font: docFonts.bold, fontSize: 18),
+              style: pw.TextStyle(
+                font: docFonts.bold,
+                fontSize: 18,
+              ),
             ),
             pw.SizedBox(height: 4),
             pw.Text(
@@ -263,7 +324,10 @@ Future<Uint8List> buildServiceRecordA4Pdf({
                   : 'Walk-in Customer',
             ),
             infoLine('State:', stateLabel),
-            infoLine('Start:', dateFmt.format(record.start)),
+            infoLine(
+              'Start:',
+              dateFmt.format(record.start),
+            ),
             infoLine(
               'End:',
               record.endedAt != null
@@ -273,29 +337,46 @@ Future<Uint8List> buildServiceRecordA4Pdf({
                   : 'Open-ended',
             ),
             if (record.attendantLabel != null)
-              infoLine('Attendant:', record.attendantLabel!),
+              infoLine(
+                'Attendant:',
+                record.attendantLabel!,
+              ),
             if (record.comment?.isNotEmpty == true)
               infoLine('Notes:', record.comment!),
             pw.Divider(height: 20),
             pw.Text(
               'Billing Summary',
-              style: pw.TextStyle(font: docFonts.bold, fontSize: 12),
+              style: pw.TextStyle(
+                font: docFonts.bold,
+                fontSize: 12,
+              ),
             ),
             pw.SizedBox(height: 6),
-            infoLine('Service Charge:', fmt.money(money.serviceAmount)),
+            infoLine(
+              'Service Charge:',
+              fmt.money(money.serviceAmount),
+            ),
             if (money.itemsTotal > 0)
-              infoLine('Added Items:', fmt.money(money.itemsTotal)),
+              infoLine(
+                'Added Items:',
+                fmt.money(money.itemsTotal),
+              ),
             infoLine('Total:', fmt.money(money.total)),
             infoLine('Paid:', fmt.money(money.paid)),
             infoLine(
               'Balance Due:',
-              money.owed > 0.01 ? fmt.money(money.owed) : 'Settled',
+              money.owed > 0.01
+                  ? fmt.money(money.owed)
+                  : 'Settled',
             ),
             if (orders.isNotEmpty) ...[
               pw.Divider(height: 20),
               pw.Text(
                 'Added Items (${orders.length})',
-                style: pw.TextStyle(font: docFonts.bold, fontSize: 12),
+                style: pw.TextStyle(
+                  font: docFonts.bold,
+                  fontSize: 12,
+                ),
               ),
               pw.SizedBox(height: 6),
               for (final o in orders)
@@ -305,7 +386,10 @@ Future<Uint8List> buildServiceRecordA4Pdf({
               pw.Divider(height: 20),
               pw.Text(
                 'Payments & Refunds (${payments.length})',
-                style: pw.TextStyle(font: docFonts.bold, fontSize: 12),
+                style: pw.TextStyle(
+                  font: docFonts.bold,
+                  fontSize: 12,
+                ),
               ),
               pw.SizedBox(height: 6),
               for (final p in payments)
@@ -343,7 +427,8 @@ Future<void> printServiceRecord({
   if (ok != true || !context.mounted) return;
   final shop = returnShopProvider().userShop();
   if (shop == null) return;
-  final activeSettings = await AppPrinterService.loadSettings();
+  final activeSettings =
+      await AppPrinterService.loadSettings();
   final bytes =
       activeSettings.documentType == AppPrintDocumentType.a4
           ? await buildServiceRecordA4Pdf(
@@ -405,7 +490,10 @@ Future<void> downloadServiceRecordPdf({
     return;
   }
   if (Platform.isAndroid || Platform.isIOS) {
-    await Printing.sharePdf(bytes: bytes, filename: '$fileName.pdf');
+    await Printing.sharePdf(
+      bytes: bytes,
+      filename: '$fileName.pdf',
+    );
   } else {
     await FileSaver.instance.saveFile(
       name: fileName,

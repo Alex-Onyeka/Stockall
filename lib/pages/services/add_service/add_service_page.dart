@@ -13,7 +13,6 @@ import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/components/text_fields/main_dropdown.dart';
 import 'package:stockall/components/text_fields/money_textfield.dart';
 import 'package:stockall/components/text_fields/number_textfield.dart';
-import 'package:stockall/components/toggle_button/my_toggle_button.dart';
 import 'package:stockall/constants/bottom_sheet_widgets.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
@@ -52,8 +51,10 @@ class _AddServicePageState extends State<AddServicePage> {
       TextEditingController();
   final TextEditingController _unitNameController =
       TextEditingController();
-  final TextEditingController _durationController = TextEditingController();
-  final TextEditingController _bufferController = TextEditingController();
+  final TextEditingController _durationController =
+      TextEditingController();
+  final TextEditingController _bufferController =
+      TextEditingController();
   List<String> _attendantUuids = [];
   bool _isAttendantSheetOpen = false;
 
@@ -122,10 +123,12 @@ class _AddServicePageState extends State<AddServicePage> {
       }
 
       if ((existing.durationMinutes ?? 0) > 0) {
-        _durationController.text = '${existing.durationMinutes}';
+        _durationController.text =
+            '${existing.durationMinutes}';
       }
       if ((existing.bufferMinutes ?? 0) > 0) {
-        _bufferController.text = '${existing.bufferMinutes}';
+        _bufferController.text =
+            '${existing.bufferMinutes}';
       }
       _attendantUuids = [...?existing.attendantUuids];
 
@@ -228,13 +231,20 @@ class _AddServicePageState extends State<AddServicePage> {
       'unit': _unitNameController.text.trim(),
       'method': _pricingMethod.value,
       'status': _catalogStatus.value,
-      'statuses': _selectedStatuses.map((s) => s.key).toList(),
+      'statuses':
+          _selectedStatuses.map((s) => s.key).toList(),
       'customPrice': data.setCustomPrice,
       'multiplePrices': data.useMultiplePrices,
       'prices':
           data.useMultiplePrices
               ? data.tempPricesList
-                  .map((p) => [p.name, p.priceValue, p.isPrimary])
+                  .map(
+                    (p) => [
+                      p.name,
+                      p.priceValue,
+                      p.isPrimary,
+                    ],
+                  )
                   .toList()
               : const [],
       'categories': [...data.selectedCategories]..sort(),
@@ -256,7 +266,8 @@ class _AddServicePageState extends State<AddServicePage> {
   void _onFormChanged() {
     if (!mounted) return;
     final dirty = _isDirty;
-    if (dirty != _wasDirty) setState(() => _wasDirty = dirty);
+    if (dirty != _wasDirty)
+      setState(() => _wasDirty = dirty);
   }
 
   Future<bool> _confirm({
@@ -275,7 +286,9 @@ class _AddServicePageState extends State<AddServicePage> {
             message: message,
             actionButtonText: actionButtonText,
             cancelButtonText: cancelButtonText,
-            action: () => Navigator.of(confirmContext).pop(true),
+            action:
+                () =>
+                    Navigator.of(confirmContext).pop(true),
           ),
     );
     return ok == true;
@@ -302,7 +315,8 @@ class _AddServicePageState extends State<AddServicePage> {
   // Add Multiple
   //
 
-  String _servicesCount(int n) => '$n ${n == 1 ? 'service' : 'services'}';
+  String _servicesCount(int n) =>
+      '$n ${n == 1 ? 'service' : 'services'}';
 
   ServiceDraft _newDraft() {
     final draft = ServiceDraft();
@@ -337,7 +351,8 @@ class _AddServicePageState extends State<AddServicePage> {
       });
       return;
     }
-    final filled = _drafts.where((d) => d.hasContent).length;
+    final filled =
+        _drafts.where((d) => d.hasContent).length;
     if (filled > 0) {
       final ok = await _confirm(
         title: 'Add a Single Service?',
@@ -370,7 +385,8 @@ class _AddServicePageState extends State<AddServicePage> {
         duration: const Duration(milliseconds: 300),
         curve: Curves.easeOut,
       );
-      if (mounted && _drafts.contains(draft)) draft.nameFocus.requestFocus();
+      if (mounted && _drafts.contains(draft))
+        draft.nameFocus.requestFocus();
     });
   }
 
@@ -383,10 +399,15 @@ class _AddServicePageState extends State<AddServicePage> {
         message:
             'Are you sure you want to remove Entry $number? What you entered for it will be lost.',
       );
-      if (!ok || !mounted || !_drafts.contains(draft)) return;
+      if (!ok || !mounted || !_drafts.contains(draft))
+        return;
     }
     if (draft.nameFocus.hasFocus) draft.nameFocus.unfocus();
-    setState(() => _drafts = _drafts.where((d) => d != draft).toList());
+    setState(
+      () =>
+          _drafts =
+              _drafts.where((d) => d != draft).toList(),
+    );
     _disposeDraftsLater([draft]);
     _onFormChanged();
   }
@@ -403,11 +424,17 @@ class _AddServicePageState extends State<AddServicePage> {
       showDialog(
         context: context,
         builder:
-            (_) => InfoAlert(theme: theme, title: title, message: message),
+            (_) => InfoAlert(
+              theme: theme,
+              title: title,
+              message: message,
+            ),
       );
     }
 
-    if (!authorization(authorized: Authorizations().addServices)) {
+    if (!authorization(
+      authorized: Authorizations().addServices,
+    )) {
       info(
         'Not Allowed',
         'You need the Add Services permission to add a service.',
@@ -423,7 +450,8 @@ class _AddServicePageState extends State<AddServicePage> {
       info('Check the Services', error);
       return;
     }
-    final filled = _drafts.where((d) => d.hasContent).toList();
+    final filled =
+        _drafts.where((d) => d.hasContent).toList();
     final ok = await _confirm(
       title: 'Create Services?',
       message:
@@ -434,7 +462,10 @@ class _AddServicePageState extends State<AddServicePage> {
       _loadingMessage = 'Creating Services...';
       _isLoading = true;
     });
-    final dept = returnDepartmentProvider().currentDepartment()?.uuid;
+    final dept =
+        returnDepartmentProvider()
+            .currentDepartment()
+            ?.uuid;
     final now = DateTime.now();
     final services = [
       for (final draft in filled)
@@ -482,13 +513,17 @@ class _AddServicePageState extends State<AddServicePage> {
   int _bookingsOfRemovedAttendants() {
     final removed =
         (widget.service?.attendantUuids ?? const <String>[])
-            .where((uuid) => !_attendantUuids.contains(uuid))
+            .where(
+              (uuid) => !_attendantUuids.contains(uuid),
+            )
             .toSet();
     if (removed.isEmpty) return 0;
     return returnServiceRecordsProvider()
         .recordsForService(_serviceUuid)
         .where(
-          (r) => removed.contains(r.attendantUuid) && !isServiceRecordEnded(r),
+          (r) =>
+              removed.contains(r.attendantUuid) &&
+              !isServiceRecordEnded(r),
         )
         .length;
   }
@@ -506,25 +541,31 @@ class _AddServicePageState extends State<AddServicePage> {
       options: () {
         final listed = provider.attendants();
         return [
-          ...listed,
-          // From another department, but already on the service.
-          ...provider.attendantsMain.where(
-            (a) =>
-                _attendantUuids.contains(a.uuid) &&
-                !listed.any((l) => l.uuid == a.uuid),
-          ),
-        ]
+              ...listed,
+              // From another department, but already on the service.
+              ...provider.attendantsMain.where(
+                (a) =>
+                    _attendantUuids.contains(a.uuid) &&
+                    !listed.any((l) => l.uuid == a.uuid),
+              ),
+            ]
             .map(
               (a) => RoomSelectOption(
                 uuid: a.uuid,
-                name: a.isActive ? a.name : '${a.name} (Inactive)',
+                name:
+                    a.isActive
+                        ? a.name
+                        : '${a.name} (Inactive)',
               ),
             )
             .toList();
       },
       selected:
           _attendantUuids
-              .where((uuid) => provider.attendantByUuid(uuid) != null)
+              .where(
+                (uuid) =>
+                    provider.attendantByUuid(uuid) != null,
+              )
               .toList(),
       emptyTitle: 'No Service Attendants',
       emptyText:
@@ -534,9 +575,12 @@ class _AddServicePageState extends State<AddServicePage> {
       manageText: canManage ? 'Manage Attendants' : null,
       onManage:
           canManage
-              ? (sheetContext) => Navigator.of(sheetContext).push(
+              ? (sheetContext) => Navigator.of(
+                sheetContext,
+              ).push(
                 MaterialPageRoute(
-                  builder: (_) => const ServiceAttendantsPage(),
+                  builder:
+                      (_) => const ServiceAttendantsPage(),
                 ),
               )
               : null,
@@ -550,10 +594,15 @@ class _AddServicePageState extends State<AddServicePage> {
   }
 
   List<Widget> _buildBookingFields(ThemeProvider theme) {
-    final attendants = returnServiceAttendantsProvider(context: context);
+    final attendants = returnServiceAttendantsProvider(
+      context: context,
+    );
     final count =
         _attendantUuids
-            .where((uuid) => attendants.attendantByUuid(uuid) != null)
+            .where(
+              (uuid) =>
+                  attendants.attendantByUuid(uuid) != null,
+            )
             .length;
     final hintStyle = TextStyle(
       fontSize: theme.mobileTexts.b4.fontSize,
@@ -586,7 +635,8 @@ class _AddServicePageState extends State<AddServicePage> {
       const SizedBox(height: 10),
       NumberTextField(
         theme: theme,
-        title: 'Gap After Each Booking in Minutes (Optional)',
+        title:
+            'Gap After Each Booking in Minutes (Optional)',
         hint: 'e.g. 10, to clean up',
         controller: _bufferController,
       ),
@@ -909,7 +959,8 @@ class _AddServicePageState extends State<AddServicePage> {
               status: _catalogStatus.value,
               createdAt: now,
               updatedAt: now,
-              durationMinutes: duration == 0 ? null : duration,
+              durationMinutes:
+                  duration == 0 ? null : duration,
               bufferMinutes: buffer,
               attendantUuids: [..._attendantUuids],
             );
@@ -979,7 +1030,9 @@ class _AddServicePageState extends State<AddServicePage> {
       ...ServiceStatusCatalog.defaults.where(
         (d) =>
             widget.service != null ||
-            !ServiceStatusCatalog.notSuggested.contains(d) ||
+            !ServiceStatusCatalog.notSuggested.contains(
+              d,
+            ) ||
             _selectedStatuses.any((s) => s.key == d.key),
       ),
       ..._selectedStatuses.where(
@@ -1026,18 +1079,27 @@ class _AddServicePageState extends State<AddServicePage> {
                       returnServiceCategoriesProvider()
                           .categories()
                           .map(
-                            (c) => RoomSelectOption(uuid: c.uuid, name: c.name),
+                            (c) => RoomSelectOption(
+                              uuid: c.uuid,
+                              name: c.name,
+                            ),
                           )
                           .toList(),
-              selected: List<String>.from(returnData().selectedCategories),
+              selected: List<String>.from(
+                returnData().selectedCategories,
+              ),
               emptyTitle: 'No Service Categories',
               emptyText:
                   'Tap "Manage Categories" to add one, e.g. Hair Care.',
               manageText: 'Manage Categories',
               onManage:
-                  (sheetContext) => Navigator.of(sheetContext).push(
+                  (sheetContext) => Navigator.of(
+                    sheetContext,
+                  ).push(
                     MaterialPageRoute(
-                      builder: (_) => const ServiceCategoriesPage(),
+                      builder:
+                          (_) =>
+                              const ServiceCategoriesPage(),
                     ),
                   ),
             );
@@ -1045,7 +1107,9 @@ class _AddServicePageState extends State<AddServicePage> {
             setState(() {
               _isCategorySheetOpen = false;
               if (picked != null) {
-                returnData().initCategories(categories: picked);
+                returnData().initCategories(
+                  categories: picked,
+                );
               }
             });
             _onFormChanged();
@@ -1541,7 +1605,12 @@ class _AddServicePageState extends State<AddServicePage> {
               theme: theme,
               drafts: _drafts,
               controller: _draftsScroll,
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
+              padding: const EdgeInsets.fromLTRB(
+                20,
+                10,
+                20,
+                30,
+              ),
               isSaving: _isLoading,
               onAdd: _addDraft,
               onRemove: _removeDraft,
@@ -1561,7 +1630,9 @@ class _AddServicePageState extends State<AddServicePage> {
       children: [
         if (!_isEditing)
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 20,
+            ),
             child: AddMultipleServicesSwitch(
               theme: theme,
               value: _addMultiple,
