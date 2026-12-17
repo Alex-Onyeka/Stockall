@@ -18,6 +18,7 @@ import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/subscription/general_settings_auth.dart';
 import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/constants/subscription/subscription_func.dart';
+import 'package:stockall/helpers/item_department.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/add_product_one/product_units_page/product_units_page.dart';
 
@@ -113,6 +114,9 @@ class _AddMaterialDesktopState extends State<AddMaterialDesktop> {
                 oldValue: '0',
               );
 
+              final department = ItemDepartment.pickedOne(
+                dataProvider.departmentUuid,
+              );
               await materialProvider.createMaterial(
                 isMultiple: false,
                 materialsItemHistoy: materialsItemHistory,
@@ -152,16 +156,8 @@ class _AddMaterialDesktopState extends State<AddMaterialDesktop> {
                   // categoryUuid:
                   //     dataProvider.selectedCategory?.uuid,
                   uuid: createdMaterialUuid,
-                  departmentName:
-                      dataProvider.departmentUuid != null
-                          ? returnDepartmentProvider().departments
-                              .firstWhere(
-                                (dept) =>
-                                    dept.uuid == dataProvider.departmentUuid,
-                              )
-                              .name
-                          : null,
-                  departmentUuid: dataProvider.departmentUuid,
+                  departmentName: department.name,
+                  departmentUuid: department.uuid,
                 ),
               );
 
@@ -201,6 +197,9 @@ class _AddMaterialDesktopState extends State<AddMaterialDesktop> {
               isLoading = true;
             });
 
+            final department = ItemDepartment.existing(
+              dataProvider.departmentUuid,
+            );
             var res = await provider.updateMaterial(
               isMultipleUpdate: false,
               materialsItemHistory: null,
@@ -212,16 +211,8 @@ class _AddMaterialDesktopState extends State<AddMaterialDesktop> {
                 unitsList: dataProvider.getTempUnitList(),
                 useGroupUnit: dataProvider.useGroupUnit,
                 categories: dataProvider.selectedCategories.toList(),
-                departmentName:
-                    dataProvider.departmentUuid != null
-                        ? returnDepartmentProvider().departments
-                            .firstWhere(
-                              (dept) =>
-                                  dept.uuid == dataProvider.departmentUuid,
-                            )
-                            .name
-                        : null,
-                departmentUuid: dataProvider.departmentUuid,
+                departmentName: department.name,
+                departmentUuid: department.uuid,
                 isManaged: dataProvider.isManaged,
                 uuid: widget.material?.uuid,
                 name: widget.nameController.text,
@@ -320,7 +311,8 @@ class _AddMaterialDesktopState extends State<AddMaterialDesktop> {
       }
     });
     if (widget.material != null && context.mounted) {
-      returnData().departmentUuid = widget.material?.departmentUuid;
+      returnData().departmentUuid =
+          ItemDepartment.existing(widget.material?.departmentUuid).uuid;
       returnData().expiryDate = widget.material?.expiryDate;
       widget.nameController.text = widget.material!.name;
       widget.lowQttyController.text = widget.material!.lowQtty!.toStringAsFixed(
@@ -346,6 +338,9 @@ class _AddMaterialDesktopState extends State<AddMaterialDesktop> {
       returnData().initCategories(
         categories: widget.material?.categories ?? [],
       );
+    } else if (mounted) {
+      // A new material starts in the selected department.
+      returnData().setDepartment(ItemDepartment.current().uuid);
     }
   }
 
@@ -860,19 +855,10 @@ class _AddMaterialDesktopState extends State<AddMaterialDesktop> {
                                                                             ? null
                                                                             : Colors.grey.shade500,
                                                                   ),
-                                                                  returnData().departmentUuid ==
-                                                                          null
-                                                                      ? 'Select Department'
-                                                                      : returnDepartmentProvider()
-                                                                          .departments
-                                                                          .firstWhere(
-                                                                            (
-                                                                              dept,
-                                                                            ) =>
-                                                                                dept.uuid ==
-                                                                                returnData().departmentUuid,
-                                                                          )
-                                                                          .name,
+                                                                  ItemDepartment.existing(
+                                                                        returnData().departmentUuid,
+                                                                      ).name ??
+                                                                      'Select Department',
                                                                 ),
                                                               ],
                                                             ),
