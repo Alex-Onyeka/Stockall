@@ -40,6 +40,7 @@ class AddProductMobile extends StatefulWidget {
   final TextEditingController costController;
   final TextEditingController sellingController;
   final TextEditingController nameController;
+  final TextEditingController descriptionController;
   final TextEditingController lowQttyController;
   // final TextEditingController quantityController;
   final TextEditingController discountController;
@@ -58,6 +59,7 @@ class AddProductMobile extends StatefulWidget {
     required this.costController,
     required this.sellingController,
     required this.nameController,
+    required this.descriptionController,
     required this.lowQttyController,
     // required this.quantityController,
     required this.discountController,
@@ -304,6 +306,10 @@ class _AddProductMobileState
                           : null,
                   isManaged: dataProvider.isManaged,
                   name: widget.nameController.text.trim(),
+                  description:
+                      widget.descriptionController.text.trim().isEmpty
+                          ? null
+                          : widget.descriptionController.text.trim(),
                   unit:
                       (dataProvider.useMultipleUnits
                           ? dataProvider.selectedUnit
@@ -728,6 +734,10 @@ class _AddProductMobileState
                   totalQttyInStorageDouble: null,
                   uuid: widget.product!.uuid,
                   name: widget.nameController.text,
+                  description:
+                      widget.descriptionController.text.trim().isEmpty
+                          ? null
+                          : widget.descriptionController.text.trim(),
                   unit:
                       (provider.useMultipleUnits
                           ? provider.selectedUnit
@@ -954,6 +964,8 @@ class _AddProductMobileState
           widget.product!.barcode != null ? true : false;
 
       widget.nameController.text = widget.product!.name;
+      widget.descriptionController.text =
+          widget.product!.description ?? '';
       widget.lowQttyController.text =
           widget.product!.lowQtty!.toString();
       widget.costController.text =
@@ -1158,6 +1170,18 @@ class _AddProductMobileState
                                   title: 'Item Name',
                                   controller:
                                       widget.nameController,
+                                ),
+                                SizedBox(height: 10),
+                                GeneralTextField(
+                                  theme: theme,
+                                  hint:
+                                      'Enter Item Description',
+                                  lines: 2,
+                                  title:
+                                      'Description (Optional)',
+                                  controller:
+                                      widget
+                                          .descriptionController,
                                 ),
                                 SizedBox(height: 10),
                                 Visibility(

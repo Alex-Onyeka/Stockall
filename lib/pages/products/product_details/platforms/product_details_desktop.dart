@@ -158,6 +158,7 @@ class _ProductDetailsDesktopState
                                       allImageUrls:
                                           product.effectiveImageUrls,
                                       name: product.name,
+                                      description: product.description,
                                       dateCreatedText:
                                           'Date Created:  ${formatDateTime(product.createdAt!)}',
                                       nameFontSize:

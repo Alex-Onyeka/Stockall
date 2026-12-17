@@ -102,6 +102,7 @@ class _ProductDetailsMobileState extends State<ProductDetailsMobile> {
                             imageUrl: product.imageUrl,
                             allImageUrls: product.effectiveImageUrls,
                             name: product.name,
+                            description: product.description,
                             dateCreatedText:
                                 'Date Created: ${formatDateTime(product.createdAt!)}',
                             nameFontSize:

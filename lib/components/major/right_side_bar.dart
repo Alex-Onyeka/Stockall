@@ -25,7 +25,7 @@ import 'package:stockall/pages/sales/search_receipt/search_receipt_page.dart';
 import 'package:stockall/pages/services/sold_services/receipts_services_switch.dart';
 import 'package:stockall/pages/services/sold_services/search_sold_services_page.dart';
 import 'package:stockall/pages/settings/components/manage_access_pin.dart';
-import 'package:stockall/pages/settings/components/view_app_logs_widget.dart';
+import 'package:stockall/pages/settings/settings_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/auth_service.dart';
 import 'package:stockall/services/report_access.dart';
@@ -442,14 +442,13 @@ class RightSideBar extends StatelessWidget {
           ),
           _buildWaitressMenuTile(
             context: context,
-            title: 'App Diagnostics',
-            icon: Icons.terminal_rounded,
-            onTap: () {
-              if (isMobileDrawer) {
-                Navigator.of(context).pop();
-              }
-              ViewAppLogsWidget.show(context);
-            },
+            title: 'General Settings',
+            icon: Icons.settings_outlined,
+            onTap:
+                () => _pushWaitressPage(
+                  context,
+                  const SettingsPage(),
+                ),
           ),
           if (kIsWeb &&
               (Theme.of(context).platform ==

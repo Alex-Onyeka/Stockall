@@ -48,7 +48,7 @@ Widget priceSectionWidget(
               authorization(
                 authorized:
                     Authorizations().manageCostPrice,
-              ) &&
+              ) ||
               authorization(
                 authorized:
                     Authorizations().editSellingPrice,
@@ -415,10 +415,23 @@ Widget priceSectionWidget(
                                                     action: () {
                                                       final safeContext =
                                                           context;
+                                                      final canManageCost =
+                                                          authorization(
+                                                            authorized:
+                                                                Authorizations()
+                                                                    .manageCostPrice,
+                                                          );
+                                                      final canEditSelling =
+                                                          authorization(
+                                                            authorized:
+                                                                Authorizations()
+                                                                    .editSellingPrice,
+                                                          );
                                                       // Single price: don't save an empty or
                                                       // invalid price (it would become 0).
-                                                      if (!returnData()
-                                                          .useMultiplePrices) {
+                                                      if (canEditSelling &&
+                                                          !returnData()
+                                                              .useMultiplePrices) {
                                                         final sellingPrice = double.tryParse(
                                                           sellingController.text
                                                               .replaceAll(
@@ -487,23 +500,29 @@ Widget priceSectionWidget(
                                                                     // empty this product's prices.
                                                                     // getFinalPriceList returns copies in
                                                                     // both single and multiple price modes.
-                                                                    pricesList: dataProvider.getFinalPriceList(
-                                                                      productUuid:
-                                                                          product.uuid ??
-                                                                          '',
-                                                                      sellingText:
-                                                                          sellingController.text,
-                                                                    ),
+                                                                    pricesList:
+                                                                        canEditSelling
+                                                                            ? dataProvider.getFinalPriceList(
+                                                                              productUuid:
+                                                                                  product.uuid ??
+                                                                                  '',
+                                                                              sellingText:
+                                                                                  sellingController.text,
+                                                                            )
+                                                                            : product.pricesList,
                                                                     costPrice:
-                                                                        double.tryParse(
-                                                                          costController.text.replaceAll(
-                                                                            ',',
-                                                                            '',
-                                                                          ),
-                                                                        ) ??
-                                                                        0,
+                                                                        canManageCost
+                                                                            ? (double.tryParse(
+                                                                                  costController.text.replaceAll(
+                                                                                    ',',
+                                                                                    '',
+                                                                                  ),
+                                                                                ) ??
+                                                                                0)
+                                                                            : product.costPrice,
                                                                     sellingPrice:
-                                                                        dataProvider.useMultiplePrices
+                                                                        !canEditSelling ||
+                                                                                dataProvider.useMultiplePrices
                                                                             ? product.sellingPrice
                                                                             : double.tryParse(
                                                                               sellingController.text.replaceAll(

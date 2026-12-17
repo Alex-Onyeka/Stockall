@@ -6,8 +6,8 @@ import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/auth_service.dart';
 import 'package:stockall/services/easy_staff_login_service.dart';
 
-/// Displays the linked shop's PIN-based staffs on the Login Page so a staff
-/// member can tap their name and enter their 4-digit PIN to sign in.
+/// Displays all PIN-based staffs added to this device's Easy Staff Login list
+/// so a staff member can tap their name and enter their 4-digit PIN to sign in.
 class EasyStaffLoginSection extends StatefulWidget {
   final ThemeProvider theme;
   final VoidCallback onLoginSuccess;
@@ -28,9 +28,6 @@ class _EasyStaffLoginSectionState extends State<EasyStaffLoginSection> {
   final _service = EasyStaffLoginService();
 
   bool _isLoading = true;
-  String? _errorMessage;
-  String? _shopName;
-  bool _fromCache = false;
   List<EasyStaffItem> _staffs = const [];
   String? _selectedUsername;
 
@@ -55,7 +52,7 @@ class _EasyStaffLoginSectionState extends State<EasyStaffLoginSection> {
 
   Future<void> _loadAll() async {
     await _refreshAttemptStatus();
-    await _loadStaffs();
+    await _loadSavedStaffs();
   }
 
   Future<void> _refreshAttemptStatus() async {
@@ -78,23 +75,15 @@ class _EasyStaffLoginSectionState extends State<EasyStaffLoginSection> {
     });
   }
 
-  Future<void> _loadStaffs() async {
+  Future<void> _loadSavedStaffs() async {
     if (mounted) {
-      setState(() {
-        _isLoading = true;
-        _errorMessage = null;
-      });
+      setState(() => _isLoading = true);
     }
-
-    final result = await _service.fetchPinStaffs();
+    final staffs = await _service.getSavedStaffs();
     if (!mounted) return;
-
     setState(() {
+      _staffs = staffs;
       _isLoading = false;
-      _staffs = result.staffs;
-      _shopName = result.shopName;
-      _fromCache = result.fromCache;
-      _errorMessage = result.ok ? null : result.errorMessage;
     });
   }
 
@@ -176,7 +165,6 @@ class _EasyStaffLoginSectionState extends State<EasyStaffLoginSection> {
                 }
                 widget.onLoginSuccess();
               } else {
-                // Only count credential/PIN failures toward lockout (not pure network errors).
                 PinAttemptStatus updatedStatus = localStatus;
                 if (res.code != 'network') {
                   updatedStatus = await _service.recordFailedAttempt();
@@ -373,42 +361,15 @@ class _EasyStaffLoginSectionState extends State<EasyStaffLoginSection> {
         Row(
           children: [
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Select Staff to Login',
-                    style: TextStyle(
-                      fontSize: theme.mobileTexts.b2.fontSize,
-                      fontWeight: FontWeight.bold,
-                      color: theme.lightModeColor.shadesColorBlack,
-                    ),
-                  ),
-                  if (_shopName != null && _shopName!.isNotEmpty)
-                    Text(
-                      _fromCache ? '$_shopName (Offline)' : _shopName!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: theme.mobileTexts.b4.fontSize,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                ],
+              child: Text(
+                'Select Staff to Login',
+                style: TextStyle(
+                  fontSize: theme.mobileTexts.b2.fontSize,
+                  fontWeight: FontWeight.bold,
+                  color: theme.lightModeColor.shadesColorBlack,
+                ),
               ),
             ),
-            IconButton(
-              tooltip: 'Refresh staff list',
-              onPressed: _isLoading ? null : _loadStaffs,
-              icon: Icon(
-                Icons.refresh_rounded,
-                size: 20,
-                color: Colors.grey.shade700,
-              ),
-              padding: const EdgeInsets.all(6),
-              constraints: const BoxConstraints(),
-            ),
-            const SizedBox(width: 6),
             TextButton(
               onPressed: widget.onSwitchToManual,
               style: TextButton.styleFrom(
@@ -469,59 +430,15 @@ class _EasyStaffLoginSectionState extends State<EasyStaffLoginSection> {
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: Colors.grey.shade200),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  height: 22,
-                  width: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.2,
-                    color: theme.lightModeColor.prColor200,
-                  ),
+            child: Center(
+              child: SizedBox(
+                height: 22,
+                width: 22,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2.2,
+                  color: theme.lightModeColor.prColor200,
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  'Loading staffs...',
-                  style: TextStyle(
-                    fontSize: theme.mobileTexts.b4.fontSize,
-                    color: Colors.grey.shade600,
-                  ),
-                ),
-              ],
-            ),
-          )
-        else if (_errorMessage != null)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.red.shade50,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.red.shade200),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  _errorMessage!,
-                  style: TextStyle(
-                    fontSize: theme.mobileTexts.b4.fontSize,
-                    color: Colors.red.shade800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                TextButton.icon(
-                  onPressed: _loadStaffs,
-                  icon: const Icon(Icons.refresh_rounded, size: 16),
-                  label: const Text('Retry'),
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: Size.zero,
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  ),
-                ),
-              ],
+              ),
             ),
           )
         else if (_staffs.isEmpty)
@@ -542,7 +459,7 @@ class _EasyStaffLoginSectionState extends State<EasyStaffLoginSection> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'No PIN staff accounts found for this shop.',
+                  'No staffs have been added to Easy Staff Login on this device.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: theme.mobileTexts.b4.fontSize,
@@ -555,101 +472,107 @@ class _EasyStaffLoginSectionState extends State<EasyStaffLoginSection> {
         else
           ConstrainedBox(
             constraints: const BoxConstraints(maxHeight: 260),
-            child: ListView.separated(
-              shrinkWrap: true,
-              itemCount: _staffs.length,
-              separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
-                final staff = _staffs[index];
-                return Opacity(
-                  opacity: isLocked ? 0.5 : 1.0,
-                  child: Material(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(8),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(8),
-                      mouseCursor:
-                          isLocked
-                              ? SystemMouseCursors.forbidden
-                              : SystemMouseCursors.click,
-                      onTap: isLocked ? null : () => _onStaffTap(staff),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 10,
-                        ),
-                        decoration: BoxDecoration(
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  for (final staff in _staffs)
+                    Opacity(
+                      opacity: isLocked ? 0.5 : 1.0,
+                      child: Material(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(8),
+                        child: InkWell(
                           borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.grey.shade300),
-                        ),
-                        child: Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 18,
-                              backgroundColor: theme
-                                  .lightModeColor
-                                  .prColor200
-                                  .withValues(alpha: 0.12),
-                              child: Text(
-                                staff.initials,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
-                                  color: theme.lightModeColor.prColor200,
-                                ),
-                              ),
+                          mouseCursor:
+                              isLocked
+                                  ? SystemMouseCursors.forbidden
+                                  : SystemMouseCursors.click,
+                          onTap: isLocked ? null : () => _onStaffTap(staff),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    staff.fullName,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(color: Colors.grey.shade300),
+                            ),
+                            child: Row(
+                              children: [
+                                CircleAvatar(
+                                  radius: 18,
+                                  backgroundColor: theme
+                                      .lightModeColor
+                                      .prColor200
+                                      .withValues(alpha: 0.12),
+                                  child: Text(
+                                    staff.initials,
                                     style: TextStyle(
-                                      fontSize: theme.mobileTexts.b3.fontSize,
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.grey.shade900,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                      color: theme.lightModeColor.prColor200,
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 1.5,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: Colors.grey.shade100,
-                                      borderRadius: BorderRadius.circular(4),
-                                    ),
-                                    child: Text(
-                                      staff.role,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(
-                                        fontSize: theme.mobileTexts.b5.fontSize,
-                                        fontWeight: FontWeight.w500,
-                                        color: Colors.grey.shade700,
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        staff.fullName,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize:
+                                              theme.mobileTexts.b3.fontSize,
+                                          fontWeight: FontWeight.w600,
+                                          color: Colors.grey.shade900,
+                                        ),
                                       ),
-                                    ),
+                                      const SizedBox(height: 2),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 6,
+                                          vertical: 1.5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.grey.shade100,
+                                          borderRadius: BorderRadius.circular(
+                                            4,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          staff.role,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize:
+                                                theme.mobileTexts.b5.fontSize,
+                                            fontWeight: FontWeight.w500,
+                                            color: Colors.grey.shade700,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
+                                ),
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 20,
+                                  color: Colors.grey.shade500,
+                                ),
+                              ],
                             ),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              size: 20,
-                              color: Colors.grey.shade500,
-                            ),
-                          ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                );
-              },
+                ],
+              ),
             ),
           ),
       ],

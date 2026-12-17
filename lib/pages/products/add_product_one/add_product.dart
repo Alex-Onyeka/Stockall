@@ -22,6 +22,7 @@ class AddProduct extends StatefulWidget {
 
 class _AddProductState extends State<AddProduct> {
   TextEditingController nameController = TextEditingController();
+  TextEditingController descriptionController = TextEditingController();
 
   TextEditingController costController = TextEditingController();
   TextEditingController sellingController = TextEditingController();
@@ -46,6 +47,7 @@ class _AddProductState extends State<AddProduct> {
   @override
   void dispose() {
     nameController.dispose();
+    descriptionController.dispose();
     costController.dispose();
     sellingController.dispose();
     discountController.dispose();
@@ -288,6 +290,7 @@ class _AddProductState extends State<AddProduct> {
                 costController.text.isNotEmpty ||
                 nameController.text.isNotEmpty ||
                 sellingController.text.isNotEmpty ||
+                descriptionController.text.isNotEmpty ||
                 _drafts.any((d) => d.hasContent),
             didPop: didPop,
           );
@@ -302,6 +305,7 @@ class _AddProductState extends State<AddProduct> {
                 costController: costController,
                 sellingController: sellingController,
                 nameController: nameController,
+                descriptionController: descriptionController,
                 qttyPerGroupController: qttyPerGroupController,
                 wholeSaleController: wholeSaleController,
                 heightController: heightController,
@@ -330,6 +334,7 @@ class _AddProductState extends State<AddProduct> {
                 costController: costController,
                 sellingController: sellingController,
                 nameController: nameController,
+                descriptionController: descriptionController,
                 qttyPerGroupController: qttyPerGroupController,
                 wholeSaleController: wholeSaleController,
                 heightController: heightController,

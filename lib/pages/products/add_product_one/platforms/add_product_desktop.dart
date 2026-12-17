@@ -43,6 +43,7 @@ class AddProductDesktop extends StatefulWidget {
   final TextEditingController sellingController;
   final TextEditingController wholeSaleController;
   final TextEditingController nameController;
+  final TextEditingController descriptionController;
   final TextEditingController lowQttyController;
   final TextEditingController discountController;
   final TextEditingController qttyPerGroupController;
@@ -58,6 +59,7 @@ class AddProductDesktop extends StatefulWidget {
     required this.costController,
     required this.sellingController,
     required this.nameController,
+    required this.descriptionController,
     required this.lowQttyController,
     required this.discountController,
     required this.qttyPerGroupController,
@@ -282,6 +284,10 @@ class _AddProductDesktopState
                   storageUuid: null,
                   isManaged: dataProvider.isManaged,
                   name: widget.nameController.text.trim(),
+                  description:
+                      widget.descriptionController.text.trim().isEmpty
+                          ? null
+                          : widget.descriptionController.text.trim(),
                   unit:
                       (dataProvider.useMultipleUnits
                           ? dataProvider.selectedUnit
@@ -732,6 +738,10 @@ class _AddProductDesktopState
                   totalQttyInStorageDouble: null,
                   uuid: widget.product?.uuid,
                   name: widget.nameController.text,
+                  description:
+                      widget.descriptionController.text.trim().isEmpty
+                          ? null
+                          : widget.descriptionController.text.trim(),
                   unit:
                       (provider.useMultipleUnits
                           ? provider.selectedUnit
@@ -973,6 +983,8 @@ class _AddProductDesktopState
       barCodeSet =
           widget.product!.barcode != null ? true : false;
       widget.nameController.text = widget.product!.name;
+      widget.descriptionController.text =
+          widget.product!.description ?? '';
       widget.lowQttyController.text = widget
           .product!
           .lowQtty!
@@ -1194,6 +1206,18 @@ class _AddProductDesktopState
                                     controller:
                                         widget
                                             .nameController,
+                                  ),
+                                  SizedBox(height: 10),
+                                  GeneralTextField(
+                                    theme: theme,
+                                    hint:
+                                        'Enter Item Description',
+                                    lines: 2,
+                                    title:
+                                        'Description (Optional)',
+                                    controller:
+                                        widget
+                                            .descriptionController,
                                   ),
                                   SizedBox(height: 10),
                                   Column(
