@@ -17,6 +17,7 @@ import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/constants/subscription/subscription_func.dart';
+import 'package:stockall/helpers/item_department.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/add_product_one/platforms/components/dimension_unit_dialog.dart';
 import 'package:stockall/providers/excel_provider.dart';
@@ -270,13 +271,13 @@ class _BulkUploadProductsPageState
               actionButtonText: 'Upload Anyway',
               action: () {
                 Navigator.of(dialogContext).pop();
-                _import(validation);
+                importProducts(validation);
               },
             ),
       );
       return;
     }
-    _import(validation);
+    importProducts(validation);
   }
 
   void _clearFile() {
@@ -286,13 +287,18 @@ class _BulkUploadProductsPageState
     });
   }
 
-  Future<void> _import(
+  // Public for tests: the file chooser can't run in them.
+  @visibleForTesting
+  Future<void> importProducts(
     BulkValidationResult validation,
   ) async {
     setState(() => isBusy = true);
     try {
+      final department = ItemDepartment.current();
       final products =
-          validation.rows.map(_buildProduct).toList();
+          validation.rows
+              .map((row) => _buildProduct(row, department))
+              .toList();
       await returnData().bulkCreateProducts(products);
       if (!mounted) return;
       setState(() {
@@ -313,7 +319,10 @@ class _BulkUploadProductsPageState
     }
   }
 
-  TempProductClass _buildProduct(BulkProductRow row) {
+  TempProductClass _buildProduct(
+    BulkProductRow row,
+    ItemDepartment department,
+  ) {
     final uuid = uuidGen();
     final now = DateTime.now();
     final is2D = row.is2D;
@@ -369,8 +378,9 @@ class _BulkUploadProductsPageState
       updatedAt: now,
       setCustomPrice: row.setCustomPrice ?? false,
       isManaged: row.isManaged ?? true,
-      departmentName: null,
-      departmentUuid: null,
+      departmentName: department.name,
+      departmentUuid: department.uuid,
+      departmentUuids: department.uuids,
       groupUnit: 'Group(s)',
       qttyPerGroup: null,
       wholeSalePrice: null,

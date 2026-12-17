@@ -6,6 +6,7 @@ import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/constants/subscription/subscription_func.dart';
+import 'package:stockall/helpers/item_department.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/add_product_one/platforms/add_product_desktop.dart';
 import 'package:stockall/pages/products/add_product_one/platforms/add_product_mobile.dart';
@@ -227,15 +228,14 @@ class _AddProductState extends State<AddProduct> {
 
     setState(() => _isMultiSaving = true);
 
-    final currentDept =
-        returnDepartmentProvider().currentDepartment();
+    final department = ItemDepartment.current();
     final now = DateTime.now();
     final products = [
       for (final draft in filled)
         draft.toProduct(
           shopId: shopId(),
-          departmentUuid: currentDept?.uuid,
-          departmentName: currentDept?.name,
+          departmentUuid: department.uuid,
+          departmentName: department.name,
           now: now,
         ),
     ];

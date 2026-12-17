@@ -22,6 +22,7 @@ import 'package:stockall/constants/scan_barcode.dart';
 import 'package:stockall/constants/subscription/general_settings_auth.dart';
 import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/constants/subscription/subscription_func.dart';
+import 'package:stockall/helpers/item_department.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/add_product_one/platforms/components/allow_to_manage_item_quantity_add_item_page.dart';
 import 'package:stockall/pages/products/add_product_one/platforms/components/allow_to_set_custom_price_add_item_page.dart';
@@ -233,6 +234,9 @@ class _AddProductMobileState
                 originalUrls: const [],
               );
 
+              final department = ItemDepartment.picked(
+                dataProvider.selectedDepartments,
+              );
               await dataProvider.createProduct(
                 isMultiple: false,
                 itemHistory: itemHistory,
@@ -275,33 +279,9 @@ class _AddProductMobileState
                       dataProvider.selectedCategories
                           .toList(),
                   storageUuid: null,
-                  departmentUuids:
-                      dataProvider.selectedDepartments
-                          .toList(),
-                  departmentName:
-                      dataProvider
-                              .selectedDepartments
-                              .isNotEmpty
-                          ? returnDepartmentProvider()
-                              .departments
-                              .where(
-                                (dept) =>
-                                    dept.uuid ==
-                                    dataProvider
-                                        .selectedDepartments
-                                        .first,
-                              )
-                              .firstOrNull
-                              ?.name
-                          : null,
-                  departmentUuid:
-                      dataProvider
-                              .selectedDepartments
-                              .isNotEmpty
-                          ? dataProvider
-                              .selectedDepartments
-                              .first
-                          : null,
+                  departmentUuids: department.uuids,
+                  departmentName: department.name,
+                  departmentUuid: department.uuid,
                   isManaged: dataProvider.isManaged,
                   name: widget.nameController.text.trim(),
                   unit:
@@ -902,10 +882,7 @@ class _AddProductMobileState
       setState(() {
         createdProductUuid = uuidGen();
       });
-      final currentDept =
-          returnDepartmentProvider()
-              .currentDepartment()
-              ?.uuid;
+      final currentDept = ItemDepartment.current().uuid;
       if (currentDept != null) {
         returnData().departmentUuid = currentDept;
         returnData().initDepartments(
@@ -1024,11 +1001,7 @@ class _AddProductMobileState
       widget.widthController.text =
           widget.product?.widthDimension?.toString() ?? '';
     } else if (mounted) {
-      final currentDept =
-          returnDepartmentProvider(
-            context: context,
-            listen: false,
-          ).currentDepartment()?.uuid;
+      final currentDept = ItemDepartment.current().uuid;
       if (currentDept != null) {
         returnData(
           context: context,

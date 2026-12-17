@@ -8,6 +8,7 @@ import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/components/text_fields/number_textfield.dart';
 import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/helpers/item_department.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/rooms/add_room/components/multi_room_form.dart';
 import 'package:stockall/pages/rooms/add_room/components/room_draft.dart';
@@ -45,7 +46,7 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
   late List<String> categories = [...?editingRoom?.categories];
   late List<String> departments = editingRoom?.departmentUuids != null
       ? [...editingRoom!.departmentUuids!]
-      : _defaultDepartments();
+      : ItemDepartment.current().uuids;
   late List<ItemImageDraft> imageDrafts = _initialImageDrafts();
 
   List<ItemImageDraft> _initialImageDrafts() {
@@ -75,12 +76,6 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
           : addMultiple
           ? 'Add Rooms'
           : 'Add Room';
-
-  // A new room starts in the current department, if one is selected.
-  List<String> _defaultDepartments() {
-    final dept = returnDepartmentProvider().currentDepartment();
-    return dept == null ? [] : [dept.uuid];
-  }
 
   bool get _manageDepartments =>
       returnShopProvider().userShop()?.manageDepartments == true;
@@ -154,7 +149,7 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
           manageAvailability: manageAvailability,
           isAvailable: isAvailable,
           categories: categories,
-          departmentUuids: departments,
+          departmentUuids: ItemDepartment.picked(departments).uuids,
           staffUuid: staff.userId,
           staffName: staff.name,
           createdAt: DateTime.now(),
@@ -347,7 +342,7 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
           manageAvailability: draft.manageAvailability,
           isAvailable: true,
           categories: [],
-          departmentUuids: _defaultDepartments(),
+          departmentUuids: ItemDepartment.current().uuids,
           staffUuid: staff.userId,
           staffName: staff.name,
           createdAt: now,

@@ -447,7 +447,8 @@ class DataProvider extends ChangeNotifier {
         );
         await syncProductsIncremental();
 
-        clearFields();
+        // Not clearFields(): an item form may be open.
+        notifyListeners();
         await mainLocalLog('Unsynced Products Cleared');
       }
     } catch (e) {
@@ -519,7 +520,8 @@ class DataProvider extends ChangeNotifier {
 
         await syncProductsIncremental();
 
-        clearFields();
+        // Not clearFields(): an item form may be open.
+        notifyListeners();
         await mainLocalLog(
           'Unsynced deleted products cleared',
         );
@@ -666,7 +668,8 @@ class DataProvider extends ChangeNotifier {
         await getProducts(
           returnShopProvider().userShop()!.shopId!,
         );
-        clearFields();
+        // Not clearFields(): an item form may be open.
+        notifyListeners();
       }
     } catch (e) {
       await mainLocalLog('Batch Items update failed: $e');
@@ -3644,7 +3647,9 @@ class DataProvider extends ChangeNotifier {
   }
 
   void initCategories({required List<String> categories}) {
-    selectedCategories = categories;
+    // A copy: this can be the edited item's own list, which clearing
+    // the form would empty.
+    selectedCategories = List<String>.from(categories);
     notifyListeners();
   }
 
