@@ -11,11 +11,13 @@ import 'package:stockall/pages/authentication/base_page/base_page.dart';
 import 'package:stockall/pages/authentication/components/email_text_field.dart';
 import 'package:stockall/pages/authentication/explore_page/platforms/explore_desktop.dart';
 import 'package:stockall/pages/authentication/forgot_password_page/forgot_password_page.dart';
+import 'package:stockall/pages/authentication/login/components/easy_staff_login_section.dart';
 import 'package:stockall/pages/authentication/login/components/login_mode_switcher.dart';
 import 'package:stockall/pages/authentication/translations/auth_texts_en.dart';
 import 'package:stockall/pages/authentication/translations/general.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/auth_service.dart';
+import 'package:stockall/services/easy_staff_login_service.dart';
 
 class LoginMobile extends StatefulWidget {
   final ThemeProvider theme;
@@ -46,9 +48,49 @@ class LoginMobile extends StatefulWidget {
 class _LoginMobileState extends State<LoginMobile> {
   bool issLoading = false;
   bool showwSuccess = false;
+  bool _hasEasyStaffLogin = false;
+  bool _useManualPinEntry = false;
+
+  Future<void> _checkEasyStaffConfig() async {
+    final configured = await EasyStaffLoginService().isConfigured();
+    if (mounted) {
+      setState(() => _hasEasyStaffLogin = configured);
+    }
+  }
+
+  void _handleEasyLoginSuccess() {
+    if (!mounted) return;
+    setState(() {
+      issLoading = false;
+      showwSuccess = true;
+    });
+    Future.delayed(const Duration(seconds: 2), () {
+      if (!mounted) return;
+      Navigator.pushNamedAndRemoveUntil(context, '/', (_) => false);
+    });
+  }
 
   Future<void> checkInputs() async {
     if (widget.isPinLogin) {
+      final attemptStatus = await EasyStaffLoginService().getAttemptStatus();
+      if (!mounted) return;
+      if (attemptStatus.isLocked) {
+        final wait = EasyStaffLoginService.formatLockoutRemaining(
+          attemptStatus.remainingLockout ??
+              EasyStaffLoginService.lockoutDuration,
+        );
+        showDialog(
+          context: context,
+          builder: (context) => InfoAlert(
+            theme: widget.theme,
+            message:
+                'Too many failed PIN attempts. Please wait $wait and try again.',
+            title: 'PIN Login Locked',
+          ),
+        );
+        return;
+      }
+
       final username = widget.usernameController.text.trim();
       final pin = widget.pinController.text.trim();
       if (username.isEmpty || pin.length != 4) {
@@ -73,21 +115,31 @@ class _LoginMobileState extends State<LoginMobile> {
       );
       if (!mounted) return;
       if (res.ok) {
-        setState(() {
-          issLoading = false;
-          showwSuccess = true;
-        });
-        Future.delayed(const Duration(seconds: 2), () {
-          if (!mounted) return;
-          Navigator.pushNamedAndRemoveUntil(context, '/', (_) => false);
-        });
+        await EasyStaffLoginService().resetAttempts();
+        if (!mounted) return;
+        _handleEasyLoginSuccess();
       } else {
         setState(() => issLoading = false);
+        String msg = res.message;
+        if (res.code != 'network') {
+          final updated = await EasyStaffLoginService().recordFailedAttempt();
+          if (updated.isLocked) {
+            final wait = EasyStaffLoginService.formatLockoutRemaining(
+              updated.remainingLockout ?? EasyStaffLoginService.lockoutDuration,
+            );
+            msg =
+                'Maximum attempts (${EasyStaffLoginService.maxPinAttempts}) reached. Please wait $wait before trying again.';
+          } else {
+            msg =
+                '${res.message} (${updated.remainingAttempts} ${updated.remainingAttempts == 1 ? 'attempt' : 'attempts'} left)';
+          }
+        }
+        if (!mounted) return;
         showDialog(
           context: context,
           builder: (context) => InfoAlert(
             theme: widget.theme,
-            message: res.message,
+            message: msg,
             title: General().authenticationError,
           ),
         );
@@ -207,6 +259,7 @@ class _LoginMobileState extends State<LoginMobile> {
   @override
   void initState() {
     super.initState();
+    _checkEasyStaffConfig();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.useDemoLogin) {
         widget.passwordController.text = 'test123';
@@ -353,15 +406,51 @@ class _LoginMobileState extends State<LoginMobile> {
                         onChanged: widget.onModeChanged,
                       ),
                       SizedBox(height: 25),
-                      if (widget.isPinLogin)
+                      if (widget.isPinLogin &&
+                          _hasEasyStaffLogin &&
+                          !_useManualPinEntry)
+                        EasyStaffLoginSection(
+                          theme: widget.theme,
+                          onLoginSuccess: _handleEasyLoginSuccess,
+                          onSwitchToManual: () {
+                            setState(() => _useManualPinEntry = true);
+                          },
+                        )
+                      else if (widget.isPinLogin) ...[
+                        if (_hasEasyStaffLogin)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: TextButton.icon(
+                                onPressed: () {
+                                  setState(() => _useManualPinEntry = false);
+                                },
+                                icon: const Icon(
+                                  Icons.people_outline_rounded,
+                                  size: 16,
+                                ),
+                                label: const Text('Back to Staff List'),
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                              ),
+                            ),
+                          ),
                         StaffPinLoginFields(
                           theme: widget.theme,
                           usernameController: widget.usernameController,
                           pinController: widget.pinController,
                           pinFocusNode: pinNode,
                           onSubmit: checkInputs,
-                        )
-                      else ...[
+                        ),
+                      ] else ...[
                         EmailTextField(
                           title: General().emailAddress,
                           hint: General().enterEmail,
@@ -480,13 +569,16 @@ class _LoginMobileState extends State<LoginMobile> {
                         ],
                       ),
                       SizedBox(height: 10),
-                      MainButtonP(
-                        themeProvider: widget.theme,
-                        action: () {
-                          checkInputs();
-                        },
-                        text: General().login,
-                      ),
+                      if (!(widget.isPinLogin &&
+                          _hasEasyStaffLogin &&
+                          !_useManualPinEntry))
+                        MainButtonP(
+                          themeProvider: widget.theme,
+                          action: () {
+                            checkInputs();
+                          },
+                          text: General().login,
+                        ),
                       SizedBox(height: 100),
                     ],
                   ),

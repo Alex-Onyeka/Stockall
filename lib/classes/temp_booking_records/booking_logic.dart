@@ -667,6 +667,7 @@ BookingRecord applyBookingPrice({
   required DateTime end,
   required int bookingType,
   required BookingPrice price,
+  int? billingMode,
 }) {
   return BookingRecord(
     uuid: base.uuid,
@@ -703,6 +704,13 @@ BookingRecord applyBookingPrice({
     amountPaid: base.amountPaid,
     // Saved only with a discount; null reads as a percentage.
     discountType: price.discount > 0 ? price.discountType : null,
+    billingMode:
+        bookingType == BookingType.fullTime
+            ? ((billingMode ?? base.billingMode) ==
+                    FullTimeBillingMode.roundUp
+                ? null
+                : (billingMode ?? base.billingMode))
+            : null,
     roomServices: base.roomServices,
     checkedOutAt: base.checkedOutAt,
     overstayMinutes: base.overstayMinutes,

@@ -91,6 +91,7 @@ int billableHours({
   required DateTime start,
   required DateTime end,
   required int bookingType,
+  int billingMode = FullTimeBillingMode.roundUp,
 }) {
   final minutes =
       bookingType == BookingType.fullTime
@@ -103,6 +104,14 @@ int billableHours({
           : minutes ~/ 60;
   if (bookingType == BookingType.fullTime) {
     const perDay = RoomPricingRules.hoursPerDay;
+    if (billingMode == FullTimeBillingMode.addExtraHours) {
+      return hours;
+    }
+    if (billingMode == FullTimeBillingMode.waiveExtraHours) {
+      final wholeDays = hours ~/ perDay;
+      final days = wholeDays < 1 ? 1 : wholeDays;
+      return days * perDay;
+    }
     final days =
         RoomPricingRules.fullTimeRoundsPartDayUp
             ? (hours + perDay - 1) ~/ perDay
@@ -187,6 +196,10 @@ class BookingPrice {
   final double discountAmount;
   final bool isCustomAmount;
   final double total;
+  // Populated when FullTimeBillingMode.addExtraHours adds partial-day hours
+  // on top of whole days (e.g. 1 day + 2 extra hours).
+  final int extraHours;
+  final double extraHoursAmount;
 
   const BookingPrice({
     required this.billedHours,
@@ -202,6 +215,8 @@ class BookingPrice {
     required this.discountAmount,
     required this.isCustomAmount,
     required this.total,
+    this.extraHours = 0,
+    this.extraHoursAmount = 0,
   });
 
   // No priced rate could be found; staff must pick one or type an amount.
@@ -220,6 +235,7 @@ BookingPrice priceBooking({
   required DateTime start,
   required DateTime end,
   required int bookingType,
+  int billingMode = FullTimeBillingMode.roundUp,
   String? selectedPriceUuid,
   double? discount,
   int discountType = BookingDiscountType.percentage,
@@ -230,6 +246,7 @@ BookingPrice priceBooking({
     start: start,
     end: end,
     bookingType: bookingType,
+    billingMode: billingMode,
   );
 
   RoomPriceClass? rate;
@@ -254,14 +271,33 @@ BookingPrice priceBooking({
 
   double quantity = 0;
   double subtotal = 0;
+  int extraHours = 0;
+  double extraHoursAmount = 0;
   if (rate != null) {
     if (rate.isCustom) {
       quantity =
           RoomPricingRules.customPriceIsFlat ? 1 : hours.toDouble();
+      subtotal = roundMoney(rate.priceValue * quantity);
+    } else if (bookingType == BookingType.fullTime &&
+        billingMode == FullTimeBillingMode.addExtraHours &&
+        rate.unit != RoomPriceUnit.hourly &&
+        hours % RoomPricingRules.hoursPerDay != 0) {
+      const perDay = RoomPricingRules.hoursPerDay;
+      final wholeDays = hours ~/ perDay;
+      extraHours = hours % perDay;
+      final baseHours = wholeDays * perDay;
+      final baseQty = baseHours / unitHours(rate.unit);
+      final baseSubtotal = roundMoney(rate.priceValue * baseQty);
+      final hourlyRate =
+          priceForUnit(prices, RoomPriceUnit.hourly)?.priceValue ??
+          (rate.priceValue / unitHours(rate.unit));
+      extraHoursAmount = roundMoney(extraHours * hourlyRate);
+      quantity = baseQty;
+      subtotal = roundMoney(baseSubtotal + extraHoursAmount);
     } else {
       quantity = hours / unitHours(rate.unit);
+      subtotal = roundMoney(rate.priceValue * quantity);
     }
-    subtotal = roundMoney(rate.priceValue * quantity);
   }
 
   final isFixed = BookingDiscountType.isFixed(discountType);
@@ -307,6 +343,8 @@ BookingPrice priceBooking({
     discountAmount: discountAmount,
     isCustomAmount: useCustomAmount,
     total: roundMoney(total),
+    extraHours: extraHours,
+    extraHoursAmount: extraHoursAmount,
   );
 }
 

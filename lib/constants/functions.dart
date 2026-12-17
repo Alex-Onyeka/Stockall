@@ -376,6 +376,8 @@ class Authorizations {
   String createServiceRecord = 'Create Service Record';
   String updateServiceRecord = 'Update Service Record';
   String viewAllServices = 'View All Services';
+
+  String manageEasyStaffLogin = 'Manage Easy Staff Login';
 }
 
 /// The Services permissions. The Customize Staff Role page lists them

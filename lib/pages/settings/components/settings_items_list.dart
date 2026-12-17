@@ -37,6 +37,7 @@ import 'package:stockall/pages/settings/components/clear_total_cache_widget.dart
 import 'package:stockall/pages/settings/components/view_app_logs_widget.dart';
 import 'package:stockall/pages/settings/components/view_update_info.dart';
 import 'package:stockall/pages/settings/components/manage_access_pin.dart';
+import 'package:stockall/pages/settings/components/manage_easy_staff_login.dart';
 import 'package:stockall/pages/settings/components/manage_service_charge.dart';
 import 'package:stockall/pages/settings/components/manage_departments_toggle_switch.dart';
 import 'package:stockall/pages/settings/components/manage_inventory_switch_toggle.dart';
@@ -312,6 +313,12 @@ class _SettingsItemsListState
                       : 'View Access Pin',
               icon: Icons.key,
             ),
+            if (authorization(
+              authorized:
+                  Authorizations().manageEasyStaffLogin,
+            )) ...[
+              ManageEasyStaffLoginTile(),
+            ],
           ],
         ),
         _settingsGroup(

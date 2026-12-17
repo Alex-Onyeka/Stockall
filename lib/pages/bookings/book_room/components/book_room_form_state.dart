@@ -51,6 +51,8 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
   late DateTime? start = editingBooking?.start;
   late DateTime? end = editingBooking?.end;
   late int bookingType = _prefill?.bookingType ?? BookingType.fullTime;
+  late int billingMode =
+      _prefill?.billingMode ?? FullTimeBillingMode.roundUp;
   // Null = the default rate.
   late String? selectedPriceUuid =
       _prefill?.isCustomRate == true ? _prefill!.ratePriceUuid : null;
@@ -163,6 +165,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
       start: s,
       end: e,
       bookingType: bookingType,
+      billingMode: billingMode,
       selectedPriceUuid: selectedPriceUuid,
       discount: parseRoomAmount(_discountText),
       discountType: discountType,
@@ -215,6 +218,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
       end: end!,
       bookingType: bookingType,
       price: price,
+      billingMode: billingMode,
     );
   }
 
@@ -646,8 +650,52 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
           theme,
           bookingType == BookingType.shortTime
               ? 'Short-time charges the exact hours (a part hour counts as a full hour) at the hourly price.'
-              : 'Full-time rounds up to whole days.',
+              : 'Full-time charges by the day. Choose below how early check-in or extra hours are billed.',
         ),
+        if (bookingType == BookingType.fullTime) ...[
+          const SizedBox(height: 14),
+          _label(theme, 'Early Check-In / Extra Hours'),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _chip(
+                theme,
+                FullTimeBillingMode.label(FullTimeBillingMode.roundUp),
+                billingMode == FullTimeBillingMode.roundUp,
+                () => setState(
+                  () => billingMode = FullTimeBillingMode.roundUp,
+                ),
+              ),
+              _chip(
+                theme,
+                FullTimeBillingMode.label(FullTimeBillingMode.waiveExtraHours),
+                billingMode == FullTimeBillingMode.waiveExtraHours,
+                () => setState(
+                  () => billingMode = FullTimeBillingMode.waiveExtraHours,
+                ),
+              ),
+              _chip(
+                theme,
+                FullTimeBillingMode.label(FullTimeBillingMode.addExtraHours),
+                billingMode == FullTimeBillingMode.addExtraHours,
+                () => setState(
+                  () => billingMode = FullTimeBillingMode.addExtraHours,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          _hint(
+            theme,
+            billingMode == FullTimeBillingMode.waiveExtraHours
+                ? 'Waives extra partial-day hours and charges only whole days (e.g. 11am today → 12pm tomorrow = 1 day).'
+                : billingMode == FullTimeBillingMode.addExtraHours
+                ? 'Charges whole days plus the extra hours (e.g. 11am today → 12pm tomorrow = 1 day, 1 hour).'
+                : 'Rounds any partial day up to a full extra day (e.g. 11am today → 12pm tomorrow = 2 days).',
+          ),
+        ],
         const SizedBox(height: 20),
         _rateSection(theme, room, price),
         const SizedBox(height: 20),

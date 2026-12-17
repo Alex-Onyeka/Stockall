@@ -56,6 +56,9 @@ class TempCustomersClass extends HiveObject {
   @HiveField(15)
   double? cashReward;
 
+  @HiveField(16)
+  String? idNumber;
+
   TempCustomersClass({
     this.country,
     this.id,
@@ -73,6 +76,7 @@ class TempCustomersClass extends HiveObject {
     this.updatedAt,
     required this.balance,
     required this.cashReward,
+    this.idNumber,
   });
 
   factory TempCustomersClass.fromJson(
@@ -85,8 +89,8 @@ class TempCustomersClass extends HiveObject {
       shopId: json['shop_id'] as int,
       country: json['country'] as String?,
       name: json['name'] as String,
-      email: json['email'] as String,
-      phone: json['phone'] as String,
+      email: (json['email'] as String?) ?? '',
+      phone: (json['phone'] as String?) ?? '',
       address: json['address'] as String?,
       city: json['city'] as String?,
       state: json['state'] as String?,
@@ -98,6 +102,7 @@ class TempCustomersClass extends HiveObject {
               : null,
       balance: (json['balance'] as num?)?.toDouble(),
       cashReward: (json['cash_reward'] as num?)?.toDouble(),
+      idNumber: json['id_number'] as String?,
     );
   }
 
@@ -121,6 +126,8 @@ class TempCustomersClass extends HiveObject {
         'updated_at': updatedAt?.toIso8601String(),
         'balance': balance,
         'cash_reward': cashReward,
+        'id_number':
+            (idNumber?.trim().isEmpty ?? true) ? null : idNumber!.trim(),
       };
     } else {
       return {
@@ -137,6 +144,8 @@ class TempCustomersClass extends HiveObject {
         'department_name': departmentName,
         'uuid': uuid,
         'updated_at': updatedAt?.toIso8601String(),
+        'id_number':
+            (idNumber?.trim().isEmpty ?? true) ? null : idNumber!.trim(),
         // 'balance': balance,
         // 'cash_reward': cashReward,
       };
@@ -159,6 +168,7 @@ class TempCustomersClass extends HiveObject {
     DateTime? updatedAt,
     double? balance,
     double? cashReward,
+    String? idNumber,
   }) {
     return TempCustomersClass(
       name: name ?? this.name,
@@ -176,6 +186,7 @@ class TempCustomersClass extends HiveObject {
       country: country ?? this.country,
       updatedAt: updatedAt ?? this.updatedAt,
       uuid: uuid ?? this.uuid,
+      idNumber: idNumber ?? this.idNumber,
     );
   }
 
