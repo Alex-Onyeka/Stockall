@@ -105,6 +105,12 @@ class BulkProductTemplate {
             : 'One of: ${sizeTypes.join(', ')}. Blank means not set.',
         sizeTypes.isEmpty ? '' : sizeTypes.first,
       ],
+      [
+        'description',
+        'No',
+        'Short description of the product. Blank means none.',
+        'Chilled 50cl bottle',
+      ],
     ];
   }
 
@@ -131,6 +137,14 @@ class BulkProductTemplate {
     }
     // Barcode (E) and expiry_date (F) stay as text so digits are kept.
     sheet.getRangeByName('E2:F2000').numberFormat = '@';
+    // So does the description: Excel would turn "1/2" into a date.
+    final descriptionColumn = headers.indexOf('description') + 1;
+    if (descriptionColumn > 0) {
+      sheet
+          .getRangeByIndex(2, descriptionColumn, 2000, descriptionColumn)
+          .numberFormat = '@';
+      sheet.setColumnWidthInPixels(descriptionColumn, 300);
+    }
 
     final guide = workbook.worksheets.addWithName(
       'Instructions',

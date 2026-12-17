@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:stockall/bulk_upload/bulk_product_template.dart';
 import 'package:stockall/bulk_upload/bulk_product_validator.dart';
@@ -485,6 +486,163 @@ void main() {
     test('unknown columns are still file errors', () {
       final r = _validateCsv('$_header,brand\nRice,,,,,,,Acme\n');
       expect(r.fileErrors, contains('Unknown column "brand".'));
+    });
+  });
+
+  group('Description column', () {
+    // An xlsx file with the Full headers (or [headers]) and one row
+    // per entry, cells by column name.
+    Uint8List xlsx(
+      List<Map<String, String>> rows, {
+      List<String> headers = BulkProductValidator.fullHeaders,
+    }) {
+      final wb = Workbook();
+      final sheet = wb.worksheets[0];
+      for (var i = 0; i < headers.length; i++) {
+        sheet.getRangeByIndex(1, i + 1).setText(headers[i]);
+      }
+      for (var r = 0; r < rows.length; r++) {
+        rows[r].forEach((column, text) {
+          sheet
+              .getRangeByIndex(r + 2, headers.indexOf(column) + 1)
+              .setText(text);
+        });
+      }
+      final bytes = Uint8List.fromList(wb.saveAsStream());
+      wb.dispose();
+      return bytes;
+    }
+
+    BulkValidationResult validateXlsx(Uint8List bytes) =>
+        BulkProductValidator.validate(
+          table: SpreadsheetReader.read(bytes: bytes, fileName: 'f.xlsx'),
+          sizeTypes: _sizes,
+        );
+
+    test('is the last column of the Full templates only', () {
+      List<String> header(Uint8List bytes, String name) =>
+          SpreadsheetReader.read(bytes: bytes, fileName: name).first;
+
+      expect(
+        header(BulkProductTemplate.buildXlsx(full: true), 't.xlsx').last,
+        'description',
+      );
+      expect(
+        header(BulkProductTemplate.buildCsv(full: true), 't.csv').last,
+        'description',
+      );
+      for (final simple in [
+        header(BulkProductTemplate.buildXlsx(), 't.xlsx'),
+        header(BulkProductTemplate.buildCsv(), 't.csv'),
+      ]) {
+        expect(simple, isNot(contains('description')));
+      }
+    });
+
+    test('its Excel cells are text, like the barcode\'s', () {
+      final sheet = utf8.decode(
+        ZipDecoder()
+            .decodeBytes(BulkProductTemplate.buildXlsx(full: true))
+            .findFile('xl/worksheets/sheet1.xml')!
+            .content,
+      );
+      // The style of a cell, e.g. <c r="P2" s="2" />.
+      String? style(String cell) => RegExp(
+        '<c r="$cell"[^>]* s="(\\d+)"',
+      ).firstMatch(sheet)?.group(1);
+      expect(BulkProductValidator.fullHeaders, hasLength(16)); // P
+      expect(style('E2'), isNotNull);
+      expect(style('P2'), style('E2'));
+      expect(style('P2000'), style('E2'));
+      expect(style('O2'), isNot(style('E2')));
+    });
+
+    test('is explained as optional, with an example, in the Full guide', () {
+      final row = BulkProductTemplate.instructions(
+        full: true,
+      ).singleWhere((r) => r[0] == 'description');
+      expect(row[1], 'No');
+      expect(row[3], isNotEmpty);
+      expect(
+        BulkProductTemplate.instructions().map((r) => r[0]),
+        isNot(contains('description')),
+      );
+    });
+
+    test('is read from xlsx: trimmed, line breaks kept, blank is none', () {
+      final long = 'Very long text. ' * 500;
+      final r = validateXlsx(
+        xlsx([
+          {'name': 'Coke', 'description': '  Chilled 50cl bottle  '},
+          {'name': 'Rice', 'description': 'Long grain\nParboiled\n\n50kg '},
+          {'name': 'Beans'},
+          {'name': 'Oil', 'description': '   '},
+          {'name': 'Yam', 'description': long},
+        ]),
+      );
+      expect(r.hasErrors, isFalse, reason: '${r.fileErrors}');
+      expect(r.rows.map((row) => row.description), [
+        'Chilled 50cl bottle',
+        'Long grain\nParboiled\n\n50kg',
+        null,
+        null,
+        // The Add Item form has no length limit, so neither has this.
+        long.trim(),
+      ]);
+    });
+
+    test('is read from csv, with a quoted line break and comma', () {
+      final r = _validateFull(
+        'Rice,,,,,,,,,,,,,,,"Long grain, white\r\nParboiled"\n'
+        'Beans,,,,,,,,,,,,,,,\n',
+      );
+      expect(r.hasErrors, isFalse);
+      expect(r.rows[0].description, 'Long grain, white\nParboiled');
+      expect(r.rows[1].description, isNull);
+    });
+
+    test('a Full file from the old template reads as before', () {
+      final oldHeaders = [
+        for (final h in BulkProductValidator.fullHeaders)
+          if (h != 'description') h,
+      ];
+      expect(oldHeaders, hasLength(15));
+      final r = validateXlsx(
+        xlsx([
+          {
+            'name': 'Rice',
+            'quantity': '5',
+            'selling_price': '200',
+            'allow_custom_price': '1',
+            'discount_percent': '10',
+            'size_type': 'medium',
+          },
+        ], headers: oldHeaders),
+      );
+      expect(r.fileErrors, isEmpty);
+      final row = r.rows.single;
+      expect(row.errors, isEmpty);
+      expect(row.warnings, isEmpty);
+      expect(row.name, 'Rice');
+      expect(row.quantity, 5);
+      expect(row.sellingPrice, 200);
+      expect(row.setCustomPrice, isTrue);
+      expect(row.discount, 10);
+      expect(row.sizeType, 'Medium');
+      expect(row.description, isNull);
+    });
+
+    // As the other Full columns, e.g. discount: the app can't tell
+    // which template a file came from.
+    test('added to a simple file, it is read', () {
+      final r = _validateCsv(
+        '$_header,Description\nRice,,,,,,,Long grain\nBeans,,,,,,,\n',
+      );
+      expect(r.fileErrors, isEmpty);
+      expect(r.rows[0].description, 'Long grain');
+      expect(r.rows[1].description, isNull);
+      expect(_validateCsv('$_header\nRice,,,,,,\n').rows.single.description,
+          isNull);
     });
   });
 }

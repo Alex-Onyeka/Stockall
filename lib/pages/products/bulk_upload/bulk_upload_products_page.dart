@@ -77,7 +77,7 @@ class _BulkUploadProductsPageState
                   _TemplateOption(
                     title: 'Full template',
                     description:
-                        'Everything in the simple template, plus item settings: custom price, manage quantity, derive quantity from price, wastage, discount and size type. '
+                        'Everything in the simple template, plus item settings: custom price, manage quantity, derive quantity from price, wastage, discount, size type and description. '
                         'Yes/No columns use 1 = Yes, 0 = No.',
                     onTap:
                         () => Navigator.of(
@@ -364,6 +364,7 @@ class _BulkUploadProductsPageState
       deriveQuantityFromPrice: row.deriveQuantityFromPrice,
       discount: row.discount,
       sizeType: row.sizeType,
+      description: row.description,
       name: row.name,
       barcode: row.barcode,
       unit: baseUnit,
@@ -606,6 +607,10 @@ class _BulkUploadProductsPageState
             .where((r) => r.hasErrors || r.hasWarnings)
             .toList();
     final shown = problems.take(_previewLimit).toList();
+    final described =
+        validation.rows
+            .where((r) => r.description != null)
+            .length;
 
     return [
       const SizedBox(height: 20),
@@ -648,6 +653,7 @@ class _BulkUploadProductsPageState
         Text(
           '${validation.rows.length} products found  •  '
           '${validation.rows.where((r) => r.is2D).length} 2-D  •  '
+          '${described == 0 ? '' : '$described with descriptions  •  '}'
           '${validation.errorRowCount} with errors  •  '
           '${validation.warningRowCount} with warnings',
         ),
@@ -673,6 +679,15 @@ class _BulkUploadProductsPageState
                     fontWeight: FontWeight.bold,
                   ),
                 ),
+                if (row.description != null)
+                  Text(
+                    'Description: ${row.description}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.grey.shade700,
+                    ),
+                  ),
                 for (final e in row.errors)
                   Text(
                     e,
