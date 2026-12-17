@@ -12,7 +12,7 @@ import 'package:stockall/components/discount_setter.dart/discount_setter_widget.
 import 'package:stockall/components/major/empty_widget_display.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/components/my_calculator.dart';
-import 'package:stockall/components/pin_code_widget/my_pin_code_widget.dart';
+import 'package:stockall/classes/cart_pin_settings/cart_pin_settings.dart';
 import 'package:stockall/components/text_fields/edit_cart_text_field.dart';
 import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/components/text_fields/money_textfield.dart';
@@ -170,7 +170,8 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
         } else {
           isNormalEdit = true;
           nameC.text = cartItem.item.name;
-          qqty = cartItem.quantity > 0 ? cartItem.quantity : 1;
+          qqty =
+              cartItem.quantity > 0 ? cartItem.quantity : 1;
           pQuantity.text = qqty.toString();
           sellingPriceC.clear();
           costPriceC.clear();
@@ -418,10 +419,13 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                   confirmCtx,
                                                 ).pop();
                                                 salesProvider.toggleAddToStock(
-                                                  !salesProvider.addToStock,
+                                                  !salesProvider
+                                                      .addToStock,
                                                   context,
                                                 );
-                                                setState(() {});
+                                                setState(
+                                                  () {},
+                                                );
                                               },
                                             );
                                           },
@@ -744,81 +748,151 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                             },
                                           );
                                         } else {
-                                          final parsedPrice = double.tryParse(
-                                            sellingPriceC.text.replaceAll(',', ''),
-                                          );
+                                          final parsedPrice =
+                                              double.tryParse(
+                                                sellingPriceC
+                                                    .text
+                                                    .replaceAll(
+                                                      ',',
+                                                      '',
+                                                    ),
+                                              );
                                           final parsedCost =
                                               double.tryParse(
-                                                costPriceC.text.replaceAll(',', ''),
+                                                costPriceC
+                                                    .text
+                                                    .replaceAll(
+                                                      ',',
+                                                      '',
+                                                    ),
                                               ) ??
                                               0;
-                                          cartItem.customPrice = parsedPrice;
-                                          cartItem.quantity = qqty.toDouble();
-                                          cartItem.setCustomPrice = true;
+                                          cartItem.customPrice =
+                                              parsedPrice;
+                                          cartItem.quantity =
+                                              qqty.toDouble();
+                                          cartItem.setCustomPrice =
+                                              true;
                                           cartItem.setTotalPrice =
-                                              returnSalesProvider().setTotalPrice;
-                                          cartItem.item.name = nameC.text.trim();
-                                          cartItem.item.costPrice = parsedCost;
-                                          cartItem.item.sellingPrice = parsedPrice;
+                                              returnSalesProvider()
+                                                  .setTotalPrice;
+                                          cartItem
+                                              .item
+                                              .name = nameC
+                                                  .text
+                                                  .trim();
+                                          cartItem
+                                                  .item
+                                                  .costPrice =
+                                              parsedCost;
+                                          cartItem
+                                                  .item
+                                                  .sellingPrice =
+                                              parsedPrice;
                                           cartItem.addToStock =
-                                              returnSalesProvider().addToStock;
+                                              returnSalesProvider()
+                                                  .addToStock;
 
-                                          if (isNormalEdit == true) {
-                                            await returnSalesProvider().addItemToCart(
-                                              context: context,
-                                              newItem: cartItem,
-                                              isCustomEdit: true,
-                                            );
-                                            costPriceC.clear();
+                                          if (isNormalEdit ==
+                                              true) {
+                                            await returnSalesProvider()
+                                                .addItemToCart(
+                                                  context:
+                                                      context,
+                                                  newItem:
+                                                      cartItem,
+                                                  isCustomEdit:
+                                                      true,
+                                                );
+                                            costPriceC
+                                                .clear();
                                             nameC.clear();
-                                            sellingPriceC.clear();
-                                            pQuantity.clear();
+                                            sellingPriceC
+                                                .clear();
+                                            pQuantity
+                                                .clear();
                                             qqty = 0;
                                             closeAction();
-                                          } else if (existingQtty > qqty) {
-                                            var res = await pinCodeActionWithComment(
-                                              isMain: false,
-                                              context: context,
+                                          } else if (existingQtty >
+                                              qqty) {
+                                            var res = await verifyCartPinActionWithComment(
+                                              activity:
+                                                  CartPinActivity
+                                                      .deductItemQuantity,
+                                              context:
+                                                  context,
                                             );
-                                            if (res.verified) {
-                                              editCartItem.item.name =
-                                                  cartItem.item.name;
-                                              editCartItem.item.costPrice =
-                                                  cartItem.item.costPrice;
-                                              editCartItem.addToStock =
-                                                  cartItem.addToStock;
-                                              await returnSalesProvider()
-                                                  .editCartItemQuantity(
-                                                    cartItem: editCartItem,
-                                                    number: cartItem.quantity,
-                                                    customPrice:
-                                                        cartItem.customPrice,
-                                                    setTotalPrice:
-                                                        cartItem.setTotalPrice,
-                                                    setCustomPrice:
-                                                        cartItem.setCustomPrice,
-                                                    voidReason: res.comment,
-                                                  );
+                                            if (res
+                                                .verified) {
+                                              editCartItem
+                                                      .item
+                                                      .name =
+                                                  cartItem
+                                                      .item
+                                                      .name;
+                                              editCartItem
+                                                      .item
+                                                      .costPrice =
+                                                  cartItem
+                                                      .item
+                                                      .costPrice;
+                                              editCartItem
+                                                      .addToStock =
+                                                  cartItem
+                                                      .addToStock;
+                                              await returnSalesProvider().editCartItemQuantity(
+                                                cartItem:
+                                                    editCartItem,
+                                                number:
+                                                    cartItem
+                                                        .quantity,
+                                                customPrice:
+                                                    cartItem
+                                                        .customPrice,
+                                                setTotalPrice:
+                                                    cartItem
+                                                        .setTotalPrice,
+                                                setCustomPrice:
+                                                    cartItem
+                                                        .setCustomPrice,
+                                                voidReason:
+                                                    res.comment,
+                                              );
                                               closeAction();
                                             }
                                           } else {
-                                            editCartItem.item.name =
-                                                cartItem.item.name;
-                                            editCartItem.item.costPrice =
-                                                cartItem.item.costPrice;
-                                            editCartItem.addToStock =
-                                                cartItem.addToStock;
-                                            await returnSalesProvider()
-                                                .editCartItemQuantity(
-                                                  cartItem: editCartItem,
-                                                  number: cartItem.quantity,
-                                                  customPrice:
-                                                      cartItem.customPrice,
-                                                  setTotalPrice:
-                                                      cartItem.setTotalPrice,
-                                                  setCustomPrice:
-                                                      cartItem.setCustomPrice,
-                                                );
+                                            editCartItem
+                                                    .item
+                                                    .name =
+                                                cartItem
+                                                    .item
+                                                    .name;
+                                            editCartItem
+                                                    .item
+                                                    .costPrice =
+                                                cartItem
+                                                    .item
+                                                    .costPrice;
+                                            editCartItem
+                                                    .addToStock =
+                                                cartItem
+                                                    .addToStock;
+                                            await returnSalesProvider().editCartItemQuantity(
+                                              cartItem:
+                                                  editCartItem,
+                                              number:
+                                                  cartItem
+                                                      .quantity,
+                                              customPrice:
+                                                  cartItem
+                                                      .customPrice,
+                                              setTotalPrice:
+                                                  cartItem
+                                                      .setTotalPrice,
+                                              setCustomPrice:
+                                                  cartItem
+                                                      .setCustomPrice,
+                                            );
                                             closeAction();
                                           }
                                         }
@@ -958,21 +1032,14 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                               .currentCart()
                               .cartItems
                               .isNotEmpty) {
-                            if (returnShopProvider()
-                                    .userShop()
-                                    ?.trackCart ==
-                                true) {
-                              var res =
-                                  await pinCodeActionWithComment(
-                                    isMain: true,
-                                    context: context,
-                                  );
-                              if (res.verified) {
-                                returnSalesProvider()
-                                    .clearCart();
-                                Navigator.of(context).pop();
-                              }
-                            } else {
+                            var res =
+                                await verifyCartPinActionWithComment(
+                                  activity:
+                                      CartPinActivity
+                                          .clearCart,
+                                  context: context,
+                                );
+                            if (res.verified) {
                               returnSalesProvider()
                                   .clearCart();
                               Navigator.of(context).pop();
@@ -1902,33 +1969,22 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                                       title:
                                                                           'Remove Item?',
                                                                       action: () async {
-                                                                        if (returnShopProvider().userShop()?.trackCart ==
-                                                                            true) {
-                                                                          var res = await pinCodeActionWithComment(
-                                                                            isMain:
-                                                                                false,
-                                                                            context:
-                                                                                context,
-                                                                          );
-                                                                          if (res.verified &&
-                                                                              context.mounted) {
-                                                                            Navigator.of(
-                                                                              confirmContext,
-                                                                            ).pop();
-                                                                            returnSalesProvider().removeItemFromCart(
-                                                                              item,
+                                                                        var res = await verifyCartPinActionWithComment(
+                                                                          activity:
+                                                                              CartPinActivity.deleteItem,
+                                                                          context:
                                                                               context,
-                                                                              voidReason:
-                                                                                  res.comment,
-                                                                            );
-                                                                          }
-                                                                        } else {
+                                                                        );
+                                                                        if (res.verified &&
+                                                                            context.mounted) {
                                                                           Navigator.of(
                                                                             confirmContext,
                                                                           ).pop();
                                                                           returnSalesProvider().removeItemFromCart(
                                                                             item,
                                                                             context,
+                                                                            voidReason:
+                                                                                res.comment,
                                                                           );
                                                                         }
                                                                       },
@@ -2041,33 +2097,22 @@ class _MakeSalesMobileState extends State<MakeSalesMobile> {
                                                                               title:
                                                                                   'Remove Item?',
                                                                               action: () async {
-                                                                                if (returnShopProvider().userShop()?.trackCart ==
-                                                                                    true) {
-                                                                                  var res = await pinCodeActionWithComment(
-                                                                                    isMain:
-                                                                                        false,
-                                                                                    context:
-                                                                                        context,
-                                                                                  );
-                                                                                  if (res.verified &&
-                                                                                      context.mounted) {
-                                                                                    Navigator.of(
-                                                                                      confirmContext,
-                                                                                    ).pop();
-                                                                                    returnSalesProvider().removeItemFromCart(
-                                                                                      item,
+                                                                                var res = await verifyCartPinActionWithComment(
+                                                                                  activity:
+                                                                                      CartPinActivity.deleteItem,
+                                                                                  context:
                                                                                       context,
-                                                                                      voidReason:
-                                                                                          res.comment,
-                                                                                    );
-                                                                                  }
-                                                                                } else {
+                                                                                );
+                                                                                if (res.verified &&
+                                                                                    context.mounted) {
                                                                                   Navigator.of(
                                                                                     confirmContext,
                                                                                   ).pop();
                                                                                   returnSalesProvider().removeItemFromCart(
                                                                                     item,
                                                                                     context,
+                                                                                    voidReason:
+                                                                                        res.comment,
                                                                                   );
                                                                                 }
                                                                               },

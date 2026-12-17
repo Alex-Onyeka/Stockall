@@ -538,11 +538,13 @@ class BookingRecordsProvider extends ChangeNotifier {
   }
 
   // What checking [booking] out now would charge for leaving late. Null
-  // by its booked end and within the grace period.
+  // by its booked end and within the hotel's configured grace period.
   OverstayCharge? overstayChargeOf(BookingRecord booking) => overstayChargeFor(
     booking: booking,
     prices: _roomOf(booking)?.getPrices() ?? const [],
     now: DateTime.now(),
+    graceMinutes:
+        returnShopProvider().userShop()?.effectiveOverstayGraceMinutes ?? 0,
   );
 
   // Who charged, changed or skipped it, and what was suggested.

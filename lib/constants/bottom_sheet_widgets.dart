@@ -17,7 +17,7 @@ import 'package:stockall/components/discount_setter.dart/discount_setter_widget.
 import 'package:stockall/components/major/empty_widget_display.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/components/on_screen_keyboard_pin.dart/on_screen_keyboard_pin.dart';
-import 'package:stockall/components/pin_code_widget/my_pin_code_widget.dart';
+import 'package:stockall/classes/cart_pin_settings/cart_pin_settings.dart';
 import 'package:stockall/components/text_fields/edit_cart_text_field.dart';
 import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/components/text_fields/general_textfield_only.dart';
@@ -89,7 +89,8 @@ class _UnitsBottomSheetContentState
   late final FocusNode searchFocusNode;
   String? _localSelectedUnit;
 
-  bool get _usesLocalSelection => widget.onUnitChanged != null;
+  bool get _usesLocalSelection =>
+      widget.onUnitChanged != null;
 
   @override
   void initState() {
@@ -107,7 +108,8 @@ class _UnitsBottomSheetContentState
   void _toggleUnit(String unit) {
     if (_usesLocalSelection) {
       setState(() {
-        _localSelectedUnit = _localSelectedUnit == unit ? null : unit;
+        _localSelectedUnit =
+            _localSelectedUnit == unit ? null : unit;
       });
       widget.onUnitChanged!(_localSelectedUnit);
     } else {
@@ -158,7 +160,9 @@ class _UnitsBottomSheetContentState
             Navigator.of(dialogCtx).pop();
           },
           widget: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 450),
+            constraints: const BoxConstraints(
+              maxWidth: 450,
+            ),
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: 20,
@@ -473,7 +477,10 @@ class _UnitsBottomSheetContentState
                                       ),
                                       unit,
                                     ),
-                                    onTap: () => _toggleUnit(unit),
+                                    onTap:
+                                        () => _toggleUnit(
+                                          unit,
+                                        ),
                                     trailing: Checkbox(
                                       shape:
                                           const CircleBorder(
@@ -494,7 +501,11 @@ class _UnitsBottomSheetContentState
                                               .lightModeColor
                                               .prColor250,
                                       value: isSelected,
-                                      onChanged: (value) => _toggleUnit(unit),
+                                      onChanged:
+                                          (value) =>
+                                              _toggleUnit(
+                                                unit,
+                                              ),
                                     ),
                                   ),
                                 ),
@@ -1671,9 +1682,9 @@ void departmentsBottomSheet(
                             ).unfocus();
                           },
                           icon: Icon(
-                            returnData(
-                                  context: context,
-                                ).selectedDepartments.isNotEmpty
+                            returnData(context: context)
+                                    .selectedDepartments
+                                    .isNotEmpty
                                 ? Icons.check
                                 : Icons.clear_rounded,
                           ),
@@ -1703,7 +1714,9 @@ void departmentsBottomSheet(
                                     context,
                                   ),
                                   height: 30,
-                                  icon: Icons.store_mall_directory_outlined,
+                                  icon:
+                                      Icons
+                                          .store_mall_directory_outlined,
                                   altAction: () async {
                                     await returnDepartmentProvider()
                                         .getDepartments();
@@ -1817,8 +1830,9 @@ void departmentsBottomSheet(
                         onTap: () {
                           Navigator.of(context).pop();
                         },
-                        borderRadius:
-                            BorderRadius.circular(5),
+                        borderRadius: BorderRadius.circular(
+                          5,
+                        ),
                         child: Container(
                           padding: EdgeInsets.symmetric(
                             vertical: 10,
@@ -1828,9 +1842,9 @@ void departmentsBottomSheet(
                             borderRadius:
                                 BorderRadius.circular(5),
                             color:
-                                returnTheme(context)
-                                    .lightModeColor
-                                    .prColor300,
+                                returnTheme(
+                                  context,
+                                ).lightModeColor.prColor300,
                           ),
                           child: Center(
                             child: Text(
@@ -2250,7 +2264,8 @@ void selectProductSales({
   final heightController = TextEditingController();
   final wastageController = TextEditingController();
   final bool is2DItem = cartItem.item.quantityType == 2;
-  final bool itemHasDimensions = cartItem.item.hasDimensions;
+  final bool itemHasDimensions =
+      cartItem.item.hasDimensions;
   final double? originalWidth =
       cartItem.item.widthDimension;
   final double? originalHeight =
@@ -2419,9 +2434,7 @@ void selectProductSales({
   }
 
   unitUuid = cartItem.unitUuid ?? getPrimaryUnit().uuid;
-  isAreaUnit =
-      is2DItem &&
-      getPrimaryUnit().isAreaUnit;
+  isAreaUnit = is2DItem && getPrimaryUnit().isAreaUnit;
 
   // Editing a line sold at a custom size reopens it in
   // dimensions mode with the values filled in.
@@ -2581,8 +2594,7 @@ void selectProductSales({
           tempUnitList
               .where(
                 (unit) =>
-                    unit.isAreaUnit &&
-                    unit.conversion == 1,
+                    unit.isAreaUnit && unit.conversion == 1,
               )
               .firstOrNull;
       if (areaUnit != null) {
@@ -3045,7 +3057,8 @@ void selectProductSales({
                                 builder: (context) {
                                   if (!is2DItem ||
                                       isAreaUnit ||
-                                      (quantityTypeTemp == 1 &&
+                                      (quantityTypeTemp ==
+                                              1 &&
                                           itemHasDimensions)) {
                                     return Container();
                                   } else {
@@ -3068,15 +3081,16 @@ void selectProductSales({
                                               value,
                                             ) {
                                               setState(() {
-                                                if (originalWidth != null &&
+                                                if (originalWidth !=
+                                                        null &&
                                                     (double.tryParse(
-                                                          widthController.text.replaceAll(
-                                                            ',',
-                                                            '',
-                                                          ),
-                                                        ) ??
-                                                        0) >
-                                                    originalWidth) {
+                                                              widthController.text.replaceAll(
+                                                                ',',
+                                                                '',
+                                                              ),
+                                                            ) ??
+                                                            0) >
+                                                        originalWidth) {
                                                   widthController
                                                           .text =
                                                       '0';
@@ -3111,15 +3125,16 @@ void selectProductSales({
                                               value,
                                             ) {
                                               setState(() {
-                                                if (originalHeight != null &&
+                                                if (originalHeight !=
+                                                        null &&
                                                     (double.tryParse(
-                                                          heightController.text.replaceAll(
-                                                            ',',
-                                                            '',
-                                                          ),
-                                                        ) ??
-                                                        0) >
-                                                    originalHeight) {
+                                                              heightController.text.replaceAll(
+                                                                ',',
+                                                                '',
+                                                              ),
+                                                            ) ??
+                                                            0) >
+                                                        originalHeight) {
                                                   heightController
                                                           .text =
                                                       '0';
@@ -3315,7 +3330,8 @@ void selectProductSales({
                                   selectUnit(d ?? '');
                                   isAreaUnit =
                                       is2DItem &&
-                                      getPrimaryUnit().isAreaUnit;
+                                      getPrimaryUnit()
+                                          .isAreaUnit;
                                   if (isAreaUnit) {
                                     quantityTypeTemp = 1;
                                     widthController.clear();
@@ -3332,10 +3348,13 @@ void selectProductSales({
                                   );
                                   return;
                                 }
-                                if (cartItemTemp.item.isManaged &&
+                                if (cartItemTemp
+                                        .item
+                                        .isManaged &&
                                     !returnSalesProvider()
                                         .isStockFreeCartType(
-                                          currentCart().cartItemTypeIndex,
+                                          currentCart()
+                                              .cartItemTypeIndex,
                                         ) &&
                                     getPrimaryUnitQuantityMultiplied(
                                           newQuantity:
@@ -3946,18 +3965,17 @@ void selectProductSales({
                                               false) {
                                             if (!deferQuantityValidation() &&
                                                 !returnSalesProvider().canAddProductToCart(
-                                              isEdit:
-                                                  isEdit,
-                                              newCartItem:
-                                                  cartItem,
-                                              quantityToAdd:
-                                                  getPrimaryUnitQuantityMultiplied(
+                                                  isEdit:
+                                                      isEdit,
+                                                  newCartItem:
+                                                      cartItem,
+                                                  quantityToAdd: getPrimaryUnitQuantityMultiplied(
                                                     newQuantity:
                                                         entered,
                                                   ),
-                                              // useGroupUnit:
-                                              //     useGroupQuantityTemp,
-                                            )) {
+                                                  // useGroupUnit:
+                                                  //     useGroupQuantityTemp,
+                                                )) {
                                               showDialog(
                                                 context:
                                                     context,
@@ -4072,37 +4090,45 @@ void selectProductSales({
                                             .text
                                             .isNotEmpty &&
                                         !authorization(
-                                              authorized:
-                                                  Authorizations()
-                                                      .sellBelowLowestSellingPrice,
-                                            ) &&
-                                            (() {
-                                              final enteredPrice =
-                                                  double.tryParse(
-                                                    priceController.text
-                                                        .replaceAll(',', ''),
-                                                  ) ??
-                                                  0;
-                                              final perUnitEntered =
-                                                  returnSalesProvider()
-                                                              .setTotalPrice &&
-                                                          qqty > 0
-                                                      ? enteredPrice / qqty
-                                                      : enteredPrice;
-                                              final minUnitPrice =
-                                                  (is2DItem && !isAreaUnit)
-                                                      ? getPrimaryPrice()
-                                                              .priceValue *
-                                                          getPrimaryUnit()
-                                                              .conversion *
-                                                          ((resolvedWidth() ??
-                                                                  0) *
-                                                              (resolvedHeight() ??
-                                                                  0))
-                                                      : getCurrentSellingPrice();
-                                              return minUnitPrice >
-                                                  perUnitEntered + 1e-6;
-                                            })()) {
+                                          authorized:
+                                              Authorizations()
+                                                  .sellBelowLowestSellingPrice,
+                                        ) &&
+                                        (() {
+                                          final enteredPrice =
+                                              double.tryParse(
+                                                priceController
+                                                    .text
+                                                    .replaceAll(
+                                                      ',',
+                                                      '',
+                                                    ),
+                                              ) ??
+                                              0;
+                                          final perUnitEntered =
+                                              returnSalesProvider()
+                                                          .setTotalPrice &&
+                                                      qqty >
+                                                          0
+                                                  ? enteredPrice /
+                                                      qqty
+                                                  : enteredPrice;
+                                          final minUnitPrice =
+                                              (is2DItem &&
+                                                      !isAreaUnit)
+                                                  ? getPrimaryPrice()
+                                                          .priceValue *
+                                                      getPrimaryUnit()
+                                                          .conversion *
+                                                      ((resolvedWidth() ??
+                                                              0) *
+                                                          (resolvedHeight() ??
+                                                              0))
+                                                  : getCurrentSellingPrice();
+                                          return minUnitPrice >
+                                              perUnitEntered +
+                                                  1e-6;
+                                        })()) {
                                       showDialog(
                                         context: context,
                                         builder: (
@@ -4257,16 +4283,20 @@ void selectProductSales({
                                         if (isEdit) {
                                           Future<void>
                                           saveEditedCartItem({
-                                            String? voidReason,
+                                            String?
+                                            voidReason,
                                           }) async {
-                                            final proceedDraft = await returnSalesProvider()
-                                                .confirmDraftStockOrExpiryWarning(
+                                            final proceedDraft = await returnSalesProvider().confirmDraftStockOrExpiryWarning(
                                               context,
-                                              newCartItem: cartItem,
-                                              quantityToAdd: billedQuantity(),
+                                              newCartItem:
+                                                  cartItem,
+                                              quantityToAdd:
+                                                  billedQuantity(),
                                               isEdit: true,
                                             );
-                                            if (!proceedDraft || !context.mounted) {
+                                            if (!proceedDraft ||
+                                                !context
+                                                    .mounted) {
                                               return;
                                             }
                                             final success = await returnSalesProvider().editCartItemQuantity(
@@ -4284,7 +4314,8 @@ void selectProductSales({
                                                           '',
                                                         ),
                                                   ) ??
-                                                  cartItem.quantity,
+                                                  cartItem
+                                                      .quantity,
                                               customPrice: double.tryParse(
                                                 priceController
                                                     .text
@@ -4297,7 +4328,8 @@ void selectProductSales({
                                                   priceController
                                                       .text
                                                       .isNotEmpty,
-                                              voidReason: voidReason,
+                                              voidReason:
+                                                  voidReason,
                                             );
                                             if (context
                                                 .mounted) {
@@ -4325,24 +4357,22 @@ void selectProductSales({
                                             }
                                           }
 
-                                          if (returnShopProvider()
-                                                      .userShop()
-                                                      ?.trackCart ==
-                                                  true &&
-                                              existingQtty >
-                                                  getQtty()) {
-                                            var res =
-                                                await pinCodeActionWithComment(
-                                                  context:
-                                                      context,
-                                                  isMain:
-                                                      false,
-                                                );
-                                            if (res.verified) {
+                                          if (existingQtty >
+                                              getQtty()) {
+                                            var res = await verifyCartPinActionWithComment(
+                                              context:
+                                                  context,
+                                              activity:
+                                                  CartPinActivity
+                                                      .deductItemQuantity,
+                                            );
+                                            if (res
+                                                .verified) {
                                               cartItem.useGroupQuantity =
                                                   true;
                                               await saveEditedCartItem(
-                                                voidReason: res.comment,
+                                                voidReason:
+                                                    res.comment,
                                               );
                                             }
                                           } else {

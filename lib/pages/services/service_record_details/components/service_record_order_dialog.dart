@@ -7,7 +7,7 @@ import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/discount_setter.dart/discount_setter_widget.dart';
-import 'package:stockall/components/pin_code_widget/my_pin_code_widget.dart';
+import 'package:stockall/classes/cart_pin_settings/cart_pin_settings.dart';
 import 'package:stockall/constants/bottom_sheet_widgets.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
@@ -38,7 +38,8 @@ Future<CheckoutResponse?> showServiceRecordOrderDialog({
   final res = await showDialog<CheckoutResponse>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => ServiceRecordOrderDialog(record: record),
+    builder:
+        (_) => ServiceRecordOrderDialog(record: record),
   );
   sales.endServiceRecordCart();
   return res;
@@ -57,7 +58,8 @@ class ServiceRecordOrderDialog extends StatefulWidget {
       _ServiceRecordOrderDialogState();
 }
 
-class _ServiceRecordOrderDialogState extends State<ServiceRecordOrderDialog> {
+class _ServiceRecordOrderDialogState
+    extends State<ServiceRecordOrderDialog> {
   final searchController = TextEditingController();
   final priceController = TextEditingController();
   final quantityController = TextEditingController();
@@ -92,10 +94,19 @@ class _ServiceRecordOrderDialogState extends State<ServiceRecordOrderDialog> {
       sales.isServiceRecordCartActive &&
       sales.activeServiceRecordUuid == record.uuid;
 
-  void _info(ThemeProvider theme, String title, String message) {
+  void _info(
+    ThemeProvider theme,
+    String title,
+    String message,
+  ) {
     showDialog(
       context: context,
-      builder: (_) => InfoAlert(theme: theme, title: title, message: message),
+      builder:
+          (_) => InfoAlert(
+            theme: theme,
+            title: title,
+            message: message,
+          ),
     );
   }
 
@@ -111,7 +122,8 @@ class _ServiceRecordOrderDialogState extends State<ServiceRecordOrderDialog> {
             theme: theme,
             title: title,
             message: message,
-            action: () => Navigator.of(confirmCtx).pop(true),
+            action:
+                () => Navigator.of(confirmCtx).pop(true),
           ),
     );
     return ok == true;
@@ -121,14 +133,15 @@ class _ServiceRecordOrderDialogState extends State<ServiceRecordOrderDialog> {
     showGeneralDialog(
       context: context,
       pageBuilder:
-          (panelContext, animation, secondaryAnimation) => CustomBottomPanel(
-            searchController: searchController,
-            servicesOnly: false,
-            close: () {
-              Navigator.of(panelContext).pop();
-              searchController.clear();
-            },
-          ),
+          (panelContext, animation, secondaryAnimation) =>
+              CustomBottomPanel(
+                searchController: searchController,
+                servicesOnly: false,
+                close: () {
+                  Navigator.of(panelContext).pop();
+                  searchController.clear();
+                },
+              ),
     );
   }
 
@@ -169,13 +182,21 @@ class _ServiceRecordOrderDialogState extends State<ServiceRecordOrderDialog> {
               'You want to remove an item from the list. Are you sure you want to proceed?',
           title: 'Remove Item?',
           action: () async {
-            if (returnShopProvider().userShop()?.trackCart == true) {
-              final ok = await pinCodeAction(isMain: false, context: context);
-              if (!ok || !confirmContext.mounted) return;
-            }
-            if (confirmContext.mounted) Navigator.of(confirmContext).pop();
+            final res =
+                await verifyCartPinActionWithComment(
+                  activity: CartPinActivity.deleteItem,
+                  context: context,
+                );
+            if (!res.verified || !confirmContext.mounted)
+              return;
+            if (confirmContext.mounted)
+              Navigator.of(confirmContext).pop();
             if (mounted) {
-              returnSalesProvider().removeItemFromCart(item, context);
+              returnSalesProvider().removeItemFromCart(
+                item,
+                context,
+                voidReason: res.comment,
+              );
             }
           },
         );
@@ -190,7 +211,9 @@ class _ServiceRecordOrderDialogState extends State<ServiceRecordOrderDialog> {
       'All items will be removed from this list. Are you sure you want to proceed?',
     );
     if (!ok) return;
-    await returnSalesProvider().clearCart(keepCustomer: true);
+    await returnSalesProvider().clearCart(
+      keepCustomer: true,
+    );
   }
 
   List<PaymentEntry> _payments() {
@@ -199,16 +222,34 @@ class _ServiceRecordOrderDialogState extends State<ServiceRecordOrderDialog> {
     final sales = returnSalesProvider();
     final total = sales.calcFinalTotal();
     if (payMethod == PaymentMethods.cash) {
-      return [PaymentEntry(method: PaymentMethods.cash, amount: total)];
+      return [
+        PaymentEntry(
+          method: PaymentMethods.cash,
+          amount: total,
+        ),
+      ];
     }
     if (payMethod == PaymentMethods.bank) {
-      return [PaymentEntry(method: PaymentMethods.bank, amount: total)];
+      return [
+        PaymentEntry(
+          method: PaymentMethods.bank,
+          amount: total,
+        ),
+      ];
     }
     final cash = amount(cashController);
     final bank = amount(bankController);
     return [
-      if (cash > 0) PaymentEntry(method: PaymentMethods.cash, amount: cash),
-      if (bank > 0) PaymentEntry(method: PaymentMethods.bank, amount: bank),
+      if (cash > 0)
+        PaymentEntry(
+          method: PaymentMethods.cash,
+          amount: cash,
+        ),
+      if (bank > 0)
+        PaymentEntry(
+          method: PaymentMethods.bank,
+          amount: bank,
+        ),
     ];
   }
 
@@ -223,7 +264,8 @@ class _ServiceRecordOrderDialogState extends State<ServiceRecordOrderDialog> {
     final type = sales.currentCart().cartItemTypeIndex ?? 1;
     if (type == 1) {
       // Pay Now -> proceed to payment step
-      cashController.text = sales.calcFinalTotal().toString();
+      cashController.text =
+          sales.calcFinalTotal().toString();
       bankController.text = '0';
       accountController.text = '0';
       setState(() => isPaying = true);
@@ -278,7 +320,10 @@ class _ServiceRecordOrderDialogState extends State<ServiceRecordOrderDialog> {
     await _save(theme, payments);
   }
 
-  Future<void> _save(ThemeProvider theme, List<PaymentEntry> payments) async {
+  Future<void> _save(
+    ThemeProvider theme,
+    List<PaymentEntry> payments,
+  ) async {
     final sales = returnSalesProvider();
     setState(() => isBusy = true);
     final res = await sales.checkoutMain(
@@ -320,29 +365,51 @@ class _ServiceRecordOrderDialogState extends State<ServiceRecordOrderDialog> {
             children: [
               // Header
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 8, 10),
+                padding: const EdgeInsets.fromLTRB(
+                  16,
+                  12,
+                  8,
+                  10,
+                ),
                 child: Row(
                   children: [
                     if (isPaying)
                       IconButton(
-                        onPressed: () => setState(() => isPaying = false),
-                        icon: const Icon(Icons.arrow_back, size: 20),
+                        onPressed:
+                            () => setState(
+                              () => isPaying = false,
+                            ),
+                        icon: const Icon(
+                          Icons.arrow_back,
+                          size: 20,
+                        ),
                       ),
                     Expanded(
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment:
+                            CrossAxisAlignment.start,
                         children: [
                           Text(
-                            isPaying ? 'Pay Now' : 'Add Items to Service Record',
+                            isPaying
+                                ? 'Pay Now'
+                                : 'Add Items to Service Record',
                             style: TextStyle(
-                              fontSize: theme.mobileTexts.h4.fontSize,
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .h4
+                                      .fontSize,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                           Text(
                             '${record.serviceName} · ${record.customerName?.isNotEmpty == true ? record.customerName : 'Walk-in Customer'}',
                             style: TextStyle(
-                              fontSize: theme.mobileTexts.b4.fontSize,
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b4
+                                      .fontSize,
                               color: Colors.grey.shade600,
                             ),
                           ),
@@ -354,17 +421,26 @@ class _ServiceRecordOrderDialogState extends State<ServiceRecordOrderDialog> {
                         onPressed: () => _clear(theme),
                         child: const Text(
                           'Clear',
-                          style: TextStyle(color: Colors.red),
+                          style: TextStyle(
+                            color: Colors.red,
+                          ),
                         ),
                       ),
                     IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close, size: 20),
+                      onPressed:
+                          () => Navigator.of(context).pop(),
+                      icon: const Icon(
+                        Icons.close,
+                        size: 20,
+                      ),
                     ),
                   ],
                 ),
               ),
-              Divider(height: 1, color: Colors.grey.shade300),
+              Divider(
+                height: 1,
+                color: Colors.grey.shade300,
+              ),
               // Body
               Expanded(
                 child:
@@ -372,91 +448,142 @@ class _ServiceRecordOrderDialogState extends State<ServiceRecordOrderDialog> {
                         ? SingleChildScrollView(
                           padding: const EdgeInsets.all(16),
                           child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            crossAxisAlignment:
+                                CrossAxisAlignment.stretch,
                             spacing: 12,
                             children: [
                               Container(
-                                padding: const EdgeInsets.all(14),
+                                padding:
+                                    const EdgeInsets.all(
+                                      14,
+                                    ),
                                 decoration: BoxDecoration(
-                                  color: Colors.grey.shade50,
-                                  borderRadius: BorderRadius.circular(10),
+                                  color:
+                                      Colors.grey.shade50,
+                                  borderRadius:
+                                      BorderRadius.circular(
+                                        10,
+                                      ),
                                   border: Border.all(
-                                    color: Colors.grey.shade300,
+                                    color:
+                                        Colors
+                                            .grey
+                                            .shade300,
                                   ),
                                 ),
                                 child: Row(
                                   mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
+                                      MainAxisAlignment
+                                          .spaceBetween,
                                   children: [
                                     Text(
                                       'Total Due',
                                       style: TextStyle(
-                                        fontSize: theme.mobileTexts.b2.fontSize,
-                                        fontWeight: FontWeight.bold,
+                                        fontSize:
+                                            theme
+                                                .mobileTexts
+                                                .b2
+                                                .fontSize,
+                                        fontWeight:
+                                            FontWeight.bold,
                                       ),
                                     ),
                                     Text(
                                       formatMoneyBig(
-                                        amount: sales.calcFinalTotal(),
+                                        amount:
+                                            sales
+                                                .calcFinalTotal(),
                                         context: context,
                                       ),
                                       style: TextStyle(
-                                        fontSize: theme.mobileTexts.h4.fontSize,
-                                        fontWeight: FontWeight.bold,
-                                        color: theme.lightModeColor.prColor300,
+                                        fontSize:
+                                            theme
+                                                .mobileTexts
+                                                .h4
+                                                .fontSize,
+                                        fontWeight:
+                                            FontWeight.bold,
+                                        color:
+                                            theme
+                                                .lightModeColor
+                                                .prColor300,
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
-                              DropdownButtonFormField<String>(
+                              DropdownButtonFormField<
+                                String
+                              >(
                                 value: payMethod,
-                                decoration: const InputDecoration(
-                                  labelText: 'Payment Method',
-                                  border: OutlineInputBorder(),
-                                ),
+                                decoration:
+                                    const InputDecoration(
+                                      labelText:
+                                          'Payment Method',
+                                      border:
+                                          OutlineInputBorder(),
+                                    ),
                                 items: const [
                                   DropdownMenuItem(
-                                    value: PaymentMethods.cash,
+                                    value:
+                                        PaymentMethods.cash,
                                     child: Text('Cash'),
                                   ),
                                   DropdownMenuItem(
-                                    value: PaymentMethods.bank,
-                                    child: Text('Bank / Transfer'),
+                                    value:
+                                        PaymentMethods.bank,
+                                    child: Text(
+                                      'Bank / Transfer',
+                                    ),
                                   ),
                                   DropdownMenuItem(
-                                    value: PaymentMethods.split,
-                                    child: Text('Split (Cash + Bank)'),
+                                    value:
+                                        PaymentMethods
+                                            .split,
+                                    child: Text(
+                                      'Split (Cash + Bank)',
+                                    ),
                                   ),
                                 ],
                                 onChanged: (v) {
                                   if (v != null) {
-                                    setState(() => payMethod = v);
+                                    setState(
+                                      () => payMethod = v,
+                                    );
                                   }
                                 },
                               ),
-                              if (payMethod == PaymentMethods.split) ...[
+                              if (payMethod ==
+                                  PaymentMethods.split) ...[
                                 TextField(
-                                  controller: cashController,
+                                  controller:
+                                      cashController,
                                   keyboardType:
                                       const TextInputType.numberWithOptions(
                                         decimal: true,
                                       ),
-                                  decoration: const InputDecoration(
-                                    labelText: 'Cash Amount',
-                                    border: OutlineInputBorder(),
-                                  ),
+                                  decoration:
+                                      const InputDecoration(
+                                        labelText:
+                                            'Cash Amount',
+                                        border:
+                                            OutlineInputBorder(),
+                                      ),
                                 ),
                                 TextField(
-                                  controller: bankController,
+                                  controller:
+                                      bankController,
                                   keyboardType:
                                       const TextInputType.numberWithOptions(
                                         decimal: true,
                                       ),
-                                  decoration: const InputDecoration(
-                                    labelText: 'Bank Amount',
-                                    border: OutlineInputBorder(),
-                                  ),
+                                  decoration:
+                                      const InputDecoration(
+                                        labelText:
+                                            'Bank Amount',
+                                        border:
+                                            OutlineInputBorder(),
+                                      ),
                                 ),
                               ],
                             ],
@@ -466,40 +593,49 @@ class _ServiceRecordOrderDialogState extends State<ServiceRecordOrderDialog> {
                           children: [
                             // Mode switcher: Pay Now vs Add to Record
                             Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                16,
-                                12,
-                                16,
-                                8,
-                              ),
+                              padding:
+                                  const EdgeInsets.fromLTRB(
+                                    16,
+                                    12,
+                                    16,
+                                    8,
+                                  ),
                               child: Row(
                                 spacing: 8,
                                 children: [
                                   Expanded(
                                     child: ChoiceChip(
                                       label: const Center(
-                                        child: Text('Pay Now'),
+                                        child: Text(
+                                          'Pay Now',
+                                        ),
                                       ),
                                       selected: type == 1,
                                       onSelected: (_) {
-                                        sales.switchInvoiceSale(
-                                          value: 1,
-                                          context: context,
-                                        );
+                                        sales
+                                            .switchInvoiceSale(
+                                              value: 1,
+                                              context:
+                                                  context,
+                                            );
                                       },
                                     ),
                                   ),
                                   Expanded(
                                     child: ChoiceChip(
                                       label: const Center(
-                                        child: Text('Add to Record'),
+                                        child: Text(
+                                          'Add to Record',
+                                        ),
                                       ),
                                       selected: type == 2,
                                       onSelected: (_) {
-                                        sales.switchInvoiceSale(
-                                          value: 2,
-                                          context: context,
-                                        );
+                                        sales
+                                            .switchInvoiceSale(
+                                              value: 2,
+                                              context:
+                                                  context,
+                                            );
                                       },
                                     ),
                                   ),
@@ -507,15 +643,24 @@ class _ServiceRecordOrderDialogState extends State<ServiceRecordOrderDialog> {
                               ),
                             ),
                             Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
+                              padding:
+                                  const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                  ),
                               child: OutlinedButton.icon(
                                 onPressed: _addItem,
-                                icon: const Icon(Icons.add, size: 18),
-                                label: const Text('Add Item'),
+                                icon: const Icon(
+                                  Icons.add,
+                                  size: 18,
+                                ),
+                                label: const Text(
+                                  'Add Item',
+                                ),
                                 style: OutlinedButton.styleFrom(
-                                  minimumSize: const Size.fromHeight(42),
+                                  minimumSize:
+                                      const Size.fromHeight(
+                                        42,
+                                      ),
                                 ),
                               ),
                             ),
@@ -526,38 +671,62 @@ class _ServiceRecordOrderDialogState extends State<ServiceRecordOrderDialog> {
                                       ? Center(
                                         child: Text(
                                           'No items added yet.\nTap "Add Item" to select products.',
-                                          textAlign: TextAlign.center,
+                                          textAlign:
+                                              TextAlign
+                                                  .center,
                                           style: TextStyle(
                                             fontSize:
-                                                theme.mobileTexts.b3.fontSize,
-                                            color: Colors.grey.shade600,
+                                                theme
+                                                    .mobileTexts
+                                                    .b3
+                                                    .fontSize,
+                                            color:
+                                                Colors
+                                                    .grey
+                                                    .shade600,
                                           ),
                                         ),
                                       )
                                       : ListView.builder(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                        ),
-                                        itemCount: items.length,
-                                        itemBuilder: (ctx, i) {
-                                          final item = items[i];
+                                        padding:
+                                            const EdgeInsets.symmetric(
+                                              horizontal:
+                                                  12,
+                                            ),
+                                        itemCount:
+                                            items.length,
+                                        itemBuilder: (
+                                          ctx,
+                                          i,
+                                        ) {
+                                          final item =
+                                              items[i];
                                           return CartItemMain(
                                             cartItem: item,
                                             theme: theme,
                                             editAction:
-                                                () => _editItem(theme, item),
+                                                () =>
+                                                    _editItem(
+                                                      theme,
+                                                      item,
+                                                    ),
                                             deleteCartItem:
-                                                () => _removeItem(theme, item),
+                                                () =>
+                                                    _removeItem(
+                                                      theme,
+                                                      item,
+                                                    ),
                                           );
                                         },
                                       ),
                             ),
                             if (items.isNotEmpty)
                               Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 6,
-                                ),
+                                padding:
+                                    const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                      vertical: 6,
+                                    ),
                                 child: DiscountSetterWidget(
                                   discountPercentController:
                                       discountPercentController,
@@ -568,21 +737,30 @@ class _ServiceRecordOrderDialogState extends State<ServiceRecordOrderDialog> {
                           ],
                         ),
               ),
-              Divider(height: 1, color: Colors.grey.shade300),
+              Divider(
+                height: 1,
+                color: Colors.grey.shade300,
+              ),
               // Footer
               Padding(
                 padding: const EdgeInsets.all(14),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  crossAxisAlignment:
+                      CrossAxisAlignment.stretch,
                   spacing: 10,
                   children: [
                     Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      mainAxisAlignment:
+                          MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
                           'Total (${items.length} item${items.length == 1 ? '' : 's'})',
                           style: TextStyle(
-                            fontSize: theme.mobileTexts.b2.fontSize,
+                            fontSize:
+                                theme
+                                    .mobileTexts
+                                    .b2
+                                    .fontSize,
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -592,9 +770,16 @@ class _ServiceRecordOrderDialogState extends State<ServiceRecordOrderDialog> {
                             context: context,
                           ),
                           style: TextStyle(
-                            fontSize: theme.mobileTexts.h4.fontSize,
+                            fontSize:
+                                theme
+                                    .mobileTexts
+                                    .h4
+                                    .fontSize,
                             fontWeight: FontWeight.bold,
-                            color: theme.lightModeColor.prColor300,
+                            color:
+                                theme
+                                    .lightModeColor
+                                    .prColor300,
                           ),
                         ),
                       ],
@@ -604,9 +789,10 @@ class _ServiceRecordOrderDialogState extends State<ServiceRecordOrderDialog> {
                       action:
                           isBusy || items.isEmpty
                               ? () {}
-                              : () => isPaying
-                                  ? _pay(theme)
-                                  : _checkOut(theme),
+                              : () =>
+                                  isPaying
+                                      ? _pay(theme)
+                                      : _checkOut(theme),
                       text:
                           isPaying
                               ? 'Confirm Payment'
@@ -622,21 +808,30 @@ class _ServiceRecordOrderDialogState extends State<ServiceRecordOrderDialog> {
           if (isBusy)
             Container(
               color: Colors.black26,
-              child: const Center(child: CircularProgressIndicator()),
+              child: const Center(
+                child: CircularProgressIndicator(),
+              ),
             ),
         ],
       ),
     );
 
     if (isMobile) {
-      return Dialog.fullscreen(child: SafeArea(child: content));
+      return Dialog.fullscreen(
+        child: SafeArea(child: content),
+      );
     }
     return Dialog(
       backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
       clipBehavior: Clip.antiAlias,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560, maxHeight: 680),
+        constraints: const BoxConstraints(
+          maxWidth: 560,
+          maxHeight: 680,
+        ),
         child: content,
       ),
     );

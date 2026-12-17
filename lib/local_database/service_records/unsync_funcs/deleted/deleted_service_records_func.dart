@@ -1,7 +1,6 @@
 import 'package:hive/hive.dart';
 import 'package:stockall/classes/services/unsynced/deleted_service_record.dart';
 import 'package:stockall/local_database/hive_box_helper.dart';
-import 'package:stockall/main.dart';
 
 class DeletedServiceRecordsFunc {
   static final DeletedServiceRecordsFunc instance =
@@ -14,12 +13,16 @@ class DeletedServiceRecordsFunc {
 
   Future<void> init() async {
     safeRegisterAdapter(DeletedServiceRecordAdapter());
-    _box = await openBoxSafely<DeletedServiceRecord>(boxName);
+    _box = await openBoxSafely<DeletedServiceRecord>(
+      boxName,
+    );
   }
 
   Box<DeletedServiceRecord> get box {
     if (_box == null) {
-      throw Exception('DeletedServiceRecordsFunc not initialized.');
+      throw Exception(
+        'DeletedServiceRecordsFunc not initialized.',
+      );
     }
     return _box!;
   }

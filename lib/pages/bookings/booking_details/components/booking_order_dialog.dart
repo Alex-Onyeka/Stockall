@@ -11,7 +11,7 @@ import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/buttons/payment_type_button.dart';
 import 'package:stockall/components/discount_setter.dart/discount_setter_widget.dart';
-import 'package:stockall/components/pin_code_widget/my_pin_code_widget.dart';
+import 'package:stockall/classes/cart_pin_settings/cart_pin_settings.dart';
 import 'package:stockall/constants/bottom_sheet_widgets.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
@@ -48,7 +48,10 @@ Future<CheckoutResponse?> showBookingOrderDialog({
     bookingUuid: booking.uuid,
     customerUuid: booking.customerUuid,
     customerName: booking.customerName,
-    kind: services ? BookingCartKind.services : BookingCartKind.items,
+    kind:
+        services
+            ? BookingCartKind.services
+            : BookingCartKind.items,
   );
   if (!context.mounted) {
     sales.endBookingCart();
@@ -57,7 +60,11 @@ Future<CheckoutResponse?> showBookingOrderDialog({
   final res = await showDialog<CheckoutResponse>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => BookingOrderDialog(booking: booking, services: services),
+    builder:
+        (_) => BookingOrderDialog(
+          booking: booking,
+          services: services,
+        ),
   );
   // Make Sales' cart is current again (already, after a checkout).
   sales.endBookingCart();
@@ -76,10 +83,12 @@ class BookingOrderDialog extends StatefulWidget {
   });
 
   @override
-  State<BookingOrderDialog> createState() => _BookingOrderDialogState();
+  State<BookingOrderDialog> createState() =>
+      _BookingOrderDialogState();
 }
 
-class _BookingOrderDialogState extends State<BookingOrderDialog> {
+class _BookingOrderDialogState
+    extends State<BookingOrderDialog> {
   final searchController = TextEditingController();
   final priceController = TextEditingController();
   final quantityController = TextEditingController();
@@ -103,7 +112,8 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
       if (!mounted) return;
       _projectOrder();
       // Who did the service is picked from the sub-staff on this device.
-      if (services && returnSubStaffProvider().subStaffsMain.isEmpty) {
+      if (services &&
+          returnSubStaffProvider().subStaffsMain.isEmpty) {
         returnSubStaffProvider().getSubStaffsOffline();
       }
     });
@@ -153,7 +163,9 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
         for (final item in cart.getCartItems())
           {
             'name': item.item.name,
-            'qty': formatLargeNumberDouble(item.displayQuantity()),
+            'qty': formatLargeNumberDouble(
+              item.displayQuantity(),
+            ),
             'unit': item.getSelectedUnit().name,
             'total': item.totalCost(),
           },
@@ -170,10 +182,19 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
     returnMultiDisplayProvider().showHotelView(payload);
   }
 
-  void _info(ThemeProvider theme, String title, String message) {
+  void _info(
+    ThemeProvider theme,
+    String title,
+    String message,
+  ) {
     showDialog(
       context: context,
-      builder: (_) => InfoAlert(theme: theme, title: title, message: message),
+      builder:
+          (_) => InfoAlert(
+            theme: theme,
+            title: title,
+            message: message,
+          ),
     );
   }
 
@@ -191,14 +212,15 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
     showGeneralDialog(
       context: context,
       pageBuilder:
-          (panelContext, animation, secondaryAnimation) => CustomBottomPanel(
-            searchController: searchController,
-            servicesOnly: services,
-            close: () {
-              Navigator.of(panelContext).pop();
-              searchController.clear();
-            },
-          ),
+          (panelContext, animation, secondaryAnimation) =>
+              CustomBottomPanel(
+                searchController: searchController,
+                servicesOnly: services,
+                close: () {
+                  Navigator.of(panelContext).pop();
+                  searchController.clear();
+                },
+              ),
     );
   }
 
@@ -246,13 +268,20 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
               'You want to remove an Item from the List, are you sure you want to proceed?',
           title: 'Remove Item?',
           action: () async {
-            if (returnShopProvider().userShop()?.trackCart == true) {
-              final ok = await pinCodeAction(isMain: false, context: context);
-              if (!ok || !confirmContext.mounted) return;
-            }
+            final res =
+                await verifyCartPinActionWithComment(
+                  activity: CartPinActivity.deleteItem,
+                  context: context,
+                );
+            if (!res.verified || !confirmContext.mounted)
+              return;
             Navigator.of(confirmContext).pop();
             if (mounted) {
-              returnSalesProvider().removeItemFromCart(item, context);
+              returnSalesProvider().removeItemFromCart(
+                item,
+                context,
+                voidReason: res.comment,
+              );
             }
           },
         );
@@ -288,7 +317,10 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
       _info(theme, 'Saved Customer Needed', blocked);
       return;
     }
-    returnSalesProvider().switchInvoiceSale(value: type, context: context);
+    returnSalesProvider().switchInvoiceSale(
+      value: type,
+      context: context,
+    );
   }
 
   //
@@ -304,17 +336,22 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
       bank: amount(bankController),
       account: amount(accountController),
       splitPayments: sales.currentCart().splitPayments,
-      selectedBankMethod: sales.currentCart().selectedBankName,
+      selectedBankMethod:
+          sales.currentCart().selectedBankName,
     );
   }
 
   // Checks shared by both steps; null when checkout can go ahead.
   String? _blocked() {
-    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
+    final room = returnRoomsProvider().roomByUuid(
+      booking.roomUuid,
+    );
     final roomBlocked = newOrderBlockedReason(
       holdsRoom: booking.holdsRoom,
       isCancelled: booking.isCancelled,
-      isEnded: booking.holdsRoom && !booking.end.isAfter(DateTime.now()),
+      isEnded:
+          booking.holdsRoom &&
+          !booking.end.isAfter(DateTime.now()),
       isRoomRestricted: room?.ordersRestricted == true,
       restrictedReason: room?.restrictedReason,
     );
@@ -324,9 +361,10 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
     return bookingCartCheckoutError(
           isServiceCart: services,
           cartType: type,
-          lineIsService: sales.currentCart().getCartItems().map(
-            (item) => item.isServiceLine,
-          ),
+          lineIsService: sales
+              .currentCart()
+              .getCartItems()
+              .map((item) => item.isServiceLine),
         ) ??
         bookingOrderTypeBlockedReason(
           cartType: type,
@@ -347,7 +385,8 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
     }
     final type = sales.currentCart().cartItemTypeIndex ?? 1;
     if (type == 1) {
-      cashController.text = sales.calcFinalTotal().toString();
+      cashController.text =
+          sales.calcFinalTotal().toString();
       bankController.text = '0';
       accountController.text = '0';
       setState(() => isPaying = true);
@@ -391,7 +430,10 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
     final ok = await confirmHotelAction(
       context: context,
       theme: theme,
-      title: services ? 'Record Service Sale?' : 'Record Sale?',
+      title:
+          services
+              ? 'Record Service Sale?'
+              : 'Record Sale?',
       message:
           'A ${services ? 'service sale' : 'sale'} of ${formatMoneyMid(amount: sales.calcFinalTotal(), context: context)} will be added to this booking. Are you sure you want to proceed?',
     );
@@ -399,7 +441,10 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
     await _save(theme, payments);
   }
 
-  Future<void> _save(ThemeProvider theme, List<PaymentEntry> payments) async {
+  Future<void> _save(
+    ThemeProvider theme,
+    List<PaymentEntry> payments,
+  ) async {
     final sales = returnSalesProvider();
     setState(() => isBusy = true);
     final res = await sales.checkoutMain(
@@ -442,18 +487,32 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               _header(theme),
-              Divider(height: 1, color: Colors.grey.shade300),
-              Expanded(
-                child: isPaying ? _paymentStep(theme) : _cartStep(theme),
+              Divider(
+                height: 1,
+                color: Colors.grey.shade300,
               ),
-              Divider(height: 1, color: Colors.grey.shade300),
+              Expanded(
+                child:
+                    isPaying
+                        ? _paymentStep(theme)
+                        : _cartStep(theme),
+              ),
+              Divider(
+                height: 1,
+                color: Colors.grey.shade300,
+              ),
               _footer(theme),
             ],
           ),
           if (isBusy)
             Positioned.fill(
               child: Container(
-                color: const Color.fromARGB(120, 255, 255, 255),
+                color: const Color.fromARGB(
+                  120,
+                  255,
+                  255,
+                  255,
+                ),
                 alignment: Alignment.center,
                 child: CircularProgressIndicator(
                   color: theme.lightModeColor.prColor300,
@@ -464,13 +523,17 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
       ),
     );
     if (isMobile) {
-      return Dialog.fullscreen(child: SafeArea(child: body));
+      return Dialog.fullscreen(
+        child: SafeArea(child: body),
+      );
     }
     return Dialog(
       backgroundColor: Colors.white,
       clipBehavior: Clip.antiAlias,
       insetPadding: const EdgeInsets.all(24),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
       child: ConstrainedBox(
         constraints: BoxConstraints(
           maxWidth: 720,
@@ -490,7 +553,11 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
             IconButton(
               tooltip: 'Back',
               mouseCursor: SystemMouseCursors.click,
-              onPressed: isBusy ? null : () => setState(() => isPaying = false),
+              onPressed:
+                  isBusy
+                      ? null
+                      : () =>
+                          setState(() => isPaying = false),
               icon: const Icon(Icons.arrow_back_rounded),
             ),
           Expanded(
@@ -523,7 +590,10 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
           IconButton(
             tooltip: 'Close',
             mouseCursor: SystemMouseCursors.click,
-            onPressed: isBusy ? null : () => Navigator.of(context).pop(),
+            onPressed:
+                isBusy
+                    ? null
+                    : () => Navigator.of(context).pop(),
             icon: const Icon(Icons.clear, size: 22),
           ),
         ],
@@ -548,13 +618,17 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
                         ? null
                         : () => _switchType(theme, type),
                 child: Container(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    vertical: 10,
+                  ),
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(6),
                     color:
                         type == current
-                            ? theme.lightModeColor.prColor300
+                            ? theme
+                                .lightModeColor
+                                .prColor300
                             : Colors.grey.shade100,
                   ),
                   child: Text(
@@ -562,9 +636,13 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: theme.mobileTexts.b3.fontSize,
+                      fontSize:
+                          theme.mobileTexts.b3.fontSize,
                       fontWeight: FontWeight.bold,
-                      color: type == current ? Colors.white : Colors.black87,
+                      color:
+                          type == current
+                              ? Colors.white
+                              : Colors.black87,
                     ),
                   ),
                 ),
@@ -601,9 +679,15 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
                             color: Colors.grey.shade400,
                           ),
                           Text(
-                            services ? 'No services yet' : 'No items yet',
+                            services
+                                ? 'No services yet'
+                                : 'No items yet',
                             style: TextStyle(
-                              fontSize: theme.mobileTexts.b1.fontSize,
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b1
+                                      .fontSize,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
@@ -613,7 +697,11 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
                                 : 'Add items as on Make Sales: pick an item, then set the quantity, unit and price.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              fontSize: theme.mobileTexts.b3.fontSize,
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b3
+                                      .fontSize,
                               color: Colors.grey.shade700,
                             ),
                           ),
@@ -623,7 +711,8 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
                             child: MainButtonP(
                               themeProvider: theme,
                               text: addLabel,
-                              action: isBusy ? null : _addItem,
+                              action:
+                                  isBusy ? null : _addItem,
                             ),
                           ),
                         ],
@@ -631,22 +720,36 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
                     ),
                   )
                   : ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    padding: const EdgeInsets.fromLTRB(
+                      16,
+                      8,
+                      16,
+                      16,
+                    ),
                     children: [
                       Align(
                         alignment: Alignment.centerRight,
                         child: TextButton.icon(
-                          onPressed: isBusy ? null : _addItem,
-                          icon: const Icon(Icons.add, size: 18),
+                          onPressed:
+                              isBusy ? null : _addItem,
+                          icon: const Icon(
+                            Icons.add,
+                            size: 18,
+                          ),
                           label: Text(
                             addLabel,
                             style: TextStyle(
-                              fontSize: theme.mobileTexts.b3.fontSize,
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b3
+                                      .fontSize,
                             ),
                           ),
                         ),
                       ),
-                      for (final entry in cartSectionEntries(items))
+                      for (final entry
+                          in cartSectionEntries(items))
                         if (entry.isHeading)
                           CartSectionHeading(
                             title: entry.heading!,
@@ -656,9 +759,16 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
                           CartItemMain(
                             theme: theme,
                             cartItem: entry.line!,
-                            editAction: () => _editItem(theme, entry.line!),
+                            editAction:
+                                () => _editItem(
+                                  theme,
+                                  entry.line!,
+                                ),
                             deleteCartItem:
-                                () => _removeItem(theme, entry.line!),
+                                () => _removeItem(
+                                  theme,
+                                  entry.line!,
+                                ),
                           ),
                     ],
                   ),
@@ -671,15 +781,24 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
   // Make Sales cart's sub-staff); recorded on the sale or invoice. Only
   // when the shop has sub-staff.
   Widget _subStaffRow(ThemeProvider theme) {
-    final staffList = returnSubStaffProvider(context: context).subStaffs();
+    final staffList =
+        returnSubStaffProvider(
+          context: context,
+        ).subStaffs();
     if (staffList.isEmpty) return const SizedBox.shrink();
     final current =
-        returnSalesProviderContext(context).currentMainCart().subStaff;
+        returnSalesProviderContext(
+          context,
+        ).currentMainCart().subStaff;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
       child: Row(
         children: [
-          Icon(Icons.person_outline, size: 18, color: Colors.grey.shade700),
+          Icon(
+            Icons.person_outline,
+            size: 18,
+            color: Colors.grey.shade700,
+          ),
           const SizedBox(width: 6),
           Expanded(
             child: Text(
@@ -688,7 +807,9 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
                   : 'Done by: ${current!.staffName}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+              style: TextStyle(
+                fontSize: theme.mobileTexts.b3.fontSize,
+              ),
             ),
           ),
           if (current != null)
@@ -698,15 +819,20 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
               onPressed:
                   isBusy
                       ? null
-                      : () =>
-                          returnSalesProvider().setBookingCartSubStaff(null),
+                      : () => returnSalesProvider()
+                          .setBookingCartSubStaff(null),
               icon: const Icon(Icons.close, size: 18),
             ),
           TextButton(
-            onPressed: isBusy ? null : () => _pickSubStaff(theme, staffList),
+            onPressed:
+                isBusy
+                    ? null
+                    : () => _pickSubStaff(theme, staffList),
             child: Text(
               current == null ? 'Set' : 'Change',
-              style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+              style: TextStyle(
+                fontSize: theme.mobileTexts.b3.fontSize,
+              ),
             ),
           ),
         ],
@@ -732,17 +858,25 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
             children: [
               for (final staff in staffList)
                 SimpleDialogOption(
-                  onPressed: () => Navigator.of(pickContext).pop(staff),
+                  onPressed:
+                      () => Navigator.of(
+                        pickContext,
+                      ).pop(staff),
                   child: Text(
                     staff.staffName ?? 'Sub-staff',
-                    style: TextStyle(fontSize: theme.mobileTexts.b2.fontSize),
+                    style: TextStyle(
+                      fontSize:
+                          theme.mobileTexts.b2.fontSize,
+                    ),
                   ),
                 ),
             ],
           ),
     );
     if (picked == null || !mounted) return;
-    await returnSalesProvider().setBookingCartSubStaff(picked);
+    await returnSalesProvider().setBookingCartSubStaff(
+      picked,
+    );
   }
 
   Widget _paymentStep(ThemeProvider theme) {
@@ -766,7 +900,9 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
   }) {
     final style = TextStyle(
       fontSize:
-          big ? theme.mobileTexts.b2.fontSize : theme.mobileTexts.b4.fontSize,
+          big
+              ? theme.mobileTexts.b2.fontSize
+              : theme.mobileTexts.b4.fontSize,
       fontWeight: big ? FontWeight.bold : null,
     );
     return Row(
@@ -781,17 +917,25 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
     final sales = returnSalesProviderContext(context);
     final cart = sales.currentCart();
     final hasItems = cart.getCartItems().isNotEmpty;
-    String money(double v) => formatMoneyBig(amount: v, context: context);
-    final hasDiscount = cart.discount != null || cart.fixedDiscount != null;
-    final appliesVat = returnShopProvider().userShop()?.applyVAT == true;
-    final serviceChargePercent = returnShopProvider().getServiceChargePercent();
+    String money(double v) =>
+        formatMoneyBig(amount: v, context: context);
+    final hasDiscount =
+        cart.discount != null || cart.fixedDiscount != null;
+    final appliesVat =
+        returnShopProvider().userShop()?.applyVAT == true;
+    final serviceChargePercent =
+        returnShopProvider().getServiceChargePercent();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 4,
         children: [
-          _row(theme, 'Subtotal', money(sales.calcSubTotal())),
+          _row(
+            theme,
+            'Subtotal',
+            money(sales.calcSubTotal()),
+          ),
           if (hasDiscount)
             _row(
               theme,
@@ -812,11 +956,17 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
               'Service Charge ($serviceChargePercent%)',
               money(sales.calcServiceChargeAmount()),
             ),
-          _row(theme, 'Total', money(sales.calcFinalTotal()), big: true),
+          _row(
+            theme,
+            'Total',
+            money(sales.calcFinalTotal()),
+            big: true,
+          ),
           if (!isPaying && hasItems) ...[
             const SizedBox(height: 4),
             DiscountSetterWidget(
-              discountPercentController: discountPercentController,
+              discountPercentController:
+                  discountPercentController,
               addListener: () {},
               removeListener: () {},
             ),
@@ -828,7 +978,10 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
               if (!isPaying)
                 Expanded(
                   child: OutlinedButton(
-                    onPressed: isBusy || !hasItems ? null : () => _clear(theme),
+                    onPressed:
+                        isBusy || !hasItems
+                            ? null
+                            : () => _clear(theme),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: Colors.red.shade600,
                       side: BorderSide(
@@ -837,15 +990,20 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
                                 ? Colors.red.shade600
                                 : Colors.grey.shade300,
                       ),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 14,
+                      ),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(5),
+                        borderRadius: BorderRadius.circular(
+                          5,
+                        ),
                       ),
                     ),
                     child: Text(
                       'Clear',
                       style: TextStyle(
-                        fontSize: theme.mobileTexts.b3.fontSize,
+                        fontSize:
+                            theme.mobileTexts.b3.fontSize,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -858,13 +1016,17 @@ class _BookingOrderDialogState extends State<BookingOrderDialog> {
                   text:
                       isPaying
                           ? 'Check Out'
-                          : (cart.cartItemTypeIndex ?? 1) == 2
+                          : (cart.cartItemTypeIndex ?? 1) ==
+                              2
                           ? 'Add to Bill'
                           : 'Check Out',
                   action:
                       isBusy || !hasItems
                           ? null
-                          : () => isPaying ? _pay(theme) : _checkOut(theme),
+                          : () =>
+                              isPaying
+                                  ? _pay(theme)
+                                  : _checkOut(theme),
                 ),
               ),
             ],

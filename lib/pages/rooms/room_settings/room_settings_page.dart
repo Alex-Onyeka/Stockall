@@ -24,6 +24,8 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
   late TimeOfDay endTime;
   late bool autoReadyEnabled;
   late final TextEditingController minutesController;
+  late bool allowGracePeriod;
+  late final TextEditingController graceMinutesController;
 
   @override
   void initState() {
@@ -39,11 +41,17 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
     minutesController = TextEditingController(
       text: (mins != null && mins > 0 ? mins : 15).toString(),
     );
+    final graceMins = shop?.overstayGraceMinutes;
+    allowGracePeriod = graceMins != null && graceMins > 0;
+    graceMinutesController = TextEditingController(
+      text: (graceMins != null && graceMins > 0 ? graceMins : 15).toString(),
+    );
   }
 
   @override
   void dispose() {
     minutesController.dispose();
+    graceMinutesController.dispose();
     super.dispose();
   }
 
@@ -70,10 +78,30 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
       cleaningMinutes = parsed;
     }
 
+    int? graceMinutes;
+    if (allowGracePeriod) {
+      final parsed = int.tryParse(graceMinutesController.text.trim());
+      if (parsed == null || parsed <= 0) {
+        showDialog(
+          context: context,
+          builder:
+              (_) => InfoAlert(
+                theme: theme,
+                title: 'Invalid Grace Period',
+                message:
+                    'Enter a positive number of minutes, or turn off Allow Grace Period.',
+              ),
+        );
+        return;
+      }
+      graceMinutes = parsed;
+    }
+
     final res = await returnShopProvider().updateRoomSettings(
       bookingStartTimeString: _toDbTime(startTime),
       bookingEndTimeString: _toDbTime(endTime),
       roomCleaningMinutes: cleaningMinutes,
+      overstayGraceMinutes: graceMinutes,
     );
     if (!mounted) return;
     if (res != 1) {
@@ -289,6 +317,122 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
                           onChanged: (_) => setState(() {}),
                           decoration: InputDecoration(
                             labelText: 'Minutes',
+                            hintText: '15',
+                            labelStyle: TextStyle(
+                              fontSize: theme.mobileTexts.b4.fontSize,
+                            ),
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            isDense: true,
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 22),
+                _sectionTitle(theme, 'Overstay Grace Period'),
+                const SizedBox(height: 4),
+                Text(
+                  'Choose whether guests get a free grace period after their booked check-out time before overstay charges apply.',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b4.fontSize,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _card(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 12,
+                    children: [
+                      Row(
+                        spacing: 12,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 3,
+                              children: [
+                                Text(
+                                  'Allow Grace Period',
+                                  style: TextStyle(
+                                    fontSize: theme.mobileTexts.b3.fontSize,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                Text(
+                                  allowGracePeriod
+                                      ? 'Guests can check out up to the set minutes past their booked end without an overstay charge.'
+                                      : 'No grace period: checking out past the booked end prompts for an overstay charge.',
+                                  style: TextStyle(
+                                    fontSize: theme.mobileTexts.b4.fontSize,
+                                    color: Colors.grey.shade600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          MyToggleButton(
+                            isSmall: true,
+                            boolValue: allowGracePeriod,
+                            theme: theme,
+                            toggle: () {
+                              setState(() {
+                                allowGracePeriod = !allowGracePeriod;
+                              });
+                            },
+                          ),
+                        ],
+                      ),
+                      if (allowGracePeriod) ...[
+                        const Divider(height: 1),
+                        Text(
+                          'Grace Period (Minutes)',
+                          style: TextStyle(
+                            fontSize: theme.mobileTexts.b4.fontSize,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey.shade800,
+                          ),
+                        ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final mins in [5, 10, 15, 30, 45, 60])
+                              ChoiceChip(
+                                label: Text(
+                                  '${mins}m',
+                                  style: TextStyle(
+                                    fontSize: theme.mobileTexts.b4.fontSize,
+                                  ),
+                                ),
+                                selected:
+                                    graceMinutesController.text.trim() ==
+                                    '$mins',
+                                selectedColor: theme.lightModeColor.prColor300
+                                    .withValues(alpha: 0.15),
+                                onSelected: (_) {
+                                  setState(() {
+                                    graceMinutesController.text = '$mins';
+                                  });
+                                },
+                              ),
+                          ],
+                        ),
+                        TextField(
+                          controller: graceMinutesController,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
+                          style: TextStyle(
+                            fontSize: theme.mobileTexts.b3.fontSize,
+                          ),
+                          onChanged: (_) => setState(() {}),
+                          decoration: InputDecoration(
+                            labelText: 'Grace Period (Minutes)',
                             hintText: '15',
                             labelStyle: TextStyle(
                               fontSize: theme.mobileTexts.b4.fontSize,

@@ -14,8 +14,6 @@ import 'package:stockall/classes/services/service_record_logic.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
-import 'package:stockall/components/alert_dialogues/printer_settings_dialog.dart';
-import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/report/components/export/report_export_spec.dart'
     show ExportAlign;

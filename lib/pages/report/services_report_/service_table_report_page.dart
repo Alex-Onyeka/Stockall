@@ -4,7 +4,6 @@ import 'package:stockall/classes/services/service_record_logic.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
-import 'package:stockall/constants/date_picker_function.dart';
 import 'package:stockall/constants/refresh_functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/report/components/export/report_export_button.dart';
@@ -17,20 +16,27 @@ import 'package:stockall/services/report_access.dart';
 class ServiceTableReportPage extends StatefulWidget {
   final ServiceRecordState? initialState;
 
-  const ServiceTableReportPage({super.key, this.initialState});
+  const ServiceTableReportPage({
+    super.key,
+    this.initialState,
+  });
 
   @override
-  State<ServiceTableReportPage> createState() => _ServiceTableReportPageState();
+  State<ServiceTableReportPage> createState() =>
+      _ServiceTableReportPageState();
 }
 
-class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
+class _ServiceTableReportPageState
+    extends State<ServiceTableReportPage> {
   static const int _pageSize = 50;
 
-  final ServiceReportFilters _filters = ServiceReportFilters();
+  final ServiceReportFilters _filters =
+      ServiceReportFilters();
   final _searchCtrl = TextEditingController();
   final _hScroll = ScrollController();
 
-  ServiceReportSortField _sortField = ServiceReportSortField.start;
+  ServiceReportSortField _sortField =
+      ServiceReportSortField.start;
   bool _ascending = false;
   bool _showFilters = false;
   bool _isAllTime = true;
@@ -47,7 +53,9 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
       _filters.state = widget.initialState;
       _showFilters = true;
     }
-    WidgetsBinding.instance.addPostFrameCallback((_) => _load(refresh: true));
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _load(refresh: true),
+    );
   }
 
   @override
@@ -59,7 +67,8 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
 
   String get _rangeLabel {
     if (_isAllTime || _range == null) return 'All Time';
-    if (formatDateTime(_range!.start) == formatDateTime(_range!.end)) {
+    if (formatDateTime(_range!.start) ==
+        formatDateTime(_range!.end)) {
       return formatDateTime(_range!.start);
     }
     return '${formatDateTime(_range!.start)} - ${formatDateTime(_range!.end)}';
@@ -80,14 +89,22 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
       final servicesByUuid = {
         for (final s in servicesProv.services) s.uuid: s,
       };
-      final catNames = {for (final c in catProv.categoriesMain) c.uuid: c.name};
-      final deptNames = {for (final d in deptProv.departments) d.uuid: d.name};
+      final catNames = {
+        for (final c in catProv.categoriesMain)
+          c.uuid: c.name,
+      };
+      final deptNames = {
+        for (final d in deptProv.departments)
+          d.uuid: d.name,
+      };
 
       _baseRows = ServicesReportBuilder.buildRows(
         records: recordsProv.records(),
         servicesByUuid: servicesByUuid,
         moneyOf: recordsProv.moneyOf,
-        itemsCountOf: (uuid) => recordsProv.ordersForRecord(uuid).length,
+        itemsCountOf:
+            (uuid) =>
+                recordsProv.ordersForRecord(uuid).length,
         categoryNames: catNames,
         departmentNames: deptNames,
         range: _isAllTime ? null : _range,
@@ -105,7 +122,9 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
       initialDateRange:
           _range ??
           DateTimeRange(
-            start: DateTime.now().subtract(const Duration(days: 30)),
+            start: DateTime.now().subtract(
+              const Duration(days: 30),
+            ),
             end: DateTime.now(),
           ),
     );
@@ -151,21 +170,32 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
     final theme = returnTheme(context);
     final primary = theme.lightModeColor.prColor300;
     final filtered = ServicesReportBuilder.sortRows(
-      ServicesReportBuilder.applyFilters(_baseRows, _filters),
+      ServicesReportBuilder.applyFilters(
+        _baseRows,
+        _filters,
+      ),
       field: _sortField,
       ascending: _ascending,
     );
-    final totals = ServicesReportBuilder.computeTotals(filtered);
-    final totalPages = (filtered.length / _pageSize).ceil().clamp(1, 9999);
+    final totals = ServicesReportBuilder.computeTotals(
+      filtered,
+    );
+    final totalPages = (filtered.length / _pageSize)
+        .ceil()
+        .clamp(1, 9999);
     final safePage = _page.clamp(1, totalPages);
-    final pageRows = filtered
-        .skip((safePage - 1) * _pageSize)
-        .take(_pageSize)
-        .toList();
+    final pageRows =
+        filtered
+            .skip((safePage - 1) * _pageSize)
+            .take(_pageSize)
+            .toList();
 
-    final services = returnServicesProvider(context: context).services;
+    final services =
+        returnServicesProvider(context: context).services;
     final categories =
-        returnServiceCategoriesProvider(context: context).categories();
+        returnServiceCategoriesProvider(
+          context: context,
+        ).categories();
     final dateFmt = DateFormat('d MMM yyyy, h:mm a');
 
     return Scaffold(
@@ -184,25 +214,34 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
             ReportExportButton(
               iconOnly: true,
               buildSpec:
-                  () => ServicesReportBuilder.buildTableExportSpec(
-                    rows: filtered,
-                    rangeLabel: _rangeLabel,
-                    range: _isAllTime ? null : _range,
-                  ),
+                  () =>
+                      ServicesReportBuilder.buildTableExportSpec(
+                        rows: filtered,
+                        rangeLabel: _rangeLabel,
+                        range: _isAllTime ? null : _range,
+                      ),
             ),
           ],
         ),
       ),
       body:
           _loading
-              ? const Center(child: CircularProgressIndicator())
+              ? const Center(
+                child: CircularProgressIndicator(),
+              )
               : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment:
+                    CrossAxisAlignment.stretch,
                 children: [
                   // Summary KPI Strip
                   Container(
                     color: Colors.white,
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                    padding: const EdgeInsets.fromLTRB(
+                      16,
+                      12,
+                      16,
+                      12,
+                    ),
                     child: SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
@@ -244,16 +283,25 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
                       ),
                     ),
                   ),
-                  Divider(height: 1, color: Colors.grey.shade200),
+                  Divider(
+                    height: 1,
+                    color: Colors.grey.shade200,
+                  ),
 
                   // Toolbar: Search + Date + Filters
                   Container(
                     color: Colors.white,
-                    padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                    padding: const EdgeInsets.fromLTRB(
+                      16,
+                      10,
+                      16,
+                      10,
+                    ),
                     child: Wrap(
                       spacing: 10,
                       runSpacing: 8,
-                      crossAxisAlignment: WrapCrossAlignment.center,
+                      crossAxisAlignment:
+                          WrapCrossAlignment.center,
                       children: [
                         SizedBox(
                           width: 240,
@@ -261,23 +309,37 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
                             controller: _searchCtrl,
                             decoration: InputDecoration(
                               isDense: true,
-                              hintText: 'Search service, customer, staff...',
-                              prefixIcon: const Icon(Icons.search, size: 18),
+                              hintText:
+                                  'Search service, customer, staff...',
+                              prefixIcon: const Icon(
+                                Icons.search,
+                                size: 18,
+                              ),
                               suffixIcon:
-                                  _searchCtrl.text.isNotEmpty
+                                  _searchCtrl
+                                          .text
+                                          .isNotEmpty
                                       ? IconButton(
-                                        icon: const Icon(Icons.clear, size: 16),
+                                        icon: const Icon(
+                                          Icons.clear,
+                                          size: 16,
+                                        ),
                                         onPressed: () {
-                                          _searchCtrl.clear();
+                                          _searchCtrl
+                                              .clear();
                                           setState(() {
-                                            _filters.search = '';
+                                            _filters.search =
+                                                '';
                                             _page = 1;
                                           });
                                         },
                                       )
                                       : null,
                               border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius:
+                                    BorderRadius.circular(
+                                      8,
+                                    ),
                               ),
                             ),
                             onChanged: (v) {
@@ -289,8 +351,12 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
                           ),
                         ),
                         OutlinedButton.icon(
-                          onPressed: () => _pickDateRange(theme),
-                          icon: const Icon(Icons.date_range, size: 16),
+                          onPressed:
+                              () => _pickDateRange(theme),
+                          icon: const Icon(
+                            Icons.date_range,
+                            size: 16,
+                          ),
                           label: Text(_rangeLabel),
                         ),
                         if (!_isAllTime)
@@ -307,11 +373,17 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
                           ),
                         FilterChip(
                           label: Text(
-                            _filters.hasActive ? 'Filters (Active)' : 'Filters',
+                            _filters.hasActive
+                                ? 'Filters (Active)'
+                                : 'Filters',
                           ),
-                          selected: _showFilters || _filters.hasActive,
+                          selected:
+                              _showFilters ||
+                              _filters.hasActive,
                           onSelected:
-                              (v) => setState(() => _showFilters = v),
+                              (v) => setState(
+                                () => _showFilters = v,
+                              ),
                         ),
                         if (_filters.hasActive)
                           TextButton(
@@ -332,35 +404,49 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
                   if (_showFilters)
                     Container(
                       color: Colors.grey.shade100,
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+                      padding: const EdgeInsets.fromLTRB(
+                        16,
+                        10,
+                        16,
+                        10,
+                      ),
                       child: Wrap(
                         spacing: 10,
                         runSpacing: 8,
                         children: [
                           SizedBox(
                             width: 160,
-                            child: DropdownButtonFormField<ServiceRecordState?>(
+                            child: DropdownButtonFormField<
+                              ServiceRecordState?
+                            >(
                               value: _filters.state,
                               isDense: true,
-                              decoration: const InputDecoration(
-                                labelText: 'State',
-                                filled: true,
-                                fillColor: Colors.white,
-                                border: OutlineInputBorder(),
-                              ),
+                              decoration:
+                                  const InputDecoration(
+                                    labelText: 'State',
+                                    filled: true,
+                                    fillColor: Colors.white,
+                                    border:
+                                        OutlineInputBorder(),
+                                  ),
                               items: [
                                 const DropdownMenuItem(
                                   value: null,
                                   child: Text('All States'),
                                 ),
-                                ...ServiceRecordState.values.map(
-                                  (s) => DropdownMenuItem(
-                                    value: s,
-                                    child: Text(
-                                      ServicesReportBuilder.stateLabel(s),
+                                ...ServiceRecordState.values
+                                    .map(
+                                      (
+                                        s,
+                                      ) => DropdownMenuItem(
+                                        value: s,
+                                        child: Text(
+                                          ServicesReportBuilder.stateLabel(
+                                            s,
+                                          ),
+                                        ),
+                                      ),
                                     ),
-                                  ),
-                                ),
                               ],
                               onChanged:
                                   (v) => setState(() {
@@ -376,19 +462,25 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
                             >(
                               value: _filters.payment,
                               isDense: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Payment',
-                                filled: true,
-                                fillColor: Colors.white,
-                                border: OutlineInputBorder(),
-                              ),
+                              decoration:
+                                  const InputDecoration(
+                                    labelText: 'Payment',
+                                    filled: true,
+                                    fillColor: Colors.white,
+                                    border:
+                                        OutlineInputBorder(),
+                                  ),
                               items:
-                                  ServiceReportPaymentFilter.values
+                                  ServiceReportPaymentFilter
+                                      .values
                                       .map(
-                                        (p) => DropdownMenuItem(
-                                          value: p,
-                                          child: Text(p.label),
-                                        ),
+                                        (p) =>
+                                            DropdownMenuItem(
+                                              value: p,
+                                              child: Text(
+                                                p.label,
+                                              ),
+                                            ),
                                       )
                                       .toList(),
                               onChanged: (v) {
@@ -403,33 +495,42 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
                           ),
                           SizedBox(
                             width: 180,
-                            child: DropdownButtonFormField<String?>(
+                            child: DropdownButtonFormField<
+                              String?
+                            >(
                               value: _filters.serviceUuid,
                               isDense: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Service',
-                                filled: true,
-                                fillColor: Colors.white,
-                                border: OutlineInputBorder(),
-                              ),
+                              decoration:
+                                  const InputDecoration(
+                                    labelText: 'Service',
+                                    filled: true,
+                                    fillColor: Colors.white,
+                                    border:
+                                        OutlineInputBorder(),
+                                  ),
                               items: [
                                 const DropdownMenuItem(
                                   value: null,
-                                  child: Text('All Services'),
+                                  child: Text(
+                                    'All Services',
+                                  ),
                                 ),
                                 ...services.map(
                                   (s) => DropdownMenuItem(
                                     value: s.uuid,
                                     child: Text(
                                       s.name,
-                                      overflow: TextOverflow.ellipsis,
+                                      overflow:
+                                          TextOverflow
+                                              .ellipsis,
                                     ),
                                   ),
                                 ),
                               ],
                               onChanged:
                                   (v) => setState(() {
-                                    _filters.serviceUuid = v;
+                                    _filters.serviceUuid =
+                                        v;
                                     _page = 1;
                                   }),
                             ),
@@ -437,33 +538,44 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
                           if (categories.isNotEmpty)
                             SizedBox(
                               width: 180,
-                              child: DropdownButtonFormField<String?>(
-                                value: _filters.categoryUuid,
+                              child: DropdownButtonFormField<
+                                String?
+                              >(
+                                value:
+                                    _filters.categoryUuid,
                                 isDense: true,
-                                decoration: const InputDecoration(
-                                  labelText: 'Category',
-                                  filled: true,
-                                  fillColor: Colors.white,
-                                  border: OutlineInputBorder(),
-                                ),
+                                decoration:
+                                    const InputDecoration(
+                                      labelText: 'Category',
+                                      filled: true,
+                                      fillColor:
+                                          Colors.white,
+                                      border:
+                                          OutlineInputBorder(),
+                                    ),
                                 items: [
                                   const DropdownMenuItem(
                                     value: null,
-                                    child: Text('All Categories'),
+                                    child: Text(
+                                      'All Categories',
+                                    ),
                                   ),
                                   ...categories.map(
                                     (c) => DropdownMenuItem(
                                       value: c.uuid,
                                       child: Text(
                                         c.name,
-                                        overflow: TextOverflow.ellipsis,
+                                        overflow:
+                                            TextOverflow
+                                                .ellipsis,
                                       ),
                                     ),
                                   ),
                                 ],
                                 onChanged:
                                     (v) => setState(() {
-                                      _filters.categoryUuid = v;
+                                      _filters
+                                          .categoryUuid = v;
                                       _page = 1;
                                     }),
                               ),
@@ -478,10 +590,13 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
                         pageRows.isEmpty
                             ? Center(
                               child: EmptyWidgetDisplayOnly(
-                                title: 'No Service Records Found',
+                                title:
+                                    'No Service Records Found',
                                 subText:
                                     'Try adjusting your date range or filters.',
-                                icon: Icons.design_services_outlined,
+                                icon:
+                                    Icons
+                                        .design_services_outlined,
                                 theme: theme,
                                 height: 35,
                               ),
@@ -491,122 +606,201 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
                               thumbVisibility: true,
                               child: SingleChildScrollView(
                                 controller: _hScroll,
-                                scrollDirection: Axis.horizontal,
+                                scrollDirection:
+                                    Axis.horizontal,
                                 child: SingleChildScrollView(
-                                  padding: const EdgeInsets.all(16),
+                                  padding:
+                                      const EdgeInsets.all(
+                                        16,
+                                      ),
                                   child: Container(
                                     decoration: BoxDecoration(
                                       color: Colors.white,
-                                      borderRadius: BorderRadius.circular(10),
+                                      borderRadius:
+                                          BorderRadius.circular(
+                                            10,
+                                          ),
                                       border: Border.all(
-                                        color: Colors.grey.shade200,
+                                        color:
+                                            Colors
+                                                .grey
+                                                .shade200,
                                       ),
                                     ),
                                     child: DataTable(
-                                      headingRowColor: WidgetStateProperty.all(
-                                        primary.withValues(alpha: 0.08),
-                                      ),
+                                      headingRowColor:
+                                          WidgetStateProperty.all(
+                                            primary
+                                                .withValues(
+                                                  alpha:
+                                                      0.08,
+                                                ),
+                                          ),
                                       columnSpacing: 18,
                                       columns: [
                                         DataColumn(
-                                          label: const Text('Service'),
+                                          label: const Text(
+                                            'Service',
+                                          ),
                                           onSort:
-                                              (_, __) => _toggleSort(
+                                              (
+                                                _,
+                                                __,
+                                              ) => _toggleSort(
                                                 ServiceReportSortField
                                                     .serviceName,
                                               ),
                                         ),
                                         DataColumn(
-                                          label: const Text('Customer'),
+                                          label: const Text(
+                                            'Customer',
+                                          ),
                                           onSort:
-                                              (_, __) => _toggleSort(
+                                              (
+                                                _,
+                                                __,
+                                              ) => _toggleSort(
                                                 ServiceReportSortField
                                                     .customerName,
                                               ),
                                         ),
                                         const DataColumn(
-                                          label: Text('Category'),
+                                          label: Text(
+                                            'Category',
+                                          ),
                                         ),
                                         DataColumn(
-                                          label: const Text('Start'),
+                                          label: const Text(
+                                            'Start',
+                                          ),
                                           onSort:
-                                              (_, __) => _toggleSort(
-                                                ServiceReportSortField.start,
+                                              (
+                                                _,
+                                                __,
+                                              ) => _toggleSort(
+                                                ServiceReportSortField
+                                                    .start,
                                               ),
                                         ),
-                                        const DataColumn(label: Text('State')),
-                                        const DataColumn(label: Text('Status')),
+                                        const DataColumn(
+                                          label: Text(
+                                            'State',
+                                          ),
+                                        ),
+                                        const DataColumn(
+                                          label: Text(
+                                            'Status',
+                                          ),
+                                        ),
                                         DataColumn(
-                                          label: const Text('Service Amt'),
+                                          label: const Text(
+                                            'Service Amt',
+                                          ),
                                           numeric: true,
                                           onSort:
-                                              (_, __) => _toggleSort(
+                                              (
+                                                _,
+                                                __,
+                                              ) => _toggleSort(
                                                 ServiceReportSortField
                                                     .serviceAmount,
                                               ),
                                         ),
                                         DataColumn(
-                                          label: const Text('Items'),
+                                          label: const Text(
+                                            'Items',
+                                          ),
                                           numeric: true,
                                           onSort:
-                                              (_, __) => _toggleSort(
+                                              (
+                                                _,
+                                                __,
+                                              ) => _toggleSort(
                                                 ServiceReportSortField
                                                     .itemsAmount,
                                               ),
                                         ),
                                         DataColumn(
-                                          label: const Text('Total'),
+                                          label: const Text(
+                                            'Total',
+                                          ),
                                           numeric: true,
                                           onSort:
-                                              (_, __) => _toggleSort(
+                                              (
+                                                _,
+                                                __,
+                                              ) => _toggleSort(
                                                 ServiceReportSortField
                                                     .totalAmount,
                                               ),
                                         ),
                                         DataColumn(
-                                          label: const Text('Paid'),
+                                          label: const Text(
+                                            'Paid',
+                                          ),
                                           numeric: true,
                                           onSort:
-                                              (_, __) => _toggleSort(
-                                                ServiceReportSortField.paid,
+                                              (
+                                                _,
+                                                __,
+                                              ) => _toggleSort(
+                                                ServiceReportSortField
+                                                    .paid,
                                               ),
                                         ),
                                         DataColumn(
-                                          label: const Text('Balance'),
+                                          label: const Text(
+                                            'Balance',
+                                          ),
                                           numeric: true,
                                           onSort:
-                                              (_, __) => _toggleSort(
-                                                ServiceReportSortField.balance,
+                                              (
+                                                _,
+                                                __,
+                                              ) => _toggleSort(
+                                                ServiceReportSortField
+                                                    .balance,
                                               ),
                                         ),
                                       ],
                                       rows:
-                                          pageRows.map((row) {
-                                            final color = _stateColor(
-                                              row.state,
-                                            );
+                                          pageRows.map((
+                                            row,
+                                          ) {
+                                            final color =
+                                                _stateColor(
+                                                  row.state,
+                                                );
                                             return DataRow(
-                                              onSelectChanged: (_) {
+                                              onSelectChanged: (
+                                                _,
+                                              ) {
                                                 Navigator.push(
                                                   context,
                                                   MaterialPageRoute(
                                                     builder:
-                                                        (_) =>
-                                                            ServiceRecordDetailsPage(
-                                                              recordUuid:
-                                                                  row
-                                                                      .record
-                                                                      .uuid,
-                                                            ),
+                                                        (
+                                                          _,
+                                                        ) => ServiceRecordDetailsPage(
+                                                          recordUuid:
+                                                              row.record.uuid,
+                                                        ),
                                                   ),
                                                 ).then(
-                                                  (_) => _load(refresh: false),
+                                                  (
+                                                    _,
+                                                  ) => _load(
+                                                    refresh:
+                                                        false,
+                                                  ),
                                                 );
                                               },
                                               cells: [
                                                 DataCell(
                                                   Text(
-                                                    row.record.serviceName,
+                                                    row
+                                                        .record
+                                                        .serviceName,
                                                     style: const TextStyle(
                                                       fontWeight:
                                                           FontWeight.w600,
@@ -614,56 +808,66 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
                                                   ),
                                                 ),
                                                 DataCell(
-                                                  Text(row.customerLabel),
+                                                  Text(
+                                                    row.customerLabel,
+                                                  ),
                                                 ),
                                                 DataCell(
-                                                  Text(row.categoryNames),
+                                                  Text(
+                                                    row.categoryNames,
+                                                  ),
                                                 ),
                                                 DataCell(
                                                   Text(
                                                     dateFmt.format(
-                                                      row.record.start,
+                                                      row
+                                                          .record
+                                                          .start,
                                                     ),
                                                   ),
                                                 ),
                                                 DataCell(
                                                   Container(
-                                                    padding:
-                                                        const EdgeInsets.symmetric(
-                                                          horizontal: 8,
-                                                          vertical: 2,
-                                                        ),
+                                                    padding: const EdgeInsets.symmetric(
+                                                      horizontal:
+                                                          8,
+                                                      vertical:
+                                                          2,
+                                                    ),
                                                     decoration: BoxDecoration(
                                                       color: color.withValues(
-                                                        alpha: 0.12,
+                                                        alpha:
+                                                            0.12,
                                                       ),
-                                                      borderRadius:
-                                                          BorderRadius.circular(
-                                                            12,
-                                                          ),
+                                                      borderRadius: BorderRadius.circular(
+                                                        12,
+                                                      ),
                                                     ),
                                                     child: Text(
                                                       row.stateLabel,
                                                       style: TextStyle(
-                                                        fontSize: 11,
+                                                        fontSize:
+                                                            11,
                                                         fontWeight:
                                                             FontWeight.w600,
-                                                        color: color,
+                                                        color:
+                                                            color,
                                                       ),
                                                     ),
                                                   ),
                                                 ),
                                                 DataCell(
-                                                  Text(row.customStatusLabel),
+                                                  Text(
+                                                    row.customStatusLabel,
+                                                  ),
                                                 ),
                                                 DataCell(
                                                   Text(
                                                     formatMoneyMid(
                                                       amount:
-                                                          row
-                                                              .money
-                                                              .serviceAmount,
-                                                      context: context,
+                                                          row.money.serviceAmount,
+                                                      context:
+                                                          context,
                                                     ),
                                                   ),
                                                 ),
@@ -672,15 +876,18 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
                                                     formatMoneyMid(
                                                       amount:
                                                           row.money.itemsTotal,
-                                                      context: context,
+                                                      context:
+                                                          context,
                                                     ),
                                                   ),
                                                 ),
                                                 DataCell(
                                                   Text(
                                                     formatMoneyMid(
-                                                      amount: row.money.total,
-                                                      context: context,
+                                                      amount:
+                                                          row.money.total,
+                                                      context:
+                                                          context,
                                                     ),
                                                     style: const TextStyle(
                                                       fontWeight:
@@ -691,8 +898,10 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
                                                 DataCell(
                                                   Text(
                                                     formatMoneyMid(
-                                                      amount: row.money.paid,
-                                                      context: context,
+                                                      amount:
+                                                          row.money.paid,
+                                                      context:
+                                                          context,
                                                     ),
                                                     style: TextStyle(
                                                       color:
@@ -703,20 +912,19 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
                                                 DataCell(
                                                   Text(
                                                     formatMoneyMid(
-                                                      amount: row.money.owed,
-                                                      context: context,
+                                                      amount:
+                                                          row.money.owed,
+                                                      context:
+                                                          context,
                                                     ),
                                                     style: TextStyle(
                                                       fontWeight:
                                                           FontWeight.w600,
                                                       color:
-                                                          row.money.owed > 0.01
-                                                              ? Colors
-                                                                  .red
-                                                                  .shade700
-                                                              : Colors
-                                                                  .green
-                                                                  .shade700,
+                                                          row.money.owed >
+                                                                  0.01
+                                                              ? Colors.red.shade700
+                                                              : Colors.green.shade700,
                                                     ),
                                                   ),
                                                 ),
@@ -732,17 +940,23 @@ class _ServiceTableReportPageState extends State<ServiceTableReportPage> {
 
                   if (totalPages > 1)
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 8,
+                      ),
                       child: ReportPager(
                         page: safePage,
                         totalPages: totalPages,
                         totalCount: filtered.length,
-                        firstIndex: (safePage - 1) * _pageSize + 1,
+                        firstIndex:
+                            (safePage - 1) * _pageSize + 1,
                         lastIndex:
-                            ((safePage - 1) * _pageSize + pageRows.length),
+                            ((safePage - 1) * _pageSize +
+                                pageRows.length),
                         itemLabel: 'records',
                         theme: theme,
-                        onPage: (p) => setState(() => _page = p),
+                        onPage:
+                            (p) =>
+                                setState(() => _page = p),
                       ),
                     ),
                 ],
@@ -765,11 +979,16 @@ class _SummaryChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 12,
+        vertical: 8,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues(alpha: 0.25)),
+        border: Border.all(
+          color: color.withValues(alpha: 0.25),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

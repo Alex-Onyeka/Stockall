@@ -13,6 +13,7 @@ import 'package:stockall/pages/report/hotel_report_/bookings_report_main/class/b
 import 'package:stockall/pages/report/hotel_report_/rooms_report_main/class/rooms_report_logic.dart';
 import 'package:stockall/providers/receipts_provider.dart';
 import 'package:stockall/providers/rooms_provider.dart';
+import 'package:stockall/providers/shop_provider.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
 import 'package:stockall/services/documents/document_sections.dart';
 import 'package:stockall/services/documents/document_template_rules.dart';
@@ -59,10 +60,12 @@ OverstayCharge? after(
   Duration time, {
   BookingRecord? booking,
   List<RoomPriceClass> prices = const [],
+  int graceMinutes = 0,
 }) => overstayChargeFor(
   booking: booking ?? stay(),
   prices: prices,
   now: due.add(time),
+  graceMinutes: graceMinutes,
 );
 
 var _roomNo = 0;
@@ -107,11 +110,15 @@ void main() {
   tearDownAll(tearDownHotelAudit);
 
   group('the price', () {
-    test('nothing is asked by the booked end or within 30 minutes', () {
+    test('with no grace period, anything past the booked end is charged; '
+        'with a configured grace period, up to those minutes is free', () {
       expect(after(const Duration(hours: -3)), isNull);
       expect(after(Duration.zero), isNull);
-      expect(after(const Duration(minutes: 30)), isNull);
-      expect(after(const Duration(minutes: 31)), isNotNull);
+      expect(after(const Duration(minutes: 1)), isNotNull);
+      expect(after(const Duration(minutes: 15), graceMinutes: 15), isNull);
+      expect(after(const Duration(minutes: 16), graceMinutes: 15), isNotNull);
+      expect(after(const Duration(minutes: 30), graceMinutes: 30), isNull);
+      expect(after(const Duration(minutes: 31), graceMinutes: 30), isNotNull);
     });
 
     test('past the grace period the time counts from the booked end, and a '
@@ -252,9 +259,14 @@ void main() {
       expect(bookingBalance(s), 0);
     });
 
-    test('within the grace period: nothing to ask; the time is kept, no '
-        'charge', () async {
+    test('within the configured grace period: nothing to ask; with grace '
+        'period off, it asks immediately', () async {
       final b = await overstaying(const Duration(minutes: 20));
+      ShopProvider().userShop()!.overstayGraceMinutes = null;
+      expect(bookingsProvider.overstayChargeOf(b), isNotNull);
+
+      ShopProvider().userShop()!.overstayGraceMinutes = 30;
+      addTearDown(() => ShopProvider().userShop()!.overstayGraceMinutes = null);
       expect(bookingsProvider.overstayChargeOf(b), isNull);
       final res = await bookingsProvider.checkOut(b);
       expect(res.isOk, isTrue, reason: res.error);

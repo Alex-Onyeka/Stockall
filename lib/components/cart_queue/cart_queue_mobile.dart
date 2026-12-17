@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
+import 'package:stockall/classes/cart_pin_settings/cart_pin_settings.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/cart_queue/close_cart_helper.dart';
 import 'package:stockall/components/online_carts/online_carts_dialog.dart';
-import 'package:stockall/components/pin_code_widget/my_pin_code_widget.dart';
 import 'package:stockall/components/text_fields/general_textfield_only.dart';
 import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/constants/subscription/subscription_func.dart';
@@ -126,12 +126,12 @@ class _CartQueueMobileState extends State<CartQueueMobile> {
                                     if (cartItem
                                         .cartItems
                                         .isNotEmpty) {
-                                      var res =
-                                          await pinCodeAction(
-                                            isMain: false,
-                                            context:
-                                                context,
-                                          );
+                                      var res = await verifyCartPinAction(
+                                        activity:
+                                            CartPinActivity
+                                                .renameCart,
+                                        context: context,
+                                      );
                                       if (res) {
                                         await returnSalesProvider()
                                             .updateCurrentCartName(
@@ -181,7 +181,9 @@ class _CartQueueMobileState extends State<CartQueueMobile> {
                         child: Container(
                           padding: EdgeInsets.symmetric(
                             horizontal:
-                                salesP.canCloseCart(cartItem)
+                                salesP.canCloseCart(
+                                      cartItem,
+                                    )
                                     ? 8
                                     : 12,
                             vertical: 1,
@@ -192,7 +194,9 @@ class _CartQueueMobileState extends State<CartQueueMobile> {
                             // spacing:
                             //     10,
                             mainAxisAlignment:
-                                salesP.canCloseCart(cartItem)
+                                salesP.canCloseCart(
+                                      cartItem,
+                                    )
                                     ? MainAxisAlignment
                                         .spaceBetween
                                     : MainAxisAlignment
@@ -226,13 +230,13 @@ class _CartQueueMobileState extends State<CartQueueMobile> {
                                         '',
                               ),
                               Visibility(
-                                visible:
-                                    salesP.canCloseCart(cartItem),
+                                visible: salesP
+                                    .canCloseCart(cartItem),
                                 child: SizedBox(width: 6),
                               ),
                               Visibility(
-                                visible:
-                                    salesP.canCloseCart(cartItem),
+                                visible: salesP
+                                    .canCloseCart(cartItem),
                                 child: Material(
                                   color: Colors.transparent,
                                   child: Ink(
@@ -257,8 +261,10 @@ class _CartQueueMobileState extends State<CartQueueMobile> {
                                             .currentCart()
                                             .isReceiptEdit) {
                                           showCloseCartDialog(
-                                            context: context,
-                                            cartItem: cartItem,
+                                            context:
+                                                context,
+                                            cartItem:
+                                                cartItem,
                                             theme: theme,
                                           );
                                         } else {

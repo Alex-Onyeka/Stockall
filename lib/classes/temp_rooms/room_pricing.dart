@@ -40,11 +40,10 @@ class RoomPricingRules {
   static const int moneyDecimals = 2;
 }
 
-// The charge for leaving after the booked end (the same for every shop).
+// Defaults for staying past the booked end.
 class OverstayRules {
-  // Up to this long after the booked end is free and nothing is asked.
-  // Past it, the time counts from the booked end.
-  static const int graceMinutes = 30;
+  // Default grace period when a hotel has not enabled one (0 = no grace period).
+  static const int graceMinutes = 0;
 
   // After the full nights, up to this many hours are charged by the
   // hour; more than this is one more night.
@@ -349,9 +348,11 @@ OverstayCharge? overstayChargeFor({
   required BookingRecord booking,
   required List<RoomPriceClass> prices,
   required DateTime now,
+  int graceMinutes = OverstayRules.graceMinutes,
 }) {
+  final effectiveGrace = graceMinutes > 0 ? graceMinutes : 0;
   final minutes = now.difference(booking.end).inMinutes;
-  if (minutes <= OverstayRules.graceMinutes) return null;
+  if (minutes <= effectiveGrace) return null;
   final total = (minutes + 59) ~/ 60;
 
   double? ofUnit(int unit) {

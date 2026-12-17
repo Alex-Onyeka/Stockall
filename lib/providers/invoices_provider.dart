@@ -1172,6 +1172,8 @@ class InvoicesProvider extends ChangeNotifier {
       itemUuid: product.uuid,
       isVoid: record.isVoid ?? false,
       voidReason: record.voidReason,
+      voidedByName: record.voidedByName,
+      voidedAt: record.voidedAt,
       item: product,
       quantity: record.quantity,
       discount: record.discount,

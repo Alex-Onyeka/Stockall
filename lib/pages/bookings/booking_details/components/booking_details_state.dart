@@ -60,8 +60,10 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
   @override
   void initState() {
     super.initState();
+    returnShopProvider().loadCachedLogo();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      returnShopProvider().getLogoImage(context);
       final booking = returnBookingRecordsProvider().bookingByUuid(bookingUuid);
       if (booking != null) _projectBookingDetails(booking);
       checkPayments();

@@ -2,7 +2,6 @@ import 'package:hive/hive.dart';
 import 'package:stockall/classes/services/service_record.dart';
 import 'package:stockall/classes/services/unsynced/created_service_record.dart';
 import 'package:stockall/local_database/hive_box_helper.dart';
-import 'package:stockall/main.dart';
 
 class CreatedServiceRecordsFunc {
   static final CreatedServiceRecordsFunc instance =
@@ -16,12 +15,16 @@ class CreatedServiceRecordsFunc {
   Future<void> init() async {
     safeRegisterAdapter(ServiceRecordAdapter());
     safeRegisterAdapter(CreatedServiceRecordAdapter());
-    _box = await openBoxSafely<CreatedServiceRecord>(boxName);
+    _box = await openBoxSafely<CreatedServiceRecord>(
+      boxName,
+    );
   }
 
   Box<CreatedServiceRecord> get box {
     if (_box == null) {
-      throw Exception('CreatedServiceRecordsFunc not initialized.');
+      throw Exception(
+        'CreatedServiceRecordsFunc not initialized.',
+      );
     }
     return _box!;
   }

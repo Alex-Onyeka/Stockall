@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/cart_pin_settings/cart_pin_settings.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
-import 'package:stockall/components/pin_code_widget/my_pin_code_widget.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/subscription/subscription_func.dart';
@@ -22,7 +22,8 @@ class _SubStaffSelectionWidgetState
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
-    final plan = returnSubcsription(context).subscription?.plan;
+    final plan =
+        returnSubcsription(context).subscription?.plan;
     final planAllowsBulkSale =
         plan != null &&
         subPlans
@@ -257,9 +258,9 @@ class _SubStaffSelectionWidgetState
                                                                             cartMain:
                                                                                 cart,
                                                                           )) {
-                                                                            var res = await pinCodeAction(
-                                                                              isMain:
-                                                                                  true,
+                                                                            var res = await verifyCartPinAction(
+                                                                              activity:
+                                                                                  CartPinActivity.deleteSalesTerminal,
                                                                               context:
                                                                                   confirmDialogContext,
                                                                             );
@@ -307,9 +308,9 @@ class _SubStaffSelectionWidgetState
                                                                           cartMain:
                                                                               cart,
                                                                         )) {
-                                                                          var res = await pinCodeAction(
-                                                                            isMain:
-                                                                                false,
+                                                                          var res = await verifyCartPinAction(
+                                                                            activity:
+                                                                                CartPinActivity.removeSubStaffFromTerminal,
                                                                             context:
                                                                                 confirmDialogContext,
                                                                           );
@@ -398,9 +399,9 @@ class _SubStaffSelectionWidgetState
                                                                         cartMain:
                                                                             cart,
                                                                       )) {
-                                                                        var res = await pinCodeAction(
-                                                                          isMain:
-                                                                              false,
+                                                                        var res = await verifyCartPinAction(
+                                                                          activity:
+                                                                              CartPinActivity.addSubStaffToTerminal,
                                                                           context:
                                                                               templateDialog,
                                                                         );

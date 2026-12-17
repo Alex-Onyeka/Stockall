@@ -564,6 +564,40 @@ Future<void> printReceiptA4Pdf({
   );
 }
 
+// Builds the PDF bytes for receipt downloads. For booking payment/refund
+// receipts, obeys Printer Settings (A4 vs Receipt Roll 58mm/80mm) and the
+// corresponding Booking document template.
+Future<Uint8List> _buildReceiptDownloadPdf({
+  required TempMainReceipt receipt,
+  required String staffName,
+  required List<TempProductSaleRecord> records,
+  required TempShopClass shop,
+  required BuildContext context,
+}) async {
+  if (receipt.isBookingReceipt) {
+    final activeSettings =
+        await AppPrinterService.loadSettings();
+    if (activeSettings.documentType ==
+        AppPrintDocumentType.roll) {
+      return _buildPdfRoll(
+        receipt,
+        records,
+        staffName,
+        shop,
+        context,
+        activeSettings.printerTypeInt,
+      );
+    }
+  }
+  return _buildPdf(
+    receipt,
+    staffName,
+    records,
+    shop,
+    context,
+  );
+}
+
 Future<void> generateAndPreviewPdf({
   required TempMainReceipt receipt,
   required String staffName,
@@ -579,13 +613,14 @@ Future<void> generateAndPreviewPdf({
         listen: false,
       ).toggleIsLoading(true);
       try {
-        final Uint8List bytes = await _buildPdf(
-          receipt,
-          staffName,
-          records,
-          shop,
-          context,
-        );
+        final Uint8List bytes =
+            await _buildReceiptDownloadPdf(
+              receipt: receipt,
+              staffName: staffName,
+              records: records,
+              shop: shop,
+              context: context,
+            );
         final now = DateTime.now();
 
         // dart:io Platform is not available on web.
@@ -1754,12 +1789,12 @@ void downloadPdfWeb({
     context: context,
     action: () async {
       try {
-        final pdfBytes = await _buildPdf(
-          receipt,
-          staffName,
-          records,
-          returnShopProvider().userShop()!,
-          context,
+        final pdfBytes = await _buildReceiptDownloadPdf(
+          receipt: receipt,
+          staffName: staffName,
+          records: records,
+          shop: returnShopProvider().userShop()!,
+          context: context,
         );
         downloadPdfBytesWeb(pdfBytes, filename);
       } catch (e, stackTrace) {

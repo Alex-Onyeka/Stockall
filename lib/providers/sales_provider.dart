@@ -791,6 +791,9 @@ class SalesProvider extends ChangeNotifier {
       tempItem.useGroupQuantity = cartItem.useGroupQuantity;
       tempItem.qttyPerGroup = cartItem.qttyPerGroup;
       tempItem.isVoid = cartItem.isVoid;
+      tempItem.voidReason = cartItem.voidReason;
+      tempItem.voidedByName = cartItem.voidedByName;
+      tempItem.voidedAt = cartItem.voidedAt;
       tempItem.uuid = cartItem.uuid;
       tempItem.remainingQuantity =
           cartItem.remainingQuantity;
@@ -1011,13 +1014,10 @@ class SalesProvider extends ChangeNotifier {
     await selectCart(cartId);
   }
 
-  // Whether [cart]'s tab shows its delete button: the current cart only.
-  // The last cart left shows it when it has items (a fresh empty cart
-  // replaces it, see deleteCart); an empty one has nothing to delete.
-  bool canCloseCart(TempCart cart) =>
-      cart.id == cartIdCache &&
-      (currentMainCart().cartQueue.length > 1 ||
-          cart.cartItems.isNotEmpty);
+  // Whether [cart]'s tab shows its delete button: always shown on the
+  // current cart, even when it is the last remaining cart (deleting the
+  // last cart immediately replaces it with a fresh empty cart; see deleteCart).
+  bool canCloseCart(TempCart cart) => cart.id == cartIdCache;
 
   Future<void> deleteCart({
     required String cartId,
@@ -1769,6 +1769,8 @@ class SalesProvider extends ChangeNotifier {
         unitsList: cartItem.getUnitListFinal(),
         isVoid: cartItem.isVoid ?? false,
         voidReason: cartItem.voidReason,
+        voidedByName: cartItem.voidedByName,
+        voidedAt: cartItem.voidedAt,
         qttyPerGroup: cartItem.qttyPerGroup,
         useGroupQuantity: cartItem.useGroupQuantity,
         customPriceSet: cartItem.setCustomPrice,
@@ -3176,6 +3178,8 @@ class SalesProvider extends ChangeNotifier {
                   unitsList: cartItem.getUnitListFinal(),
                   isVoid: cartItem.isVoid ?? false,
         voidReason: cartItem.voidReason,
+        voidedByName: cartItem.voidedByName,
+        voidedAt: cartItem.voidedAt,
                   qttyPerGroup: cartItem.qttyPerGroup,
                   useGroupQuantity:
                       cartItem.useGroupQuantity,
@@ -5523,7 +5527,6 @@ class SalesProvider extends ChangeNotifier {
     required bool isCustomEdit,
   }) async {
     var item = existingLine;
-    var voidItem = findVoidLine(currentCart(), newItem);
 
     final newUnit = newItem.getSelectedUnit();
     final double newConversion =
@@ -5542,16 +5545,15 @@ class SalesProvider extends ChangeNotifier {
           (newConversion > 0)
               ? diffStock / newConversion
               : diffStock;
-      if (voidItem != null) {
-        voidItem.quantity += diffInNewUnit;
-      } else {
-        var deletedItem = newItem.copyWith(
-          quantity: diffInNewUnit,
-          isVoid: true,
-          uuid: uuidGen(),
-        );
-        currentCart().cartItems.add(deletedItem);
-      }
+      final voidedBy = _currentVoidStaffName();
+      var deletedItem = newItem.copyWith(
+        quantity: diffInNewUnit,
+        isVoid: true,
+        uuid: uuidGen(),
+        voidedByName: voidedBy,
+        voidedAt: DateTime.now(),
+      );
+      currentCart().cartItems.add(deletedItem);
     }
 
     if (isCustomEdit) {
@@ -6016,13 +6018,14 @@ class SalesProvider extends ChangeNotifier {
     }
   }
 
-  String? _mergeVoidReason(String? existing, String? added) {
-    final e = existing?.trim();
-    final a = added?.trim();
-    if (a == null || a.isEmpty) return e;
-    if (e == null || e.isEmpty) return a;
-    if (e == a) return e;
-    return '$e; $a';
+  String? _currentVoidStaffName() {
+    try {
+      final user = currentUser();
+      final fullName = '${user.name} ${user.lastName}'.trim();
+      return fullName.isEmpty ? null : fullName;
+    } catch (_) {
+      return null;
+    }
   }
 
   Future<bool> editCartItemQuantity({
@@ -6071,33 +6074,25 @@ class SalesProvider extends ChangeNotifier {
                   newQuantity: voidedStockQty,
                   product: originalLine.item,
                 );
-        var voidItem = findVoidLine(
-          currentCart(),
-          originalLine,
+        final voidedBy = _currentVoidStaffName();
+        var deletedItem = cartItem.copyWith(
+          quantity: voidedInOriginalUnit,
+          isVoid: true,
+          uuid: uuidGen(),
+          widthDimension: originalLine.widthDimension,
+          heightDimension: originalLine.heightDimension,
+          voidReason: voidReason?.trim().isEmpty == true ? null : voidReason?.trim(),
+          voidedByName: voidedBy,
+          voidedAt: DateTime.now(),
         );
-
-        if (voidItem != null) {
-          var beanItem = voidItem;
-          beanItem.quantity += voidedInOriginalUnit;
-          beanItem.voidReason = _mergeVoidReason(beanItem.voidReason, voidReason);
-        } else {
-          var deletedItem = cartItem.copyWith(
-            quantity: voidedInOriginalUnit,
-            isVoid: true,
-            uuid: uuidGen(),
-            widthDimension: originalLine.widthDimension,
-            heightDimension: originalLine.heightDimension,
-            voidReason: voidReason?.trim().isEmpty == true ? null : voidReason?.trim(),
-          );
-          deletedItem.unitUuid = originalLine.unitUuid;
-          deletedItem.wastageAmount =
-              originalLine.wastageAmount;
-          deletedItem.wastageUnitUuid =
-              originalLine.wastageUnitUuid;
-          deletedItem.isPercentageWastage =
-              originalLine.isPercentageWastage;
-          currentCart().cartItems.add(deletedItem);
-        }
+        deletedItem.unitUuid = originalLine.unitUuid;
+        deletedItem.wastageAmount =
+            originalLine.wastageAmount;
+        deletedItem.wastageUnitUuid =
+            originalLine.wastageUnitUuid;
+        deletedItem.isPercentageWastage =
+            originalLine.isPercentageWastage;
+        currentCart().cartItems.add(deletedItem);
       }
       addAnyDiscount();
       await updateCurrentCartItem(cartItem);
@@ -6151,20 +6146,15 @@ class SalesProvider extends ChangeNotifier {
   }) async {
     if (returnShopProvider().userShop()!.trackCart ==
         true) {
+      final voidedBy = _currentVoidStaffName();
       var newItem = item.copyWith(
         isVoid: true,
         uuid: uuidGen(),
         voidReason: voidReason?.trim().isEmpty == true ? null : voidReason?.trim(),
+        voidedByName: voidedBy,
+        voidedAt: DateTime.now(),
       );
-      var voidItem = findVoidLine(currentCart(), item);
-
-      if (voidItem != null) {
-        var beanItem = voidItem;
-        beanItem.quantity += item.quantity;
-        beanItem.voidReason = _mergeVoidReason(beanItem.voidReason, voidReason);
-      } else {
-        currentCart().cartItems.add(newItem);
-      }
+      currentCart().cartItems.add(newItem);
     }
     currentCart().cartItems.remove(item);
     await returnMultiDisplayProvider().updateWindow(
@@ -6414,6 +6404,8 @@ class SalesProvider extends ChangeNotifier {
       itemUuid: product.uuid,
       isVoid: record.isVoid ?? false,
       voidReason: record.voidReason,
+      voidedByName: record.voidedByName,
+      voidedAt: record.voidedAt,
       item: product,
       quantity: record.quantity,
       discount: record.discount,

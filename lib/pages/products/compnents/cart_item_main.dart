@@ -156,6 +156,28 @@ class _CartItemMainState extends State<CartItemMain> {
                                               true &&
                                           (widget
                                                       .cartItem
+                                                      .voidedByName ??
+                                                  '')
+                                              .isNotEmpty)
+                                        Text(
+                                          style: TextStyle(
+                                            fontSize: 10.5,
+                                            color:
+                                                Colors
+                                                    .grey
+                                                    .shade700,
+                                            fontWeight:
+                                                FontWeight
+                                                    .w600,
+                                          ),
+                                          'By: ${widget.cartItem.voidedByName}',
+                                        ),
+                                      if (widget
+                                                  .cartItem
+                                                  .isVoid ==
+                                              true &&
+                                          (widget
+                                                      .cartItem
                                                       .voidReason ??
                                                   '')
                                               .isNotEmpty)

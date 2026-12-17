@@ -19,7 +19,6 @@ import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/components/booking_customer_picker.dart';
 import 'package:stockall/pages/bookings/components/booking_discount_section.dart';
 import 'package:stockall/pages/bookings/components/booking_payment_selector.dart';
-import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
 import 'package:stockall/pages/services/components/service_date_time_picker.dart';
 import 'package:stockall/pages/services/service_record_details/service_record_details_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -45,11 +44,15 @@ class RecordServicePage extends StatefulWidget {
   });
 
   @override
-  State<RecordServicePage> createState() => _RecordServicePageState();
+  State<RecordServicePage> createState() =>
+      _RecordServicePageState();
 }
 
-class _RecordServicePageState extends State<RecordServicePage> {
-  final quantityController = TextEditingController(text: '1');
+class _RecordServicePageState
+    extends State<RecordServicePage> {
+  final quantityController = TextEditingController(
+    text: '1',
+  );
   final customAmountController = TextEditingController();
   final percentDiscountController = TextEditingController();
   final fixedDiscountController = TextEditingController();
@@ -66,7 +69,8 @@ class _RecordServicePageState extends State<RecordServicePage> {
   String? selectedStatusKey;
 
   ServiceRecordPayNow payNow = ServiceRecordPayNow.unpaid;
-  BookingPaymentChoice paymentChoice = const BookingPaymentChoice();
+  BookingPaymentChoice paymentChoice =
+      const BookingPaymentChoice();
   bool isSaving = false;
 
   ServiceModel get service => widget.service;
@@ -84,12 +88,19 @@ class _RecordServicePageState extends State<RecordServicePage> {
               ? edit.quantity.toInt().toString()
               : edit.quantity.toString();
       if (edit.isCustomPrice) {
-        customAmountController.text = formatLargeNumberDouble(edit.unitPrice);
+        customAmountController
+            .text = formatLargeNumberDouble(edit.unitPrice);
       }
-      discountType = edit.discountType ?? ServiceRecordDiscountType.percentage;
+      discountType =
+          edit.discountType ??
+          ServiceRecordDiscountType.percentage;
       if ((edit.discount ?? 0) > 0) {
-        final formatted = formatLargeNumberDouble(edit.discount!);
-        if (ServiceRecordDiscountType.isFixed(discountType)) {
+        final formatted = formatLargeNumberDouble(
+          edit.discount!,
+        );
+        if (ServiceRecordDiscountType.isFixed(
+          discountType,
+        )) {
           fixedDiscountController.text = formatted;
         } else {
           percentDiscountController.text = formatted;
@@ -97,13 +108,15 @@ class _RecordServicePageState extends State<RecordServicePage> {
       }
       commentController.text = edit.comment ?? '';
       selectedStatusKey = edit.serviceStatus;
-      if (edit.ratePriceUuid != null && service.pricesList != null) {
+      if (edit.ratePriceUuid != null &&
+          service.pricesList != null) {
         selectedPrice =
             service.pricesList!
                 .where((p) => p.uuid == edit.ratePriceUuid)
                 .firstOrNull;
       }
-      if (edit.customerName != null && edit.customerName!.trim().isNotEmpty) {
+      if (edit.customerName != null &&
+          edit.customerName!.trim().isNotEmpty) {
         customer = BookingCustomer(
           uuid: edit.customerUuid,
           name: edit.customerName!,
@@ -111,8 +124,7 @@ class _RecordServicePageState extends State<RecordServicePage> {
       }
       if (edit.subStaffUuid != null) {
         selectedSubStaff =
-            returnSubStaffProvider()
-                .subStaffsMain
+            returnSubStaffProvider().subStaffsMain
                 .where((s) => s.uuid == edit.subStaffUuid)
                 .firstOrNull;
       }
@@ -122,7 +134,9 @@ class _RecordServicePageState extends State<RecordServicePage> {
           service.pricesList != null &&
           service.pricesList!.isNotEmpty) {
         selectedPrice =
-            service.pricesList!.where((p) => p.isPrimary).firstOrNull ??
+            service.pricesList!
+                .where((p) => p.isPrimary)
+                .firstOrNull ??
             service.pricesList!.first;
       }
     }
@@ -147,10 +161,13 @@ class _RecordServicePageState extends State<RecordServicePage> {
   }
 
   double _parseNum(String text) =>
-      double.tryParse(text.replaceAll(',', '').trim()) ?? 0.0;
+      double.tryParse(text.replaceAll(',', '').trim()) ??
+      0.0;
 
   double get _quantity {
-    if (service.pricingMethodEnum != ServicePricingMethod.unitBased) return 1.0;
+    if (service.pricingMethodEnum !=
+        ServicePricingMethod.unitBased)
+      return 1.0;
     final q = _parseNum(quantityController.text);
     return q <= 0 ? 1.0 : q;
   }
@@ -160,11 +177,13 @@ class _RecordServicePageState extends State<RecordServicePage> {
 
   double get _unitPrice {
     if ((service.setCustomPrice ||
-            service.pricingMethodEnum == ServicePricingMethod.custom) &&
+            service.pricingMethodEnum ==
+                ServicePricingMethod.custom) &&
         _hasCustomAmountTyped) {
       return _parseNum(customAmountController.text);
     }
-    if (selectedPrice != null) return selectedPrice!.priceValue;
+    if (selectedPrice != null)
+      return selectedPrice!.priceValue;
     return service.effectivePrice;
   }
 
@@ -184,7 +203,10 @@ class _RecordServicePageState extends State<RecordServicePage> {
 
   double? _accountBalanceForCustomer() {
     if (customer?.uuid == null) return null;
-    if (returnShopProvider().userShop()?.manageCustomerAccount != true) {
+    if (returnShopProvider()
+            .userShop()
+            ?.manageCustomerAccount !=
+        true) {
       return null;
     }
     final cust =
@@ -195,7 +217,9 @@ class _RecordServicePageState extends State<RecordServicePage> {
     return cust?.balance;
   }
 
-  List<ServiceRecord> _conflicts(List<ServiceRecord> allRecords) {
+  List<ServiceRecord> _conflicts(
+    List<ServiceRecord> allRecords,
+  ) {
     final effectiveStart = start ?? DateTime.now();
     return serviceRecordConflicts(
       serviceUuid: service.uuid,
@@ -228,10 +252,19 @@ class _RecordServicePageState extends State<RecordServicePage> {
     return ok == true;
   }
 
-  void _info(ThemeProvider theme, String title, String message) {
+  void _info(
+    ThemeProvider theme,
+    String title,
+    String message,
+  ) {
     showDialog(
       context: context,
-      builder: (_) => InfoAlert(theme: theme, title: title, message: message),
+      builder:
+          (_) => InfoAlert(
+            theme: theme,
+            title: title,
+            message: message,
+          ),
     );
   }
 
@@ -275,7 +308,8 @@ class _RecordServicePageState extends State<RecordServicePage> {
       context: context,
       service: service,
       title: 'Select End Date & Time (Optional)',
-      initial: end ?? baseStart.add(const Duration(hours: 1)),
+      initial:
+          end ?? baseStart.add(const Duration(hours: 1)),
       notBefore: baseStart,
       ignoreRecordUuid: widget.editingRecord?.uuid,
     );
@@ -318,13 +352,20 @@ class _RecordServicePageState extends State<RecordServicePage> {
 
     final pricing = _pricing;
     List<PaymentEntry> payments = const [];
-    if (!isEditing && payNow != ServiceRecordPayNow.unpaid) {
+    if (!isEditing &&
+        payNow != ServiceRecordPayNow.unpaid) {
       final targetAmount =
           payNow == ServiceRecordPayNow.paid
               ? pricing.amount
-              : roundServiceMoney(_parseNum(partPaymentController.text));
+              : roundServiceMoney(
+                _parseNum(partPaymentController.text),
+              );
       if (targetAmount <= 0.01) {
-        _info(theme, 'Check Payment', 'Enter a payment amount greater than 0.');
+        _info(
+          theme,
+          'Check Payment',
+          'Enter a payment amount greater than 0.',
+        );
         return;
       }
       if (targetAmount - pricing.amount > 0.01) {
@@ -347,10 +388,16 @@ class _RecordServicePageState extends State<RecordServicePage> {
       }
     }
 
-    final totalStr = formatMoneyMid(amount: pricing.amount, context: context);
+    final totalStr = formatMoneyMid(
+      amount: pricing.amount,
+      context: context,
+    );
     final confirmed = await _confirm(
       theme,
-      title: isEditing ? 'Save Changes?' : 'Create Service Record?',
+      title:
+          isEditing
+              ? 'Save Changes?'
+              : 'Create Service Record?',
       message:
           isEditing
               ? 'Save changes to "${service.name}" ($totalStr)?'
@@ -371,7 +418,8 @@ class _RecordServicePageState extends State<RecordServicePage> {
         clearEnd: end == null,
         quantity: _quantity,
         unitName:
-            service.pricingMethodEnum == ServicePricingMethod.unitBased
+            service.pricingMethodEnum ==
+                    ServicePricingMethod.unitBased
                 ? service.pricingConfig.unitName
                 : null,
         ratePriceUuid: selectedPrice?.uuid,
@@ -397,7 +445,11 @@ class _RecordServicePageState extends State<RecordServicePage> {
       if (!mounted) return;
       setState(() => isSaving = false);
       if (!res.isOk) {
-        _info(theme, 'Not Saved', res.error ?? 'Could not update record.');
+        _info(
+          theme,
+          'Not Saved',
+          res.error ?? 'Could not update record.',
+        );
         return;
       }
       Navigator.of(context).pop(res.record);
@@ -406,8 +458,11 @@ class _RecordServicePageState extends State<RecordServicePage> {
 
     final now = DateTime.now();
     final user = AuthService().currentUser;
-    final staffName = returnUserProviderSingle().currentUserMain?.name ?? '';
-    final dept = returnDepartmentProvider().currentDepartment();
+    final staffName =
+        returnUserProviderSingle().currentUserMain?.name ??
+        '';
+    final dept =
+        returnDepartmentProvider().currentDepartment();
 
     final record = ServiceRecord(
       uuid: uuidGen(),
@@ -420,7 +475,8 @@ class _RecordServicePageState extends State<RecordServicePage> {
       end: end,
       quantity: _quantity,
       unitName:
-          service.pricingMethodEnum == ServicePricingMethod.unitBased
+          service.pricingMethodEnum ==
+                  ServicePricingMethod.unitBased
               ? service.pricingConfig.unitName
               : null,
       ratePriceUuid: selectedPrice?.uuid,
@@ -447,21 +503,29 @@ class _RecordServicePageState extends State<RecordServicePage> {
       updatedAt: now,
     );
 
-    final res = await provider.createServiceRecordWithPayment(
-      record: record,
-      payments: payments,
-      selectedBank: paymentChoice.bank,
-    );
+    final res = await provider
+        .createServiceRecordWithPayment(
+          record: record,
+          payments: payments,
+          selectedBank: paymentChoice.bank,
+        );
     if (!mounted) return;
     setState(() => isSaving = false);
     if (!res.isOk) {
-      _info(theme, 'Not Saved', res.error ?? 'Could not save service record.');
+      _info(
+        theme,
+        'Not Saved',
+        res.error ?? 'Could not save service record.',
+      );
       return;
     }
 
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
-        builder: (_) => ServiceRecordDetailsPage(recordUuid: record.uuid),
+        builder:
+            (_) => ServiceRecordDetailsPage(
+              recordUuid: record.uuid,
+            ),
       ),
     );
   }
@@ -470,7 +534,7 @@ class _RecordServicePageState extends State<RecordServicePage> {
     return Text(
       text,
       style: TextStyle(
-        fontSize: (theme.mobileTexts.b3.fontSize ?? 13) - 1,
+        fontSize: theme.mobileTexts.b3.fontSize - 1,
         fontWeight: FontWeight.bold,
         color: Colors.black87,
       ),
@@ -491,8 +555,9 @@ class _RecordServicePageState extends State<RecordServicePage> {
       selectedColor: primary.withValues(alpha: 0.14),
       labelStyle: TextStyle(
         color: active ? primary : Colors.grey.shade700,
-        fontWeight: active ? FontWeight.bold : FontWeight.normal,
-        fontSize: (theme.mobileTexts.b4.fontSize ?? 12),
+        fontWeight:
+            active ? FontWeight.bold : FontWeight.normal,
+        fontSize: theme.mobileTexts.b4.fontSize,
       ),
       onSelected: (_) => onTap(),
     );
@@ -511,12 +576,17 @@ class _RecordServicePageState extends State<RecordServicePage> {
       borderRadius: BorderRadius.circular(10),
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 10,
+        ),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(10),
           border: Border.all(
             color:
-                isSet ? theme.lightModeColor.prColor300 : Colors.grey.shade300,
+                isSet
+                    ? theme.lightModeColor.prColor300
+                    : Colors.grey.shade300,
           ),
           color: Colors.white,
         ),
@@ -526,13 +596,19 @@ class _RecordServicePageState extends State<RecordServicePage> {
           children: [
             Row(
               children: [
-                Icon(icon, size: 15, color: theme.lightModeColor.prColor300),
+                Icon(
+                  icon,
+                  size: 15,
+                  color: theme.lightModeColor.prColor300,
+                ),
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
                     title,
                     style: TextStyle(
-                      fontSize: (theme.mobileTexts.b4.fontSize ?? 11) - 0.5,
+                      fontSize:
+                          theme.mobileTexts.b4.fontSize -
+                          0.5,
                       color: Colors.grey.shade600,
                       fontWeight: FontWeight.w600,
                     ),
@@ -554,9 +630,15 @@ class _RecordServicePageState extends State<RecordServicePage> {
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                fontSize: (theme.mobileTexts.b4.fontSize ?? 12),
-                fontWeight: isSet ? FontWeight.bold : FontWeight.w500,
-                color: isSet ? Colors.black87 : Colors.grey.shade600,
+                fontSize: theme.mobileTexts.b4.fontSize,
+                fontWeight:
+                    isSet
+                        ? FontWeight.bold
+                        : FontWeight.w500,
+                color:
+                    isSet
+                        ? Colors.black87
+                        : Colors.grey.shade600,
               ),
             ),
           ],
@@ -568,12 +650,20 @@ class _RecordServicePageState extends State<RecordServicePage> {
   @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
-    final recordsProvider = returnServiceRecordsProvider(context: context);
-    final subStaffs = returnSubStaffProvider(context: context).subStaffsMain;
-    final conflicts = _conflicts(recordsProvider.recordsMain);
+    final recordsProvider = returnServiceRecordsProvider(
+      context: context,
+    );
+    final subStaffs =
+        returnSubStaffProvider(
+          context: context,
+        ).subStaffsMain;
+    final conflicts = _conflicts(
+      recordsProvider.recordsMain,
+    );
     final pricing = _pricing;
     final isUnitBased =
-        service.pricingMethodEnum == ServicePricingMethod.unitBased;
+        service.pricingMethodEnum ==
+        ServicePricingMethod.unitBased;
     final statuses = service.saleStatuses;
     final payAmount =
         payNow == ServiceRecordPayNow.paid
@@ -582,14 +672,18 @@ class _RecordServicePageState extends State<RecordServicePage> {
             ? _parseNum(partPaymentController.text)
             : 0.0;
 
-    final isDesktop = MediaQuery.of(context).size.width > mobileScreen;
+    final isDesktop =
+        MediaQuery.of(context).size.width > mobileScreen;
     final formBody = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Top Service Header Banner (mirrors BookRoomPage _roomRow)
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(
+            horizontal: 12,
+            vertical: 10,
+          ),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(10),
             color: Colors.grey.shade100,
@@ -600,7 +694,8 @@ class _RecordServicePageState extends State<RecordServicePage> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: theme.lightModeColor.prColor300.withValues(alpha: 0.1),
+                  color: theme.lightModeColor.prColor300
+                      .withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Icon(
@@ -611,12 +706,14 @@ class _RecordServicePageState extends State<RecordServicePage> {
               ),
               Expanded(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment:
+                      CrossAxisAlignment.start,
                   children: [
                     Text(
                       service.name,
                       style: TextStyle(
-                        fontSize: theme.mobileTexts.b2.fontSize,
+                        fontSize:
+                            theme.mobileTexts.b2.fontSize,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -628,7 +725,8 @@ class _RecordServicePageState extends State<RecordServicePage> {
                             context: context,
                           ),
                       style: TextStyle(
-                        fontSize: (theme.mobileTexts.b4.fontSize ?? 11.5),
+                        fontSize:
+                            theme.mobileTexts.b4.fontSize,
                         color: Colors.grey.shade700,
                       ),
                     ),
@@ -640,353 +738,366 @@ class _RecordServicePageState extends State<RecordServicePage> {
         ),
         const SizedBox(height: 16),
 
-                          // Side-by-side Start & End picker boxes (mirrors BookRoomPage)
-                          Row(
-                            spacing: 10,
-                            children: [
-                              Expanded(
-                                child: _pickerBox(
-                                  theme,
-                                  title: 'Start',
-                                  text:
-                                      start == null
-                                          ? 'Now (Default)'
-                                          : formatDateWithTime(start!),
-                                  isSet: start != null,
-                                  icon: Icons.login_rounded,
-                                  onTap: _pickStart,
-                                ),
-                              ),
-                              Expanded(
-                                child: _pickerBox(
-                                  theme,
-                                  title: 'End (Optional)',
-                                  text:
-                                      end == null
-                                          ? 'Open-ended'
-                                          : formatDateWithTime(end!),
-                                  isSet: end != null,
-                                  icon: Icons.logout_rounded,
-                                  onTap: _pickEnd,
-                                  onClear:
-                                      end != null
-                                          ? () => setState(() => end = null)
-                                          : null,
-                                ),
-                              ),
-                            ],
-                          ),
+        // Side-by-side Start & End picker boxes (mirrors BookRoomPage)
+        Row(
+          spacing: 10,
+          children: [
+            Expanded(
+              child: _pickerBox(
+                theme,
+                title: 'Start',
+                text:
+                    start == null
+                        ? 'Now (Default)'
+                        : formatDateWithTime(start!),
+                isSet: start != null,
+                icon: Icons.login_rounded,
+                onTap: _pickStart,
+              ),
+            ),
+            Expanded(
+              child: _pickerBox(
+                theme,
+                title: 'End (Optional)',
+                text:
+                    end == null
+                        ? 'Open-ended'
+                        : formatDateWithTime(end!),
+                isSet: end != null,
+                icon: Icons.logout_rounded,
+                onTap: _pickEnd,
+                onClear:
+                    end != null
+                        ? () => setState(() => end = null)
+                        : null,
+              ),
+            ),
+          ],
+        ),
 
-                          if (conflicts.isNotEmpty) ...[
-                            const SizedBox(height: 10),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: Colors.red.shade50,
-                                borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: Colors.red.shade300),
-                              ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.warning_amber_rounded,
-                                    color: Colors.red.shade700,
-                                    size: 20,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      'Overlaps with ${conflicts.length} existing record(s) (e.g. ${DateFormat('d MMM, h:mm a').format(conflicts.first.start)}). No overlapping bookings allowed.',
-                                      style: TextStyle(
-                                        color: Colors.red.shade800,
-                                        fontSize: theme.mobileTexts.b4.fontSize,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
+        if (conflicts.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.red.shade50,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: Colors.red.shade300,
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  Icons.warning_amber_rounded,
+                  color: Colors.red.shade700,
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Overlaps with ${conflicts.length} existing record(s) (e.g. ${DateFormat('d MMM, h:mm a').format(conflicts.first.start)}). No overlapping bookings allowed.',
+                    style: TextStyle(
+                      color: Colors.red.shade800,
+                      fontSize:
+                          theme.mobileTexts.b4.fontSize,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+
+        // Multiple Prices selector
+        if (service.useMultiplePrices &&
+            (service.pricesList?.isNotEmpty ?? false)) ...[
+          const SizedBox(height: 20),
+          _label(theme, 'Select Rate'),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children:
+                service.pricesList!
+                    .map(
+                      (p) => _chip(
+                        theme,
+                        '${p.name ?? 'Price'} (${formatMoneyMid(amount: p.priceValue, context: context)})',
+                        selectedPrice?.uuid == p.uuid &&
+                            !_hasCustomAmountTyped,
+                        () => setState(() {
+                          selectedPrice = p;
+                          customAmountController.clear();
+                        }),
+                      ),
+                    )
+                    .toList(),
+          ),
+        ],
+
+        // Quantity (Unit-based)
+        if (isUnitBased) ...[
+          const SizedBox(height: 18),
+          GeneralTextField(
+            theme: theme,
+            title:
+                'Quantity (${service.pricingConfig.unitName ?? 'Units'})',
+            hint: 'Enter quantity',
+            lines: 1,
+            controller: quantityController,
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+
+        // Discount section (exact same widget as BookRoomPage!)
+        if (service.allowDiscount) ...[
+          const SizedBox(height: 20),
+          BookingDiscountSection(
+            theme: theme,
+            discountType: discountType,
+            percentController: percentDiscountController,
+            fixedController: fixedDiscountController,
+            roomDiscount: null,
+            subtotal: pricing.subtotal,
+            onType:
+                (type) =>
+                    setState(() => discountType = type),
+            onChanged: () => setState(() {}),
+          ),
+        ],
+
+        // Custom Amount (exact same MoneyTextfield as BookRoomPage!)
+        if (service.setCustomPrice ||
+            service.pricingMethodEnum ==
+                ServicePricingMethod.custom) ...[
+          const SizedBox(height: 18),
+          MoneyTextfield(
+            title: 'Custom Price (Optional)',
+            hint: 'Leave empty to use the service price',
+            controller: customAmountController,
+            theme: theme,
+            onChanged: (_) => setState(() {}),
+          ),
+        ],
+
+        // Price Breakdown Box (mirrors BookingPriceBreakdown)
+        const SizedBox(height: 20),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.grey.shade50,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.grey.shade200),
+          ),
+          child: Column(
+            spacing: 6,
+            children: [
+              _BreakdownRow(
+                label: 'Subtotal',
+                value: formatMoneyMid(
+                  amount: pricing.subtotal,
+                  context: context,
+                ),
+              ),
+              if (pricing.discountAmount > 0)
+                _BreakdownRow(
+                  label: 'Discount',
+                  value:
+                      '-${formatMoneyMid(amount: pricing.discountAmount, context: context)}',
+                  valueColor: Colors.green.shade700,
+                ),
+              const Divider(),
+              _BreakdownRow(
+                label: 'Total Amount',
+                value: formatMoneyBig(
+                  amount: pricing.amount,
+                  context: context,
+                ),
+                bold: true,
+                valueColor: theme.lightModeColor.prColor300,
+              ),
+            ],
+          ),
+        ),
+
+        // Customizable Service Statuses
+        if (statuses.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          _label(theme, 'Service Status'),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children:
+                statuses
+                    .map(
+                      (s) => ChoiceChip(
+                        label: Text(s.label),
+                        selected:
+                            selectedStatusKey == s.key,
+                        selectedColor: s.color.withValues(
+                          alpha: 0.16,
+                        ),
+                        labelStyle: TextStyle(
+                          color:
+                              selectedStatusKey == s.key
+                                  ? s.color
+                                  : Colors.grey.shade700,
+                          fontWeight:
+                              selectedStatusKey == s.key
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                          fontSize:
+                              theme.mobileTexts.b4.fontSize,
+                        ),
+                        visualDensity:
+                            VisualDensity.compact,
+                        onSelected:
+                            (_) => setState(
+                              () =>
+                                  selectedStatusKey = s.key,
                             ),
-                          ],
+                      ),
+                    )
+                    .toList(),
+          ),
+        ],
 
-                          // Multiple Prices selector
-                          if (service.useMultiplePrices &&
-                              (service.pricesList?.isNotEmpty ?? false)) ...[
-                            const SizedBox(height: 20),
-                            _label(theme, 'Select Rate'),
-                            const SizedBox(height: 6),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children:
-                                  service.pricesList!
-                                      .map(
-                                        (p) => _chip(
-                                          theme,
-                                          '${p.name ?? 'Price'} (${formatMoneyMid(amount: p.priceValue, context: context)})',
-                                          selectedPrice?.uuid == p.uuid &&
-                                              !_hasCustomAmountTyped,
-                                          () => setState(() {
-                                            selectedPrice = p;
-                                            customAmountController.clear();
-                                          }),
-                                        ),
-                                      )
-                                      .toList(),
-                            ),
-                          ],
+        // Customer Field (EXACT pattern from BookRoomPage!)
+        const SizedBox(height: 20),
+        BookingCustomerField(
+          theme: theme,
+          customer: customer,
+          onChanged: (c) => setState(() => customer = c),
+        ),
 
-                          // Quantity (Unit-based)
-                          if (isUnitBased) ...[
-                            const SizedBox(height: 18),
-                            GeneralTextField(
-                              theme: theme,
-                              title:
-                                  'Quantity (${service.pricingConfig.unitName ?? 'Units'})',
-                              hint: 'Enter quantity',
-                              lines: 1,
-                              controller: quantityController,
-                              onChanged: (_) => setState(() {}),
-                            ),
-                          ],
+        // Optional Attendant / Sub-staff
+        if (subStaffs.isNotEmpty) ...[
+          const SizedBox(height: 18),
+          _label(theme, 'Attendant (Optional)'),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _chip(
+                theme,
+                'None',
+                selectedSubStaff == null,
+                () =>
+                    setState(() => selectedSubStaff = null),
+              ),
+              ...subStaffs.map(
+                (s) => _chip(
+                  theme,
+                  s.staffName ?? 'Staff',
+                  selectedSubStaff?.uuid == s.uuid,
+                  () =>
+                      setState(() => selectedSubStaff = s),
+                ),
+              ),
+            ],
+          ),
+        ],
 
-                          // Discount section (exact same widget as BookRoomPage!)
-                          if (service.allowDiscount) ...[
-                            const SizedBox(height: 20),
-                            BookingDiscountSection(
-                              theme: theme,
-                              discountType: discountType,
-                              percentController: percentDiscountController,
-                              fixedController: fixedDiscountController,
-                              roomDiscount: null,
-                              subtotal: pricing.subtotal,
-                              onType:
-                                  (type) => setState(() => discountType = type),
-                              onChanged: () => setState(() {}),
-                            ),
-                          ],
+        const SizedBox(height: 18),
+        GeneralTextField(
+          theme: theme,
+          title: 'Notes (Optional)',
+          hint: 'Add any notes for this service record',
+          lines: 2,
+          controller: commentController,
+        ),
 
-                          // Custom Amount (exact same MoneyTextfield as BookRoomPage!)
-                          if (service.setCustomPrice ||
-                              service.pricingMethodEnum ==
-                                  ServicePricingMethod.custom) ...[
-                            const SizedBox(height: 18),
-                            MoneyTextfield(
-                              title: 'Custom Price (Optional)',
-                              hint: 'Leave empty to use the service price',
-                              controller: customAmountController,
-                              theme: theme,
-                              onChanged: (_) => setState(() {}),
-                            ),
-                          ],
+        // Payment Section (mirrors BookRoomPage)
+        if (!isEditing) ...[
+          const SizedBox(height: 20),
+          _label(theme, 'Payment'),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _chip(
+                theme,
+                'Pay Now (Full)',
+                payNow == ServiceRecordPayNow.paid,
+                () => setState(
+                  () => payNow = ServiceRecordPayNow.paid,
+                ),
+              ),
+              _chip(
+                theme,
+                'Part Payment',
+                payNow == ServiceRecordPayNow.part,
+                () => setState(
+                  () => payNow = ServiceRecordPayNow.part,
+                ),
+              ),
+              _chip(
+                theme,
+                'Add to Record (Unpaid)',
+                payNow == ServiceRecordPayNow.unpaid,
+                () => setState(
+                  () => payNow = ServiceRecordPayNow.unpaid,
+                ),
+              ),
+            ],
+          ),
+          if (payNow == ServiceRecordPayNow.part) ...[
+            const SizedBox(height: 12),
+            MoneyTextfield(
+              title: 'Amount Paying Now',
+              hint: 'Enter partial payment amount',
+              controller: partPaymentController,
+              theme: theme,
+              onChanged: (_) => setState(() {}),
+            ),
+          ],
+          if (payNow != ServiceRecordPayNow.unpaid) ...[
+            const SizedBox(height: 14),
+            BookingPaymentSelector(
+              amount: payAmount,
+              accountBalance: _accountBalanceForCustomer(),
+              initial: paymentChoice,
+              onChanged:
+                  (choice) => setState(
+                    () => paymentChoice = choice,
+                  ),
+            ),
+          ],
+        ],
 
-                          // Price Breakdown Box (mirrors BookingPriceBreakdown)
-                          const SizedBox(height: 20),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: Colors.grey.shade50,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: Colors.grey.shade200),
-                            ),
-                            child: Column(
-                              spacing: 6,
-                              children: [
-                                _BreakdownRow(
-                                  label: 'Subtotal',
-                                  value: formatMoneyMid(
-                                    amount: pricing.subtotal,
-                                    context: context,
-                                  ),
-                                ),
-                                if (pricing.discountAmount > 0)
-                                  _BreakdownRow(
-                                    label: 'Discount',
-                                    value:
-                                        '-${formatMoneyMid(amount: pricing.discountAmount, context: context)}',
-                                    valueColor: Colors.green.shade700,
-                                  ),
-                                const Divider(),
-                                _BreakdownRow(
-                                  label: 'Total Amount',
-                                  value: formatMoneyBig(
-                                    amount: pricing.amount,
-                                    context: context,
-                                  ),
-                                  bold: true,
-                                  valueColor: theme.lightModeColor.prColor300,
-                                ),
-                              ],
-                            ),
-                          ),
-
-                          // Customizable Service Statuses
-                          if (statuses.isNotEmpty) ...[
-                            const SizedBox(height: 20),
-                            _label(theme, 'Service Status'),
-                            const SizedBox(height: 6),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children:
-                                  statuses
-                                      .map(
-                                        (s) => ChoiceChip(
-                                          label: Text(s.label),
-                                          selected: selectedStatusKey == s.key,
-                                          selectedColor: s.color.withValues(
-                                            alpha: 0.16,
-                                          ),
-                                          labelStyle: TextStyle(
-                                            color:
-                                                selectedStatusKey == s.key
-                                                    ? s.color
-                                                    : Colors.grey.shade700,
-                                            fontWeight:
-                                                selectedStatusKey == s.key
-                                                    ? FontWeight.bold
-                                                    : FontWeight.normal,
-                                            fontSize:
-                                                theme.mobileTexts.b4.fontSize,
-                                          ),
-                                          visualDensity: VisualDensity.compact,
-                                          onSelected:
-                                              (_) => setState(
-                                                () => selectedStatusKey = s.key,
-                                              ),
-                                        ),
-                                      )
-                                      .toList(),
-                            ),
-                          ],
-
-                          // Customer Field (EXACT pattern from BookRoomPage!)
-                          const SizedBox(height: 20),
-                          BookingCustomerField(
-                            theme: theme,
-                            customer: customer,
-                            onChanged: (c) => setState(() => customer = c),
-                          ),
-
-                          // Optional Attendant / Sub-staff
-                          if (subStaffs.isNotEmpty) ...[
-                            const SizedBox(height: 18),
-                            _label(theme, 'Attendant (Optional)'),
-                            const SizedBox(height: 6),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                _chip(
-                                  theme,
-                                  'None',
-                                  selectedSubStaff == null,
-                                  () => setState(() => selectedSubStaff = null),
-                                ),
-                                ...subStaffs.map(
-                                  (s) => _chip(
-                                    theme,
-                                    s.staffName ?? 'Staff',
-                                    selectedSubStaff?.uuid == s.uuid,
-                                    () => setState(() => selectedSubStaff = s),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-
-                          const SizedBox(height: 18),
-                          GeneralTextField(
-                            theme: theme,
-                            title: 'Notes (Optional)',
-                            hint: 'Add any notes for this service record',
-                            lines: 2,
-                            controller: commentController,
-                          ),
-
-                          // Payment Section (mirrors BookRoomPage)
-                          if (!isEditing) ...[
-                            const SizedBox(height: 20),
-                            _label(theme, 'Payment'),
-                            const SizedBox(height: 6),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                _chip(
-                                  theme,
-                                  'Pay Now (Full)',
-                                  payNow == ServiceRecordPayNow.paid,
-                                  () => setState(
-                                    () => payNow = ServiceRecordPayNow.paid,
-                                  ),
-                                ),
-                                _chip(
-                                  theme,
-                                  'Part Payment',
-                                  payNow == ServiceRecordPayNow.part,
-                                  () => setState(
-                                    () => payNow = ServiceRecordPayNow.part,
-                                  ),
-                                ),
-                                _chip(
-                                  theme,
-                                  'Add to Record (Unpaid)',
-                                  payNow == ServiceRecordPayNow.unpaid,
-                                  () => setState(
-                                    () => payNow = ServiceRecordPayNow.unpaid,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            if (payNow == ServiceRecordPayNow.part) ...[
-                              const SizedBox(height: 12),
-                              MoneyTextfield(
-                                title: 'Amount Paying Now',
-                                hint: 'Enter partial payment amount',
-                                controller: partPaymentController,
-                                theme: theme,
-                                onChanged: (_) => setState(() {}),
-                              ),
-                            ],
-                            if (payNow != ServiceRecordPayNow.unpaid) ...[
-                              const SizedBox(height: 14),
-                              BookingPaymentSelector(
-                                amount: payAmount,
-                                accountBalance: _accountBalanceForCustomer(),
-                                initial: paymentChoice,
-                                onChanged:
-                                    (choice) =>
-                                        setState(() => paymentChoice = choice),
-                              ),
-                            ],
-                          ],
-
-                          const SizedBox(height: 24),
-                          MainButtonP(
-                            themeProvider: theme,
-                            text:
-                                isSaving
-                                    ? 'Saving...'
-                                    : isEditing
-                                    ? 'Save Changes'
-                                    : 'Create Service Record',
-                            action:
-                                isSaving || conflicts.isNotEmpty
-                                    ? () {}
-                                    : () => _save(theme),
-                          ),
-                          const SizedBox(height: 16),
-                        ],
-                      );
+        const SizedBox(height: 24),
+        MainButtonP(
+          themeProvider: theme,
+          text:
+              isSaving
+                  ? 'Saving...'
+                  : isEditing
+                  ? 'Save Changes'
+                  : 'Create Service Record',
+          action:
+              isSaving || conflicts.isNotEmpty
+                  ? () {}
+                  : () => _save(theme),
+        ),
+        const SizedBox(height: 16),
+      ],
+    );
 
     final innerScaffold = Scaffold(
       backgroundColor: Colors.white,
       appBar: appBar(
         context: context,
-        title: isEditing ? 'Edit Service Record' : 'Book Service',
+        title:
+            isEditing
+                ? 'Edit Service Record'
+                : 'Book Service',
         backAction: () => _handleBack(theme),
       ),
       body: Stack(
@@ -995,15 +1106,27 @@ class _RecordServicePageState extends State<RecordServicePage> {
             child: SingleChildScrollView(
               padding:
                   isDesktop
-                      ? const EdgeInsets.fromLTRB(25, 10, 25, 30)
-                      : const EdgeInsets.fromLTRB(20, 10, 20, 30),
+                      ? const EdgeInsets.fromLTRB(
+                        25,
+                        10,
+                        25,
+                        30,
+                      )
+                      : const EdgeInsets.fromLTRB(
+                        20,
+                        10,
+                        20,
+                        30,
+                      ),
               child: formBody,
             ),
           ),
           if (isSaving)
             Container(
               color: Colors.black26,
-              child: const Center(child: CircularProgressIndicator()),
+              child: const Center(
+                child: CircularProgressIndicator(),
+              ),
             ),
         ],
       ),
@@ -1015,14 +1138,19 @@ class _RecordServicePageState extends State<RecordServicePage> {
         if (!didPop) _handleBack(theme);
       },
       child: GestureDetector(
-        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+        onTap:
+            () =>
+                FocusManager.instance.primaryFocus
+                    ?.unfocus(),
         child:
             isDesktop
                 ? Scaffold(
                   backgroundColor: Colors.grey.shade100,
                   body: Center(
                     child: Container(
-                      constraints: const BoxConstraints(maxWidth: 700),
+                      constraints: const BoxConstraints(
+                        maxWidth: 700,
+                      ),
                       margin: const EdgeInsets.symmetric(
                         vertical: 30,
                         horizontal: 20,
@@ -1030,10 +1158,17 @@ class _RecordServicePageState extends State<RecordServicePage> {
                       padding: const EdgeInsets.all(15),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(15),
+                        borderRadius: BorderRadius.circular(
+                          15,
+                        ),
                         boxShadow: const [
                           BoxShadow(
-                            color: Color.fromARGB(39, 4, 1, 41),
+                            color: Color.fromARGB(
+                              39,
+                              4,
+                              1,
+                              41,
+                            ),
                             blurRadius: 10,
                           ),
                         ],
@@ -1074,7 +1209,8 @@ class _BreakdownRow extends StatelessWidget {
                 bold
                     ? theme.mobileTexts.b3.fontSize
                     : theme.mobileTexts.b4.fontSize,
-            fontWeight: bold ? FontWeight.bold : FontWeight.normal,
+            fontWeight:
+                bold ? FontWeight.bold : FontWeight.normal,
           ),
         ),
         Text(
@@ -1084,7 +1220,8 @@ class _BreakdownRow extends StatelessWidget {
                 bold
                     ? theme.mobileTexts.b2.fontSize
                     : theme.mobileTexts.b4.fontSize,
-            fontWeight: bold ? FontWeight.bold : FontWeight.w600,
+            fontWeight:
+                bold ? FontWeight.bold : FontWeight.w600,
             color: valueColor,
           ),
         ),

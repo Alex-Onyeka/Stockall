@@ -23,9 +23,10 @@ import 'package:stockall/providers/theme_provider.dart';
 
 import 'hotel_screen_harness.dart';
 
-// Deleting the last cart on the Cart page: allowed when it has items, and
-// a fresh empty cart is there at once. An empty last cart has no delete
-// button. Same dialogs, PIN and Online Carts choice as any other cart.
+// Deleting the last cart on the Cart page: always allowed on the current
+// cart (whether empty or with items), and a fresh empty cart is created at
+// once to replace it. Same dialogs, PIN and Online Carts choice as any other
+// cart.
 //
 // Hive writes run on the real clock (tester.runAsync), as in
 // booking_cart_session_test.dart.
@@ -311,7 +312,7 @@ void main() {
     testWidgets('$where: the delete button', (tester) async {
       await tester.runAsync(() => _store([_cart('c1')]));
       await tester.pumpWidget(_queueWidget(desktop));
-      expect(closeIcon, findsNothing, reason: 'an empty last cart');
+      expect(closeIcon, findsOneWidget, reason: 'an empty last cart');
 
       await tester.runAsync(() => _store([_cart('c1', withItems: true)]));
       await tester.pump();
@@ -337,7 +338,7 @@ void main() {
       await _deleted(tester, 'c1');
       expect(find.byType(MyPinCodeWidget), findsNothing);
       expect(_queue(), hasLength(1));
-      expect(closeIcon, findsNothing);
+      expect(closeIcon, findsOneWidget);
       expect(find.text('Cart 1'), findsOneWidget);
     });
 
