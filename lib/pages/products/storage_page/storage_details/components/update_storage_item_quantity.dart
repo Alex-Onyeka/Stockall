@@ -115,13 +115,19 @@ class _StorageQuantityUpdateWidgetState
   @override
   void initState() {
     super.initState();
-    departmentUuid = returnDepartmentProvider().currentDepartment()?.uuid;
+    departmentUuid =
+        returnDepartmentProvider()
+            .currentDepartment()
+            ?.uuid;
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (returnUserProviderSingle().usersMain.isEmpty) {
         await returnUserProviderSingle().fetchUsersByShop();
         if (mounted) setState(() {});
       }
-      if (returnShopProvider().userShop()?.manageDepartments == true &&
+      if (returnShopProvider()
+                  .userShop()
+                  ?.manageDepartments ==
+              true &&
           returnDepartmentProvider().departments.isEmpty) {
         await returnDepartmentProvider().getDepartments();
         if (mounted) setState(() {});
@@ -156,19 +162,21 @@ class _StorageQuantityUpdateWidgetState
           .getQuantityEquivDivided(
             index: 4,
             newQuantity:
-                widget.storageProduct.getActualQuantity() ?? 0,
+                widget.storageProduct.getActualQuantity() ??
+                0,
           ),
     );
     final primaryUnitLabel =
         widget.storageProduct.getProductUnit().name;
     final manageDepts =
-        returnShopProvider().userShop()?.manageDepartments ==
+        returnShopProvider()
+            .userShop()
+            ?.manageDepartments ==
         true;
     final selectedDept =
         departmentUuid == null
             ? null
-            : returnDepartmentProvider()
-                .departments
+            : returnDepartmentProvider().departments
                 .where((d) => d.uuid == departmentUuid)
                 .firstOrNull;
 
@@ -185,14 +193,12 @@ class _StorageQuantityUpdateWidgetState
               vertical: 6,
             ),
             decoration: BoxDecoration(
-              color: theme.lightModeColor.prColor300.withValues(
-                alpha: 0.06,
-              ),
+              color: theme.lightModeColor.prColor300
+                  .withValues(alpha: 0.06),
               borderRadius: BorderRadius.circular(8),
               border: Border.all(
-                color: theme.lightModeColor.prColor300.withValues(
-                  alpha: 0.18,
-                ),
+                color: theme.lightModeColor.prColor300
+                    .withValues(alpha: 0.18),
               ),
             ),
             child: Row(
@@ -233,1096 +239,1145 @@ class _StorageQuantityUpdateWidgetState
                     style: TextStyle(
                       fontSize: 9.5,
                       fontWeight: FontWeight.w700,
-                      color: theme.lightModeColor.prColor300,
+                      color:
+                          theme.lightModeColor.prColor300,
                     ),
                   ),
                 ),
               ],
             ),
           ),
-        // Segmented mode selector
-        Container(
-          padding: const EdgeInsets.all(3),
-          decoration: BoxDecoration(
-            color: Colors.grey.shade100,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(color: Colors.grey.shade200),
+          // Segmented mode selector
+          Container(
+            padding: const EdgeInsets.all(3),
+            decoration: BoxDecoration(
+              color: Colors.grey.shade100,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: Colors.grey.shade200,
+              ),
+            ),
+            child: Row(
+              spacing: 4,
+              children: [
+                ToggleButton(
+                  theme: theme,
+                  currentIndex: currentIndex,
+                  myIndex: 0,
+                  title: 'Stock-In',
+                  icon: Icons.south_west_rounded,
+                  action: () {
+                    setState(() {
+                      currentIndex = 0;
+                      productUuid = null;
+                      staffUuid = null;
+                      unitUuid = null;
+                    });
+                  },
+                ),
+                ToggleButton(
+                  theme: theme,
+                  currentIndex: currentIndex,
+                  myIndex: 1,
+                  title: 'Stock-Out',
+                  icon: Icons.north_east_rounded,
+                  action: () {
+                    setState(() {
+                      currentIndex = 1;
+                      productUuid = null;
+                      staffUuid = null;
+                      unitUuid = null;
+                      quantityController.text = '0';
+                    });
+                  },
+                ),
+                ToggleButton(
+                  theme: theme,
+                  currentIndex: currentIndex,
+                  myIndex: 2,
+                  title: 'Set Stock',
+                  icon: Icons.tune_rounded,
+                  action: () {
+                    setState(() {
+                      currentIndex = 2;
+                      productUuid = null;
+                      staffUuid = null;
+                      unitUuid = null;
+                    });
+                  },
+                ),
+              ],
+            ),
           ),
-          child: Row(
-            spacing: 4,
-            children: [
-              ToggleButton(
-                theme: theme,
-                currentIndex: currentIndex,
-                myIndex: 0,
-                title: 'Stock-In',
-                icon: Icons.south_west_rounded,
-                action: () {
-                  setState(() {
-                    currentIndex = 0;
-                    productUuid = null;
-                    staffUuid = null;
-                    unitUuid = null;
-                  });
-                },
-              ),
-              ToggleButton(
-                theme: theme,
-                currentIndex: currentIndex,
-                myIndex: 1,
-                title: 'Stock-Out',
-                icon: Icons.north_east_rounded,
-                action: () {
-                  setState(() {
-                    currentIndex = 1;
-                    productUuid = null;
-                    staffUuid = null;
-                    unitUuid = null;
-                    quantityController.text = '0';
-                  });
-                },
-              ),
-              ToggleButton(
-                theme: theme,
-                currentIndex: currentIndex,
-                myIndex: 2,
-                title: 'Set Stock',
-                icon: Icons.tune_rounded,
-                action: () {
-                  setState(() {
-                    currentIndex = 2;
-                    productUuid = null;
-                    staffUuid = null;
-                    unitUuid = null;
-                  });
-                },
-              ),
-            ],
+          UnitSelectionWidget(
+            material: null,
+            productionItem: null,
+            product: product(),
+            storageProduct: storageP(),
+            setUnitUuid: (uuid) {
+              setState(() {
+                unitUuid = uuid;
+              });
+            },
+            theme: theme,
+            unitUuid: unitUuid,
           ),
-        ),
-        UnitSelectionWidget(
-          material: null,
-          productionItem: null,
-          product: product(),
-          storageProduct: storageP(),
-          setUnitUuid: (uuid) {
-            setState(() {
-              unitUuid = uuid;
-            });
-          },
-          theme: theme,
-          unitUuid: unitUuid,
-        ),
 
-        EditCartTextField(
-          title: 'Quantity',
-          hint:
-              'Enter ${(product() != null ? product()!.getProductUnit(unitUuid: unitUuid) : widget.storageProduct.getProductUnit(unitUuid: unitUuid)).name} Quantity',
-          controller: quantityController,
-          theme: theme,
-          showTitle: false,
-          onChanged: (value) {
-            final entered =
-                double.tryParse(
-                  quantityController.text.replaceAll(
-                    ',',
-                    '',
-                  ),
-                ) ??
-                0;
-            if (currentIndex == 0 && productUuid != null) {
-              var tempProducts = returnData()
-                  .productListMain
-                  .where((pro) => pro.uuid == productUuid);
-              if (tempProducts.isNotEmpty) {
-                var pro = tempProducts.first;
-                if (salesActualFromEntered(pro, entered) >
-                    (pro.getActualQuantity() ?? 0)) {
+          EditCartTextField(
+            title: 'Quantity',
+            hint:
+                'Enter ${(product() != null ? product()!.getProductUnit(unitUuid: unitUuid) : widget.storageProduct.getProductUnit(unitUuid: unitUuid)).name} Quantity',
+            controller: quantityController,
+            theme: theme,
+            showTitle: false,
+            onChanged: (value) {
+              final entered =
+                  double.tryParse(
+                    quantityController.text.replaceAll(
+                      ',',
+                      '',
+                    ),
+                  ) ??
+                  0;
+              if (currentIndex == 0 &&
+                  productUuid != null) {
+                var tempProducts = returnData()
+                    .productListMain
+                    .where(
+                      (pro) => pro.uuid == productUuid,
+                    );
+                if (tempProducts.isNotEmpty) {
+                  var pro = tempProducts.first;
+                  if (salesActualFromEntered(pro, entered) >
+                      (pro.getActualQuantity() ?? 0)) {
+                    quantityController.text = '0';
+                  }
+                }
+              } else if (currentIndex == 1) {
+                if (storageActualFromEntered(entered) >
+                    (widget.storageProduct
+                            .getActualQuantity() ??
+                        0)) {
                   quantityController.text = '0';
                 }
               }
-            } else if (currentIndex == 1) {
-              if (storageActualFromEntered(entered) >
-                  (widget.storageProduct
-                          .getActualQuantity() ??
-                      0)) {
-                quantityController.text = '0';
-              }
-            }
-          },
-        ),
-        Visibility(
-          visible: currentIndex != 2,
-          child: Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: Colors.grey.shade50,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: Colors.grey.shade200),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Assignment & Routing (Optional)',
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    fontWeight: FontWeight.w600,
-                    color: Colors.grey.shade600,
-                  ),
+            },
+          ),
+          Visibility(
+            visible: currentIndex != 2,
+            child: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade50,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: Colors.grey.shade200,
                 ),
-                const SizedBox(height: 6),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                  SelectProductButton(
-                    icon:
-                        returnData().productListMain
+              ),
+              child: Column(
+                crossAxisAlignment:
+                    CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Assignment & Routing (Optional)',
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      SelectProductButton(
+                        icon:
+                            returnData().productListMain
+                                    .where(
+                                      (product) =>
+                                          product.uuid ==
+                                          productUuid,
+                                    )
+                                    .isNotEmpty
+                                ? Icons.clear
+                                : Icons.add,
+                        isBold:
+                            returnData().productListMain
                                 .where(
                                   (product) =>
                                       product.uuid ==
                                       productUuid,
                                 )
-                                .isNotEmpty
-                            ? Icons.clear
-                            : Icons.add,
-                    isBold:
-                        returnData().productListMain
-                            .where(
-                              (product) =>
-                                  product.uuid ==
-                                  productUuid,
-                            )
-                            .isNotEmpty,
-                    theme: theme,
-                    title:
-                        returnData().productListMain
-                                .where(
-                                  (product) =>
-                                      product.uuid ==
-                                      productUuid,
+                                .isNotEmpty,
+                        theme: theme,
+                        title:
+                            returnData().productListMain
+                                    .where(
+                                      (product) =>
+                                          product.uuid ==
+                                          productUuid,
+                                    )
+                                    .isNotEmpty
+                                ? cutLongText(
+                                  returnData()
+                                      .productListMain
+                                      .where(
+                                        (product) =>
+                                            product.uuid ==
+                                            productUuid,
+                                      )
+                                      .first
+                                      .name,
+                                  10,
                                 )
-                                .isNotEmpty
-                            ? cutLongText(
-                              returnData().productListMain
+                                : 'Product',
+                        action: () {
+                          returnData().productListMain
                                   .where(
                                     (product) =>
                                         product.uuid ==
                                         productUuid,
                                   )
-                                  .first
-                                  .name,
-                              10,
-                            )
-                            : 'Product',
-                    action: () {
-                      returnData().productListMain
-                              .where(
-                                (product) =>
-                                    product.uuid ==
-                                    productUuid,
-                              )
-                              .isNotEmpty
-                          ? setState(() {
-                            productUuid = null;
-                          })
-                          : showDialog(
-                            context: context,
-                            builder: (productContext) {
-                              return DialogTemplate(
-                                theme: theme,
-                                message:
-                                    'Choose from the List of Products below',
-                                title: 'Select Products',
-                                action: () {},
-                                showBottomActionButtons:
-                                    false,
-                                widget: SizedBox(
-                                  height:
-                                      screenHeight(
-                                        context,
-                                      ) -
-                                      250,
-                                  child: Builder(
-                                    builder: (context) {
-                                      if (returnData()
-                                          .productListMain
-                                          .where(
-                                            (pro) =>
-                                                pro.storageUuid ==
-                                                widget
-                                                    .storageProduct
-                                                    .uuid,
-                                          )
-                                          .isEmpty) {
-                                        return EmptyWidgetDisplayOnly(
-                                          title: 'No Items',
-                                          subText:
-                                              'You have not created any Items',
-                                          theme: theme,
-                                          height: 30,
-                                          icon: Icons.clear,
-                                        );
-                                      } else {
-                                        return Column(
-                                          spacing: 5,
-                                          children:
-                                              returnData()
-                                                  .productListMain
-                                                  .where(
-                                                    (pro) =>
-                                                        pro.storageUuid ==
-                                                        widget.storageProduct.uuid,
-                                                  )
-                                                  .map(
-                                                    (
-                                                      product,
-                                                    ) => InkWell(
-                                                      mouseCursor:
-                                                          SystemMouseCursors.click,
-                                                      onTap: () {
-                                                        if (!storageCanManage(
-                                                          widget.storageProduct,
+                                  .isNotEmpty
+                              ? setState(() {
+                                productUuid = null;
+                              })
+                              : showDialog(
+                                context: context,
+                                builder: (productContext) {
+                                  return DialogTemplate(
+                                    theme: theme,
+                                    message:
+                                        'Choose from the List of Products below',
+                                    title:
+                                        'Select Products',
+                                    action: () {},
+                                    showBottomActionButtons:
+                                        false,
+                                    widget: SizedBox(
+                                      height:
+                                          screenHeight(
+                                            context,
+                                          ) -
+                                          250,
+                                      child: Builder(
+                                        builder: (context) {
+                                          if (returnData()
+                                              .productListMain
+                                              .where(
+                                                (pro) =>
+                                                    pro.storageUuid ==
+                                                    widget
+                                                        .storageProduct
+                                                        .uuid,
+                                              )
+                                              .isEmpty) {
+                                            return EmptyWidgetDisplayOnly(
+                                              title:
+                                                  'No Items',
+                                              subText:
+                                                  'You have not created any Items',
+                                              theme: theme,
+                                              height: 30,
+                                              icon:
+                                                  Icons
+                                                      .clear,
+                                            );
+                                          } else {
+                                            return Column(
+                                              spacing: 5,
+                                              children:
+                                                  returnData()
+                                                      .productListMain
+                                                      .where(
+                                                        (
+                                                          pro,
+                                                        ) =>
+                                                            pro.storageUuid ==
+                                                            widget.storageProduct.uuid,
+                                                      )
+                                                      .map(
+                                                        (
                                                           product,
-                                                        )) {
-                                                          showDimensionMismatchAlert(
-                                                            context:
-                                                                productContext,
-                                                            theme:
-                                                                theme,
-                                                          );
-                                                          return;
-                                                        }
-                                                        setState(() {
-                                                          if (productUuid ==
-                                                              product.uuid) {
-                                                            productUuid =
-                                                                null;
-                                                          } else {
-                                                            productUuid =
-                                                                product.uuid;
-                                                          }
-                                                        });
-                                                        Navigator.of(
-                                                          productContext,
-                                                        ).pop();
-                                                      },
-                                                      child: Padding(
-                                                        padding: EdgeInsetsGeometry.symmetric(
-                                                          vertical:
-                                                              15,
-                                                          horizontal:
-                                                              10,
-                                                        ),
-                                                        child: Row(
-                                                          mainAxisAlignment:
-                                                              MainAxisAlignment.spaceBetween,
-                                                          spacing:
-                                                              5,
-                                                          children: [
-                                                            Expanded(
-                                                              child: Row(
-                                                                spacing:
-                                                                    5,
-                                                                children: [
-                                                                  Icon(
-                                                                    size:
-                                                                        14,
-                                                                    color:
-                                                                        theme.lightModeColor.prColor300,
-                                                                    Icons.width_normal_rounded,
+                                                        ) => InkWell(
+                                                          mouseCursor:
+                                                              SystemMouseCursors.click,
+                                                          onTap: () {
+                                                            if (!storageCanManage(
+                                                              widget.storageProduct,
+                                                              product,
+                                                            )) {
+                                                              showDimensionMismatchAlert(
+                                                                context:
+                                                                    productContext,
+                                                                theme:
+                                                                    theme,
+                                                              );
+                                                              return;
+                                                            }
+                                                            setState(
+                                                              () {
+                                                                if (productUuid ==
+                                                                    product.uuid) {
+                                                                  productUuid =
+                                                                      null;
+                                                                } else {
+                                                                  productUuid =
+                                                                      product.uuid;
+                                                                }
+                                                              },
+                                                            );
+                                                            Navigator.of(
+                                                              productContext,
+                                                            ).pop();
+                                                          },
+                                                          child: Padding(
+                                                            padding: EdgeInsetsGeometry.symmetric(
+                                                              vertical:
+                                                                  15,
+                                                              horizontal:
+                                                                  10,
+                                                            ),
+                                                            child: Row(
+                                                              mainAxisAlignment:
+                                                                  MainAxisAlignment.spaceBetween,
+                                                              spacing:
+                                                                  5,
+                                                              children: [
+                                                                Expanded(
+                                                                  child: Row(
+                                                                    spacing:
+                                                                        5,
+                                                                    children: [
+                                                                      Icon(
+                                                                        size:
+                                                                            14,
+                                                                        color:
+                                                                            theme.lightModeColor.prColor300,
+                                                                        Icons.width_normal_rounded,
+                                                                      ),
+                                                                      Expanded(
+                                                                        child: Text(
+                                                                          style: TextStyle(
+                                                                            fontSize:
+                                                                                theme.mobileTexts.b3.fontSize,
+                                                                            fontWeight:
+                                                                                FontWeight.bold,
+                                                                          ),
+                                                                          product.name,
+                                                                        ),
+                                                                      ),
+                                                                    ],
                                                                   ),
-                                                                  Expanded(
+                                                                ),
+                                                                DimensionMismatchLabel(
+                                                                  storageProduct:
+                                                                      widget.storageProduct,
+                                                                  product:
+                                                                      product,
+                                                                  theme:
+                                                                      theme,
+                                                                ),
+                                                                Visibility(
+                                                                  visible:
+                                                                      product.departmentName !=
+                                                                      null,
+                                                                  child: Padding(
+                                                                    padding: const EdgeInsets.symmetric(
+                                                                      horizontal:
+                                                                          5.0,
+                                                                    ),
                                                                     child: Text(
                                                                       style: TextStyle(
                                                                         fontSize:
-                                                                            theme.mobileTexts.b3.fontSize,
+                                                                            theme.mobileTexts.b4.fontSize,
                                                                         fontWeight:
-                                                                            FontWeight.bold,
+                                                                            FontWeight.normal,
+                                                                        color:
+                                                                            product.departmentName !=
+                                                                                    null
+                                                                                ? theme.lightModeColor.secColor200
+                                                                                : Colors.grey,
                                                                       ),
-                                                                      product.name,
+                                                                      cutLongText(
+                                                                        product.departmentName ??
+                                                                            'Not Set',
+                                                                        20,
+                                                                      ),
                                                                     ),
                                                                   ),
-                                                                ],
-                                                              ),
-                                                            ),
-                                                            DimensionMismatchLabel(
-                                                              storageProduct:
-                                                                  widget.storageProduct,
-                                                              product:
-                                                                  product,
-                                                              theme:
-                                                                  theme,
-                                                            ),
-                                                            Visibility(
-                                                              visible:
-                                                                  product.departmentName !=
-                                                                  null,
-                                                              child: Padding(
-                                                                padding: const EdgeInsets.symmetric(
-                                                                  horizontal:
-                                                                      5.0,
                                                                 ),
-                                                                child: Text(
-                                                                  style: TextStyle(
-                                                                    fontSize:
-                                                                        theme.mobileTexts.b4.fontSize,
-                                                                    fontWeight:
-                                                                        FontWeight.normal,
-                                                                    color:
-                                                                        product.departmentName !=
-                                                                                null
-                                                                            ? theme.lightModeColor.secColor200
-                                                                            : Colors.grey,
-                                                                  ),
-                                                                  cutLongText(
-                                                                    product.departmentName ??
-                                                                        'Not Set',
-                                                                    20,
-                                                                  ),
+                                                                Icon(
+                                                                  size:
+                                                                      16,
+                                                                  color:
+                                                                      Colors.grey,
+                                                                  productUuid ==
+                                                                          product.uuid
+                                                                      ? Icons.check
+                                                                      : Icons.add,
                                                                 ),
-                                                              ),
+                                                              ],
                                                             ),
-                                                            Icon(
-                                                              size:
-                                                                  16,
-                                                              color:
-                                                                  Colors.grey,
-                                                              productUuid ==
-                                                                      product.uuid
-                                                                  ? Icons.check
-                                                                  : Icons.add,
-                                                            ),
-                                                          ],
+                                                          ),
                                                         ),
-                                                      ),
-                                                    ),
-                                                  )
-                                                  .toList(),
-                                        );
-                                      }
-                                    },
-                                  ),
-                                ),
-                              );
-                            },
-                          ).then((_) {
-                            if (currentIndex == 0 &&
-                                productUuid != null) {
-                              var tempProducts =
-                                  returnData()
-                                      .productListMain
-                                      .where(
-                                        (pro) =>
-                                            pro.uuid ==
-                                            productUuid,
-                                      );
-                              if (tempProducts.isNotEmpty) {
-                                var pro =
-                                    tempProducts.first;
-                                if (!returnStorageProductProvider()
-                                    .isGroupUnit) {
-                                  if ((pro.getActualQuantity() ??
-                                          0) <
-                                      (double.tryParse(
-                                            (quantityController
-                                                .text
-                                                .replaceAll(
-                                                  ',',
-                                                  '',
-                                                )),
-                                          ) ??
-                                          0)) {
-                                    setState(() {
-                                      quantityController
-                                          .text = '';
-                                    });
-                                  }
-                                } else {
-                                  if ((pro
-                                              .getActualQuantity() ??
-                                          0) <
-                                      (((double.tryParse(
+                                                      )
+                                                      .toList(),
+                                            );
+                                          }
+                                        },
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ).then((_) {
+                                if (currentIndex == 0 &&
+                                    productUuid != null) {
+                                  var tempProducts =
+                                      returnData()
+                                          .productListMain
+                                          .where(
+                                            (pro) =>
+                                                pro.uuid ==
+                                                productUuid,
+                                          );
+                                  if (tempProducts
+                                      .isNotEmpty) {
+                                    var pro =
+                                        tempProducts.first;
+                                    if (!returnStorageProductProvider()
+                                        .isGroupUnit) {
+                                      if ((pro.getActualQuantity() ??
+                                              0) <
+                                          (double.tryParse(
                                                 (quantityController
                                                     .text
                                                     .replaceAll(
                                                       ',',
                                                       '',
                                                     )),
-                                              )) ??
-                                              0) *
-                                          (widget
-                                                  .storageProduct
-                                                  .qttyPerGroup ??
-                                              0))) {
-                                    setState(() {
-                                      quantityController
-                                          .text = '';
-                                    });
+                                              ) ??
+                                              0)) {
+                                        setState(() {
+                                          quantityController
+                                              .text = '';
+                                        });
+                                      }
+                                    } else {
+                                      if ((pro
+                                                  .getActualQuantity() ??
+                                              0) <
+                                          (((double.tryParse(
+                                                    (quantityController
+                                                        .text
+                                                        .replaceAll(
+                                                          ',',
+                                                          '',
+                                                        )),
+                                                  )) ??
+                                                  0) *
+                                              (widget
+                                                      .storageProduct
+                                                      .qttyPerGroup ??
+                                                  0))) {
+                                        setState(() {
+                                          quantityController
+                                              .text = '';
+                                        });
+                                      }
+                                    }
                                   }
                                 }
-                              }
-                            }
-                          });
-                    },
-                  ),
-                  SelectProductButton(
-                    icon:
-                        returnUserProviderSingle().usersMain
-                                .where(
-                                  (user) =>
-                                      user.userId ==
-                                      staffUuid,
-                                )
-                                .isNotEmpty
-                            ? Icons.clear
-                            : Icons.add,
-                    isBold:
-                        returnUserProviderSingle().usersMain
-                            .where(
-                              (user) =>
-                                  user.userId == staffUuid,
-                            )
-                            .isNotEmpty,
-                    theme: theme,
-                    title:
-                        returnUserProviderSingle().usersMain
-                                .where(
-                                  (user) =>
-                                      user.userId ==
-                                      staffUuid,
-                                )
-                                .isNotEmpty
-                            ? cutLongText(
-                              returnUserProviderSingle()
-                                  .usersMain
-                                  .where(
-                                    (user) =>
-                                        user.userId ==
-                                        staffUuid,
-                                  )
-                                  .first
-                                  .name,
-                              10,
-                            )
-                            : 'Staff',
-                    action: () {
-                      returnUserProviderSingle().usersMain
-                              .where(
-                                (user) =>
-                                    user.userId ==
-                                    staffUuid,
-                              )
-                              .isNotEmpty
-                          ? setState(() {
-                            staffUuid = null;
-                          })
-                          : showDialog(
-                            context: context,
-                            builder: (userContext) {
-                              return DialogTemplate(
-                                theme: theme,
-                                message:
-                                    'Choose from the List of Staffs below',
-                                title: 'Select Staff',
-                                action: () {},
-                                showBottomActionButtons:
-                                    false,
-                                widget: SizedBox(
-                                  height:
-                                      screenHeight(
-                                        context,
-                                      ) -
-                                      250,
-                                  child: Builder(
-                                    builder: (context) {
-                                      if (returnUserProviderSingle()
-                                          .usersMain
-                                          .isEmpty) {
-                                        return EmptyWidgetDisplayOnly(
-                                          title:
-                                              'No Staffs',
-                                          subText:
-                                              'You have not created any Staffs',
-                                          theme: theme,
-                                          height: 30,
-                                          icon: Icons.clear,
-                                        );
-                                      } else {
-                                        return Column(
-                                          spacing: 5,
-                                          children:
-                                              returnUserProviderSingle()
-                                                  .usersMain
-                                                  .map(
-                                                    (
-                                                      user,
-                                                    ) => InkWell(
-                                                      mouseCursor:
-                                                          SystemMouseCursors.click,
-                                                      onTap: () {
-                                                        setState(() {
-                                                          if (staffUuid ==
-                                                              user.userId) {
-                                                            staffUuid =
-                                                                null;
-                                                          } else {
-                                                            staffUuid =
-                                                                user.userId;
-                                                          }
-                                                        });
-                                                        Navigator.of(
-                                                          userContext,
-                                                        ).pop();
-                                                      },
-                                                      child: Padding(
-                                                        padding: EdgeInsetsGeometry.symmetric(
-                                                          vertical:
-                                                              10,
-                                                          horizontal:
-                                                              10,
-                                                        ),
-                                                        child: Row(
-                                                          mainAxisAlignment:
-                                                              MainAxisAlignment.spaceBetween,
-                                                          spacing:
-                                                              5,
-                                                          children: [
-                                                            Row(
-                                                              spacing:
-                                                                  10,
-                                                              children: [
-                                                                Icon(
-                                                                  size:
-                                                                      14,
-                                                                  color:
-                                                                      theme.lightModeColor.prColor300,
-                                                                  Icons.width_normal_rounded,
-                                                                ),
-                                                                Text(
-                                                                  style: TextStyle(
-                                                                    fontSize:
-                                                                        theme.mobileTexts.b4.fontSize,
-                                                                    fontWeight:
-                                                                        FontWeight.bold,
-                                                                  ),
-                                                                  user.name,
-                                                                ),
-                                                              ],
-                                                            ),
-                                                            Icon(
-                                                              size:
-                                                                  16,
-                                                              color:
-                                                                  Colors.grey,
-                                                              staffUuid ==
-                                                                      user.userId
-                                                                  ? Icons.check
-                                                                  : Icons.add,
-                                                            ),
-                                                          ],
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  )
-                                                  .toList(),
-                                        );
-                                      }
-                                    },
-                                  ),
-                                ),
-                              );
-                            },
-                          );
-                    },
-                  ),
-                  if (manageDepts)
-                    SelectProductButton(
-                      icon:
-                          selectedDept != null
-                              ? Icons.clear
-                              : Icons.business_outlined,
-                      isBold: selectedDept != null,
-                      theme: theme,
-                      title: selectedDept?.name ?? 'Select Department',
-                      action: () {
-                        if (selectedDept != null) {
-                          setState(() {
-                            departmentUuid = null;
-                          });
-                          return;
-                        }
-                        showDialog(
-                          context: context,
-                          builder: (deptCtx) {
-                            final depts =
-                                returnDepartmentProvider().departments;
-                            return DialogTemplate(
-                              showBottomActionButtons: false,
-                              theme: theme,
-                              message:
-                                  'Select the department for this stock movement.',
-                              title: 'Select Department',
-                              action: () {},
-                              widget:
-                                  depts.isEmpty
-                                      ? Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 16,
-                                        ),
-                                        child: Text(
-                                          'No departments available.',
-                                          style: TextStyle(
-                                            fontSize: 12,
-                                            color: Colors.grey.shade600,
-                                          ),
-                                        ),
-                                      )
-                                      : Column(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children:
-                                            depts
-                                                .map(
-                                                  (dept) => InkWell(
-                                                    mouseCursor:
-                                                        SystemMouseCursors
-                                                            .click,
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                          6,
-                                                        ),
-                                                    onTap: () {
-                                                      setState(() {
-                                                        departmentUuid =
-                                                            dept.uuid;
-                                                      });
-                                                      Navigator.of(
-                                                        deptCtx,
-                                                      ).pop();
-                                                    },
-                                                    child: Container(
-                                                      padding:
-                                                          const EdgeInsets.symmetric(
-                                                            horizontal: 10,
-                                                            vertical: 10,
-                                                          ),
-                                                      decoration: BoxDecoration(
-                                                        border: Border(
-                                                          bottom: BorderSide(
-                                                            color:
-                                                                Colors
-                                                                    .grey
-                                                                    .shade200,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                      child: Row(
-                                                        mainAxisAlignment:
-                                                            MainAxisAlignment
-                                                                .spaceBetween,
-                                                        children: [
-                                                          Expanded(
-                                                            child: Text(
-                                                              dept.name,
-                                                              style:
-                                                                  const TextStyle(
-                                                                    fontSize:
-                                                                        12,
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .w600,
-                                                                  ),
-                                                            ),
-                                                          ),
-                                                          Icon(
-                                                            departmentUuid ==
-                                                                    dept.uuid
-                                                                ? Icons.check
-                                                                : Icons.add,
-                                                            size: 16,
-                                                            color:
-                                                                departmentUuid ==
-                                                                        dept.uuid
-                                                                    ? theme
-                                                                        .lightModeColor
-                                                                        .prColor300
-                                                                    : Colors
-                                                                        .grey,
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                  ),
-                                                )
-                                                .toList(),
-                                      ),
-                            );
-                          },
-                        );
-                      },
-                    ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        ),
-        ItemCommentWidget(
-          commentController: commentController,
-        ),
-        SizedBox(height: 10),
-        Row(
-          spacing: 15,
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Ink(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(5),
-                  color: Colors.grey.shade200,
-                ),
-                child: InkWell(
-                  mouseCursor: SystemMouseCursors.click,
-                  onTap: () {
-                    Navigator.of(context).pop();
-                  },
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 10,
-                    ),
-
-                    child: Center(
-                      child: Text(
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.grey.shade800,
-                        ),
-                        'Cancel',
+                              });
+                        },
                       ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            Expanded(
-              child: Ink(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(5),
-                  color: theme.lightModeColor.errorColor200,
-                ),
-                child: InkWell(
-                  mouseCursor: SystemMouseCursors.click,
-                  onTap: () {
-                    if (quantityController
-                        .text
-                        .isNotEmpty) {
-                      if (currentIndex == 1 &&
-                          productUuid == null) {
-                        showDialog(
-                          context: context,
-                          builder: (errorContext) {
-                            return InfoAlert(
-                              theme: theme,
-                              message:
-                                  'You have not Selected the item you want to be updated. Please select Item and Try Again.',
-                              title: 'Item Not Selected',
-                            );
-                          },
-                        );
-                        return;
-                      }
-                      showDialog(
-                        context: context,
-                        builder: (actionContext) {
-                          return ConfirmationAlert(
-                            theme: theme,
-                            message:
-                                'You are about to ${quantityController.text.isEmpty || quantityController.text == '0' ? 'Clear' : 'Update'} the quantity of This item in Storage. Are you sure you want to proceed?',
-                            title:
-                                '${quantityController.text.isEmpty || quantityController.text == '0' ? 'Clear' : 'Update'} Stock',
-                            action: () async {
-                              TempStorageProducts
-                              newProduct =
-                                  widget.storageProduct
-                                      .copyWith();
-
-                              Navigator.of(
-                                actionContext,
-                              ).pop();
-
-                              double enteredQuantity =
-                                  (double.tryParse(
-                                        quantityController
-                                            .text
-                                            .replaceAll(
-                                              ',',
-                                              '',
-                                            ),
-                                      ) ??
-                                      0);
-
-                              var prs = returnData()
-                                  .productListMain
-                                  .where((pr) {
-                                    return pr.storageUuid ==
-                                            widget
-                                                .storageProduct
-                                                .uuid &&
-                                        pr.uuid ==
-                                            productUuid;
-                                  });
-                              final originalProduct =
-                                  prs.isNotEmpty
-                                      ? prs.first
-                                      : null;
-
-                              // Amount in getActualQuantity units
-                              // (area for 2D items): in the sales
-                              // item's unit for Stock-In from an
-                              // item, otherwise in a storage unit.
-                              final actualAmount =
-                                  currentIndex == 0 &&
-                                          originalProduct !=
-                                              null
-                                      ? salesActualFromEntered(
-                                        originalProduct,
-                                        enteredQuantity,
-                                      )
-                                      : storageActualFromEntered(
-                                        enteredQuantity,
-                                      );
-
-                              final StorageTransferResult
-                              transfer;
-                              try {
-                                transfer = computeStorageTransfer(
-                                  mode:
-                                      currentIndex == 0
-                                          ? StorageTransferMode
-                                              .stockIn
-                                          : currentIndex ==
-                                              1
-                                          ? StorageTransferMode
-                                              .stockOut
-                                          : StorageTransferMode
-                                              .update,
-                                  storage:
-                                      widget.storageProduct,
-                                  sales:
-                                      currentIndex == 2
-                                          ? null
-                                          : originalProduct,
-                                  actualAmount:
-                                      actualAmount,
-                                );
-                              } on StorageTypeMismatch {
-                                showDimensionMismatchAlert(
-                                  context: context,
-                                  theme: theme,
-                                );
-                                return;
-                              }
-
-                              returnStorageProductProvider()
-                                  .toggleIsLoading(true);
-
-                              // Stored quantities are sheet counts
-                              // for 2D items.
-                              newProduct.quantity =
-                                  transfer.storageQuantity;
-                              final double qttyChange =
-                                  transfer.storageChange;
-
-                              // Old/new values in getActualQuantity
-                              // units, for the history texts.
-                              final storageOldQty =
-                                  widget.storageProduct
-                                      .getActualQuantity() ??
-                                  0;
-                              final double
-                              storageNewQuantity =
-                                  newProduct
-                                      .getActualQuantity() ??
-                                  0;
-
-                              final salesOldQuantity =
-                                  originalProduct
-                                      ?.getActualQuantity() ??
-                                  0;
-
-                              final newPr =
-                                  originalProduct
-                                      ?.copyWith();
-                              if (transfer.salesQuantity !=
-                                  null) {
-                                newPr?.quantity =
-                                    transfer.salesQuantity;
-                              }
-                              final salesNewQuantity =
-                                  newPr
-                                      ?.getActualQuantity() ??
-                                  0;
-
-                              if ((currentIndex != 2) &&
-                                  newPr != null) {
-                                ItemHistory
-                                itemHistory = ItemHistory(
-                                  event:
-                                      (currentIndex == 1)
-                                          ? ItemHistoryEventClass
-                                              .transferedIn
-                                          : ItemHistoryEventClass
-                                              .transferedOut,
-                                  isManaged:
-                                      newPr.isManaged,
-                                  source:
-                                      (currentIndex == 1)
-                                          ? ItemHistoryEventClass
-                                              .storageSource
-                                          : ItemHistoryEventClass
-                                              .productSource,
-                                  destination:
-                                      (currentIndex == 1)
-                                          ? ItemHistoryEventClass
-                                              .productDestination
-                                          : ItemHistoryEventClass
-                                              .storageDestination,
-                                  shopId: shopId(),
-                                  isIncreased:
-                                      salesNewQuantity >
-                                      salesOldQuantity,
-                                  oldValue: formatLargeNumberDouble(
-                                    newPr
-                                        .getProductUnit()
-                                        .getQuantityEquivDivided(
-                                          index: 1,
-                                          newQuantity:
-                                              salesOldQuantity,
-                                        ),
-                                  ),
-                                  desc:
-                                      'Item ${(salesNewQuantity > salesOldQuantity) ? "Received From" : 'Returned To'} Storage',
-                                  title:
-                                      'Item ${(salesNewQuantity > salesOldQuantity) ? "Received From" : 'Returned To'} Storage.',
-                                  quantityChange:
-                                      newPr
-                                          .getProductUnit(
-                                            unitUuid:
-                                                product() != null
-                                                    ? unitUuid
-                                                    : null,
-                                          )
-                                          .getQuantityEquivDivided(
-                                            index: 1,
-                                            newQuantity:
-                                                salesNewQuantity -
-                                                salesOldQuantity,
-                                          ),
-                                  newValue: formatLargeNumberDouble(
-                                    newPr
-                                        .getProductUnit()
-                                        .getQuantityEquivDivided(
-                                          index: 1,
-                                          newQuantity:
-                                              salesNewQuantity,
-                                        ),
-                                  ),
-                                  primaryUnit:
-                                      newPr
-                                          .getProductUnit()
-                                          .name,
-                                  unit: formatHistoryUnit(
-                                    selectedUnit:
-                                        product() == null
-                                            ? newPr
-                                                .getProductUnit()
-                                                .name
-                                            : newPr
-                                                .getProductUnit(
-                                                  unitUuid:
-                                                      unitUuid,
-                                                )
-                                                .name,
-                                    primaryUnit:
-                                        newPr
-                                            .getProductUnit()
-                                            .name,
-                                    primaryQuantity:
-                                        (newPr.getProductUnit().getQuantityEquivDivided(
-                                                  index: 1,
-                                                  newQuantity:
-                                                      salesNewQuantity,
-                                                ) -
-                                                newPr
-                                                    .getProductUnit()
-                                                    .getQuantityEquivDivided(
-                                                      index:
-                                                          1,
-                                                      newQuantity:
-                                                          salesOldQuantity,
-                                                    ))
-                                            .abs(),
-                                  ),
-                                );
-                                await returnData().updateProduct(
-                                  itemHistory: itemHistory,
-                                  includeQuantity: false,
-                                  isIncrement:
-                                      salesNewQuantity >
-                                      salesOldQuantity,
-                                  isQuantityUpdate: true,
-                                  // Stored units (sheets for 2D).
-                                  quantityChange:
-                                      transfer
-                                          .salesChange ??
-                                      0,
-                                  product: newPr,
-                                );
-                              }
-                              final targetDeptUuid =
-                                  departmentUuid ?? newPr?.departmentUuid;
-                              var depts =
-                                  returnDepartmentProvider()
-                                      .departments
-                                      .where(
-                                        (dept) =>
-                                            dept.uuid == targetDeptUuid,
-                                      );
-
-                              DepartmentClass? department =
-                                  depts.isNotEmpty
-                                      ? depts.first
-                                      : null;
-                              var usersTemp =
+                      SelectProductButton(
+                        icon:
+                            returnUserProviderSingle()
+                                    .usersMain
+                                    .where(
+                                      (user) =>
+                                          user.userId ==
+                                          staffUuid,
+                                    )
+                                    .isNotEmpty
+                                ? Icons.clear
+                                : Icons.add,
+                        isBold:
+                            returnUserProviderSingle()
+                                .usersMain
+                                .where(
+                                  (user) =>
+                                      user.userId ==
+                                      staffUuid,
+                                )
+                                .isNotEmpty,
+                        theme: theme,
+                        title:
+                            returnUserProviderSingle()
+                                    .usersMain
+                                    .where(
+                                      (user) =>
+                                          user.userId ==
+                                          staffUuid,
+                                    )
+                                    .isNotEmpty
+                                ? cutLongText(
                                   returnUserProviderSingle()
                                       .usersMain
                                       .where(
                                         (user) =>
                                             user.userId ==
                                             staffUuid,
-                                      );
-                              TempUserClass? user =
-                                  usersTemp.isNotEmpty
-                                      ? usersTemp.first
-                                      : null;
-                              String desc() {
-                                if (commentController
-                                    .text
-                                    .isNotEmpty) {
-                                  return commentController
+                                      )
+                                      .first
+                                      .name,
+                                  10,
+                                )
+                                : 'Staff',
+                        action: () {
+                          returnUserProviderSingle()
+                                  .usersMain
+                                  .where(
+                                    (user) =>
+                                        user.userId ==
+                                        staffUuid,
+                                  )
+                                  .isNotEmpty
+                              ? setState(() {
+                                staffUuid = null;
+                              })
+                              : showDialog(
+                                context: context,
+                                builder: (userContext) {
+                                  return DialogTemplate(
+                                    theme: theme,
+                                    message:
+                                        'Choose from the List of Staffs below',
+                                    title: 'Select Staff',
+                                    action: () {},
+                                    showBottomActionButtons:
+                                        false,
+                                    widget: SizedBox(
+                                      height:
+                                          screenHeight(
+                                            context,
+                                          ) -
+                                          150,
+                                      child: Builder(
+                                        builder: (context) {
+                                          if (returnUserProviderSingle()
+                                              .usersMain
+                                              .isEmpty) {
+                                            return EmptyWidgetDisplayOnly(
+                                              title:
+                                                  'No Staffs',
+                                              subText:
+                                                  'You have not created any Staffs',
+                                              theme: theme,
+                                              height: 30,
+                                              icon:
+                                                  Icons
+                                                      .clear,
+                                            );
+                                          } else {
+                                            return SingleChildScrollView(
+                                              child: Column(
+                                                spacing: 5,
+                                                children:
+                                                    returnUserProviderSingle()
+                                                        .usersMain
+                                                        .map(
+                                                          (
+                                                            user,
+                                                          ) => InkWell(
+                                                            mouseCursor:
+                                                                SystemMouseCursors.click,
+                                                            onTap: () {
+                                                              setState(
+                                                                () {
+                                                                  if (staffUuid ==
+                                                                      user.userId) {
+                                                                    staffUuid =
+                                                                        null;
+                                                                  } else {
+                                                                    staffUuid =
+                                                                        user.userId;
+                                                                  }
+                                                                },
+                                                              );
+                                                              Navigator.of(
+                                                                userContext,
+                                                              ).pop();
+                                                            },
+                                                            child: Padding(
+                                                              padding: EdgeInsetsGeometry.symmetric(
+                                                                vertical:
+                                                                    10,
+                                                                horizontal:
+                                                                    10,
+                                                              ),
+                                                              child: Row(
+                                                                mainAxisAlignment:
+                                                                    MainAxisAlignment.spaceBetween,
+                                                                spacing:
+                                                                    5,
+                                                                children: [
+                                                                  Row(
+                                                                    spacing:
+                                                                        10,
+                                                                    children: [
+                                                                      Icon(
+                                                                        size:
+                                                                            14,
+                                                                        color:
+                                                                            theme.lightModeColor.prColor300,
+                                                                        Icons.width_normal_rounded,
+                                                                      ),
+                                                                      Text(
+                                                                        style: TextStyle(
+                                                                          fontSize:
+                                                                              theme.mobileTexts.b4.fontSize,
+                                                                          fontWeight:
+                                                                              FontWeight.bold,
+                                                                        ),
+                                                                        user.name,
+                                                                      ),
+                                                                    ],
+                                                                  ),
+                                                                  Icon(
+                                                                    size:
+                                                                        16,
+                                                                    color:
+                                                                        Colors.grey,
+                                                                    staffUuid ==
+                                                                            user.userId
+                                                                        ? Icons.check
+                                                                        : Icons.add,
+                                                                  ),
+                                                                ],
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        )
+                                                        .toList(),
+                                              ),
+                                            );
+                                          }
+                                        },
+                                      ),
+                                    ),
+                                  );
+                                },
+                              );
+                        },
+                      ),
+                      if (manageDepts)
+                        SelectProductButton(
+                          icon:
+                              selectedDept != null
+                                  ? Icons.clear
+                                  : Icons.business_outlined,
+                          isBold: selectedDept != null,
+                          theme: theme,
+                          title:
+                              selectedDept?.name ??
+                              'Select Department',
+                          action: () {
+                            if (selectedDept != null) {
+                              setState(() {
+                                departmentUuid = null;
+                              });
+                              return;
+                            }
+                            showDialog(
+                              context: context,
+                              builder: (deptCtx) {
+                                final depts =
+                                    returnDepartmentProvider()
+                                        .departments;
+                                return DialogTemplate(
+                                  showBottomActionButtons:
+                                      false,
+                                  theme: theme,
+                                  message:
+                                      'Select the department for this stock movement.',
+                                  title:
+                                      'Select Department',
+                                  action: () {},
+                                  widget:
+                                      depts.isEmpty
+                                          ? Padding(
+                                            padding:
+                                                const EdgeInsets.symmetric(
+                                                  vertical:
+                                                      16,
+                                                ),
+                                            child: Text(
+                                              'No departments available.',
+                                              style: TextStyle(
+                                                fontSize:
+                                                    12,
+                                                color:
+                                                    Colors
+                                                        .grey
+                                                        .shade600,
+                                              ),
+                                            ),
+                                          )
+                                          : Column(
+                                            mainAxisSize:
+                                                MainAxisSize
+                                                    .min,
+                                            children:
+                                                depts
+                                                    .map(
+                                                      (
+                                                        dept,
+                                                      ) => InkWell(
+                                                        mouseCursor:
+                                                            SystemMouseCursors.click,
+                                                        borderRadius: BorderRadius.circular(
+                                                          6,
+                                                        ),
+                                                        onTap: () {
+                                                          setState(
+                                                            () {
+                                                              departmentUuid =
+                                                                  dept.uuid;
+                                                            },
+                                                          );
+                                                          Navigator.of(
+                                                            deptCtx,
+                                                          ).pop();
+                                                        },
+                                                        child: Container(
+                                                          padding: const EdgeInsets.symmetric(
+                                                            horizontal:
+                                                                10,
+                                                            vertical:
+                                                                10,
+                                                          ),
+                                                          decoration: BoxDecoration(
+                                                            border: Border(
+                                                              bottom: BorderSide(
+                                                                color:
+                                                                    Colors.grey.shade200,
+                                                              ),
+                                                            ),
+                                                          ),
+                                                          child: Row(
+                                                            mainAxisAlignment:
+                                                                MainAxisAlignment.spaceBetween,
+                                                            children: [
+                                                              Expanded(
+                                                                child: Text(
+                                                                  dept.name,
+                                                                  style: const TextStyle(
+                                                                    fontSize:
+                                                                        12,
+                                                                    fontWeight:
+                                                                        FontWeight.w600,
+                                                                  ),
+                                                                ),
+                                                              ),
+                                                              Icon(
+                                                                departmentUuid ==
+                                                                        dept.uuid
+                                                                    ? Icons.check
+                                                                    : Icons.add,
+                                                                size:
+                                                                    16,
+                                                                color:
+                                                                    departmentUuid ==
+                                                                            dept.uuid
+                                                                        ? theme.lightModeColor.prColor300
+                                                                        : Colors.grey,
+                                                              ),
+                                                            ],
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    )
+                                                    .toList(),
+                                          ),
+                                );
+                              },
+                            );
+                          },
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          ItemCommentWidget(
+            commentController: commentController,
+          ),
+          SizedBox(height: 10),
+          Row(
+            spacing: 15,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Expanded(
+                child: Ink(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(5),
+                    color: Colors.grey.shade200,
+                  ),
+                  child: InkWell(
+                    mouseCursor: SystemMouseCursors.click,
+                    onTap: () {
+                      Navigator.of(context).pop();
+                    },
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 10,
+                      ),
+
+                      child: Center(
+                        child: Text(
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey.shade800,
+                          ),
+                          'Cancel',
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Ink(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(5),
+                    color:
+                        theme.lightModeColor.errorColor200,
+                  ),
+                  child: InkWell(
+                    mouseCursor: SystemMouseCursors.click,
+                    onTap: () {
+                      if (quantityController
+                          .text
+                          .isNotEmpty) {
+                        showDialog(
+                          context: context,
+                          builder: (actionContext) {
+                            return ConfirmationAlert(
+                              theme: theme,
+                              message:
+                                  'You are about to ${quantityController.text.isEmpty || quantityController.text == '0' ? 'Clear' : 'Update'} the quantity of This item in Storage. Are you sure you want to proceed?',
+                              title:
+                                  '${quantityController.text.isEmpty || quantityController.text == '0' ? 'Clear' : 'Update'} Stock',
+                              action: () async {
+                                TempStorageProducts
+                                newProduct =
+                                    widget.storageProduct
+                                        .copyWith();
+
+                                Navigator.of(
+                                  actionContext,
+                                ).pop();
+
+                                double enteredQuantity =
+                                    (double.tryParse(
+                                          quantityController
+                                              .text
+                                              .replaceAll(
+                                                ',',
+                                                '',
+                                              ),
+                                        ) ??
+                                        0);
+
+                                var prs = returnData()
+                                    .productListMain
+                                    .where((pr) {
+                                      return pr.storageUuid ==
+                                              widget
+                                                  .storageProduct
+                                                  .uuid &&
+                                          pr.uuid ==
+                                              productUuid;
+                                    });
+                                final originalProduct =
+                                    prs.isNotEmpty
+                                        ? prs.first
+                                        : null;
+
+                                // Amount in getActualQuantity units
+                                // (area for 2D items): in the sales
+                                // item's unit for Stock-In from an
+                                // item, otherwise in a storage unit.
+                                final actualAmount =
+                                    currentIndex == 0 &&
+                                            originalProduct !=
+                                                null
+                                        ? salesActualFromEntered(
+                                          originalProduct,
+                                          enteredQuantity,
+                                        )
+                                        : storageActualFromEntered(
+                                          enteredQuantity,
+                                        );
+
+                                final StorageTransferResult
+                                transfer;
+                                try {
+                                  transfer = computeStorageTransfer(
+                                    mode:
+                                        currentIndex == 0
+                                            ? StorageTransferMode
+                                                .stockIn
+                                            : currentIndex ==
+                                                1
+                                            ? StorageTransferMode
+                                                .stockOut
+                                            : StorageTransferMode
+                                                .update,
+                                    storage:
+                                        widget
+                                            .storageProduct,
+                                    sales:
+                                        currentIndex == 2
+                                            ? null
+                                            : originalProduct,
+                                    actualAmount:
+                                        actualAmount,
+                                  );
+                                } on StorageTypeMismatch {
+                                  showDimensionMismatchAlert(
+                                    context: context,
+                                    theme: theme,
+                                  );
+                                  return;
+                                }
+
+                                returnStorageProductProvider()
+                                    .toggleIsLoading(true);
+
+                                // Stored quantities are sheet counts
+                                // for 2D items.
+                                newProduct.quantity =
+                                    transfer
+                                        .storageQuantity;
+                                final double qttyChange =
+                                    transfer.storageChange;
+
+                                // Old/new values in getActualQuantity
+                                // units, for the history texts.
+                                final storageOldQty =
+                                    widget.storageProduct
+                                        .getActualQuantity() ??
+                                    0;
+                                final double
+                                storageNewQuantity =
+                                    newProduct
+                                        .getActualQuantity() ??
+                                    0;
+
+                                final salesOldQuantity =
+                                    originalProduct
+                                        ?.getActualQuantity() ??
+                                    0;
+
+                                final newPr =
+                                    originalProduct
+                                        ?.copyWith();
+                                if (transfer
+                                        .salesQuantity !=
+                                    null) {
+                                  newPr?.quantity =
+                                      transfer
+                                          .salesQuantity;
+                                }
+                                final salesNewQuantity =
+                                    newPr
+                                        ?.getActualQuantity() ??
+                                    0;
+
+                                if ((currentIndex != 2) &&
+                                    newPr != null) {
+                                  ItemHistory
+                                  itemHistory = ItemHistory(
+                                    event:
+                                        (currentIndex == 1)
+                                            ? ItemHistoryEventClass
+                                                .transferedIn
+                                            : ItemHistoryEventClass
+                                                .transferedOut,
+                                    isManaged:
+                                        newPr.isManaged,
+                                    source:
+                                        (currentIndex == 1)
+                                            ? ItemHistoryEventClass
+                                                .storageSource
+                                            : ItemHistoryEventClass
+                                                .productSource,
+                                    destination:
+                                        (currentIndex == 1)
+                                            ? ItemHistoryEventClass
+                                                .productDestination
+                                            : ItemHistoryEventClass
+                                                .storageDestination,
+                                    shopId: shopId(),
+                                    isIncreased:
+                                        salesNewQuantity >
+                                        salesOldQuantity,
+                                    oldValue: formatLargeNumberDouble(
+                                      newPr
+                                          .getProductUnit()
+                                          .getQuantityEquivDivided(
+                                            index: 1,
+                                            newQuantity:
+                                                salesOldQuantity,
+                                          ),
+                                    ),
+                                    desc:
+                                        'Item ${(salesNewQuantity > salesOldQuantity) ? "Received From" : 'Returned To'} Storage',
+                                    title:
+                                        'Item ${(salesNewQuantity > salesOldQuantity) ? "Received From" : 'Returned To'} Storage.',
+                                    quantityChange: newPr
+                                        .getProductUnit(
+                                          unitUuid:
+                                              product() !=
+                                                      null
+                                                  ? unitUuid
+                                                  : null,
+                                        )
+                                        .getQuantityEquivDivided(
+                                          index: 1,
+                                          newQuantity:
+                                              salesNewQuantity -
+                                              salesOldQuantity,
+                                        ),
+                                    newValue: formatLargeNumberDouble(
+                                      newPr
+                                          .getProductUnit()
+                                          .getQuantityEquivDivided(
+                                            index: 1,
+                                            newQuantity:
+                                                salesNewQuantity,
+                                          ),
+                                    ),
+                                    primaryUnit:
+                                        newPr
+                                            .getProductUnit()
+                                            .name,
+                                    unit: formatHistoryUnit(
+                                      selectedUnit:
+                                          product() == null
+                                              ? newPr
+                                                  .getProductUnit()
+                                                  .name
+                                              : newPr
+                                                  .getProductUnit(
+                                                    unitUuid:
+                                                        unitUuid,
+                                                  )
+                                                  .name,
+                                      primaryUnit:
+                                          newPr
+                                              .getProductUnit()
+                                              .name,
+                                      primaryQuantity:
+                                          (newPr.getProductUnit().getQuantityEquivDivided(
+                                                    index:
+                                                        1,
+                                                    newQuantity:
+                                                        salesNewQuantity,
+                                                  ) -
+                                                  newPr.getProductUnit().getQuantityEquivDivided(
+                                                    index:
+                                                        1,
+                                                    newQuantity:
+                                                        salesOldQuantity,
+                                                  ))
+                                              .abs(),
+                                    ),
+                                  );
+                                  await returnData().updateProduct(
+                                    itemHistory:
+                                        itemHistory,
+                                    includeQuantity: false,
+                                    isIncrement:
+                                        salesNewQuantity >
+                                        salesOldQuantity,
+                                    isQuantityUpdate: true,
+                                    // Stored units (sheets for 2D).
+                                    quantityChange:
+                                        transfer
+                                            .salesChange ??
+                                        0,
+                                    product: newPr,
+                                  );
+                                }
+                                final targetDeptUuid =
+                                    departmentUuid ??
+                                    newPr?.departmentUuid;
+                                var depts =
+                                    returnDepartmentProvider()
+                                        .departments
+                                        .where(
+                                          (dept) =>
+                                              dept.uuid ==
+                                              targetDeptUuid,
+                                        );
+
+                                DepartmentClass?
+                                department =
+                                    depts.isNotEmpty
+                                        ? depts.first
+                                        : null;
+                                var usersTemp =
+                                    returnUserProviderSingle()
+                                        .usersMain
+                                        .where(
+                                          (user) =>
+                                              user.userId ==
+                                              staffUuid,
+                                        );
+                                TempUserClass? user =
+                                    usersTemp.isNotEmpty
+                                        ? usersTemp.first
+                                        : null;
+                                String desc() {
+                                  if (commentController
                                       .text
-                                      .trim();
-                                } else {
-                                  if (currentIndex == 0) {
-                                    if (productUuid ==
-                                        null) {
-                                      return 'Stock In';
+                                      .isNotEmpty) {
+                                    return commentController
+                                        .text
+                                        .trim();
+                                  } else {
+                                    if (currentIndex == 0) {
+                                      if (productUuid ==
+                                          null) {
+                                        return 'Stock In';
+                                      } else {
+                                        return 'Item Returned';
+                                      }
+                                    } else if (currentIndex ==
+                                        1) {
+                                      return 'Stock Out';
                                     } else {
-                                      return 'Item Returned';
+                                      return 'Stock Updated';
                                     }
+                                  }
+                                }
+
+                                String title() {
+                                  if (currentIndex == 0 &&
+                                      productUuid != null) {
+                                    return 'Return Item';
+                                  } else if (currentIndex ==
+                                          0 &&
+                                      productUuid == null) {
+                                    return 'Stock In';
                                   } else if (currentIndex ==
                                       1) {
                                     return 'Stock Out';
@@ -1330,285 +1385,292 @@ class _StorageQuantityUpdateWidgetState
                                     return 'Stock Updated';
                                   }
                                 }
-                              }
 
-                              String title() {
-                                if (currentIndex == 0 &&
-                                    productUuid != null) {
-                                  return 'Return Item';
-                                } else if (currentIndex ==
-                                        0 &&
-                                    productUuid == null) {
-                                  return 'Stock In';
-                                } else if (currentIndex ==
-                                    1) {
-                                  return 'Stock Out';
-                                } else {
-                                  return 'Stock Updated';
+                                String event() {
+                                  if (currentIndex == 0 &&
+                                      productUuid != null) {
+                                    return StorageItemHistoryEventClass
+                                        .returnEvent;
+                                  } else if (currentIndex ==
+                                          0 &&
+                                      productUuid == null) {
+                                    return StorageItemHistoryEventClass
+                                        .stockIn;
+                                  } else if (currentIndex ==
+                                      1) {
+                                    return StorageItemHistoryEventClass
+                                        .stockOut;
+                                  } else {
+                                    return storageNewQuantity >
+                                            storageOldQty
+                                        ? StorageItemHistoryEventClass
+                                            .quantityUpdatedIncrease
+                                        : StorageItemHistoryEventClass
+                                            .quantityUpdatedDecrease;
+                                  }
                                 }
-                              }
 
-                              String event() {
-                                if (currentIndex == 0 &&
-                                    productUuid != null) {
-                                  return StorageItemHistoryEventClass
-                                      .returnEvent;
-                                } else if (currentIndex ==
-                                        0 &&
-                                    productUuid == null) {
-                                  return StorageItemHistoryEventClass
-                                      .stockIn;
-                                } else if (currentIndex ==
-                                    1) {
-                                  return StorageItemHistoryEventClass
-                                      .stockOut;
-                                } else {
-                                  return storageNewQuantity >
-                                          storageOldQty
-                                      ? StorageItemHistoryEventClass
-                                          .quantityUpdatedIncrease
-                                      : StorageItemHistoryEventClass
-                                          .quantityUpdatedDecrease;
+                                String source() {
+                                  if (currentIndex == 0 &&
+                                      productUuid != null) {
+                                    return StorageItemHistoryEventClass
+                                        .productSource;
+                                  } else if (currentIndex ==
+                                          0 &&
+                                      productUuid == null) {
+                                    return StorageItemHistoryEventClass
+                                        .manualSource;
+                                  } else if (currentIndex ==
+                                      1) {
+                                    return StorageItemHistoryEventClass
+                                        .storageSource;
+                                  } else {
+                                    return StorageItemHistoryEventClass
+                                        .storageSource;
+                                  }
                                 }
-                              }
 
-                              String source() {
-                                if (currentIndex == 0 &&
-                                    productUuid != null) {
-                                  return StorageItemHistoryEventClass
-                                      .productSource;
-                                } else if (currentIndex ==
-                                        0 &&
-                                    productUuid == null) {
-                                  return StorageItemHistoryEventClass
-                                      .manualSource;
-                                } else if (currentIndex ==
-                                    1) {
-                                  return StorageItemHistoryEventClass
-                                      .storageSource;
-                                } else {
-                                  return StorageItemHistoryEventClass
-                                      .storageSource;
+                                String destination() {
+                                  if (currentIndex == 0 &&
+                                      productUuid != null) {
+                                    return StorageItemHistoryEventClass
+                                        .storageDestination;
+                                  } else if (currentIndex ==
+                                          0 &&
+                                      productUuid == null) {
+                                    return StorageItemHistoryEventClass
+                                        .storageDestination;
+                                  } else if (currentIndex ==
+                                      1) {
+                                    if (productUuid !=
+                                        null) {
+                                      return StorageItemHistoryEventClass
+                                          .productDestination;
+                                    } else if (department !=
+                                        null) {
+                                      return StorageItemHistoryEventClass
+                                          .departmentDestination;
+                                    } else {
+                                      return StorageItemHistoryEventClass
+                                          .manualDestination;
+                                    }
+                                  } else {
+                                    return StorageItemHistoryEventClass
+                                        .adjustmentDestination;
+                                  }
                                 }
-                              }
 
-                              String destination() {
-                                if (currentIndex == 0 &&
-                                    productUuid != null) {
-                                  return StorageItemHistoryEventClass
-                                      .storageDestination;
-                                } else if (currentIndex ==
-                                        0 &&
-                                    productUuid == null) {
-                                  return StorageItemHistoryEventClass
-                                      .storageDestination;
-                                } else if (currentIndex ==
-                                    1) {
-                                  return StorageItemHistoryEventClass
-                                      .productDestination;
-                                } else {
-                                  return StorageItemHistoryEventClass
-                                      .adjustmentDestination;
-                                }
-                              }
-
-                              var storageItemHistory = StorageItemHistory(
-                                event: event(),
-                                source: source(),
-                                destination: destination(),
-                                shopId: shopId(),
-                                title: title(),
-                                createdAt: DateTime.now(),
-                                salesDepartmentName:
-                                    department?.name,
-                                salesDepartmentUuid:
-                                    department?.uuid,
-                                storageItemName:
-                                    widget
-                                        .storageProduct
-                                        .name,
-                                storageItemUuid:
-                                    widget
-                                        .storageProduct
-                                        .uuid,
-                                storageStaffId:
-                                    currentUser().userId,
-                                storageStaffName:
-                                    currentUser().name,
-                                salesStaffUuid:
-                                    user?.userId,
-                                salesStaffName: user?.name,
-                                storageItemOldValue:
-                                    formatLargeNumberDouble(
-                                      widget.storageProduct
-                                          .getProductUnit()
-                                          .getQuantityEquivDivided(
-                                            index: 4,
-                                            newQuantity:
-                                                storageOldQty,
+                                var storageItemHistory = StorageItemHistory(
+                                  event: event(),
+                                  source: source(),
+                                  destination:
+                                      destination(),
+                                  shopId: shopId(),
+                                  title: title(),
+                                  createdAt: DateTime.now(),
+                                  salesDepartmentName:
+                                      department?.name,
+                                  salesDepartmentUuid:
+                                      department?.uuid,
+                                  storageItemName:
+                                      widget
+                                          .storageProduct
+                                          .name,
+                                  storageItemUuid:
+                                      widget
+                                          .storageProduct
+                                          .uuid,
+                                  storageStaffId:
+                                      currentUser().userId,
+                                  storageStaffName:
+                                      currentUser().name,
+                                  salesStaffUuid:
+                                      user?.userId,
+                                  salesStaffName:
+                                      user?.name,
+                                  storageItemOldValue:
+                                      formatLargeNumberDouble(
+                                        widget
+                                            .storageProduct
+                                            .getProductUnit()
+                                            .getQuantityEquivDivided(
+                                              index: 4,
+                                              newQuantity:
+                                                  storageOldQty,
+                                            ),
+                                      ),
+                                  storageItemNewValue:
+                                      formatLargeNumberDouble(
+                                        widget
+                                            .storageProduct
+                                            .getProductUnit()
+                                            .getQuantityEquivDivided(
+                                              index: 4,
+                                              newQuantity:
+                                                  storageNewQuantity,
+                                            ),
+                                      ),
+                                  uuid: uuidGen(),
+                                  salesItemOldValue:
+                                      productUuid == null ||
+                                              newPr == null
+                                          ? null
+                                          : formatLargeNumberDouble(
+                                            newPr
+                                                .getProductUnit()
+                                                .getQuantityEquivDivided(
+                                                  index: 1,
+                                                  newQuantity:
+                                                      salesOldQuantity,
+                                                ),
                                           ),
-                                    ),
-                                storageItemNewValue:
-                                    formatLargeNumberDouble(
-                                      widget.storageProduct
-                                          .getProductUnit()
-                                          .getQuantityEquivDivided(
-                                            index: 4,
-                                            newQuantity:
-                                                storageNewQuantity,
+                                  salesItemNewValue:
+                                      productUuid == null ||
+                                              newPr == null
+                                          ? null
+                                          : formatLargeNumberDouble(
+                                            newPr
+                                                .getProductUnit()
+                                                .getQuantityEquivDivided(
+                                                  index: 1,
+                                                  newQuantity:
+                                                      salesNewQuantity,
+                                                ),
                                           ),
-                                    ),
-                                uuid: uuidGen(),
-                                salesItemOldValue:
-                                    productUuid == null ||
-                                            newPr == null
-                                        ? null
-                                        : formatLargeNumberDouble(
-                                          newPr
-                                              .getProductUnit()
-                                              .getQuantityEquivDivided(
-                                                index: 1,
-                                                newQuantity:
-                                                    salesOldQuantity,
-                                              ),
-                                        ),
-                                salesItemNewValue:
-                                    productUuid == null ||
-                                            newPr == null
-                                        ? null
-                                        : formatLargeNumberDouble(
-                                          newPr
-                                              .getProductUnit()
-                                              .getQuantityEquivDivided(
-                                                index: 1,
-                                                newQuantity:
-                                                    salesNewQuantity,
-                                              ),
-                                        ),
-                                salesItemUuid: productUuid,
-                                salesItemName: newPr?.name,
-                                quantityChange:
-                                    widget.storageProduct
-                                        .getProductUnit(
-                                          unitUuid:
-                                              product() == null
-                                                  ? unitUuid
-                                                  : null,
-                                        )
-                                        .getQuantityEquivDivided(
-                                          index: 4,
-                                          newQuantity:
-                                              (storageNewQuantity -
-                                                  storageOldQty),
-                                        ),
-                                isIncreased:
-                                    storageNewQuantity >
-                                    storageOldQty,
-                                desc: desc(),
-                                salesPrimaryUnit:
-                                    newPr
-                                        ?.getProductUnit()
-                                        .name,
-                                salesUnit:
-                                    product() == null
-                                        ? newPr
-                                            ?.getProductUnit()
-                                            .name
-                                        : newPr
-                                            ?.getProductUnit(
-                                              unitUuid:
-                                                  unitUuid,
-                                            )
-                                            .name,
-                                storagePrimaryUnit:
-                                    widget.storageProduct
-                                        .getProductUnit()
-                                        .name,
-                                storageUnit: formatHistoryUnit(
-                                  selectedUnit:
+                                  salesItemUuid:
+                                      productUuid,
+                                  salesItemName:
+                                      newPr?.name,
+                                  quantityChange: widget
+                                      .storageProduct
+                                      .getProductUnit(
+                                        unitUuid:
+                                            product() ==
+                                                    null
+                                                ? unitUuid
+                                                : null,
+                                      )
+                                      .getQuantityEquivDivided(
+                                        index: 4,
+                                        newQuantity:
+                                            (storageNewQuantity -
+                                                storageOldQty),
+                                      ),
+                                  isIncreased:
+                                      storageNewQuantity >
+                                      storageOldQty,
+                                  desc: desc(),
+                                  salesPrimaryUnit:
+                                      newPr
+                                          ?.getProductUnit()
+                                          .name,
+                                  salesUnit:
                                       product() == null
-                                          ? widget
-                                              .storageProduct
-                                              .getProductUnit(
+                                          ? newPr
+                                              ?.getProductUnit()
+                                              .name
+                                          : newPr
+                                              ?.getProductUnit(
                                                 unitUuid:
                                                     unitUuid,
                                               )
-                                              .name
-                                          : widget.storageProduct
-                                              .getProductUnit()
                                               .name,
-                                  primaryUnit:
+                                  storagePrimaryUnit:
                                       widget.storageProduct
                                           .getProductUnit()
                                           .name,
-                                  primaryQuantity:
-                                      (storageNewQuantity -
-                                              storageOldQty)
-                                          .abs(),
-                                ),
-                              );
-
-                              var res = await returnStorageProductProvider()
-                                  .updateProduct(
-                                    product: newProduct,
-                                    isQuantityUpdate: true,
-                                    quantityChange:
-                                        qttyChange,
-                                    isIncrement:
-                                        storageOldQty <
-                                        storageNewQuantity,
-                                    storageItemHistory:
-                                        storageItemHistory,
-                                  );
-
-                              returnStorageProductProvider()
-                                  .toggleIsLoading(false);
-                              if (res == 0) {
-                                showDialog(
-                                  // ignore: use_build_context_synchronously
-                                  context: context,
-                                  builder: (errorContext) {
-                                    return InfoAlert(
-                                      theme: theme,
-                                      message:
-                                          'An Error occoured while updating Your Stock. Please Try Again.',
-                                      title:
-                                          'An Error Occoured.',
-                                    );
-                                  },
+                                  storageUnit: formatHistoryUnit(
+                                    selectedUnit:
+                                        product() == null
+                                            ? widget
+                                                .storageProduct
+                                                .getProductUnit(
+                                                  unitUuid:
+                                                      unitUuid,
+                                                )
+                                                .name
+                                            : widget
+                                                .storageProduct
+                                                .getProductUnit()
+                                                .name,
+                                    primaryUnit:
+                                        widget
+                                            .storageProduct
+                                            .getProductUnit()
+                                            .name,
+                                    primaryQuantity:
+                                        (storageNewQuantity -
+                                                storageOldQty)
+                                            .abs(),
+                                  ),
                                 );
-                              } else {
-                                Navigator.of(context).pop();
-                              }
-                            },
-                          );
-                        },
-                      );
-                    }
-                  },
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 10,
-                    ),
 
-                    child: Center(
-                      child: Text(
-                        style: TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                                var res = await returnStorageProductProvider()
+                                    .updateProduct(
+                                      product: newProduct,
+                                      isQuantityUpdate:
+                                          true,
+                                      quantityChange:
+                                          qttyChange,
+                                      isIncrement:
+                                          storageOldQty <
+                                          storageNewQuantity,
+                                      storageItemHistory:
+                                          storageItemHistory,
+                                    );
+
+                                returnStorageProductProvider()
+                                    .toggleIsLoading(false);
+                                if (res == 0) {
+                                  showDialog(
+                                    // ignore: use_build_context_synchronously
+                                    context: context,
+                                    builder: (
+                                      errorContext,
+                                    ) {
+                                      return InfoAlert(
+                                        theme: theme,
+                                        message:
+                                            'An Error occoured while updating Your Stock. Please Try Again.',
+                                        title:
+                                            'An Error Occoured.',
+                                      );
+                                    },
+                                  );
+                                } else {
+                                  Navigator.of(
+                                    context,
+                                  ).pop();
+                                }
+                              },
+                            );
+                          },
+                        );
+                      }
+                    },
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 10,
+                      ),
+
+                      child: Center(
+                        child: Text(
+                          style: TextStyle(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                          'Proceed',
                         ),
-                        'Proceed',
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
-        ),
-      ],
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -1646,17 +1708,15 @@ class SelectProductButton extends StatelessWidget {
           decoration: BoxDecoration(
             color:
                 isBold
-                    ? theme.lightModeColor.prColor300.withValues(
-                      alpha: 0.08,
-                    )
+                    ? theme.lightModeColor.prColor300
+                        .withValues(alpha: 0.08)
                     : Colors.white,
             borderRadius: BorderRadius.circular(6),
             border: Border.all(
               color:
                   isBold
-                      ? theme.lightModeColor.prColor300.withValues(
-                        alpha: 0.45,
-                      )
+                      ? theme.lightModeColor.prColor300
+                          .withValues(alpha: 0.45)
                       : Colors.grey.shade300,
             ),
           ),
@@ -1677,7 +1737,9 @@ class SelectProductButton extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight:
-                      isBold ? FontWeight.w700 : FontWeight.w500,
+                      isBold
+                          ? FontWeight.w700
+                          : FontWeight.w500,
                   color:
                       isBold
                           ? theme.lightModeColor.prColor300
@@ -1727,13 +1789,18 @@ class ToggleButton extends StatelessWidget {
               vertical: 6,
             ),
             decoration: BoxDecoration(
-              color: isSelected ? Colors.white : Colors.transparent,
+              color:
+                  isSelected
+                      ? Colors.white
+                      : Colors.transparent,
               borderRadius: BorderRadius.circular(6),
               boxShadow:
                   isSelected
                       ? [
                         BoxShadow(
-                          color: Colors.black.withValues(alpha: 0.06),
+                          color: Colors.black.withValues(
+                            alpha: 0.06,
+                          ),
                           blurRadius: 4,
                           offset: const Offset(0, 1),
                         ),
@@ -1750,7 +1817,9 @@ class ToggleButton extends StatelessWidget {
                     size: 12,
                     color:
                         isSelected
-                            ? theme.lightModeColor.prColor300
+                            ? theme
+                                .lightModeColor
+                                .prColor300
                             : Colors.grey.shade600,
                   ),
                 Flexible(
@@ -1766,7 +1835,9 @@ class ToggleButton extends StatelessWidget {
                               : FontWeight.w500,
                       color:
                           isSelected
-                              ? theme.lightModeColor.prColor300
+                              ? theme
+                                  .lightModeColor
+                                  .prColor300
                               : Colors.grey.shade700,
                     ),
                   ),
@@ -1880,13 +1951,16 @@ class _ManageProductsStorageState
                                       var newPr =
                                           pr.copyWith();
                                       newPr.storageUuid =
-                                          widget.productUuid;
+                                          widget
+                                              .productUuid;
                                       await returnData()
                                           .updateProduct(
-                                            itemHistory: null,
+                                            itemHistory:
+                                                null,
                                             includeQuantity:
                                                 false,
-                                            isIncrement: null,
+                                            isIncrement:
+                                                null,
                                             isQuantityUpdate:
                                                 false,
                                             quantityChange:
@@ -1895,19 +1969,18 @@ class _ManageProductsStorageState
                                           );
                                     }
 
-                                    for (var pr
-                                        in returnData()
-                                            .productListMain
-                                            .where(
-                                              (pro) =>
-                                                  tempList
-                                                      .contains(
-                                                        pro.uuid,
-                                                      ) &&
-                                                  pro.storageUuid ==
-                                                      widget
-                                                          .productUuid,
-                                            )) {
+                                    for (var pr in returnData()
+                                        .productListMain
+                                        .where(
+                                          (pro) =>
+                                              tempList
+                                                  .contains(
+                                                    pro.uuid,
+                                                  ) &&
+                                              pro.storageUuid ==
+                                                  widget
+                                                      .productUuid,
+                                        )) {
                                       var newPr =
                                           pr.copyWith();
                                       newPr.storageUuid =
@@ -1915,10 +1988,12 @@ class _ManageProductsStorageState
 
                                       await returnData()
                                           .updateProduct(
-                                            itemHistory: null,
+                                            itemHistory:
+                                                null,
                                             includeQuantity:
                                                 false,
-                                            isIncrement: null,
+                                            isIncrement:
+                                                null,
                                             isQuantityUpdate:
                                                 false,
                                             quantityChange:

@@ -265,6 +265,34 @@ class _CustomerSelectionWidgetState
                                   .selectedCustomerName ??
                               '',
                         ),
+                        Builder(
+                          builder: (context) {
+                            final cart =
+                                returnSalesProviderContext(
+                                  context,
+                                ).currentCart();
+                            final parts = <String>[
+                              if ((cart.selectedCustomerPhone ?? '')
+                                  .trim()
+                                  .isNotEmpty)
+                                cart.selectedCustomerPhone!.trim(),
+                              if ((cart.selectedCustomerIdNumber ?? '')
+                                  .trim()
+                                  .isNotEmpty)
+                                'ID: ${cart.selectedCustomerIdNumber!.trim()}',
+                            ];
+                            if (parts.isEmpty) {
+                              return const SizedBox.shrink();
+                            }
+                            return Text(
+                              parts.join(' • '),
+                              style: TextStyle(
+                                fontSize: theme.mobileTexts.b4.fontSize,
+                                color: Colors.grey.shade700,
+                              ),
+                            );
+                          },
+                        ),
                       ],
                     ),
                   ],
@@ -318,11 +346,29 @@ class _CustomerSelectionWidgetState
   }
 }
 
+class TemporaryCustomerInput {
+  final String name;
+  final String? phone;
+  final String? idNumber;
+
+  const TemporaryCustomerInput({
+    required this.name,
+    this.phone,
+    this.idNumber,
+  });
+}
+
 class CreateTemporaryCustomerWidget extends StatefulWidget {
-  // Hands the typed name to the caller (e.g. a room booking) instead of
-  // putting it on the current cart. Closes the same two dialogs either way.
+  // Hands the typed name (and optional phone/ID) to the caller (e.g. a room
+  // booking) instead of putting it on the current cart. Closes the same two
+  // dialogs either way.
   final void Function(String name)? onSelected;
-  const CreateTemporaryCustomerWidget({super.key, this.onSelected});
+  final void Function(TemporaryCustomerInput customer)? onSelectedDetails;
+  const CreateTemporaryCustomerWidget({
+    super.key,
+    this.onSelected,
+    this.onSelectedDetails,
+  });
 
   @override
   State<CreateTemporaryCustomerWidget> createState() =>
@@ -333,6 +379,17 @@ class _CreateTemporaryCustomerWidgetState
     extends State<CreateTemporaryCustomerWidget> {
   bool isLoading = false;
   final nameController = TextEditingController();
+  final phoneController = TextEditingController();
+  final idNumberController = TextEditingController();
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    phoneController.dispose();
+    idNumberController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
@@ -340,11 +397,11 @@ class _CreateTemporaryCustomerWidgetState
       builder: (context, setState) {
         return DialogTemplate(
           theme: theme,
-          message: 'Enter Customer Name',
+          message: 'Enter Temporary Customer Details',
           title: 'Create Temporary Customer',
           action: () async {
             if (!isLoading) {
-              if (nameController.text.isEmpty) {
+              if (nameController.text.trim().isEmpty) {
                 showDialog(
                   context: context,
                   builder: (context) {
@@ -370,16 +427,33 @@ class _CreateTemporaryCustomerWidgetState
                         setState(() {
                           isLoading = true;
                         });
-                        if (widget.onSelected != null) {
-                          widget.onSelected!(
-                            nameController.text.trim(),
+                        final cleanName = nameController.text.trim();
+                        final cleanPhone =
+                            phoneController.text.trim().isEmpty
+                                ? null
+                                : phoneController.text.trim();
+                        final cleanId =
+                            idNumberController.text.trim().isEmpty
+                                ? null
+                                : idNumberController.text.trim();
+                        if (widget.onSelectedDetails != null) {
+                          widget.onSelectedDetails!(
+                            TemporaryCustomerInput(
+                              name: cleanName,
+                              phone: cleanPhone,
+                              idNumber: cleanId,
+                            ),
                           );
+                        } else if (widget.onSelected != null) {
+                          widget.onSelected!(cleanName);
                         } else {
                           returnCustomers(
                             context,
                             listen: false,
                           ).selectCustomer(
-                            name: nameController.text,
+                            name: cleanName,
+                            phone: cleanPhone,
+                            idNumber: cleanId,
                             context: context,
                           );
                         }
@@ -401,36 +475,39 @@ class _CreateTemporaryCustomerWidgetState
                 child: Stack(
                   alignment: AlignmentGeometry.xy(0, 0),
                   children: [
-                    Container(
-                      color: const Color.fromARGB(
-                        47,
-                        255,
-                        255,
-                        255,
-                      ),
-                      height: 120,
-                      width: 500,
-                      child: Center(
-                        child: Padding(
-                          padding:
-                              const EdgeInsets.symmetric(
-                                horizontal: 30.0,
-                              ),
-                          child: Column(
-                            mainAxisAlignment:
-                                MainAxisAlignment.center,
-                            mainAxisSize: MainAxisSize.min,
-                            spacing: 10,
-                            children: [
-                              GeneralTextField(
-                                title: 'Customer Name *',
-                                hint: 'Enter Name',
-                                controller: nameController,
-                                lines: 1,
-                                theme: theme,
-                              ),
-                            ],
-                          ),
+                    SingleChildScrollView(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20.0,
+                          vertical: 8.0,
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          spacing: 12,
+                          children: [
+                            GeneralTextField(
+                              title: 'Customer Name *',
+                              hint: 'Enter Name',
+                              controller: nameController,
+                              lines: 1,
+                              theme: theme,
+                            ),
+                            GeneralTextField(
+                              title: 'Phone Number (Optional)',
+                              hint: 'Enter Phone Number',
+                              controller: phoneController,
+                              lines: 1,
+                              theme: theme,
+                            ),
+                            GeneralTextField(
+                              title: 'Customer ID (Optional)',
+                              hint: 'e.g. NIN, Passport, Driver\'s License',
+                              controller: idNumberController,
+                              lines: 1,
+                              theme: theme,
+                            ),
+                          ],
                         ),
                       ),
                     ),

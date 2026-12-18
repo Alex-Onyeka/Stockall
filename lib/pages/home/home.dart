@@ -11,6 +11,7 @@ import 'package:stockall/pages/bookings/bookings_list/bookings_page.dart';
 import 'package:stockall/pages/dashboard/dashboard.dart';
 import 'package:stockall/pages/dashboard/employee_auth_page/emp_auth.dart';
 import 'package:stockall/pages/products/products_page.dart';
+import 'package:stockall/pages/products/total_products/total_products_page.dart';
 import 'package:stockall/pages/products/storage_page/storage_page.dart';
 import 'package:stockall/pages/profile/edit/edit.dart';
 import 'package:stockall/pages/rooms/rooms_page.dart';
@@ -102,6 +103,12 @@ class _HomeState extends State<Home> {
     int currentPage,
   ) {
     if (isWaitressRole()) {
+      if (currentPage == 1) {
+        return TotalProductsPage(
+          theme: returnTheme(context),
+          isMainTab: true,
+        );
+      }
       return const TotalSalesPage(turnOff: true, isMainTab: true);
     }
     switch (currentPage) {

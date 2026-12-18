@@ -422,10 +422,11 @@ class StorageItemHistoryTileState
                                         FontWeight.bold,
                                   ),
                                   formatDateTimeTime(
-                                    widget
-                                            .itemHistory
-                                            ?.createdAt ??
-                                        DateTime.now(),
+                                    (widget
+                                                .itemHistory
+                                                ?.createdAt ??
+                                            DateTime.now())
+                                        .toLocal(),
                                   ),
                                 ),
                               ],
@@ -649,8 +650,9 @@ class _StorageItemHistoryDetailsWidgetState
                 StorageItemHistorySectionWidget(
                   title: 'Created Date',
                   message: formatDateWithTime(
-                    widget.itemHistory?.createdAt ??
-                        DateTime.now(),
+                    (widget.itemHistory?.createdAt ??
+                            DateTime.now())
+                        .toLocal(),
                   ),
                 ),
                 Visibility(

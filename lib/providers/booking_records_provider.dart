@@ -1143,6 +1143,8 @@ class BookingRecordsProvider extends ChangeNotifier {
     String bookingUuid, {
     String? customerUuid,
     required String customerName,
+    String? customerPhone,
+    String? customerIdNumber,
   }) async {
     final booking = bookingByUuid(bookingUuid);
     if (booking == null) {
@@ -1157,9 +1159,17 @@ class BookingRecordsProvider extends ChangeNotifier {
     }
     final name = customerName.trim();
     if (name.isEmpty) return BookingResult.error('Enter the customer\'s name.');
+    final cleanPhone =
+        (customerPhone?.trim().isEmpty ?? true) ? null : customerPhone!.trim();
+    final cleanId =
+        (customerIdNumber?.trim().isEmpty ?? true)
+            ? null
+            : customerIdNumber!.trim();
     final updated = booking.copyWith(
       customerUuid: customerUuid,
       customerName: name,
+      customerPhone: cleanPhone,
+      customerIdNumber: cleanId,
     );
     if (await updateBooking(updated) != 1) {
       return BookingResult.error(

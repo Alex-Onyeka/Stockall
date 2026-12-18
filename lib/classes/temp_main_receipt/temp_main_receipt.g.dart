@@ -65,13 +65,15 @@ class TempMainReceiptAdapter extends TypeAdapter<TempMainReceipt> {
       serviceRecordServiceName: fields[45] as String?,
       serviceRecordStart: fields[46] as DateTime?,
       serviceRecordEnd: fields[47] as DateTime?,
+      customerPhone: fields[48] as String?,
+      customerIdNumber: fields[49] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempMainReceipt obj) {
     writer
-      ..writeByte(48)
+      ..writeByte(50)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -167,7 +169,11 @@ class TempMainReceiptAdapter extends TypeAdapter<TempMainReceipt> {
       ..writeByte(46)
       ..write(obj.serviceRecordStart)
       ..writeByte(47)
-      ..write(obj.serviceRecordEnd);
+      ..write(obj.serviceRecordEnd)
+      ..writeByte(48)
+      ..write(obj.customerPhone)
+      ..writeByte(49)
+      ..write(obj.customerIdNumber);
   }
 
   @override

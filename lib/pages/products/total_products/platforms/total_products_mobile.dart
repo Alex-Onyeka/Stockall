@@ -6,6 +6,7 @@ import 'package:stockall/components/buttons/floating_action_butto.dart';
 import 'package:stockall/components/discount_setter.dart/discount_setter_widget.dart';
 import 'package:stockall/components/major/empty_widget_display.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
+import 'package:stockall/components/major/right_side_bar.dart';
 import 'package:stockall/components/text_fields/general_textfield_only.dart';
 import 'package:stockall/components/text_fields/text_field_barcode.dart';
 import 'package:stockall/constants/app_bar.dart';
@@ -257,6 +258,16 @@ class _TotalProductsMobileState
       child: Stack(
         children: [
           Scaffold(
+            endDrawer:
+                isWaitressRole() && !Navigator.of(context).canPop()
+                    ? Drawer(
+                      width: 260,
+                      child: RightSideBar(
+                        theme: theme,
+                        isMobileDrawer: true,
+                      ),
+                    )
+                    : null,
             appBar: appBar(
               context: context,
               title: 'All Items',
@@ -312,7 +323,10 @@ class _TotalProductsMobileState
                         ],
                       )
                       : null,
-              turnOff: false,
+              turnOff:
+                  isWaitressRole()
+                      ? !Navigator.of(context).canPop()
+                      : false,
               backAction: () {
                 if (returnData().isSelectProducts) {
                   returnData().toggleIsSelectProduct(false);

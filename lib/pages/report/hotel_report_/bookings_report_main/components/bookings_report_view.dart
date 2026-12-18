@@ -785,16 +785,45 @@ class _BookingsReportViewState extends State<BookingsReportView> {
       ),
       _Col(
         label: 'Customer',
-        width: 150,
+        width: 170,
         sort: BookingsSortField.customerName,
         align: TextAlign.left,
-        cell:
-            (r, _) => Text(
+        cell: (r, _) {
+          final meta = <String>[
+            if ((r.customerPhone ?? '').isNotEmpty) r.customerPhone!,
+            if ((r.customerIdNumber ?? '').isNotEmpty)
+              'ID: ${r.customerIdNumber}',
+          ];
+          if (meta.isEmpty) {
+            return Text(
               r.customerName,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
-            ),
+            );
+          }
+          return Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                r.customerName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+              ),
+              Text(
+                meta.join(' • '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: theme.mobileTexts.b5.fontSize,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+            ],
+          );
+        },
       ),
       _Col(
         label: 'Status',

@@ -68,12 +68,22 @@ EscPosBuilder buildReceiptEscPos({
   if (shop.showFirst!) {
     _infoRow(b, [
       ('Staff Name:', staffName),
-      if (receipt.customerUuid != null)
+      if (receipt.customerUuid != null ||
+          (receipt.customerName?.trim().isNotEmpty ?? false))
         (
           'Customer Name:',
           receipt.customerName ?? 'Not Set',
         ),
     ]);
+    if ((receipt.customerPhone?.trim().isNotEmpty ?? false) ||
+        (receipt.customerIdNumber?.trim().isNotEmpty ?? false)) {
+      _infoRow(b, [
+        if (receipt.customerPhone?.trim().isNotEmpty ?? false)
+          ('Phone:', receipt.customerPhone!.trim()),
+        if (receipt.customerIdNumber?.trim().isNotEmpty ?? false)
+          ('Customer ID:', receipt.customerIdNumber!.trim()),
+      ]);
+    }
     if (receipt.subStaffName != null) {
       _infoRow(b, [
         ('Waiter:', receipt.subStaffName ?? 'Not Set'),

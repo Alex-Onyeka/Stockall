@@ -196,6 +196,12 @@ class BookingRecord extends HiveObject {
   @HiveField(37)
   int? billingMode;
 
+  @HiveField(38)
+  String? customerPhone;
+
+  @HiveField(39)
+  String? customerIdNumber;
+
   BookingRecord({
     required this.uuid,
     required this.shopId,
@@ -235,6 +241,8 @@ class BookingRecord extends HiveObject {
     this.overstayMinutes,
     this.overstayAmount,
     this.billingMode,
+    this.customerPhone,
+    this.customerIdNumber,
   });
 
   double get paid => amountPaid ?? 0;
@@ -320,6 +328,8 @@ class BookingRecord extends HiveObject {
       overstayMinutes: (json['overstay_minutes'] as num?)?.toInt(),
       overstayAmount: (json['overstay_amount'] as num?)?.toDouble(),
       billingMode: (json['billing_mode'] as num?)?.toInt(),
+      customerPhone: json['customer_phone'] as String?,
+      customerIdNumber: json['customer_id_number'] as String?,
     );
   }
 
@@ -368,6 +378,10 @@ class BookingRecord extends HiveObject {
       if (overstayAmount != null) 'overstay_amount': overstayAmount,
       if (billingMode != null && billingMode != FullTimeBillingMode.roundUp)
         'billing_mode': billingMode,
+      if (customerPhone != null && customerPhone!.trim().isNotEmpty)
+        'customer_phone': customerPhone!.trim(),
+      if (customerIdNumber != null && customerIdNumber!.trim().isNotEmpty)
+        'customer_id_number': customerIdNumber!.trim(),
     };
   }
 
@@ -405,6 +419,8 @@ class BookingRecord extends HiveObject {
     int? overstayMinutes,
     double? overstayAmount,
     int? billingMode,
+    String? customerPhone,
+    String? customerIdNumber,
     // Removes the customer (both fields), which the ?? fallbacks can't.
     bool clearCustomer = false,
   }) {
@@ -447,6 +463,10 @@ class BookingRecord extends HiveObject {
       overstayMinutes: overstayMinutes ?? this.overstayMinutes,
       overstayAmount: overstayAmount ?? this.overstayAmount,
       billingMode: billingMode ?? this.billingMode,
+      customerPhone:
+          clearCustomer ? null : (customerPhone ?? this.customerPhone),
+      customerIdNumber:
+          clearCustomer ? null : (customerIdNumber ?? this.customerIdNumber),
     );
   }
 }

@@ -165,6 +165,12 @@ DocLayout bookingDetailsLayout({
   final infoFields = <DocField>[
     DocField('Room', booking.roomName),
     DocField('Customer', bookingCustomerText(booking)),
+    if (booking.customerPhone != null &&
+        booking.customerPhone!.trim().isNotEmpty)
+      DocField('Customer Phone', booking.customerPhone!.trim()),
+    if (booking.customerIdNumber != null &&
+        booking.customerIdNumber!.trim().isNotEmpty)
+      DocField('Customer ID', booking.customerIdNumber!.trim()),
     DocField('Status', statusText),
     DocField('Booking Type', BookingType.label(booking.bookingType)),
     DocField('Check-in (Start)', formatDateWithTime(booking.start)),
@@ -506,6 +512,12 @@ Future<Uint8List> buildBookingDetailsRollPdf({
               divider(),
               infoRow('Booking #:', ref),
               infoRow('Customer:', bookingCustomerText(booking)),
+              if (booking.customerPhone != null &&
+                  booking.customerPhone!.trim().isNotEmpty)
+                infoRow('Phone:', booking.customerPhone!.trim()),
+              if (booking.customerIdNumber != null &&
+                  booking.customerIdNumber!.trim().isNotEmpty)
+                infoRow('Customer ID:', booking.customerIdNumber!.trim()),
               infoRow('Type:', BookingType.label(booking.bookingType)),
               infoRow('Start:', formatDateWithTime(booking.start)),
               infoRow('End:', formatDateWithTime(booking.end)),
@@ -639,6 +651,12 @@ List<RollLine> bookingDetailsRollLines({
     const RollDivider(),
     RollPair('Booking #:', ref),
     RollPair('Customer:', bookingCustomerText(booking)),
+    if (booking.customerPhone != null &&
+        booking.customerPhone!.trim().isNotEmpty)
+      RollPair('Phone:', booking.customerPhone!.trim()),
+    if (booking.customerIdNumber != null &&
+        booking.customerIdNumber!.trim().isNotEmpty)
+      RollPair('Customer ID:', booking.customerIdNumber!.trim()),
     RollPair('Type:', BookingType.label(booking.bookingType)),
     RollPair('Start:', formatDateWithTime(booking.start)),
     RollPair('End:', formatDateWithTime(booking.end)),

@@ -89,6 +89,8 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
           : BookingCustomer(
             uuid: _prefill!.customerUuid,
             name: _prefill!.customerName!,
+            phone: _prefill!.customerPhone,
+            idNumber: _prefill!.customerIdNumber,
           );
   BookingPayNow payNow = BookingPayNow.paid;
   final TextEditingController partController = TextEditingController();
@@ -193,6 +195,8 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
           roomName: room.name,
           customerUuid: customer?.uuid,
           customerName: customer?.name,
+          customerPhone: customer?.phone,
+          customerIdNumber: customer?.idNumber,
           start: start!,
           end: end!,
           bookingType: bookingType,

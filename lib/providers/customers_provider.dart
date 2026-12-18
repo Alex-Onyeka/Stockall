@@ -290,6 +290,12 @@ class CustomersProvider extends ChangeNotifier {
     returnSalesProvider()
         .currentCart()
         .selectedCustomerName = null;
+    returnSalesProvider()
+        .currentCart()
+        .selectedCustomerPhone = null;
+    returnSalesProvider()
+        .currentCart()
+        .selectedCustomerIdNumber = null;
     await CartFunc().updateMainCart(
       returnSalesProvider().currentMainCart(),
     );
@@ -303,6 +309,8 @@ class CustomersProvider extends ChangeNotifier {
   Future<void> selectCustomer({
     String? id,
     required String name,
+    String? phone,
+    String? idNumber,
     required BuildContext context,
   }) async {
     returnSalesProvider().currentCart().selectedCustomer =
@@ -310,6 +318,16 @@ class CustomersProvider extends ChangeNotifier {
     returnSalesProvider()
         .currentCart()
         .selectedCustomerName = name;
+    final cleanPhone = phone?.trim();
+    final cleanId = idNumber?.trim();
+    returnSalesProvider()
+        .currentCart()
+        .selectedCustomerPhone =
+        (cleanPhone == null || cleanPhone.isEmpty) ? null : cleanPhone;
+    returnSalesProvider()
+        .currentCart()
+        .selectedCustomerIdNumber =
+        (cleanId == null || cleanId.isEmpty) ? null : cleanId;
 
     await CartFunc().updateMainCart(
       returnSalesProvider().currentMainCart(),

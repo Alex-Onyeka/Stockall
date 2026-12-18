@@ -676,6 +676,8 @@ BookingRecord applyBookingPrice({
     roomName: roomName,
     customerUuid: base.customerUuid,
     customerName: base.customerName,
+    customerPhone: base.customerPhone,
+    customerIdNumber: base.customerIdNumber,
     start: start,
     end: end,
     bookingType: bookingType,

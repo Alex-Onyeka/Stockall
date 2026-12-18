@@ -299,7 +299,7 @@ class _TotalProductsDesktopState
       child: Scaffold(
         key: _scaffoldKey,
         drawer:
-            widget.isMainTab
+            widget.isMainTab && !isWaitressRole()
                 ? MyDrawerWidgetDesktopMain(
                   action: () => _confirmLogout(theme),
                   theme: theme,
@@ -319,7 +319,7 @@ class _TotalProductsDesktopState
             Row(
               spacing: 15,
               children: [
-                if (widget.isMainTab)
+                if (widget.isMainTab && !isWaitressRole())
                   MyDrawerWidget(
                     globalKey: _scaffoldKey,
                     action: () => _confirmLogout(theme),
@@ -333,6 +333,8 @@ class _TotalProductsDesktopState
                               context,
                             ).notifications(),
                   )
+                else if (isWaitressRole())
+                  const SizedBox(width: 5)
                 else
                   Container(
                     width:

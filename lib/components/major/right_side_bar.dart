@@ -104,15 +104,30 @@ class RightSideBar extends StatelessWidget {
     );
   }
 
+  void _switchWaitressTab(BuildContext context, int pageIndex) {
+    final nav = returnNavProvider(context, listen: false);
+    if (isMobileDrawer) {
+      Navigator.of(context).pop();
+    }
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    nav.navigate(pageIndex);
+  }
+
   Widget _buildWaitressMenuTile({
     required BuildContext context,
     required String title,
     required IconData icon,
     required VoidCallback onTap,
+    bool selected = false,
   }) {
     final isWide = _isWide(context);
+    final activeColor = theme.lightModeColor.prColor200;
     return Material(
-      color: Colors.transparent,
+      color:
+          selected
+              ? activeColor.withValues(alpha: 0.1)
+              : Colors.transparent,
+      borderRadius: BorderRadius.circular(8),
       child: InkWell(
         mouseCursor: SystemMouseCursors.click,
         borderRadius: BorderRadius.circular(8),
@@ -130,7 +145,10 @@ class RightSideBar extends StatelessWidget {
                       Icon(
                         icon,
                         size: 18,
-                        color: Colors.grey.shade700,
+                        color:
+                            selected
+                                ? activeColor
+                                : Colors.grey.shade700,
                       ),
                       Expanded(
                         child: Text(
@@ -143,15 +161,24 @@ class RightSideBar extends StatelessWidget {
                                     .mobileTexts
                                     .b3
                                     .fontSize,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.grey.shade800,
+                            fontWeight:
+                                selected
+                                    ? FontWeight.bold
+                                    : FontWeight.w600,
+                            color:
+                                selected
+                                    ? activeColor
+                                    : Colors.grey.shade800,
                           ),
                         ),
                       ),
                       Icon(
                         Icons.arrow_forward_ios_rounded,
                         size: 12,
-                        color: Colors.grey.shade500,
+                        color:
+                            selected
+                                ? activeColor
+                                : Colors.grey.shade500,
                       ),
                     ],
                   )
@@ -164,7 +191,10 @@ class RightSideBar extends StatelessWidget {
                         Icon(
                           icon,
                           size: 18,
-                          color: Colors.grey.shade700,
+                          color:
+                              selected
+                                  ? activeColor
+                                  : Colors.grey.shade700,
                         ),
                         Text(
                           title,
@@ -173,8 +203,14 @@ class RightSideBar extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.grey.shade700,
+                            fontWeight:
+                                selected
+                                    ? FontWeight.bold
+                                    : FontWeight.w600,
+                            color:
+                                selected
+                                    ? activeColor
+                                    : Colors.grey.shade700,
                           ),
                         ),
                       ],
@@ -322,10 +358,27 @@ class RightSideBar extends StatelessWidget {
   }
 
   Widget _buildWaitressMenuList(BuildContext context) {
+    final currentPage = returnNavProvider(context).currentPage;
+    final bool isItemsSelected = currentPage == 1;
+    final bool isSalesSelected = !isItemsSelected;
     return Expanded(
       child: ListView(
         padding: EdgeInsets.zero,
         children: [
+          _buildWaitressMenuTile(
+            context: context,
+            title: 'Sales',
+            icon: Icons.point_of_sale_rounded,
+            selected: isSalesSelected,
+            onTap: () => _switchWaitressTab(context, 0),
+          ),
+          _buildWaitressMenuTile(
+            context: context,
+            title: 'Items',
+            icon: Icons.inventory_2_outlined,
+            selected: isItemsSelected,
+            onTap: () => _switchWaitressTab(context, 1),
+          ),
           _buildWaitressMenuTile(
             context: context,
             title: 'Search Record',

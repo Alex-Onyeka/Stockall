@@ -124,12 +124,20 @@ class TempCart extends HiveObject {
   @HiveField(35)
   List<String>? editedByJson;
 
+  @HiveField(36)
+  String? selectedCustomerPhone;
+
+  @HiveField(37)
+  String? selectedCustomerIdNumber;
+
   TempCart({
     required this.cartItems,
     this.isInvoice = false,
     this.id,
     this.selectedCustomer,
     this.selectedCustomerName,
+    this.selectedCustomerPhone,
+    this.selectedCustomerIdNumber,
     this.paymentMethod = 0,
     this.discount,
     this.isSettingDiscountOpen = false,
@@ -369,6 +377,12 @@ class TempCart extends HiveObject {
       'is_invoice': isInvoice,
       'selected_customer': selectedCustomer,
       'selected_customer_name': selectedCustomerName,
+      if (selectedCustomerPhone != null &&
+          selectedCustomerPhone!.trim().isNotEmpty)
+        'selected_customer_phone': selectedCustomerPhone!.trim(),
+      if (selectedCustomerIdNumber != null &&
+          selectedCustomerIdNumber!.trim().isNotEmpty)
+        'selected_customer_id_number': selectedCustomerIdNumber!.trim(),
       'payment_method': paymentMethod,
       'discount': discount,
       'is_receipt_edit': isReceiptEdit,
@@ -422,6 +436,9 @@ class TempCart extends HiveObject {
       isInvoice: json['is_invoice'] as bool? ?? false,
       selectedCustomer: json['selected_customer'] as String?,
       selectedCustomerName: json['selected_customer_name'] as String?,
+      selectedCustomerPhone: json['selected_customer_phone'] as String?,
+      selectedCustomerIdNumber:
+          json['selected_customer_id_number'] as String?,
       paymentMethod: (json['payment_method'] as num?)?.toInt() ?? 0,
       discount: (json['discount'] as num?)?.toDouble(),
       isReceiptEdit: json['is_receipt_edit'] as bool? ?? false,

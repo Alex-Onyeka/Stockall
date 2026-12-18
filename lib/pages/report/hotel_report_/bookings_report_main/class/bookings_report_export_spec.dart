@@ -83,6 +83,20 @@ ReportExportSpec bookingsReportExportSpec({
       width: 1.9,
     ),
     ExportColumn(
+      id: 'customerPhone',
+      label: 'Customer Phone',
+      value: (r) => r.customerPhone ?? '',
+      width: 1.5,
+      inPdf: false,
+    ),
+    ExportColumn(
+      id: 'customerIdNumber',
+      label: 'Customer ID',
+      value: (r) => r.customerIdNumber ?? '',
+      width: 1.5,
+      inPdf: false,
+    ),
+    ExportColumn(
       id: 'status',
       label: 'Status',
       value: (r) => r.statusLabel,

@@ -735,6 +735,10 @@ class SalesProvider extends ChangeNotifier {
     currentCart().selectedCustomer = cart.selectedCustomer;
     currentCart().selectedCustomerName =
         cart.selectedCustomerName;
+    currentCart().selectedCustomerPhone =
+        cart.selectedCustomerPhone;
+    currentCart().selectedCustomerIdNumber =
+        cart.selectedCustomerIdNumber;
     currentCart().paymentMethod = cart.paymentMethod;
     currentCart().discount = cart.discount;
     currentCart().isReceiptEdit = cart.isReceiptEdit;
@@ -1678,6 +1682,36 @@ class SalesProvider extends ChangeNotifier {
     return currentCart().selectedCustomer;
   }
 
+  String? customerPhone() {
+    final direct = currentCart().selectedCustomerPhone?.trim();
+    if (direct != null && direct.isNotEmpty) return direct;
+    final uuid = currentCart().selectedCustomer;
+    if (uuid != null) {
+      final saved =
+          returnCustomersSingle().customers
+              .where((c) => c.uuid == uuid)
+              .firstOrNull;
+      final phone = saved?.phone.trim();
+      if (phone != null && phone.isNotEmpty) return phone;
+    }
+    return null;
+  }
+
+  String? customerIdNumber() {
+    final direct = currentCart().selectedCustomerIdNumber?.trim();
+    if (direct != null && direct.isNotEmpty) return direct;
+    final uuid = currentCart().selectedCustomer;
+    if (uuid != null) {
+      final saved =
+          returnCustomersSingle().customers
+              .where((c) => c.uuid == uuid)
+              .firstOrNull;
+      final idNum = saved?.idNumber?.trim();
+      if (idNum != null && idNum.isNotEmpty) return idNum;
+    }
+    return null;
+  }
+
   String? departmentName() {
     if (returnShopProvider()
             .userShop()
@@ -2327,6 +2361,8 @@ class SalesProvider extends ChangeNotifier {
             existingReceipt?.isInvoice ??
             (salesCartItem.cartItemTypeIndex == 2),
         customerName: customerName(),
+        customerPhone: customerPhone(),
+        customerIdNumber: customerIdNumber(),
         customerUuid: customerUuid(),
         uuid: uuid,
         generalDiscount: currentCart().discount,
@@ -4349,6 +4385,8 @@ class SalesProvider extends ChangeNotifier {
     if (!keepCustomer) {
       currentCart().selectedCustomer = null;
       currentCart().selectedCustomerName = null;
+      currentCart().selectedCustomerPhone = null;
+      currentCart().selectedCustomerIdNumber = null;
     }
     currentCart().paymentMethod = 0;
     currentCart().splitPayments = null;
@@ -6625,6 +6663,8 @@ class SalesProvider extends ChangeNotifier {
                     : null,
             selectedCustomer: newReceipt.customerUuid,
             selectedCustomerName: newReceipt.customerName,
+            selectedCustomerPhone: newReceipt.customerPhone,
+            selectedCustomerIdNumber: newReceipt.customerIdNumber,
             selectedBank: newReceipt.selectedBank,
             selectedBankName: newReceipt.selectedBank?.displayName,
             isReceiptEdit: true,

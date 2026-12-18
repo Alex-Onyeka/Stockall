@@ -160,6 +160,17 @@ class Authorizations {
   String manageMultipleUnits = 'Manage Multiple Units';
   String selectMultiplePriceDuringSales =
       'Select Multiple Price During Sales';
+
+  //
+  //
+
+  String addStorageProduct = 'Add Storage Items';
+  String updateStorageProduct = 'Update Storage Items';
+  String deleteStorageProduct = 'Delete Storage Items';
+  String updateStorageItemQuantity =
+      'Update Storage Item Quantity';
+  //
+  //
   String editSellingPrice = 'Edit Selling Price';
   String setCustomPriceDuringSales =
       'Set Custom Price During Sales';

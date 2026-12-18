@@ -159,6 +159,12 @@ class TempMainReceipt extends HiveObject {
   @HiveField(47)
   DateTime? serviceRecordEnd;
 
+  @HiveField(48)
+  String? customerPhone;
+
+  @HiveField(49)
+  String? customerIdNumber;
+
   TempMainReceipt({
     this.id,
     this.barcode,
@@ -168,6 +174,8 @@ class TempMainReceipt extends HiveObject {
     required this.staffName,
     this.customerId,
     this.customerName,
+    this.customerPhone,
+    this.customerIdNumber,
     required this.paymentMethod,
     required this.bank,
     required this.cashAlt,
@@ -297,6 +305,8 @@ class TempMainReceipt extends HiveObject {
           json['service_record_end'] != null
               ? DateTime.parse(json['service_record_end']).toLocal()
               : null,
+      customerPhone: json['customer_phone'] as String?,
+      customerIdNumber: json['customer_id_number'] as String?,
     );
   }
 
@@ -357,6 +367,10 @@ class TempMainReceipt extends HiveObject {
       if (serviceRecordUuid != null) 'service_record_uuid': serviceRecordUuid,
       if (serviceRecordServiceUuid != null)
         'service_record_service_uuid': serviceRecordServiceUuid,
+      if (customerPhone != null && customerPhone!.trim().isNotEmpty)
+        'customer_phone': customerPhone!.trim(),
+      if (customerIdNumber != null && customerIdNumber!.trim().isNotEmpty)
+        'customer_id_number': customerIdNumber!.trim(),
       if (serviceRecordServiceName != null)
         'service_record_service_name': serviceRecordServiceName,
       if (serviceRecordStart != null)
@@ -413,6 +427,8 @@ class TempMainReceipt extends HiveObject {
     String? serviceRecordServiceName,
     DateTime? serviceRecordStart,
     DateTime? serviceRecordEnd,
+    String? customerPhone,
+    String? customerIdNumber,
   }) {
     return TempMainReceipt(
       id: id ?? this.id,
@@ -466,6 +482,8 @@ class TempMainReceipt extends HiveObject {
           serviceRecordServiceName ?? this.serviceRecordServiceName,
       serviceRecordStart: serviceRecordStart ?? this.serviceRecordStart,
       serviceRecordEnd: serviceRecordEnd ?? this.serviceRecordEnd,
+      customerPhone: customerPhone ?? this.customerPhone,
+      customerIdNumber: customerIdNumber ?? this.customerIdNumber,
     );
   }
 

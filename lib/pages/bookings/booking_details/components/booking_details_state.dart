@@ -737,6 +737,8 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
       booking.uuid,
       customerUuid: picked.uuid,
       customerName: picked.name,
+      customerPhone: picked.phone,
+      customerIdNumber: picked.idNumber,
     );
     _setBusy(false);
     if (!result.isOk) {
@@ -1485,59 +1487,104 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
         authorization(authorized: Authorizations().updateBookings);
     final hasCustomer =
         booking.customerUuid != null || booking.customerName != null;
-    return Row(
+    final savedCustomer =
+        booking.customerUuid != null
+            ? returnCustomersSingle().customers
+                .where((c) => c.uuid == booking.customerUuid)
+                .firstOrNull
+            : null;
+    final effectivePhone =
+        (booking.customerPhone?.trim().isNotEmpty ?? false)
+            ? booking.customerPhone!.trim()
+            : ((savedCustomer?.phone.trim().isNotEmpty ?? false)
+                ? savedCustomer!.phone.trim()
+                : null);
+    final effectiveId =
+        (booking.customerIdNumber?.trim().isNotEmpty ?? false)
+            ? booking.customerIdNumber!.trim()
+            : ((savedCustomer?.idNumber?.trim().isNotEmpty ?? false)
+                ? savedCustomer!.idNumber!.trim()
+                : null);
+    final subParts = <String>[
+      if (effectivePhone != null) 'Phone: $effectivePhone',
+      if (effectiveId != null) 'ID: $effectiveId',
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(
-          Icons.person_outline_rounded,
-          size: 16,
-          color:
-              hasCustomer
-                  ? theme.lightModeColor.prColor300
-                  : Colors.grey.shade500,
-        ),
-        const SizedBox(width: 8),
-        Flexible(
-          child: Text(
-            bookingCustomerText(booking),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: theme.mobileTexts.b2.fontSize,
-              fontWeight: FontWeight.w600,
-              color: hasCustomer ? Colors.black87 : Colors.grey.shade600,
+        Row(
+          children: [
+            Icon(
+              Icons.person_outline_rounded,
+              size: 16,
+              color:
+                  hasCustomer
+                      ? theme.lightModeColor.prColor300
+                      : Colors.grey.shade500,
             ),
-          ),
-        ),
-        if (canChange && hasCustomer) ...[
-          const SizedBox(width: 4),
-          IconButton(
-            tooltip: 'Remove Customer',
-            mouseCursor: SystemMouseCursors.click,
-            visualDensity: VisualDensity.compact,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-            onPressed: isBusy ? null : () => removeCustomer(theme, booking),
-            icon: Icon(Icons.close_rounded, size: 16, color: Colors.red.shade600),
-          ),
-        ],
-        if (canChange && !hasCustomer) ...[
-          const SizedBox(width: 8),
-          TextButton.icon(
-            style: TextButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                bookingCustomerText(booking),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: theme.mobileTexts.b2.fontSize,
+                  fontWeight: FontWeight.w600,
+                  color: hasCustomer ? Colors.black87 : Colors.grey.shade600,
+                ),
+              ),
             ),
-            onPressed: isBusy ? null : () => addCustomer(theme, booking),
-            icon: const Icon(Icons.person_add_alt_1_outlined, size: 16),
-            label: Text(
-              'Add Customer',
+            if (canChange && hasCustomer) ...[
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: 'Remove Customer',
+                mouseCursor: SystemMouseCursors.click,
+                visualDensity: VisualDensity.compact,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                onPressed: isBusy ? null : () => removeCustomer(theme, booking),
+                icon: Icon(
+                  Icons.close_rounded,
+                  size: 16,
+                  color: Colors.red.shade600,
+                ),
+              ),
+            ],
+            if (canChange && !hasCustomer) ...[
+              const SizedBox(width: 8),
+              TextButton.icon(
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                ),
+                onPressed: isBusy ? null : () => addCustomer(theme, booking),
+                icon: const Icon(Icons.person_add_alt_1_outlined, size: 16),
+                label: Text(
+                  'Add Customer',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b4.fontSize,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+        if (hasCustomer && subParts.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(left: 24, top: 2),
+            child: Text(
+              subParts.join('  •  '),
               style: TextStyle(
                 fontSize: theme.mobileTexts.b4.fontSize,
-                fontWeight: FontWeight.w600,
+                color: Colors.grey.shade700,
               ),
             ),
           ),
-        ],
       ],
     );
   }

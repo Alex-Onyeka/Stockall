@@ -140,6 +140,8 @@ class BookingsReportRow {
   final BookingMoney money;
   final String ref;
   final String customerName;
+  final String? customerPhone;
+  final String? customerIdNumber;
   final BookingsReportStatusFilter status;
   final String statusLabel;
   final String bookingTypeLabel;
@@ -164,6 +166,8 @@ class BookingsReportRow {
     required this.money,
     required this.ref,
     required this.customerName,
+    this.customerPhone,
+    this.customerIdNumber,
     required this.status,
     required this.statusLabel,
     required this.bookingTypeLabel,
@@ -309,6 +313,14 @@ class BookingsReportBuilder {
           money: m,
           ref: ref,
           customerName: bookingCustomerText(b),
+          customerPhone:
+              (b.customerPhone?.trim().isNotEmpty ?? false)
+                  ? b.customerPhone!.trim()
+                  : null,
+          customerIdNumber:
+              (b.customerIdNumber?.trim().isNotEmpty ?? false)
+                  ? b.customerIdNumber!.trim()
+                  : null,
           status: status,
           statusLabel: status.label,
           bookingTypeLabel: BookingType.label(b.bookingType),
@@ -351,6 +363,8 @@ class BookingsReportBuilder {
                 r.ref.toLowerCase().contains(q) ||
                 r.booking.roomName.toLowerCase().contains(q) ||
                 r.customerName.toLowerCase().contains(q) ||
+                (r.customerPhone?.toLowerCase().contains(q) ?? false) ||
+                (r.customerIdNumber?.toLowerCase().contains(q) ?? false) ||
                 r.staffName.toLowerCase().contains(q);
             if (!match) return false;
           }

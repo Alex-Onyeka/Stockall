@@ -360,8 +360,7 @@ class StorageItemHistoryProvider with ChangeNotifier {
         int syncedCount = 0;
         for (final itemHistory in tempItemHistories) {
           final history = itemHistory.storageItemHistory;
-          history.createdAt =
-              (history.createdAt ?? DateTime.now()).toUtc();
+          history.createdAt ??= DateTime.now();
           final uuid = history.uuid;
           if (uuid == null) continue;
           try {

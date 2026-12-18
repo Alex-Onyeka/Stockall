@@ -199,6 +199,8 @@ SalesDocument receiptDocument({
   _add(info, 'Date', fmt.dateTime(receipt.createdAt));
   _add(info, 'Staff', staffName);
   _add(info, 'Customer', receipt.customerName);
+  _add(info, 'Customer Phone', receipt.customerPhone);
+  _add(info, 'Customer ID', receipt.customerIdNumber);
   _add(info, 'Waiter', receipt.subStaffName);
   _add(info, 'Cart', receipt.cartName);
   _add(info, 'Department', receipt.departmentName);
@@ -296,6 +298,8 @@ SalesDocument _paymentReceiptDocument({
   _add(info, 'Staff', staffName);
   _add(info, isPayment ? 'Invoice No' : 'Order No', parent);
   _add(info, 'Customer', receipt.customerName);
+  _add(info, 'Customer Phone', receipt.customerPhone);
+  _add(info, 'Customer ID', receipt.customerIdNumber);
   _add(info, 'Waiter', receipt.subStaffName);
   _add(info, 'Cart', receipt.cartName);
   _add(info, 'Department', receipt.departmentName);

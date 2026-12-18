@@ -761,6 +761,14 @@ Uint8List generateStyledReceipt({
     builder.addTextMiddle(
       "Customer: ${receipt.customerName ?? 'Customer Not Set'}",
     );
+    if (receipt.customerPhone?.trim().isNotEmpty ?? false) {
+      builder.addTextMiddle("Phone: ${receipt.customerPhone!.trim()}");
+    }
+    if (receipt.customerIdNumber?.trim().isNotEmpty ?? false) {
+      builder.addTextMiddle(
+        "Customer ID: ${receipt.customerIdNumber!.trim()}",
+      );
+    }
   }
   builder.addTextMiddle(
     'Date: ${formatDateTime(receipt.createdAt)} | ${formatTime(receipt.createdAt)}',

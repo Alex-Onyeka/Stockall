@@ -58,13 +58,15 @@ class BookingRecordAdapter
       overstayMinutes: fields[35] as int?,
       overstayAmount: fields[36] as double?,
       billingMode: fields[37] as int?,
+      customerPhone: fields[38] as String?,
+      customerIdNumber: fields[39] as String?,
     );
   }
 
   @override
   void write(BinaryWriter writer, BookingRecord obj) {
     writer
-      ..writeByte(38)
+      ..writeByte(40)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -140,7 +142,11 @@ class BookingRecordAdapter
       ..writeByte(36)
       ..write(obj.overstayAmount)
       ..writeByte(37)
-      ..write(obj.billingMode);
+      ..write(obj.billingMode)
+      ..writeByte(38)
+      ..write(obj.customerPhone)
+      ..writeByte(39)
+      ..write(obj.customerIdNumber);
   }
 
   @override
