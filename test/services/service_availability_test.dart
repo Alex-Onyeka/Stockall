@@ -224,9 +224,27 @@ void main() {
       final options = _options(_slot(10), [
         _booked(_at(10), _at(12), attendant: 'att-ada'),
         _booked(_at(10), _at(11), attendant: 'att-bola'),
+        _booked(_at(10), _at(13), userId: 'me'),
       ], me: 'me');
       expect(autoPickAttendant(options), isNull);
       expect(soonestAttendant(options)!.name, 'Bola');
+    });
+
+    test('an open-ended booking has no nextFree and is skipped by soonest', () {
+      final options = _options(_slot(10), [
+        _booked(_at(9), null, attendant: 'att-ada'),
+        _booked(_at(10), _at(11), attendant: 'att-bola'),
+      ]);
+      expect(options.first.isFree, isFalse);
+      expect(options.first.nextFree, isNull);
+      expect(soonestAttendant(options)!.name, 'Bola');
+
+      // When everyone is in an open-ended service, soonest is null.
+      final allOpen = _options(_slot(10), [
+        _booked(_at(9), null, attendant: 'att-ada'),
+        _booked(_at(9), null, attendant: 'att-bola'),
+      ]);
+      expect(soonestAttendant(allOpen), isNull);
     });
   });
 
@@ -247,16 +265,12 @@ void main() {
       expect(autoPickAttendant(_options(_slot(10), later))!.name, 'Ada');
     });
 
-    test('is never "Myself"', () {
-      final options = _options(
-        _slot(10),
-        const [],
-        attendants: const [],
-        me: 'me',
-      );
-      expect(options.single.name, 'Myself');
-      expect(autoPickAttendant(options), isNull);
-      expect(soonestAttendant(options), isNull);
+    test('falls back to "Myself" when all staff are busy and Myself is free', () {
+      final options = _options(_slot(10), [
+        _booked(_at(9), null, attendant: 'att-ada'),
+        _booked(_at(10), _at(11), attendant: 'att-bola'),
+      ], me: 'me');
+      expect(autoPickAttendant(options)?.name, 'Myself');
     });
   });
 
@@ -292,12 +306,15 @@ void main() {
       List<ServiceRecord> records, {
       List<ServiceAttendant>? attendants,
       ServiceModel? of,
+      String? myUserId,
+      DateTime? at,
     }) =>
         serviceAvailabilityAt(
           service: of ?? service(),
           attendants: attendants ?? [_ada, _bola],
           records: records,
-          at: _at(10, 30),
+          myUserId: myUserId,
+          at: at ?? _at(10, 30),
         ).label;
 
     test('counts who is free now', () {
@@ -314,10 +331,21 @@ void main() {
       expect(label(const [], attendants: [_ada]), 'Available');
     });
 
-    test('"Myself" makes nobody else busy', () {
+    test('includes "Myself" so it is only Fully Booked when Myself is also booked', () {
+      final john = _booked(_at(9), null, attendant: 'att-ada');
+      final myself = _booked(_at(10), _at(11), userId: 'me');
+      // 1 staff + Myself: booking only staff still leaves Myself free.
+      expect(label(const [], attendants: [_ada], myUserId: 'me'), '2 of 2 free');
+      expect(label([john], attendants: [_ada], myUserId: 'me'), '1 of 2 free');
+      // Open-ended booking stays occupied hours later too.
       expect(
-        label([_booked(_at(10), _at(11), userId: 'me')]),
-        '2 of 2 free',
+        label([john], attendants: [_ada], myUserId: 'me', at: _at(16)),
+        '1 of 2 free',
+      );
+      // Only Fully Booked when both staff AND Myself are booked.
+      expect(
+        label([john, myself], attendants: [_ada], myUserId: 'me'),
+        'Fully Booked',
       );
     });
 

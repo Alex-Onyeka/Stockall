@@ -60,7 +60,7 @@ class ServiceAttendantsProvider extends ChangeNotifier {
   // [attendantUuid]'s bookings, newest first.
   List<ServiceRecord> bookingsOf(String attendantUuid) {
     return returnServiceRecordsProvider().recordsMain
-        .where((r) => r.attendantUuid == attendantUuid)
+        .where((r) => r.hasAttendantUuid(attendantUuid))
         .toList()
       ..sort((a, b) => b.start.compareTo(a.start));
   }

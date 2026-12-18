@@ -269,8 +269,8 @@ ServiceLiveStatus serviceLiveStatusAt({
 /// - Ended early: up to when it ended. Ended late: up to its planned end,
 ///   since whatever follows was booked from there.
 /// - Past its end and not ended: up to its end. It shows as running over.
-/// - No end: one hour, or up to now while it is still running.
-({DateTime start, DateTime end})? serviceRecordHold(
+/// - No end: open-ended (`end: null`) — stays occupied until manually ended.
+({DateTime start, DateTime? end})? serviceRecordHold(
   ServiceRecord r, {
   DateTime? now,
 }) {
@@ -278,7 +278,7 @@ ServiceLiveStatus serviceLiveStatusAt({
   final start = r.start;
   final ended = r.endedAt;
   final planned = r.end;
-  DateTime end;
+  DateTime? end;
   if (ended != null) {
     end = planned != null && planned.isBefore(ended) ? planned : ended;
   } else if (planned != null) {
@@ -286,9 +286,8 @@ ServiceLiveStatus serviceLiveStatusAt({
   } else if (isServiceRecordCompletedStatus(r)) {
     end = r.updatedAt ?? r.start;
   } else {
-    end = r.start.add(openEndedServiceHold);
-    final current = now ?? DateTime.now();
-    if (current.isAfter(end)) end = current;
+    // Open-ended and not yet manually ended: occupied indefinitely until ended.
+    return (start: start, end: null);
   }
   if (!end.isAfter(start)) return null;
   final buffer = r.bufferMinutes ?? 0;
@@ -296,13 +295,20 @@ ServiceLiveStatus serviceLiveStatusAt({
   return (start: start, end: end);
 }
 
-/// Whether [a] and [b] can't share the same time: the same attendant, in
-/// any service, or the same service when either has no attendant.
+/// Whether [a] and [b] can't share the same time: any attendant in common
+/// (in any service), the same "Myself" user, or the same service when either
+/// has no attendant.
 bool serviceRecordsCompete(ServiceRecord a, ServiceRecord b) {
-  if (a.attendantUuid != null && a.attendantUuid == b.attendantUuid) {
-    return true;
+  final aUuids = a.attendantUuidList;
+  if (aUuids.isNotEmpty) {
+    final bUuids = b.attendantUuidList;
+    for (final u in aUuids) {
+      if (bUuids.contains(u)) return true;
+    }
   }
-  if (a.attendantUserId != null && a.attendantUserId == b.attendantUserId) {
+  if (a.attendantUserId != null &&
+      a.attendantUserId!.trim().isNotEmpty &&
+      a.attendantUserId == b.attendantUserId) {
     return true;
   }
   return a.serviceUuid == b.serviceUuid &&
@@ -318,17 +324,11 @@ List<ServiceRecord> serviceRecordClashes(
   final current = now ?? DateTime.now();
   final hold = serviceRecordHold(record, now: current);
   if (hold == null) return const [];
-  // A walk-in being saved started a moment ago. One with no end that was
-  // running then counts up to that start, so the two don't clash.
-  final justStarted =
-      !hold.start.isAfter(current) &&
-      current.difference(hold.start) < const Duration(minutes: 15);
-  final othersAt = justStarted ? hold.start : current;
   return records.where((r) {
       if (r.uuid == record.uuid || !serviceRecordsCompete(record, r)) {
         return false;
       }
-      final other = serviceRecordHold(r, now: othersAt);
+      final other = serviceRecordHold(r, now: current);
       return other != null &&
           intervalsOverlap(
             aStart: hold.start,
@@ -342,13 +342,15 @@ List<ServiceRecord> serviceRecordClashes(
 
 /// Why [record] can't have its time, when [clashes] take it.
 String serviceClashMessage(ServiceRecord record, List<ServiceRecord> clashes) {
+  final aUuids = record.attendantUuidList;
   final sameAttendant =
       record.hasAttendant &&
       clashes.any(
         (r) =>
             r.hasAttendant &&
-            r.attendantUuid == record.attendantUuid &&
-            r.attendantUserId == record.attendantUserId,
+            (aUuids.any(r.hasAttendantUuid) ||
+                (record.attendantUserId != null &&
+                    record.attendantUserId == r.attendantUserId)),
       );
   final name = record.attendantName?.trim() ?? '';
   return sameAttendant

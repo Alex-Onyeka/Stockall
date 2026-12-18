@@ -297,7 +297,7 @@ void main() {
                 of: find.text(name),
                 matching: find.byType(Row),
               ),
-              matching: find.byIcon(Icons.radio_button_checked),
+              matching: find.byIcon(Icons.check_box_rounded),
             )
             .evaluate()
             .isNotEmpty;
@@ -310,10 +310,11 @@ void main() {
         expect(picked('Ada'), isFalse);
         expect(find.text('Myself'), findsOneWidget);
 
-        // Picking someone busy says when they are free.
+        // Multi-select: tapping Ada adds Ada alongside Bola, and flags Ada's clash.
         await tester.ensureVisible(find.text('Ada'));
         await tester.tap(find.text('Ada'));
         await tester.pump();
+        expect(picked('Bola'), isTrue);
         expect(picked('Ada'), isTrue);
         expect(find.textContaining('Ada already has Nails'), findsOneWidget);
         await tester.ensureVisible(find.text('Use This Time'));
@@ -321,11 +322,36 @@ void main() {
         await tester.pump();
         expect(find.textContaining('Ada already has Nails'), findsNothing);
         expect(picked('Ada'), isTrue);
+        expect(picked('Bola'), isTrue);
 
-        // Nobody free: the soonest one, and "Myself" still works.
+        // Both staff busy, Myself free: Myself is auto-picked, NOT "Nobody is free".
         _records.recordsMain = [
           busy('b1', 'att-ada', 90),
           busy('b2', 'att-bola', 30),
+        ];
+        await tester.pumpWidget(const SizedBox());
+        await _pump(tester, RecordServicePage(service: service), size: size);
+        expect(picked('Myself'), isTrue);
+        expect(find.textContaining('Nobody is free'), findsNothing);
+
+        // Everyone including Myself busy: shows "Nobody is free" and soonest free.
+        final myId = UserProvider().currentUserMain!.userId!;
+        _records.recordsMain = [
+          busy('b1', 'att-ada', 90),
+          busy('b2', 'att-bola', 30),
+          ServiceRecord(
+            uuid: 'b3',
+            shopId: 1,
+            serviceUuid: 'svc-nails',
+            serviceName: 'Nails',
+            start: now.subtract(const Duration(minutes: 10)),
+            end: now.add(const Duration(minutes: 60)),
+            subtotal: 1000,
+            amount: 1000,
+            createdAt: now,
+            attendantUserId: myId,
+            attendantName: 'Owner',
+          ),
         ];
         await tester.pumpWidget(const SizedBox());
         await _pump(tester, RecordServicePage(service: service), size: size);
@@ -333,10 +359,6 @@ void main() {
           find.textContaining('Nobody is free at this time. Bola is free'),
           findsOneWidget,
         );
-        await tester.ensureVisible(find.text('Myself'));
-        await tester.tap(find.text('Myself'));
-        await tester.pump();
-        expect(find.textContaining('Nobody is free'), findsNothing);
         expect(tester.takeException(), isNull);
       });
 

@@ -35,14 +35,16 @@ class _SelectSubStaffListWidgetState
       width: 400,
       child: Builder(
         builder: (context) {
-          if (returnSubStaffProvider()
-              .subStaffs()
-              .isEmpty) {
+          final salesStaffs =
+              returnSubStaffProvider(
+                context: context,
+              ).salesSubStaffs();
+          if (salesStaffs.isEmpty) {
             return Center(
               child: EmptyWidgetDisplayOnly(
                 title: 'No Sub Staff',
                 subText:
-                    'Sub Staffs cannot be found. Please proceed to create a new Sub staff',
+                    'No Sub Staffs with Sales enabled were found. Please create or enable Sales on a Sub Staff.',
                 theme: theme,
                 height: 25,
                 altAction: () {
@@ -72,8 +74,7 @@ class _SelectSubStaffListWidgetState
             child: ListView(
               // shrinkWrap: true,
               children:
-                  returnSubStaffProvider()
-                      .subStaffs()
+                  salesStaffs
                       .where((st) {
                         var beans =
                             returnSalesProviderContext(

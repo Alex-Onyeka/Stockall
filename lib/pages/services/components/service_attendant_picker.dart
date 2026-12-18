@@ -10,30 +10,32 @@ String serviceTimeLabel(DateTime time, {required DateTime from}) =>
         ? DateFormat('h:mm a').format(time)
         : DateFormat('d MMM, h:mm a').format(time);
 
-// "Free", "Busy until 11:30 AM" or, when they are free then but not for
-// long enough, "Next free 12:15 PM".
+// "Free", "Occupied (until ended)", "Busy until 11:30 AM" or, when they are
+// free then but not for long enough, "Next free 12:15 PM".
 String attendantOptionStatus(AttendantOption option, {required DateTime at}) {
   final busy = option.busyWith;
   if (busy == null) return 'Free';
+  final nextFree = option.nextFree;
+  if (nextFree == null) return 'Occupied (until ended)';
   final until = serviceRecordHold(busy)?.end;
-  final next = serviceTimeLabel(option.nextFree, from: at);
+  final next = serviceTimeLabel(nextFree, from: at);
   final endsThen =
-      until != null && option.nextFree.difference(until).inMinutes.abs() < 1;
+      until != null && nextFree.difference(until).inMinutes.abs() < 1;
   return endsThen && !busy.start.isAfter(at)
       ? 'Busy until $next'
       : 'Next free $next';
 }
 
-// Who does a booking: the service's attendants and "Myself", each with
-// whether they are free at [at]. [other] is the name already on the booking
-// when they can no longer be picked (inactive, removed or deleted).
+// Who does a booking: one or more of the service's attendants and/or "Myself",
+// each with whether they are free at [at]. [others] are names already on the
+// booking when they can no longer be picked (inactive, removed or deleted).
 class ServiceAttendantPicker extends StatelessWidget {
   final ThemeProvider theme;
   final DateTime at;
   final List<AttendantOption> options;
-  final AttendantOption? selected;
-  final ValueChanged<AttendantOption> onSelected;
-  final String? other;
+  final List<AttendantOption> selected;
+  final ValueChanged<AttendantOption> onToggled;
+  final List<String> others;
 
   const ServiceAttendantPicker({
     super.key,
@@ -41,8 +43,8 @@ class ServiceAttendantPicker extends StatelessWidget {
     required this.at,
     required this.options,
     required this.selected,
-    required this.onSelected,
-    this.other,
+    required this.onToggled,
+    this.others = const [],
   });
 
   @override
@@ -50,9 +52,9 @@ class ServiceAttendantPicker extends StatelessWidget {
     return Column(
       spacing: 6,
       children: [
-        if (other != null)
+        for (final other in others)
           _row(
-            name: other!,
+            name: other,
             status: 'On this booking',
             statusColor: Colors.grey.shade600,
             isSelected: true,
@@ -64,8 +66,8 @@ class ServiceAttendantPicker extends StatelessWidget {
             status: attendantOptionStatus(option, at: at),
             statusColor:
                 option.isFree ? Colors.green.shade700 : Colors.orange.shade800,
-            isSelected: selected?.isSame(option) ?? false,
-            onTap: () => onSelected(option),
+            isSelected: selected.any((s) => s.isSame(option)),
+            onTap: () => onToggled(option),
           ),
       ],
     );
@@ -96,8 +98,8 @@ class ServiceAttendantPicker extends StatelessWidget {
             children: [
               Icon(
                 isSelected
-                    ? Icons.radio_button_checked
-                    : Icons.radio_button_off,
+                    ? Icons.check_box_rounded
+                    : Icons.check_box_outline_blank_rounded,
                 size: 18,
                 color: isSelected ? primary : Colors.grey.shade500,
               ),

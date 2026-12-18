@@ -5,6 +5,7 @@ import 'package:stockall/classes/services/temp_service.dart';
 import 'package:stockall/local_database/services/services_func.dart';
 import 'package:stockall/providers/service_attendants_provider.dart';
 import 'package:stockall/providers/services_provider.dart';
+import 'package:stockall/providers/user_provider.dart';
 
 import 'service_records_env.dart';
 
@@ -99,12 +100,20 @@ void main() {
     expect(records.clashesOf(records.recordByUuid(other.uuid)!), isEmpty);
   });
 
-  test('a service with attendants shows who is free', () async {
+  test('a service with attendants shows who is free including Myself', () async {
     final service = newService()..attendantUuids = [_ada.uuid, _bola.uuid];
-    expect(records.availabilityOf(service, at: _ten).label, '2 of 2 free');
+    expect(records.availabilityOf(service, at: _ten).label, '3 of 3 free');
     await save(_with(_ada));
-    expect(records.availabilityOf(service, at: _ten).label, '1 of 2 free');
+    expect(records.availabilityOf(service, at: _ten).label, '2 of 3 free');
     await save(_with(_bola));
+    expect(records.availabilityOf(service, at: _ten).label, '1 of 3 free');
+    // Only Fully Booked once Myself is also booked.
+    final myUserId = UserProvider().currentUserMain!.userId!;
+    final me = newRecord(
+      serviceUuid: 'svc-hair',
+      start: _ten,
+    ).copyWith(attendantUserId: myUserId, attendantName: 'Owner');
+    expect(await save(me), isTrue);
     expect(records.availabilityOf(service, at: _ten).label, 'Fully Booked');
     // Deleted from the list: the service is back to one at a time.
     ServiceAttendantsProvider().attendantsMain = [];
@@ -114,6 +123,19 @@ void main() {
           .label,
       'Available',
     );
+  });
+
+  test('a single booking can assign two attendants and blocks both', () async {
+    final pair = newRecord(
+      serviceUuid: 'svc-hair',
+      start: _ten,
+    ).copyWith(
+      attendantUuid: ServiceRecord.encodeAttendantUuids([_ada.uuid, _bola.uuid]),
+      attendantName: 'Ada, Bola',
+    );
+    expect(await save(pair), isTrue);
+    expect(await save(_with(_ada)), isFalse);
+    expect(await save(_with(_bola)), isFalse);
   });
 
   test('reassigning moves what the other can take', () async {

@@ -25,13 +25,16 @@ class TempSubStaffAdapter extends TypeAdapter<TempSubStaff> {
       departmentName: fields[5] as String?,
       departmentUuid: fields[6] as String?,
       updatedAt: fields[7] as DateTime?,
+      turnOnSales: fields[8] as bool? ?? true,
+      turnOnStorage: fields[9] as bool? ?? false,
+      departmentUuids: (fields[10] as List?)?.cast<String>(),
     );
   }
 
   @override
   void write(BinaryWriter writer, TempSubStaff obj) {
     writer
-      ..writeByte(8)
+      ..writeByte(11)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -47,7 +50,13 @@ class TempSubStaffAdapter extends TypeAdapter<TempSubStaff> {
       ..writeByte(6)
       ..write(obj.departmentUuid)
       ..writeByte(7)
-      ..write(obj.updatedAt);
+      ..write(obj.updatedAt)
+      ..writeByte(8)
+      ..write(obj.isSalesEnabled)
+      ..writeByte(9)
+      ..write(obj.isStorageEnabled)
+      ..writeByte(10)
+      ..write(obj.departmentUuids);
   }
 
   @override

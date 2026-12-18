@@ -593,22 +593,9 @@ class _SettingsItemsListState
             ),
             ToggleBulkSale(),
             Visibility(
-              visible:
-                  shop(context)!.bulkSale == true &&
-                  authorization(
-                    authorized:
-                        Authorizations().manageSubStaff,
-                  ) &&
-                  subPlans
-                      .firstWhere(
-                        (plan) =>
-                            plan.plan ==
-                            returnSubcsription(
-                              context,
-                            ).subscription?.plan,
-                      )
-                      .salesAuth
-                      .bulkSale,
+              visible: authorization(
+                authorized: Authorizations().manageSubStaff,
+              ),
               child: NavListTileDesktopAlt(
                 height: 18,
                 action: () {

@@ -24,25 +24,32 @@ class ServiceSlot {
     this.ignoreUuid,
   });
 
-  /// This slot as a booking with that attendant (or none).
+  /// This slot as a booking with one or more attendants (or none).
   ServiceRecord bookingFor({
     String? attendantUuid,
+    Iterable<String>? attendantUuids,
     String? userId,
     DateTime? from,
-  }) => ServiceRecord(
-    uuid: ignoreUuid ?? '',
-    shopId: 0,
-    serviceUuid: serviceUuid,
-    serviceName: '',
-    start: from ?? start,
-    end: from == null ? end : end?.add(from.difference(start)),
-    subtotal: 0,
-    amount: 0,
-    createdAt: start,
-    attendantUuid: attendantUuid,
-    attendantUserId: userId,
-    bufferMinutes: bufferMinutes,
-  );
+  }) {
+    final encoded =
+        attendantUuids != null
+            ? ServiceRecord.encodeAttendantUuids(attendantUuids)
+            : attendantUuid;
+    return ServiceRecord(
+      uuid: ignoreUuid ?? '',
+      shopId: 0,
+      serviceUuid: serviceUuid,
+      serviceName: '',
+      start: from ?? start,
+      end: from == null ? end : end?.add(from.difference(start)),
+      subtotal: 0,
+      amount: 0,
+      createdAt: start,
+      attendantUuid: encoded,
+      attendantUserId: userId,
+      bufferMinutes: bufferMinutes,
+    );
+  }
 }
 
 /// One choice for a booking: an attendant or "Myself" (both null: the
@@ -55,8 +62,9 @@ class AttendantOption {
   /// The booking that takes their time, or null when they are free.
   final ServiceRecord? busyWith;
 
-  /// When they can first do it: the slot's start when free.
-  final DateTime nextFree;
+  /// When they can first do it: the slot's start when free, or null when
+  /// blocked by an open-ended booking that must be manually ended.
+  final DateTime? nextFree;
 
   /// Their bookings on that day.
   final int bookingsThatDay;
@@ -81,11 +89,13 @@ class AttendantOption {
 }
 
 /// The first time from the slot's start that it fits, with that attendant
-/// (or none), as a whole minute.
-DateTime nextFreeStart({
+/// (or attendants / none), as a whole minute. Returns null when blocked by
+/// an open-ended booking that has no end time set.
+DateTime? nextFreeStart({
   required ServiceSlot slot,
   required Iterable<ServiceRecord> records,
   String? attendantUuid,
+  Iterable<String>? attendantUuids,
   String? userId,
   DateTime? now,
 }) {
@@ -96,7 +106,12 @@ DateTime nextFreeStart({
   // ends once the bookings do.
   for (var i = 0; i <= competing.length; i++) {
     final clashes = serviceRecordClashes(
-      slot.bookingFor(attendantUuid: attendantUuid, userId: userId, from: from),
+      slot.bookingFor(
+        attendantUuid: attendantUuid,
+        attendantUuids: attendantUuids,
+        userId: userId,
+        from: from,
+      ),
       competing,
       now: current,
     );
@@ -104,7 +119,10 @@ DateTime nextFreeStart({
     var end = from;
     for (final clash in clashes) {
       final hold = serviceRecordHold(clash, now: current);
-      if (hold != null && hold.end.isAfter(end)) end = hold.end;
+      if (hold == null) continue;
+      // An open-ended booking stays occupied until manually ended.
+      if (hold.end == null) return null;
+      if (hold.end!.isAfter(end)) end = hold.end!;
     }
     final whole = DateTime(
       end.year,
@@ -122,8 +140,7 @@ DateTime nextFreeStart({
 }
 
 /// The bookings that should have ended and would share their attendant (or
-/// service) with [record]: past their end, or with no end and running for
-/// more than the hour they hold.
+/// service) with [record]: past their scheduled end and not yet ended.
 List<ServiceRecord> stillRunningFor(
   ServiceRecord record,
   Iterable<ServiceRecord> records, {
@@ -134,10 +151,7 @@ List<ServiceRecord> stillRunningFor(
     if (r.uuid == record.uuid || !serviceRecordsCompete(record, r)) {
       return false;
     }
-    if (isServiceRecordRunningOver(r, now: current)) return true;
-    return r.end == null &&
-        isServiceRecordActiveAt(r, current) &&
-        !current.isBefore(r.start.add(openEndedServiceHold));
+    return isServiceRecordRunningOver(r, now: current);
   }).toList();
 }
 
@@ -183,7 +197,7 @@ AttendantOption _option({
                   r.uuid != slot.ignoreUuid &&
                   !r.isCalledOff &&
                   (attendantUuid != null
-                      ? r.attendantUuid == attendantUuid
+                      ? r.hasAttendantUuid(attendantUuid)
                       : userId != null && r.attendantUserId == userId) &&
                   !r.start.isBefore(day) &&
                   r.start.isBefore(dayEnd),
@@ -240,22 +254,30 @@ AttendantOption serviceOnlyOption({
 );
 
 /// Who gets the booking unless someone else is picked: the free attendant
-/// with the fewest bookings that day, then by name. Never "Myself".
+/// with the fewest bookings that day, then by name. Falls back to "Myself"
+/// when all staff attendants are busy and "Myself" is free.
 AttendantOption? autoPickAttendant(List<AttendantOption> options) {
   AttendantOption? best;
   for (final o in options) {
     if (o.attendantUuid == null || !o.isFree) continue;
     if (best == null || o.bookingsThatDay < best.bookingsThatDay) best = o;
   }
-  return best;
+  if (best != null) return best;
+  for (final o in options) {
+    if (o.userId != null && o.isFree) return o;
+  }
+  return null;
 }
 
-/// Who can do it soonest when nobody is free. Never "Myself".
+/// Who can do it soonest when nobody is free (including "Myself"), skipping
+/// anyone blocked by an open-ended booking with no known end time.
 AttendantOption? soonestAttendant(List<AttendantOption> options) {
   AttendantOption? best;
   for (final o in options) {
-    if (o.attendantUuid == null) continue;
-    if (best == null || o.nextFree.isBefore(best.nextFree)) best = o;
+    if (o.attendantUuid == null && o.userId == null) continue;
+    final next = o.nextFree;
+    if (next == null) continue;
+    if (best == null || next.isBefore(best.nextFree!)) best = o;
   }
   return best;
 }
@@ -270,11 +292,15 @@ class ServiceAvailability {
 }
 
 /// [service]'s badge at [at]. [attendants] are those that can do it, active
-/// or not; a service left with only deleted ones has none.
+/// or not; a service left with only deleted ones has none. When [myUserId]
+/// is given, "Myself" is counted alongside active attendants so the service
+/// only shows "Fully Booked" when every staff member including "Myself" is
+/// booked.
 ServiceAvailability serviceAvailabilityAt({
   required ServiceModel service,
   required Iterable<ServiceAttendant> attendants,
   required Iterable<ServiceRecord> records,
+  String? myUserId,
   DateTime? at,
 }) {
   final moment = at ?? DateTime.now();
@@ -309,10 +335,10 @@ ServiceAvailability serviceAvailabilityAt({
         final hold = serviceRecordHold(r, now: moment);
         return hold != null &&
             !moment.isBefore(hold.start) &&
-            moment.isBefore(hold.end);
+            (hold.end == null || moment.isBefore(hold.end!));
       }).toList();
   final slot = ServiceSlot(serviceUuid: service.uuid, start: moment);
-  final free =
+  var free =
       active
           .where(
             (a) =>
@@ -324,12 +350,23 @@ ServiceAvailability serviceAvailabilityAt({
                 ),
           )
           .length;
+  final includeMyself = myUserId != null && myUserId.trim().isNotEmpty;
+  if (includeMyself &&
+      !now.any(
+        (r) => serviceRecordsCompete(
+          slot.bookingFor(userId: myUserId),
+          r,
+        ),
+      )) {
+    free++;
+  }
+  final total = active.length + (includeMyself ? 1 : 0);
   if (free == 0) {
     return const ServiceAvailability(ServiceLiveStatus.inUse, 'Fully Booked');
   }
   return ServiceAvailability(
     ServiceLiveStatus.available,
-    active.length == 1 ? 'Available' : '$free of ${active.length} free',
+    total == 1 ? 'Available' : '$free of $total free',
   );
 }
 

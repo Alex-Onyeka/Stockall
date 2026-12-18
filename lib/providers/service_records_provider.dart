@@ -112,10 +112,14 @@ class ServiceRecordsProvider extends ChangeNotifier {
   }
 
   ServiceAvailability availabilityOf(ServiceModel service, {DateTime? at}) {
+    final myUserId =
+        AuthService().currentUser ??
+        returnUserProviderSingle().currentUserMain?.userId;
     return serviceAvailabilityAt(
       service: service,
       attendants: returnServiceAttendantsProvider().attendantsOf(service),
       records: recordsMain,
+      myUserId: myUserId,
       at: at,
     );
   }
@@ -717,22 +721,39 @@ class ServiceRecordsProvider extends ChangeNotifier {
         recordsMain
             .where(
               (r) =>
-                  r.attendantUuid == fromAttendantUuid &&
+                  r.hasAttendantUuid(fromAttendantUuid) &&
                   !isServiceRecordEnded(r, now: now),
             )
             .toList()
           ..sort((a, b) => a.start.compareTo(b.start));
     var moved = 0;
+    final attendantsProvider = returnServiceAttendantsProvider();
     for (final record in open) {
       final service = _serviceOf(record);
       if (service != null &&
           !(service.attendantUuids?.contains(to.uuid) ?? false)) {
         continue;
       }
+      final nextUuids = [
+        for (final u in record.attendantUuidList)
+          u == fromAttendantUuid ? to.uuid : u,
+      ];
+      final encoded = ServiceRecord.encodeAttendantUuids(nextUuids);
+      final uniqueUuids = encoded?.split(',') ?? const <String>[];
+      final names = <String>[
+        for (final u in uniqueUuids)
+          u == to.uuid
+              ? to.name
+              : (attendantsProvider.attendantByUuid(u)?.name ?? 'Staff'),
+        if (record.attendantUserId != null &&
+            record.attendantUserId!.trim().isNotEmpty)
+          returnUserProviderSingle().currentUserMain?.name ?? 'Myself',
+      ];
       final next = record.copyWith(
         clearAttendant: true,
-        attendantUuid: to.uuid,
-        attendantName: to.name,
+        attendantUuid: encoded,
+        attendantUserId: record.attendantUserId,
+        attendantName: names.join(', '),
       );
       if (serviceRecordClashes(next, recordsMain, now: now).isNotEmpty) {
         continue;

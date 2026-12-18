@@ -12,10 +12,12 @@ import 'package:stockall/pages/products/storage_page/storage_item_history_page/c
 
 class StorageItemHistoryDesktop extends StatefulWidget {
   final String? productUuid;
+  final String? subStaffUuid;
   final bool fromItemDetails;
   const StorageItemHistoryDesktop({
     super.key,
     this.productUuid,
+    this.subStaffUuid,
     required this.fromItemDetails,
   });
 
@@ -58,12 +60,15 @@ class _StorageItemHistoryDesktopState extends State<StorageItemHistoryDesktop> {
               history.salesStaffName?.toLowerCase().contains(q) == true ||
               (history.desc?.toLowerCase().contains(q) == true) ||
               history.title.toLowerCase().contains(q);
-          if (widget.productUuid != null) {
-            return history.storageItemUuid == widget.productUuid &&
-                matchesQuery;
-          } else {
-            return matchesQuery;
+          if (widget.productUuid != null &&
+              history.storageItemUuid != widget.productUuid) {
+            return false;
           }
+          if (widget.subStaffUuid != null &&
+              history.salesStaffUuid != widget.subStaffUuid) {
+            return false;
+          }
+          return matchesQuery;
         }).toList();
     return Scaffold(
       key: _scaffoldKey,

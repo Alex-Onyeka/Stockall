@@ -134,8 +134,9 @@ class ServiceRecord extends HiveObject {
 
   // 33 was used on an old branch: never use it.
 
-  // Who does the service: a ServiceAttendant, or ("Myself") a signed-in
-  // user by attendantUserId. Never both. The name is kept as it was.
+  // Who does the service: one or more ServiceAttendants (comma-separated
+  // UUIDs in attendantUuid) and/or ("Myself") a signed-in user by
+  // attendantUserId. The display names are stored in attendantName.
   @HiveField(34)
   String? attendantUuid;
 
@@ -208,8 +209,46 @@ class ServiceRecord extends HiveObject {
   /// owed and no time is held.
   bool get isCalledOff => isCancelled || isNoShow;
 
-  /// An attendant, or "Myself", was picked.
-  bool get hasAttendant => attendantUuid != null || attendantUserId != null;
+  /// Encodes one or more attendant UUIDs into the stored [attendantUuid]
+  /// string (single UUID stays unchanged for backwards compatibility).
+  static String? encodeAttendantUuids(Iterable<String> uuids) {
+    final seen = <String>{};
+    final clean = <String>[];
+    for (final raw in uuids) {
+      final trimmed = raw.trim();
+      if (trimmed.isNotEmpty && seen.add(trimmed)) {
+        clean.add(trimmed);
+      }
+    }
+    return clean.isEmpty ? null : clean.join(',');
+  }
+
+  /// All attendant UUIDs assigned to this booking.
+  List<String> get attendantUuidList {
+    final raw = attendantUuid;
+    if (raw == null || raw.trim().isEmpty) return const [];
+    return raw
+        .split(',')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
+
+  /// Whether [uuid] is among the attendants assigned to this booking.
+  bool hasAttendantUuid(String uuid) => attendantUuidList.contains(uuid);
+
+  /// Keys identifying every person assigned to this booking (attendant UUIDs
+  /// and/or `user:<id>` for "Myself").
+  List<String> get attendantKeys => [
+    ...attendantUuidList,
+    if (attendantUserId != null && attendantUserId!.trim().isNotEmpty)
+      'user:${attendantUserId!.trim()}',
+  ];
+
+  /// One or more attendants, or "Myself", were picked.
+  bool get hasAttendant =>
+      attendantUuidList.isNotEmpty ||
+      (attendantUserId != null && attendantUserId!.trim().isNotEmpty);
 
   /// The name to show: the attendant's, or on older bookings the sub-staff
   /// picked as attendant.

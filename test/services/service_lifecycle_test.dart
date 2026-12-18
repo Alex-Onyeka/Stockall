@@ -112,18 +112,17 @@ void main() {
       );
     });
 
-    test('a walk-in with no end fits before a booking tomorrow', () {
-      final walkIn = _booking(_at(9), uuid: 'b');
-      final tomorrow = _booking(_at(10, 0, 1), end: _at(11, 0, 1));
-      expect(_clash(walkIn, tomorrow, now: _at(9)), isFalse);
-    });
-
-    test('a walk-in can follow one nobody ended', () {
+    test('an open-ended booking occupies staff until manually ended', () {
       final running = _booking(_at(8));
-      final walkIn = _booking(_at(12), uuid: 'b');
-      // Saved a few seconds after its start was taken.
-      final now = _at(12).add(const Duration(seconds: 20));
-      expect(_clash(walkIn, running, now: now), isFalse);
+      final laterToday = _booking(_at(12), uuid: 'b');
+      final tomorrow = _booking(_at(10, 0, 1), end: _at(11, 0, 1), uuid: 'c');
+      // Still clashes hours later and the next day while not manually ended.
+      expect(_clash(laterToday, running, now: _at(12)), isTrue);
+      expect(_clash(tomorrow, running, now: _at(9)), isTrue);
+      // Once manually ended, subsequent slots are free.
+      final ended = running.copyWith(endedAt: _at(10));
+      expect(_clash(laterToday, ended, now: _at(12)), isFalse);
+      expect(_clash(tomorrow, ended, now: _at(12)), isFalse);
     });
   });
 
@@ -162,6 +161,29 @@ void main() {
       );
       expect(_clash(nailsBy('user-1'), hair), isTrue);
       expect(_clash(nailsBy('user-2'), hair), isFalse);
+    });
+
+    test('multiple attendants on one booking block each of them', () {
+      final pair = _booking(ten, end: eleven, attendant: 'ada,bola');
+      final ada = _booking(ten, end: eleven, uuid: 'b', attendant: 'ada');
+      final bola = _booking(ten, end: eleven, uuid: 'c', attendant: 'bola');
+      final chi = _booking(ten, end: eleven, uuid: 'd', attendant: 'chi');
+      expect(_clash(ada, pair), isTrue);
+      expect(_clash(bola, pair), isTrue);
+      expect(_clash(chi, pair), isFalse);
+
+      final withMe = _booking(
+        ten,
+        end: eleven,
+        attendant: 'ada',
+        myself: 'user-1',
+      );
+      expect(_clash(ada, withMe), isTrue);
+      expect(
+        _clash(_booking(ten, end: eleven, uuid: 'e', myself: 'user-1'), withMe),
+        isTrue,
+      );
+      expect(_clash(bola, withMe), isFalse);
     });
 
     test('the whole service when it has no attendant', () {

@@ -1068,12 +1068,10 @@ class RefreshFunctions {
         );
       }
       await _safeStep('getCustomers', () => getCustomers());
-      if (shopProvider.userShop()?.bulkSale == true) {
-        await _safeStep(
-          'getSubStaffs',
-          () => returnSubStaffProvider().getSubStaffs(),
-        );
-      }
+      await _safeStep(
+        'getSubStaffs',
+        () => returnSubStaffProvider().getSubStaffs(),
+      );
       await _safeStep('getDrafts', () => getDrafts());
       await _safeStep('getDocumentTemplates', getDocumentTemplates);
       if (activeShopId != null &&
@@ -1175,11 +1173,8 @@ class RefreshFunctions {
                     await getMainReceipts();
                   }
                   await getInvoices();
-                  if (shopProvider.userShop()?.bulkSale ==
-                      true) {
-                    await returnSubStaffProvider()
-                        .getSubStaffs();
-                  }
+                  await returnSubStaffProvider()
+                      .getSubStaffs();
                   await getEventLogs();
                   await getErrorLogs();
                   await getExpenses();
@@ -1228,9 +1223,7 @@ class RefreshFunctions {
             await getMainReceipts();
           }
           await getInvoices();
-          if (shopProvider.userShop()?.bulkSale == true) {
-            await returnSubStaffProvider().getSubStaffs();
-          }
+          await returnSubStaffProvider().getSubStaffs();
           await getEventLogs();
           await getErrorLogs();
           await getExpenses();
@@ -1274,9 +1267,7 @@ Future<void> loadAllDataOffline({
   await returnReceiptProviderSingle().loadReceiptsOffline(
     shopId(),
   );
-  if (returnShopProvider().userShop()?.bulkSale == true) {
-    await returnSubStaffProvider().getSubStaffsOffline();
-  }
+  await returnSubStaffProvider().getSubStaffsOffline();
   await returnEventsLogProvider().getEventLogsOffline();
   await returnErrorLogProvider().getErrorLogsOffline();
   await returnExpensesProviderSingle().getExpensesOffline(

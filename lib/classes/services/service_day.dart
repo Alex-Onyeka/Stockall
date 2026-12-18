@@ -26,11 +26,22 @@ class ServiceDayColumn {
 }
 
 /// The time [r] is drawn at: what it takes, or its start alone when it ended
-/// as it began.
+/// as it began. Open-ended bookings draw up to now (at least 1 hour) so they
+/// fit on the day grid.
 ({DateTime start, DateTime end}) serviceDaySpan(
   ServiceRecord r, {
   DateTime? now,
-}) => serviceRecordHold(r, now: now) ?? (start: r.start, end: r.start);
+}) {
+  final hold = serviceRecordHold(r, now: now);
+  if (hold == null) return (start: r.start, end: r.start);
+  if (hold.end != null) return (start: hold.start, end: hold.end!);
+  final current = now ?? DateTime.now();
+  var end = r.start.add(openEndedServiceHold);
+  if (current.isAfter(end)) end = current;
+  final buffer = r.bufferMinutes ?? 0;
+  if (buffer > 0) end = end.add(Duration(minutes: buffer));
+  return (start: hold.start, end: end);
+}
 
 /// The bookings on [day], one that runs past midnight included on both days.
 /// Cancelled ones and no-shows take no time, so they are left out.
@@ -61,10 +72,14 @@ List<ServiceDayColumn> serviceDayColumns({
 }) {
   final byKey = <String, List<ServiceRecord>>{};
   for (final r in serviceDayBookings(records, day, now: now)) {
-    final key =
-        r.attendantUuid ??
-        (r.attendantUserId == null ? '' : 'user:${r.attendantUserId}');
-    byKey.putIfAbsent(key, () => []).add(r);
+    final keys = r.attendantKeys;
+    if (keys.isEmpty) {
+      byKey.putIfAbsent('', () => []).add(r);
+    } else {
+      for (final key in keys) {
+        byKey.putIfAbsent(key, () => []).add(r);
+      }
+    }
   }
   int byName(ServiceDayColumn a, ServiceDayColumn b) =>
       a.name.toLowerCase().compareTo(b.name.toLowerCase());

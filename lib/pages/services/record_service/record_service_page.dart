@@ -50,25 +50,25 @@ class RecordServicePage extends StatefulWidget {
       _RecordServicePageState();
 }
 
-// An attendant (uuid), "Myself" (userId) or nobody, with the name to save.
+// An attendant (uuid) or "Myself" (userId), with the name to save.
 typedef _Attendant =
     ({String? uuid, String? userId, String? name});
 
-const _Attendant _nobody = (
-  uuid: null,
-  userId: null,
-  name: null,
-);
-
 typedef _Choice =
     ({
-      _Attendant attendant,
+      List<_Attendant> attendants,
+      String? encodedAttendantUuid,
+      String? attendantUserId,
+      String? attendantName,
       List<AttendantOption> options,
-      AttendantOption? selected,
+      List<AttendantOption> selected,
+      List<String> others,
       bool needsAttendant,
       List<ServiceRecord> conflicts,
+      List<String> busyNames,
       ServiceRecord? stillRunning,
-      DateTime nextFree,
+      String? stillRunningWho,
+      DateTime? nextFree,
     });
 
 class _RecordServicePageState
@@ -106,9 +106,10 @@ class _RecordServicePageState
   String? selectedStatusKey;
 
   // Who does it, once picked here or already saved on the booking. Until
-  // then a new booking goes to the free attendant with the fewest that day.
+  // then a new booking goes to the free attendant with the fewest that day
+  // (or "Myself" if all staff are busy and "Myself" is free).
   bool _attendantPicked = false;
-  _Attendant _pickedAttendant = _nobody;
+  List<_Attendant> _pickedAttendants = [];
 
   ServiceRecordPayNow payNow = ServiceRecordPayNow.unpaid;
   BookingPaymentChoice paymentChoice =
@@ -166,11 +167,7 @@ class _RecordServicePageState
         );
       }
       _attendantPicked = true;
-      _pickedAttendant = (
-        uuid: edit.attendantUuid,
-        userId: edit.attendantUserId,
-        name: edit.attendantName,
-      );
+      _pickedAttendants = _attendantsFromRecord(edit);
     } else {
       selectedStatusKey = service.startingStatus?.key;
       if (service.useMultiplePrices &&
@@ -285,6 +282,65 @@ class _RecordServicePageState
       AuthService().currentUser ??
       returnUserProviderSingle().currentUserMain?.userId;
 
+  _Attendant _attendantFromOption(AttendantOption option) => (
+    uuid: option.attendantUuid,
+    userId: option.userId,
+    name:
+        option.userId != null
+            ? returnUserProviderSingle()
+                    .currentUserMain
+                    ?.name ??
+                'Myself'
+            : option.name,
+  );
+
+  List<_Attendant> _attendantsFromRecord(ServiceRecord edit) {
+    final result = <_Attendant>[];
+    final uuids = edit.attendantUuidList;
+    final attendantsProvider =
+        returnServiceAttendantsProvider();
+    final savedNames =
+        (edit.attendantName ?? '')
+            .split(',')
+            .map((s) => s.trim())
+            .where((s) => s.isNotEmpty)
+            .toList();
+    for (var i = 0; i < uuids.length; i++) {
+      final u = uuids[i];
+      final known = attendantsProvider.attendantByUuid(u)?.name;
+      final fallback =
+          i < savedNames.length ? savedNames[i] : edit.attendantName;
+      result.add((
+        uuid: u,
+        userId: null,
+        name: known ?? fallback ?? 'Staff',
+      ));
+    }
+    if (edit.attendantUserId != null &&
+        edit.attendantUserId!.trim().isNotEmpty) {
+      final isMe = edit.attendantUserId == _myUserId;
+      final fallback =
+          uuids.isEmpty
+              ? edit.attendantName
+              : (uuids.length < savedNames.length
+                  ? savedNames[uuids.length]
+                  : null);
+      result.add((
+        uuid: null,
+        userId: edit.attendantUserId,
+        name:
+            isMe
+                ? (returnUserProviderSingle()
+                        .currentUserMain
+                        ?.name ??
+                    fallback ??
+                    'Myself')
+                : (fallback ?? 'Myself'),
+      ));
+    }
+    return result;
+  }
+
   // Who would do a booking from [from], and whether they are free for it.
   _Choice _choiceAt(DateTime from, DateTime now) {
     final records =
@@ -311,56 +367,95 @@ class _RecordServicePageState
         _attendantPicked
             ? null
             : autoPickAttendant(options);
-    final attendant =
+    final attendants =
         _attendantPicked
-            ? _pickedAttendant
+            ? _pickedAttendants
             : auto == null
-            ? _nobody
-            : (
-              uuid: auto.attendantUuid,
-              userId: null,
-              name: auto.name,
-            );
-    final isSet =
-        attendant.uuid != null || attendant.userId != null;
-    final selected =
-        options
-            .where(
-              (o) =>
-                  isSet &&
-                  o.attendantUuid == attendant.uuid &&
-                  o.userId == attendant.userId,
-            )
+            ? const <_Attendant>[]
+            : [_attendantFromOption(auto)];
+    final selected = <AttendantOption>[];
+    final others = <String>[];
+    for (final a in attendants) {
+      final match =
+          options
+              .where(
+                (o) =>
+                    o.attendantUuid == a.uuid &&
+                    o.userId == a.userId,
+              )
+              .firstOrNull;
+      if (match != null) {
+        selected.add(match);
+      } else if (a.name != null && a.name!.trim().isNotEmpty) {
+        others.add(a.name!.trim());
+      }
+    }
+    final uuids =
+        attendants
+            .map((a) => a.uuid)
+            .whereType<String>()
+            .toList();
+    final encodedUuid = ServiceRecord.encodeAttendantUuids(
+      uuids,
+    );
+    final userId =
+        attendants
+            .map((a) => a.userId)
+            .whereType<String>()
             .firstOrNull;
+    final names =
+        attendants
+            .map((a) => a.name?.trim() ?? '')
+            .where((n) => n.isNotEmpty)
+            .toList();
+    final combinedName =
+        names.isEmpty ? null : names.join(', ');
+    final isSet = encodedUuid != null || userId != null;
+    final busyNames = [
+      for (final o in selected)
+        if (!o.isFree) o.name,
+    ];
+    final runningOption =
+        selected.where((o) => o.stillRunning != null).firstOrNull;
+    final stillRunning =
+        runningOption?.stillRunning ??
+        (options.isEmpty && !isSet
+            ? serviceOnlyOption(
+              slot: slot,
+              records: records,
+              now: now,
+            ).stillRunning
+            : null);
+    final stillRunningWho =
+        runningOption?.name ??
+        (stillRunning != null ? 'This service' : null);
     return (
-      attendant: attendant,
+      attendants: attendants,
+      encodedAttendantUuid: encodedUuid,
+      attendantUserId: userId,
+      attendantName: combinedName,
       options: options,
       selected: selected,
-      // A new booking of a service with attendants needs one.
+      others: others,
+      // A new booking of a service with attendants needs at least one.
       needsAttendant:
           options.isNotEmpty && !isSet && !isEditing,
       conflicts: serviceRecordClashes(
         slot.bookingFor(
-          attendantUuid: attendant.uuid,
-          userId: attendant.userId,
+          attendantUuids: uuids,
+          userId: userId,
         ),
         records,
         now: now,
       ),
-      stillRunning:
-          selected?.stillRunning ??
-          (options.isEmpty && !isSet
-              ? serviceOnlyOption(
-                slot: slot,
-                records: records,
-                now: now,
-              ).stillRunning
-              : null),
+      busyNames: busyNames,
+      stillRunning: stillRunning,
+      stillRunningWho: stillRunningWho,
       nextFree: nextFreeStart(
         slot: slot,
         records: records,
-        attendantUuid: attendant.uuid,
-        userId: attendant.userId,
+        attendantUuids: uuids,
+        userId: userId,
         now: now,
       ),
     );
@@ -372,45 +467,58 @@ class _RecordServicePageState
           ? widget.editingRecord!.bufferMinutes
           : service.bufferMinutes;
 
-  void _pickAttendant(AttendantOption option) {
+  void _toggleAttendant(
+    AttendantOption option,
+    List<_Attendant> current,
+  ) {
     setState(() {
-      _attendantPicked = true;
-      _pickedAttendant = (
-        uuid: option.attendantUuid,
-        userId: option.userId,
-        name:
-            option.userId != null
-                ? returnUserProviderSingle()
-                        .currentUserMain
-                        ?.name ??
-                    'Myself'
-                : option.name,
+      final next = List<_Attendant>.from(current);
+      final idx = next.indexWhere(
+        (a) =>
+            a.uuid == option.attendantUuid &&
+            a.userId == option.userId,
       );
+      if (idx != -1) {
+        next.removeAt(idx);
+      } else {
+        next.add(_attendantFromOption(option));
+      }
+      _attendantPicked = true;
+      _pickedAttendants = next;
     });
   }
 
   String _stillRunningText(
     ServiceRecord running,
-    _Attendant attendant,
+    String? who,
   ) {
-    final who = attendant.name ?? 'This service';
-    return '$who still has ${running.serviceName} from ${serviceTimeLabel(running.start, from: DateTime.now())} running. End it if it is done.';
+    final label = who ?? 'This service';
+    return '$label still has ${running.serviceName} from ${serviceTimeLabel(running.start, from: DateTime.now())} running. End it if it is done.';
   }
 
-  // The bookings shown while picking a time: the picked attendant's in every
+  // The bookings shown while picking a time: the picked attendants' in every
   // service, or this service's.
   List<ServiceRecord>? get _pickerRecords {
     final records =
         returnServiceRecordsProvider().recordsMain;
-    final attendant = _pickedAttendant;
-    if (attendant.uuid == null && attendant.userId == null)
-      return null;
+    if (_pickedAttendants.isEmpty) return null;
+    final uuids =
+        _pickedAttendants
+            .map((a) => a.uuid)
+            .whereType<String>()
+            .toList();
+    final userId =
+        _pickedAttendants
+            .map((a) => a.userId)
+            .whereType<String>()
+            .firstOrNull;
+    if (uuids.isEmpty && userId == null) return null;
     final wanted = ServiceSlot(
       serviceUuid: service.uuid,
       start: DateTime.now(),
     ).bookingFor(
-      attendantUuid: attendant.uuid,
-      userId: attendant.userId,
+      attendantUuids: uuids,
+      userId: userId,
     );
     return records
         .where((r) => serviceRecordsCompete(wanted, r))
@@ -550,12 +658,14 @@ class _RecordServicePageState
       effectiveStart,
       DateTime.now(),
     );
-    final attendant = choice.attendant;
     if (choice.needsAttendant) {
+      final anyFree = choice.options.any((o) => o.isFree);
       _info(
         theme,
         'Pick an Attendant',
-        'Nobody is free at this time. Choose another time, or pick "Myself" if you are doing it.',
+        anyFree
+            ? 'Select at least one attendant for this service.'
+            : 'Nobody is free at this time. End an active service or choose another time.',
       );
       return;
     }
@@ -565,13 +675,17 @@ class _RecordServicePageState
         edited == null ||
         edited.start != effectiveStart ||
         edited.end != end ||
-        edited.attendantUuid != attendant.uuid ||
-        edited.attendantUserId != attendant.userId;
+        edited.attendantUuid != choice.encodedAttendantUuid ||
+        edited.attendantUserId != choice.attendantUserId;
     if (timeChanged && choice.conflicts.isNotEmpty) {
+      final who =
+          choice.busyNames.isNotEmpty
+              ? choice.busyNames.join(', ')
+              : (choice.attendantName ?? 'This service');
       _info(
         theme,
         'Time Slot Unavailable',
-        '${attendant.name ?? 'This service'} is already booked during the selected time. Choose another time${choice.options.isEmpty ? '' : ' or attendant'}.',
+        '$who is already booked during the selected time. Choose another time${choice.options.isEmpty ? '' : ' or attendant'}.',
       );
       return;
     }
@@ -652,11 +766,11 @@ class _RecordServicePageState
     final warning =
         isEditing || running == null
             ? past
-            : '$past ${_stillRunningText(running, attendant)}';
+            : '$past ${_stillRunningText(running, choice.stillRunningWho)}';
     final withWhom =
-        attendant.name == null
+        choice.attendantName == null
             ? ''
-            : ' with ${attendant.name}';
+            : ' with ${choice.attendantName}';
     final confirmed = await _confirm(
       theme,
       title:
@@ -703,9 +817,9 @@ class _RecordServicePageState
                 : commentController.text.trim(),
         clearComment: commentController.text.trim().isEmpty,
         clearAttendant: true,
-        attendantUuid: attendant.uuid,
-        attendantUserId: attendant.userId,
-        attendantName: attendant.name,
+        attendantUuid: choice.encodedAttendantUuid,
+        attendantUserId: choice.attendantUserId,
+        attendantName: choice.attendantName,
         updatedAt: DateTime.now(),
       );
       final res = await provider.editServiceRecord(updated);
@@ -762,9 +876,9 @@ class _RecordServicePageState
               : commentController.text.trim(),
       staffId: user,
       staffName: staffName,
-      attendantUuid: attendant.uuid,
-      attendantUserId: attendant.userId,
-      attendantName: attendant.name,
+      attendantUuid: choice.encodedAttendantUuid,
+      attendantUserId: choice.attendantUserId,
+      attendantName: choice.attendantName,
       departmentUuid: dept?.uuid,
       departmentName: dept?.name,
       createdAt: now,
@@ -1105,8 +1219,8 @@ class _RecordServicePageState
           const SizedBox(height: 6),
           Text(
             (service.durationMinutes ?? 0) > 0
-                ? 'With no end, this takes 1 hour, or longer until you end it.'
-                : 'With no end, this takes 1 hour, or longer until you end it. Add a duration to the service to fill in the end for you.',
+                ? 'With no end time, selected staff stay occupied until you manually end this service.'
+                : 'With no end time, selected staff stay occupied until you manually end this service. Add a duration to the service to fill in the end automatically.',
             style: TextStyle(
               fontSize: theme.mobileTexts.b4.fontSize,
               color: Colors.grey.shade600,
@@ -1116,37 +1230,55 @@ class _RecordServicePageState
 
         if (choice.options.isNotEmpty) ...[
           const SizedBox(height: 18),
-          _label(theme, 'Attendant'),
+          _label(theme, 'Attendants'),
           const SizedBox(height: 6),
           ServiceAttendantPicker(
             theme: theme,
             at: startsAt,
             options: choice.options,
             selected: choice.selected,
-            onSelected: _pickAttendant,
-            other:
-                choice.selected == null
-                    ? choice.attendant.name
-                    : null,
+            onToggled:
+                (option) => _toggleAttendant(
+                  option,
+                  choice.attendants,
+                ),
+            others: choice.others,
           ),
         ],
 
         if (choice.needsAttendant)
-          _notice(
-            theme,
-            color: Colors.red,
-            text:
-                soonest == null
-                    ? 'None of this service\'s attendants are taking bookings. Pick "Myself" if you are doing it.'
-                    : 'Nobody is free at this time. ${soonest.name} is free from ${serviceTimeLabel(soonest.nextFree, from: startsAt)}.',
-            moveTo: soonest?.nextFree,
-          )
+          if (choice.options.any((o) => o.isFree))
+            _notice(
+              theme,
+              color: Colors.orange,
+              text:
+                  'Select at least one attendant for this service.',
+            )
+          else
+            _notice(
+              theme,
+              color: Colors.red,
+              text:
+                  soonest != null && soonest.nextFree != null
+                      ? 'Nobody is free at this time. ${soonest.name} is free from ${serviceTimeLabel(soonest.nextFree!, from: startsAt)}.'
+                      : 'Nobody is free at this time. End an active service or choose another time.',
+              moveTo: soonest?.nextFree,
+            )
         else if (conflicts.isNotEmpty)
           _notice(
             theme,
             color: Colors.red,
-            text:
-                '${choice.attendant.name ?? 'This service'} already has ${conflicts.first.serviceName} at ${serviceTimeLabel(conflicts.first.start, from: startsAt)}. Free from ${serviceTimeLabel(choice.nextFree, from: startsAt)}.',
+            text: () {
+              final who =
+                  choice.busyNames.isNotEmpty
+                      ? choice.busyNames.join(', ')
+                      : (choice.attendantName ??
+                          'This service');
+              if (choice.nextFree != null) {
+                return '$who already has ${conflicts.first.serviceName} at ${serviceTimeLabel(conflicts.first.start, from: startsAt)}. Free from ${serviceTimeLabel(choice.nextFree!, from: startsAt)}.';
+              }
+              return '$who is occupied with ${conflicts.first.serviceName} (from ${serviceTimeLabel(conflicts.first.start, from: startsAt)}) until it is manually ended.';
+            }(),
             moveTo: choice.nextFree,
           )
         else if (!isEditing && choice.stillRunning != null)
@@ -1155,7 +1287,7 @@ class _RecordServicePageState
             color: Colors.orange,
             text: _stillRunningText(
               choice.stillRunning!,
-              choice.attendant,
+              choice.stillRunningWho,
             ),
           ),
 
