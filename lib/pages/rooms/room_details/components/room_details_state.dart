@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
+import 'package:stockall/classes/temp_room_service_records/room_service_history.dart';
 import 'package:stockall/classes/temp_rooms/room_availability.dart';
 import 'package:stockall/classes/temp_rooms/room_class.dart';
 import 'package:stockall/classes/temp_rooms/room_form_logic.dart';
@@ -19,6 +20,7 @@ import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/book_room/book_room_page.dart';
 import 'package:stockall/pages/bookings/booking_details/booking_details_page.dart';
+import 'package:stockall/pages/bookings/booking_details/components/room_service_dialog.dart';
 import 'package:stockall/pages/bookings/bookings_list/bookings_page.dart';
 import 'package:stockall/pages/rooms/add_room/add_room_page.dart';
 import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
@@ -41,6 +43,10 @@ mixin RoomDetailsState<T extends StatefulWidget>
   bool isBusy = false;
   String? _lastAltKey;
 
+  // Room Services lists the latest few until Show All.
+  static const int _shownServices = 5;
+  bool _showAllServices = false;
+
   @override
   void initState() {
     super.initState();
@@ -50,6 +56,7 @@ mixin RoomDetailsState<T extends StatefulWidget>
         roomUuid,
       );
       if (room != null) _projectRoomDetails(room);
+      returnRoomServiceRecordsProvider().getRecords(roomUuid: roomUuid);
     });
   }
 
@@ -129,6 +136,7 @@ mixin RoomDetailsState<T extends StatefulWidget>
     returnRoomCategoriesProvider(context: context);
     // Attendant names.
     returnRoomAttendantsProvider(context: context);
+    returnRoomServiceRecordsProvider(context: context);
     // The Active Booking's balance includes its orders.
     returnReceiptProvider(context);
     returnInvoicesProvider(context: context);
@@ -491,6 +499,56 @@ mixin RoomDetailsState<T extends StatefulWidget>
     );
   }
 
+  // Room service: the dialog confirms, then the provider saves it on the
+  // guest's booking, or on the room when nobody is in it.
+  Future<void> saveRoomService(
+    ThemeProvider theme,
+    RoomClass room, {
+    RoomServiceEntry? editing,
+  }) async {
+    final service = await showRoomServiceDialog(
+      context: context,
+      roomUuid: room.uuid,
+      roomName: room.name,
+      booking:
+          editing == null
+              ? returnRoomServiceRecordsProvider().guestIn(room.uuid)
+              : editing.booking,
+      editing: editing?.service,
+    );
+    if (service == null || !mounted) return;
+    _setBusy(true);
+    final error = await returnRoomServiceRecordsProvider().saveService(
+      roomUuid: room.uuid,
+      service: service,
+      editing: editing,
+    );
+    _setBusy(false);
+    if (error != null) _info(theme, 'Not Saved', error);
+  }
+
+  void removeRoomService(ThemeProvider theme, RoomServiceEntry entry) {
+    showDialog(
+      context: context,
+      builder: (confirmContext) {
+        return ConfirmationAlert(
+          theme: theme,
+          title: 'Remove Room Service?',
+          message:
+              '"${entry.service.note ?? 'Room service'}" on ${formatDateWithTime(entry.service.time)} will be removed from this ${entry.booking == null ? 'room' : 'booking'}. Are you sure you want to proceed?',
+          action: () async {
+            Navigator.of(confirmContext).pop();
+            _setBusy(true);
+            final error = await returnRoomServiceRecordsProvider()
+                .removeService(entry);
+            _setBusy(false);
+            if (error != null) _info(theme, 'Not Removed', error);
+          },
+        );
+      },
+    );
+  }
+
   //
   // Body
   //
@@ -548,6 +606,8 @@ mixin RoomDetailsState<T extends StatefulWidget>
             _attendantsSection(theme, room),
             const SizedBox(height: 25),
             _housekeepingSection(theme, room),
+            const SizedBox(height: 25),
+            _roomServicesSection(theme, room),
             const SizedBox(height: 25),
             _availabilitySection(theme, room),
             const SizedBox(height: 25),
@@ -1133,6 +1193,18 @@ mixin RoomDetailsState<T extends StatefulWidget>
     RoomClass room,
   ) {
     final current = room.housekeeping;
+    final readyAt = room.housekeepingReadyAt;
+    final (icon, color) = switch (current) {
+      RoomHousekeepingStatus.dirty => (
+        Icons.cleaning_services_outlined,
+        Colors.orange.shade900,
+      ),
+      RoomHousekeepingStatus.cleaning => (
+        Icons.cleaning_services_outlined,
+        Colors.blue.shade800,
+      ),
+      _ => (Icons.check_circle_outline, Colors.green.shade700),
+    };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 8,
@@ -1141,42 +1213,54 @@ mixin RoomDetailsState<T extends StatefulWidget>
         _box(
           child: Padding(
             padding: const EdgeInsets.all(12),
-            child: Wrap(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 8,
-              runSpacing: 8,
               children: [
-                for (final status in const [
-                  RoomHousekeepingStatus.clean,
-                  RoomHousekeepingStatus.cleaning,
-                  RoomHousekeepingStatus.dirty,
-                ])
-                  ChoiceChip(
-                    label: Text(
-                      style: TextStyle(
-                        fontSize:
-                            theme.mobileTexts.b4.fontSize,
-                        fontWeight:
-                            current == status
-                                ? FontWeight.bold
-                                : null,
+                Row(
+                  spacing: 8,
+                  children: [
+                    Icon(icon, size: 18, color: color),
+                    Flexible(
+                      child: Text(
+                        RoomHousekeepingStatus.label(current),
+                        style: TextStyle(
+                          fontSize: theme.mobileTexts.b3.fontSize,
+                          fontWeight: FontWeight.bold,
+                          color: color,
+                        ),
                       ),
-                      RoomHousekeepingStatus.label(status),
                     ),
-                    selected: current == status,
-                    mouseCursor: SystemMouseCursors.click,
-                    onSelected:
-                        isBusy ||
-                                !authorization(
-                                  authorized:
-                                      Authorizations()
-                                          .updateRoomHousekeeping,
-                                )
-                            ? null
-                            : (_) => returnRoomsProvider()
-                                .setHousekeepingStatus(
-                                  room,
-                                  status,
-                                ),
+                  ],
+                ),
+                if (current != RoomHousekeepingStatus.clean && readyAt != null)
+                  _smallText(
+                    theme,
+                    'Ready automatically at ${_readyAtText(readyAt)}',
+                  ),
+                if (authorization(
+                  authorized: Authorizations().updateRoomHousekeeping,
+                ))
+                  SizedBox(
+                    width: double.infinity,
+                    child: _outlinedButton(
+                      theme,
+                      text: RoomHousekeepingStatus.nextLabel(current),
+                      icon: switch (current) {
+                        RoomHousekeepingStatus.dirty => Icons.play_arrow,
+                        RoomHousekeepingStatus.cleaning => Icons.check,
+                        _ => Icons.cleaning_services_outlined,
+                      },
+                      color: theme.lightModeColor.prColor300,
+                      onTap:
+                          () => _run(
+                            theme,
+                            () => returnRoomsProvider().setHousekeepingStatus(
+                              room,
+                              RoomHousekeepingStatus.next(current),
+                            ),
+                          ),
+                    ),
                   ),
               ],
             ),
@@ -1184,6 +1268,151 @@ mixin RoomDetailsState<T extends StatefulWidget>
         ),
       ],
     );
+  }
+
+  // Every service done in the room, newest first: its guests' (from their
+  // bookings) and those done with nobody in it. A past guest's can't be
+  // changed, as on Booking Details.
+  Widget _roomServicesSection(ThemeProvider theme, RoomClass room) {
+    final provider = returnRoomServiceRecordsProvider();
+    final entries = provider.historyForRoom(room.uuid);
+    final guest = provider.guestIn(room.uuid);
+    final allowed = authorization(
+      authorized: Authorizations().manageBookingRoomServices,
+    );
+    final shown =
+        _showAllServices ? entries : entries.take(_shownServices).toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _sectionTitle(
+          theme,
+          'Room Services',
+          trailing:
+              allowed && !room.ordersRestricted
+                  ? TextButton.icon(
+                    onPressed:
+                        isBusy ? null : () => saveRoomService(theme, room),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text(
+                      'Add Service',
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b3.fontSize,
+                      ),
+                    ),
+                  )
+                  : null,
+        ),
+        _smallText(
+          theme,
+          room.ordersRestricted
+              ? restrictedRoomServiceReason(room.restrictedReason)
+              : guest == null
+              ? 'Services done in this room, e.g. cleaning. No guest is in it, so a new one is kept on the room.'
+              : 'Services done in this room, e.g. cleaning. A new one goes on the current guest\'s booking (${bookingCustomerText(guest)}), with no charge.',
+        ),
+        const SizedBox(height: 8),
+        _box(
+          child:
+              entries.isEmpty
+                  ? Padding(
+                    padding: const EdgeInsets.all(15),
+                    child: Text(
+                      'No room service yet.',
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b3.fontSize,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                  )
+                  : Column(
+                    children: [
+                      for (var i = 0; i < shown.length; i++) ...[
+                        if (i > 0)
+                          Divider(height: 1, color: Colors.grey.shade300),
+                        _roomServiceRow(theme, room, shown[i], allowed),
+                      ],
+                      if (entries.length > _shownServices) ...[
+                        Divider(height: 1, color: Colors.grey.shade300),
+                        TextButton(
+                          onPressed:
+                              () => setState(
+                                () => _showAllServices = !_showAllServices,
+                              ),
+                          child: Text(
+                            _showAllServices
+                                ? 'Show Less'
+                                : 'Show All (${entries.length})',
+                            style: TextStyle(
+                              fontSize: theme.mobileTexts.b3.fontSize,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+        ),
+      ],
+    );
+  }
+
+  Widget _roomServiceRow(
+    ThemeProvider theme,
+    RoomClass room,
+    RoomServiceEntry entry,
+    bool allowed,
+  ) {
+    final service = entry.service;
+    final canChange =
+        allowed &&
+        roomServiceEntryBlockedReason(
+              entry,
+              isRoomRestricted: room.ordersRestricted,
+              restrictedReason: room.restrictedReason,
+            ) ==
+            null;
+    return ListTile(
+      dense: true,
+      mouseCursor: canChange ? SystemMouseCursors.click : null,
+      onTap:
+          canChange && !isBusy
+              ? () => saveRoomService(theme, room, editing: entry)
+              : null,
+      title: Text(
+        service.note ?? 'Room service',
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: theme.mobileTexts.b3.fontSize,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      subtitle: Text(
+        '${formatDateWithTime(service.time)}  |  ${service.subStaffName ?? 'No attendant'}  |  ${entry.guestText}',
+        style: TextStyle(fontSize: theme.mobileTexts.b4.fontSize),
+      ),
+      trailing:
+          canChange
+              ? IconButton(
+                tooltip: 'Remove Room Service',
+                mouseCursor: SystemMouseCursors.click,
+                onPressed: isBusy ? null : () => removeRoomService(theme, entry),
+                icon: Icon(
+                  Icons.delete_outline_rounded,
+                  size: 20,
+                  color: Colors.red.shade600,
+                ),
+              )
+              : null,
+    );
+  }
+
+  // The time, with the date when it isn't today.
+  String _readyAtText(DateTime at) {
+    final now = DateTime.now();
+    final isToday =
+        at.year == now.year && at.month == now.month && at.day == now.day;
+    return isToday ? formatTime(at) : formatDateWithTime(at);
   }
 
   Widget _sectionTitle(

@@ -14,6 +14,21 @@ class RoomHousekeepingStatus {
     cleaning => 'Cleaning',
     _ => 'Ready',
   };
+
+  // Staff move a room one step at a time: Needs Cleaning, Cleaning,
+  // Ready, then Needs Cleaning again.
+  static int next(int status) => switch (status) {
+    dirty => cleaning,
+    cleaning => clean,
+    _ => dirty,
+  };
+
+  // The button that moves a room on from [status].
+  static String nextLabel(int status) => switch (status) {
+    dirty => 'Start Cleaning',
+    cleaning => 'Mark Ready',
+    _ => 'Mark Needs Cleaning',
+  };
 }
 
 @HiveType(typeId: 170)
@@ -87,16 +102,28 @@ class RoomClass extends HiveObject {
   @HiveField(19)
   List<String>? imageUrls;
 
+  // The status last saved. Read [housekeeping] instead: it also turns
+  // Ready once housekeepingReadyAt passes.
   @HiveField(20)
   int? housekeepingStatus;
 
   // On: no new order, extra service, or room service can be entered for
   // bookings in this room until an authorized user lifts the restriction.
-  @HiveField(21)
+  @HiveField(21, defaultValue: false)
   bool ordersRestricted;
 
   @HiveField(22)
   String? restrictedReason;
+
+  // When housekeepingStatus was set. The newest change wins between
+  // devices.
+  @HiveField(23)
+  DateTime? housekeepingUpdatedAt;
+
+  // When the room is ready by itself (auto-ready after check out). Null:
+  // it stays as it is until staff change it.
+  @HiveField(24)
+  DateTime? housekeepingReadyAt;
 
   RoomClass({
     required this.uuid,
@@ -122,9 +149,28 @@ class RoomClass extends HiveObject {
     this.housekeepingStatus,
     this.ordersRestricted = false,
     this.restrictedReason,
+    this.housekeepingUpdatedAt,
+    this.housekeepingReadyAt,
   });
 
-  int get housekeeping => housekeepingStatus ?? RoomHousekeepingStatus.clean;
+  // Worked out from the saved times, so every device agrees, offline and
+  // after a restart.
+  int housekeepingAt(DateTime now) {
+    final readyAt = housekeepingReadyAt;
+    if (readyAt != null && !now.isBefore(readyAt)) {
+      return RoomHousekeepingStatus.clean;
+    }
+    return housekeepingStatus ?? RoomHousekeepingStatus.clean;
+  }
+
+  int get housekeeping => housekeepingAt(DateTime.now());
+
+  // Takes [other]'s housekeeping.
+  void setHousekeepingFrom(RoomClass other) {
+    housekeepingStatus = other.housekeepingStatus;
+    housekeepingUpdatedAt = other.housekeepingUpdatedAt;
+    housekeepingReadyAt = other.housekeepingReadyAt;
+  }
 
   List<String> get effectiveImageUrls {
     final list = <String>[];
@@ -194,9 +240,25 @@ class RoomClass extends HiveObject {
               .toList(),
       ordersRestricted: json['orders_restricted'] as bool? ?? false,
       restrictedReason: json['restricted_reason'] as String?,
+      housekeepingStatus: (json['housekeeping_status'] as num?)?.toInt(),
+      housekeepingUpdatedAt: _parseTime(json['housekeeping_updated_at']),
+      housekeepingReadyAt: _parseTime(json['housekeeping_ready_at']),
     );
   }
 
+  static DateTime? _parseTime(dynamic value) =>
+      value == null ? null : DateTime.parse(value as String).toLocal();
+
+  // The only columns a housekeeping change uploads, so it can't undo a
+  // price or name changed on another device.
+  Map<String, dynamic> housekeepingJson() => {
+    'housekeeping_status': housekeepingStatus,
+    'housekeeping_updated_at':
+        housekeepingUpdatedAt?.toUtc().toIso8601String(),
+    'housekeeping_ready_at': housekeepingReadyAt?.toUtc().toIso8601String(),
+  };
+
+  // Everything except housekeeping, which housekeepingJson sends.
   Map<String, dynamic> toJson() {
     return {
       'uuid': uuid,
@@ -251,6 +313,8 @@ class RoomClass extends HiveObject {
     int? housekeepingStatus,
     bool? ordersRestricted,
     String? restrictedReason,
+    DateTime? housekeepingUpdatedAt,
+    DateTime? housekeepingReadyAt,
   }) {
     return RoomClass(
       uuid: uuid ?? this.uuid,
@@ -279,6 +343,9 @@ class RoomClass extends HiveObject {
       housekeepingStatus: housekeepingStatus ?? this.housekeepingStatus,
       ordersRestricted: ordersRestricted ?? this.ordersRestricted,
       restrictedReason: restrictedReason ?? this.restrictedReason,
+      housekeepingUpdatedAt:
+          housekeepingUpdatedAt ?? this.housekeepingUpdatedAt,
+      housekeepingReadyAt: housekeepingReadyAt ?? this.housekeepingReadyAt,
     );
   }
 }

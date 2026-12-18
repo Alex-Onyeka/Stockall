@@ -865,7 +865,14 @@ class AuthService extends ChangeNotifier {
         );
         return 0;
       } else {
-        final bool wasWaitress = isWaitressRole();
+        final loggedInUser =
+            LoggedInUserFunc().getLoggedInUser()?.loggedInUser;
+        final bool wasPinStaff =
+            loggedInUser != null &&
+            (loggedInUser.isStaffAccount ||
+                ((loggedInUser.username ?? '').trim().isNotEmpty &&
+                    (loggedInUser.email ?? '').trim().isEmpty));
+        final bool openPinLogin = wasPinStaff || isWaitressRole();
         final rootNav = Navigator.of(
           context,
           rootNavigator: true,
@@ -926,7 +933,7 @@ class AuthService extends ChangeNotifier {
             builder: (context) {
               return LoginPage(
                 useDemoLogin: false,
-                initialIsPinLogin: wasWaitress,
+                initialIsPinLogin: openPinLogin,
               );
             },
           ),

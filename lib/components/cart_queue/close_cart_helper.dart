@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/cart_pin_settings/cart_pin_settings.dart';
 import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
-import 'package:stockall/components/pin_code_widget/my_pin_code_widget.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/providers/online_carts_provider.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -28,10 +28,9 @@ void showCloseCartDialog({
               'You are about to Delete Entire Cart from the Queue, This action can not be reversed are you sure you want to proceed?',
           title: 'Are you sure?',
           action: () async {
-            if (cartItem.cartItems.isNotEmpty &&
-                returnShopProvider().userShop()?.trackCart == true) {
-              final res = await pinCodeActionWithComment(
-                isMain: true,
+            if (cartItem.cartItems.isNotEmpty) {
+              final res = await verifyCartPinActionWithComment(
+                activity: CartPinActivity.deleteCart,
                 context: dialogContext,
               );
               if (!res.verified || !dialogContext.mounted) return;
@@ -81,10 +80,9 @@ void showCloseCartDialog({
                     action: () async {
                       Navigator.of(confirmContext).pop();
                       if (shouldDeleteCloud &&
-                          cartItem.cartItems.isNotEmpty &&
-                          returnShopProvider().userShop()?.trackCart == true) {
-                        final res = await pinCodeActionWithComment(
-                          isMain: true,
+                          cartItem.cartItems.isNotEmpty) {
+                        final res = await verifyCartPinActionWithComment(
+                          activity: CartPinActivity.deleteCart,
                           context: dialogContext,
                         );
                         if (!res.verified || !dialogContext.mounted) return;

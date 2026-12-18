@@ -5,6 +5,7 @@ import 'package:stockall/pages/report/customer_report/customer_account_transacti
 import 'package:stockall/pages/report/customer_report/customer_account_transactions/platforms/customer_account_transactions_mobile.dart';
 import 'package:stockall/pages/report/customer_report/customer_report_table/components/customer_report_table_view.dart';
 import 'package:stockall/pages/report/sales_report_/receipts_report_main/class/receipts_report_main_logic.dart';
+import 'package:stockall/services/report_access.dart';
 
 /// Account Transactions table of one customer. Only reachable from the
 /// Customer Analysis page.
@@ -24,6 +25,9 @@ class CustomerAccountTransactionsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (env == null && !canOpenReport(context, ReportId.customers)) {
+      return const ReportAccessDenied();
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < tabletScreen) {

@@ -160,6 +160,17 @@ class Authorizations {
   String manageMultipleUnits = 'Manage Multiple Units';
   String selectMultiplePriceDuringSales =
       'Select Multiple Price During Sales';
+
+  //
+  //
+
+  String addStorageProduct = 'Add Storage Items';
+  String updateStorageProduct = 'Update Storage Items';
+  String deleteStorageProduct = 'Delete Storage Items';
+  String updateStorageItemQuantity =
+      'Update Storage Item Quantity';
+  //
+  //
   String editSellingPrice = 'Edit Selling Price';
   String setCustomPriceDuringSales =
       'Set Custom Price During Sales';
@@ -353,6 +364,21 @@ class Authorizations {
   String viewOrders = 'View Orders';
   String viewReports = 'View Reports';
 
+  // Report Permissions: who sees which report is in
+  // services/report_access.dart.
+  String viewBusinessSessionsReport =
+      'View Business Sessions Report';
+  String viewServicesReport = 'View Services Report';
+  String viewProductionReport = 'View Production Report';
+  String viewOrderReport = 'View Order Report';
+  String viewPurchaseReport = 'View Purchase Report';
+  String viewSupplierReport = 'View Supplier Report';
+  String viewCustomerReport = 'View Customer Report';
+  String viewStaffReport = 'View Staff Report';
+  String viewExpensesReport = 'View Expenses Report';
+  String viewEventsLog = 'View Events Log';
+  String viewErrorLog = 'View Error Log';
+
   // Services Permissions
   String addServices = 'Add Services';
   String updateServices = 'Update Services';
@@ -367,6 +393,8 @@ class Authorizations {
   String createServiceAttendants = 'Create Service Attendants';
   String updateServiceAttendants = 'Update Service Attendants';
   String deleteServiceAttendants = 'Delete Service Attendants';
+
+  String manageEasyStaffLogin = 'Manage Easy Staff Login';
 }
 
 /// The Services permissions. The Customize Staff Role page lists them
@@ -561,6 +589,40 @@ Future<void> printReceiptA4Pdf({
   );
 }
 
+// Builds the PDF bytes for receipt downloads. For booking payment/refund
+// receipts, obeys Printer Settings (A4 vs Receipt Roll 58mm/80mm) and the
+// corresponding Booking document template.
+Future<Uint8List> _buildReceiptDownloadPdf({
+  required TempMainReceipt receipt,
+  required String staffName,
+  required List<TempProductSaleRecord> records,
+  required TempShopClass shop,
+  required BuildContext context,
+}) async {
+  if (receipt.isBookingReceipt) {
+    final activeSettings =
+        await AppPrinterService.loadSettings();
+    if (activeSettings.documentType ==
+        AppPrintDocumentType.roll) {
+      return _buildPdfRoll(
+        receipt,
+        records,
+        staffName,
+        shop,
+        context,
+        activeSettings.printerTypeInt,
+      );
+    }
+  }
+  return _buildPdf(
+    receipt,
+    staffName,
+    records,
+    shop,
+    context,
+  );
+}
+
 Future<void> generateAndPreviewPdf({
   required TempMainReceipt receipt,
   required String staffName,
@@ -576,13 +638,14 @@ Future<void> generateAndPreviewPdf({
         listen: false,
       ).toggleIsLoading(true);
       try {
-        final Uint8List bytes = await _buildPdf(
-          receipt,
-          staffName,
-          records,
-          shop,
-          context,
-        );
+        final Uint8List bytes =
+            await _buildReceiptDownloadPdf(
+              receipt: receipt,
+              staffName: staffName,
+              records: records,
+              shop: shop,
+              context: context,
+            );
         final now = DateTime.now();
 
         // dart:io Platform is not available on web.
@@ -757,9 +820,10 @@ Future<Uint8List> _buildPdfRoll(
 ) async {
   // Booking payments and refunds have no item lines; their roll is drawn
   // from the shared document (lib/services/documents/booking_roll_pdf.dart),
-  // with the Booking roll template's header and remark. A service booking's
-  // are the same, with the Receipt template's.
-  if (receipt.isBookingReceipt || receipt.isServiceRecordReceipt) {
+  // with the Booking roll template's header and remark. Service record
+  // payments and refunds too, with the Receipt roll template's.
+  if (receipt.isBookingReceipt ||
+      (receipt.isServiceRecordReceipt && records.isEmpty)) {
     return buildBookingRollPdf(
       receiptDownloadDocument(
         receipt: receipt,
@@ -1750,12 +1814,12 @@ void downloadPdfWeb({
     context: context,
     action: () async {
       try {
-        final pdfBytes = await _buildPdf(
-          receipt,
-          staffName,
-          records,
-          returnShopProvider().userShop()!,
-          context,
+        final pdfBytes = await _buildReceiptDownloadPdf(
+          receipt: receipt,
+          staffName: staffName,
+          records: records,
+          shop: returnShopProvider().userShop()!,
+          context: context,
         );
         downloadPdfBytesWeb(pdfBytes, filename);
       } catch (e, stackTrace) {

@@ -34,6 +34,7 @@ class DocShopAssets {
 
   factory DocShopAssets.current() {
     final provider = returnShopProvider();
+    provider.loadCachedLogo();
     return DocShopAssets(
       logo: provider.selectedLogo,
       logoIsWide:

@@ -976,6 +976,7 @@ class ShopProvider extends ChangeNotifier {
     returnRoomCategoriesProvider().clearCategories();
     returnRoomsProvider().clearRooms();
     returnBookingRecordsProvider().clearBookings();
+    returnRoomServiceRecordsProvider().clearRecords();
     if (OnlineCartsProvider().isFeatureEnabled) {
       await OnlineCartsProvider().flushPendingDebounces();
       await OnlineCartsProvider().syncPendingCarts();
@@ -1639,6 +1640,57 @@ class ShopProvider extends ChangeNotifier {
     }
   }
 
+  Future<int> updateTrackCartSettings({
+    required bool trackCart,
+    required Map<String, String> cartPinRules,
+  }) async {
+    final shop = userShop();
+    if (shop == null || shop.shopId == null) return 0;
+    final isOnline = await connectivity.isOnline();
+    isTrackCartLoading = true;
+    notifyListeners();
+    try {
+      if (isOnline) {
+        final res =
+            await supabase
+                .from('shops')
+                .update({
+                  'track_cart': trackCart,
+                  'cart_pin_rules': cartPinRules,
+                })
+                .eq('shop_id', shop.shopId!)
+                .select()
+                .maybeSingle();
+        if (res == null) {
+          await mainLocalLog('Track Cart Settings Update Failed');
+          isTrackCartLoading = false;
+          notifyListeners();
+          return 0;
+        }
+        await _applyUpdatedShopResponse(res);
+        isTrackCartLoading = false;
+        notifyListeners();
+        return 1;
+      } else {
+        shop.updatedAt = DateTime.now();
+        shop.trackCart = trackCart;
+        shop.cartPinRules = Map<String, String>.from(cartPinRules);
+        await ShopFunc().updateShop(shop);
+        await UpdatedShopFunc().createUpdatedShop(UpdatedShop(shop: shop));
+        isTrackCartLoading = false;
+        notifyListeners();
+        return 1;
+      }
+    } catch (e) {
+      await mainLocalLog(
+        '❌ Failed to Update Track Cart Settings: ${e.toString()}',
+      );
+      isTrackCartLoading = false;
+      notifyListeners();
+      return 0;
+    }
+  }
+
   bool isUseItemImagesLoading = false;
 
   bool isUseItemImagesEnabled() {
@@ -2105,6 +2157,7 @@ class ShopProvider extends ChangeNotifier {
     String? bookingStartTimeString,
     String? bookingEndTimeString,
     required int? roomCleaningMinutes,
+    int? overstayGraceMinutes,
   }) async {
     final shop = userShop();
     if (shop == null || shop.shopId == null) return 0;
@@ -2120,6 +2173,7 @@ class ShopProvider extends ChangeNotifier {
                   'booking_start_time': bookingStartTimeString,
                   'booking_end_time': bookingEndTimeString,
                   'room_cleaning_minutes': roomCleaningMinutes,
+                  'overstay_grace_minutes': overstayGraceMinutes,
                 })
                 .eq('shop_id', shop.shopId!)
                 .select()
@@ -2135,6 +2189,7 @@ class ShopProvider extends ChangeNotifier {
         shop.bookingStartTimeString = bookingStartTimeString;
         shop.bookingEndTimeString = bookingEndTimeString;
         shop.roomCleaningMinutes = roomCleaningMinutes;
+        shop.overstayGraceMinutes = overstayGraceMinutes;
         await ShopFunc().updateShop(shop);
         await UpdatedShopFunc().createUpdatedShop(UpdatedShop(shop: shop));
       }
@@ -2183,6 +2238,7 @@ class ShopProvider extends ChangeNotifier {
             .getCategories();
         await returnRoomsProvider().getRooms();
         await returnBookingRecordsProvider().getBookings();
+        await returnRoomServiceRecordsProvider().getRecords();
       }
       return 1;
     } catch (e) {

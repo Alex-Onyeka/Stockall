@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/services/temp_service.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
@@ -364,60 +366,96 @@ class _RightBarSectionState extends State<RightBarSection> {
                           ),
                           if (showsServices)
                             Expanded(
-                              child: ListView(
-                                children:
-                                    paneServices(context)
-                                        .map(
-                                          (service) =>
-                                              ServiceTileCartSearch(
-                                                service: service,
-                                                theme: theme,
-                                                action: () {
-                                                  addServiceToCartFromList(
-                                                    context: context,
+                              child: ScrollConfiguration(
+                                behavior: ScrollConfiguration.of(
+                                  context,
+                                ).copyWith(
+                                  dragDevices: {
+                                    PointerDeviceKind.touch,
+                                    PointerDeviceKind.mouse,
+                                    PointerDeviceKind.trackpad,
+                                  },
+                                ),
+                                child: RefreshIndicator(
+                                  onRefresh: () async {
+                                    await returnServicesProvider()
+                                        .fetchServices(
+                                          shopId: shopId(),
+                                          forceRemote: true,
+                                        );
+                                    if (mounted) setState(() {});
+                                  },
+                                  child: ListView(
+                                    physics:
+                                        const AlwaysScrollableScrollPhysics(),
+                                    children:
+                                        paneServices(context)
+                                            .map(
+                                              (service) =>
+                                                  ServiceTileCartSearch(
                                                     service: service,
-                                                  );
-                                                },
-                                              ),
-                                        )
-                                        .toList(),
+                                                    theme: theme,
+                                                    action: () {
+                                                      addServiceToCartFromList(
+                                                        context: context,
+                                                        service: service,
+                                                      );
+                                                    },
+                                                  ),
+                                            )
+                                            .toList(),
+                                  ),
+                                ),
                               ),
                             )
                           else
-                          Expanded(
-                            child: ListView(
-                              children:
-                                  returnData()
-                                      .productList()
-                                      .where((item) {
-                                        if (currentCat ==
-                                            null) {
-                                          return true;
-                                        } else {
-                                          return item
-                                                  .categories
-                                                  ?.contains(
-                                                    currentCat,
-                                                  ) ==
-                                              true;
-                                        }
-                                      })
-                                      .map(
-                                        (
-                                          product,
-                                        ) => ProductTileCartSearch(
-                                          theme: theme,
-                                          product: product,
-                                          action: () {
-                                            addItemToCartFromCartItemList(
-                                              useTempCart:
-                                                  false,
-                                              closeAction:
-                                                  () {},
-                                              context:
-                                                  context,
-                                              priceController:
-                                                  priceController,
+                            Expanded(
+                              child: ScrollConfiguration(
+                                behavior: ScrollConfiguration.of(
+                                  context,
+                                ).copyWith(
+                                  dragDevices: {
+                                    PointerDeviceKind.touch,
+                                    PointerDeviceKind.mouse,
+                                    PointerDeviceKind.trackpad,
+                                  },
+                                ),
+                                child: RefreshIndicator(
+                                  onRefresh: () async {
+                                    await returnData().getProducts(
+                                      shopId(),
+                                    );
+                                    if (mounted) setState(() {});
+                                  },
+                                  child: ListView(
+                                    physics:
+                                        const AlwaysScrollableScrollPhysics(),
+                                    children:
+                                        returnData()
+                                            .productList()
+                                            .where((item) {
+                                              if (currentCat == null) {
+                                                return true;
+                                              } else {
+                                                return item.categories
+                                                        ?.contains(
+                                                          currentCat,
+                                                        ) ==
+                                                    true;
+                                              }
+                                            })
+                                            .map(
+                                              (product) =>
+                                                  ProductTileCartSearch(
+                                                    theme: theme,
+                                                    product: product,
+                                                    action: () {
+                                                      addItemToCartFromCartItemList(
+                                                        useTempCart: false,
+                                                        closeAction: () {},
+                                                        context: context,
+                                                        priceController:
+                                                            priceController,
                                               priceNode:
                                                   priceNode,
                                               product:
@@ -433,9 +471,11 @@ class _RightBarSectionState extends State<RightBarSection> {
                                           },
                                         ),
                                       )
-                                      .toList(),
+                                            .toList(),
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
                         ],
                       ),
                     ),

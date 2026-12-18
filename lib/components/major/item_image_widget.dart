@@ -142,12 +142,14 @@ class _LargeImageViewerDialogState
       for (final item in widget.items)
         {
           'url': item.imageUrl ?? '',
-          if (item.bytes != null) 'bytes': base64Encode(item.bytes!),
+          if (item.bytes != null)
+            'bytes': base64Encode(item.bytes!),
         },
     ];
     if (entries.isEmpty) return;
     final title =
-        (widget.itemName != null && widget.itemName!.trim().isNotEmpty)
+        (widget.itemName != null &&
+                widget.itemName!.trim().isNotEmpty)
             ? widget.itemName!.trim()
             : 'Photos';
     returnMultiDisplayProvider().showHotelView({
@@ -155,7 +157,10 @@ class _LargeImageViewerDialogState
       'window_title': title,
       'room_name': title,
       'entries': entries,
-      'images': [for (final item in widget.items) item.imageUrl ?? ''],
+      'images': [
+        for (final item in widget.items)
+          item.imageUrl ?? '',
+      ],
       'current_index': index.clamp(0, entries.length - 1),
     });
   }
@@ -1072,6 +1077,7 @@ class ItemDetailsHeaderSection extends StatelessWidget {
   final String? imageUrl;
   final List<String> allImageUrls;
   final String name;
+  final String? description;
   final String dateCreatedText;
   final double? nameFontSize;
   final double? dateFontSize;
@@ -1084,6 +1090,7 @@ class ItemDetailsHeaderSection extends StatelessWidget {
     required this.imageUrl,
     this.allImageUrls = const [],
     required this.name,
+    this.description,
     required this.dateCreatedText,
     this.nameFontSize,
     this.dateFontSize,
@@ -1098,6 +1105,11 @@ class ItemDetailsHeaderSection extends StatelessWidget {
           context: context,
         ).isUseItemImagesEnabled();
 
+    final trimmedDescription = description?.trim();
+    final hasDescription =
+        trimmedDescription != null &&
+        trimmedDescription.isNotEmpty;
+
     if (!useImages) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -1110,6 +1122,19 @@ class ItemDetailsHeaderSection extends StatelessWidget {
               fontWeight: FontWeight.bold,
             ),
           ),
+          if (hasDescription) ...[
+            const SizedBox(height: 4),
+            Text(
+              trimmedDescription,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: (dateFontSize ?? 13) - 3,
+                color: Colors.grey.shade700,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+          const SizedBox(height: 2),
           Text(
             dateCreatedText,
             style: TextStyle(
@@ -1157,6 +1182,18 @@ class ItemDetailsHeaderSection extends StatelessWidget {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
+                if (hasDescription) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    trimmedDescription,
+                    textAlign: TextAlign.left,
+                    style: TextStyle(
+                      fontSize: (dateFontSize ?? 13) - 2,
+                      color: Colors.grey.shade700,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 3),
                 Text(
                   dateCreatedText,

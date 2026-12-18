@@ -115,8 +115,9 @@ RoomStatusInfo roomStatusAt({
 }
 
 // The next moment after [now] at which any room's status can change (a
-// booking or unavailable period starting or ending), or null if none.
-// Used to refresh room tiles exactly when a booking starts or ends.
+// booking or unavailable period starting or ending, or a room becoming
+// ready by itself), or null if none. Used to refresh room tiles exactly
+// when that happens.
 DateTime? nextStatusChange({
   required Iterable<RoomClass> rooms,
   required Iterable<BookingRecord> bookings,
@@ -131,6 +132,7 @@ DateTime? nextStatusChange({
   final managedRooms = <String>{};
   for (final room in rooms) {
     if (room.manageAvailability) managedRooms.add(room.uuid);
+    consider(room.housekeepingReadyAt);
     for (final period in room.getUnavailablePeriods()) {
       consider(period.start);
       consider(period.end);

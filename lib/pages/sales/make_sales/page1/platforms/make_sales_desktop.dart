@@ -15,7 +15,7 @@ import 'package:stockall/components/discount_setter.dart/discount_setter_widget.
 import 'package:stockall/components/major/empty_widget_display.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/components/my_calculator.dart';
-import 'package:stockall/components/pin_code_widget/my_pin_code_widget.dart';
+import 'package:stockall/classes/cart_pin_settings/cart_pin_settings.dart';
 import 'package:stockall/components/text_fields/edit_cart_text_field.dart';
 import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/components/text_fields/money_textfield.dart';
@@ -750,13 +750,13 @@ class _MakeSalesDesktopState
                                             closeAction();
                                           } else if (existingQtty >
                                               qqty) {
-                                            var res =
-                                                await pinCodeActionWithComment(
-                                                  isMain:
-                                                      false,
-                                                  context:
-                                                      context,
-                                                );
+                                            var res = await verifyCartPinActionWithComment(
+                                              activity:
+                                                  CartPinActivity
+                                                      .deductItemQuantity,
+                                              context:
+                                                  context,
+                                            );
                                             if (res
                                                 .verified) {
                                               editCartItem
@@ -1158,25 +1158,15 @@ class _MakeSalesDesktopState
                                                   .currentCart()
                                                   .cartItems
                                                   .isNotEmpty) {
-                                                if (returnShopProvider()
-                                                        .userShop()
-                                                        ?.trackCart ==
-                                                    true) {
-                                                  var res = await pinCodeActionWithComment(
-                                                    isMain:
-                                                        true,
-                                                    context:
-                                                        context,
-                                                  );
-                                                  if (res
-                                                      .verified) {
-                                                    returnSalesProvider()
-                                                        .clearCart();
-                                                    Navigator.of(
+                                                var res = await verifyCartPinActionWithComment(
+                                                  activity:
+                                                      CartPinActivity
+                                                          .clearCart,
+                                                  context:
                                                       context,
-                                                    ).pop();
-                                                  }
-                                                } else {
+                                                );
+                                                if (res
+                                                    .verified) {
                                                   returnSalesProvider()
                                                       .clearCart();
                                                   Navigator.of(
@@ -1838,33 +1828,22 @@ class _MakeSalesDesktopState
                                                                                       title:
                                                                                           'Remove Item?',
                                                                                       action: () async {
-                                                                                        if (returnShopProvider().userShop()?.trackCart ==
-                                                                                            true) {
-                                                                                          var res = await pinCodeActionWithComment(
-                                                                                            isMain:
-                                                                                                false,
-                                                                                            context:
-                                                                                                context,
-                                                                                          );
-                                                                                          if (res.verified &&
-                                                                                              context.mounted) {
-                                                                                            Navigator.of(
-                                                                                              confirmContext,
-                                                                                            ).pop();
-                                                                                            returnSalesProvider().removeItemFromCart(
-                                                                                              item,
+                                                                                        var res = await verifyCartPinActionWithComment(
+                                                                                          activity:
+                                                                                              CartPinActivity.deleteItem,
+                                                                                          context:
                                                                                               context,
-                                                                                              voidReason:
-                                                                                                  res.comment,
-                                                                                            );
-                                                                                          }
-                                                                                        } else {
+                                                                                        );
+                                                                                        if (res.verified &&
+                                                                                            context.mounted) {
                                                                                           Navigator.of(
                                                                                             confirmContext,
                                                                                           ).pop();
                                                                                           returnSalesProvider().removeItemFromCart(
                                                                                             item,
                                                                                             context,
+                                                                                            voidReason:
+                                                                                                res.comment,
                                                                                           );
                                                                                         }
                                                                                       },
@@ -1978,33 +1957,22 @@ class _MakeSalesDesktopState
                                                                                             title:
                                                                                                 'Remove Item?',
                                                                                             action: () async {
-                                                                                              if (returnShopProvider().userShop()?.trackCart ==
-                                                                                                  true) {
-                                                                                                var res = await pinCodeActionWithComment(
-                                                                                                  isMain:
-                                                                                                      false,
-                                                                                                  context:
-                                                                                                      context,
-                                                                                                );
-                                                                                                if (res.verified &&
-                                                                                                    context.mounted) {
-                                                                                                  Navigator.of(
-                                                                                                    confirmContext,
-                                                                                                  ).pop();
-                                                                                                  returnSalesProvider().removeItemFromCart(
-                                                                                                    item,
+                                                                                              var res = await verifyCartPinActionWithComment(
+                                                                                                activity:
+                                                                                                    CartPinActivity.deleteItem,
+                                                                                                context:
                                                                                                     context,
-                                                                                                    voidReason:
-                                                                                                        res.comment,
-                                                                                                  );
-                                                                                                }
-                                                                                              } else {
+                                                                                              );
+                                                                                              if (res.verified &&
+                                                                                                  context.mounted) {
                                                                                                 Navigator.of(
                                                                                                   confirmContext,
                                                                                                 ).pop();
                                                                                                 returnSalesProvider().removeItemFromCart(
                                                                                                   item,
                                                                                                   context,
+                                                                                                  voidReason:
+                                                                                                      res.comment,
                                                                                                 );
                                                                                               }
                                                                                             },

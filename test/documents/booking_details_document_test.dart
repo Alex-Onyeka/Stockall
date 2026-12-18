@@ -359,8 +359,8 @@ void main() {
     ).readAsLinesSync().where((l) => !l.trimLeft().startsWith('//')).join('\n');
 
     test('draws the shared header and remark, none of its own', () {
-      // The A4 header and the roll header both come from the template.
-      expect('templateDocShop(shop, assets, template)'.allMatches(code), hasLength(2));
+      // The A4, roll PDF and ESC/POS headers all come from the template.
+      expect('templateDocShop(shop, assets, template)'.allMatches(code), hasLength(3));
       expect(code, contains('DocRemarkSection(remark)'));
       expect(code, contains('rollPdfHeader('));
       expect(code, contains('rollPdfRemark('));

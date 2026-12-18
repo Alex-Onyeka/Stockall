@@ -6,6 +6,7 @@ import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/constants/subscription/subscription_func.dart';
+import 'package:stockall/helpers/item_department.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/add_product_one/platforms/add_product_desktop.dart';
 import 'package:stockall/pages/products/add_product_one/platforms/add_product_mobile.dart';
@@ -22,6 +23,7 @@ class AddProduct extends StatefulWidget {
 
 class _AddProductState extends State<AddProduct> {
   TextEditingController nameController = TextEditingController();
+  TextEditingController descriptionController = TextEditingController();
 
   TextEditingController costController = TextEditingController();
   TextEditingController sellingController = TextEditingController();
@@ -46,6 +48,7 @@ class _AddProductState extends State<AddProduct> {
   @override
   void dispose() {
     nameController.dispose();
+    descriptionController.dispose();
     costController.dispose();
     sellingController.dispose();
     discountController.dispose();
@@ -227,15 +230,14 @@ class _AddProductState extends State<AddProduct> {
 
     setState(() => _isMultiSaving = true);
 
-    final currentDept =
-        returnDepartmentProvider().currentDepartment();
+    final department = ItemDepartment.current();
     final now = DateTime.now();
     final products = [
       for (final draft in filled)
         draft.toProduct(
           shopId: shopId(),
-          departmentUuid: currentDept?.uuid,
-          departmentName: currentDept?.name,
+          departmentUuid: department.uuid,
+          departmentName: department.name,
           now: now,
         ),
     ];
@@ -288,6 +290,7 @@ class _AddProductState extends State<AddProduct> {
                 costController.text.isNotEmpty ||
                 nameController.text.isNotEmpty ||
                 sellingController.text.isNotEmpty ||
+                descriptionController.text.isNotEmpty ||
                 _drafts.any((d) => d.hasContent),
             didPop: didPop,
           );
@@ -302,6 +305,7 @@ class _AddProductState extends State<AddProduct> {
                 costController: costController,
                 sellingController: sellingController,
                 nameController: nameController,
+                descriptionController: descriptionController,
                 qttyPerGroupController: qttyPerGroupController,
                 wholeSaleController: wholeSaleController,
                 heightController: heightController,
@@ -330,6 +334,7 @@ class _AddProductState extends State<AddProduct> {
                 costController: costController,
                 sellingController: sellingController,
                 nameController: nameController,
+                descriptionController: descriptionController,
                 qttyPerGroupController: qttyPerGroupController,
                 wholeSaleController: wholeSaleController,
                 heightController: heightController,

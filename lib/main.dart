@@ -70,6 +70,7 @@ import 'package:stockall/providers/receipts_provider.dart';
 import 'package:stockall/providers/booking_records_provider.dart';
 import 'package:stockall/providers/room_attendants_provider.dart';
 import 'package:stockall/providers/room_categories_provider.dart';
+import 'package:stockall/providers/room_service_records_provider.dart';
 import 'package:stockall/providers/rooms_provider.dart';
 import 'package:stockall/providers/report_provider.dart';
 import 'package:stockall/providers/sales_provider.dart';
@@ -1381,6 +1382,20 @@ RoomAttendantsProvider returnRoomAttendantsProvider({
   }
 }
 
+RoomServiceRecordsProvider returnRoomServiceRecordsProvider({
+  BuildContext? context,
+  bool listen = true,
+}) {
+  if (context == null) {
+    return RoomServiceRecordsProvider();
+  } else {
+    return Provider.of<RoomServiceRecordsProvider>(
+      context,
+      listen: listen,
+    );
+  }
+}
+
 BookingRecordsProvider returnBookingRecordsProvider({
   BuildContext? context,
   bool listen = true,
@@ -1535,38 +1550,38 @@ class _MyAppState extends State<MyApp>
         ChangeNotifierProvider(
           create: (_) => ThemeProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => SalesProvider(),
+        ChangeNotifierProvider.value(
+          value: SalesProvider(),
         ),
         ChangeNotifierProvider(
           create: (_) => CompProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => NavProvider(),
+        ChangeNotifierProvider.value(
+          value: NavProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => DataProvider(),
+        ChangeNotifierProvider.value(
+          value: DataProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => CustomersProvider(),
+        ChangeNotifierProvider.value(
+          value: CustomersProvider(),
         ),
         ChangeNotifierProvider(
           create: (_) => ValidateInputProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => ShopProvider(),
+        ChangeNotifierProvider.value(
+          value: ShopProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => UserProvider(),
+        ChangeNotifierProvider.value(
+          value: UserProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => ReceiptsProvider(),
+        ChangeNotifierProvider.value(
+          value: ReceiptsProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => InvoicesProvider(),
+        ChangeNotifierProvider.value(
+          value: InvoicesProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => VisibilityBox(),
+        ChangeNotifierProvider.value(
+          value: VisibilityBox(),
         ),
         ChangeNotifierProvider(
           create: (_) => AuthService(),
@@ -1574,20 +1589,20 @@ class _MyAppState extends State<MyApp>
         ChangeNotifierProvider(
           create: (_) => NotificationProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => ExpensesProvider(),
+        ChangeNotifierProvider.value(
+          value: ExpensesProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => DocumentTemplateProvider(),
+        ChangeNotifierProvider.value(
+          value: DocumentTemplateProvider(),
         ),
         ChangeNotifierProvider(
           create: (_) => ReportProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => BusinessSessionProvider(),
+        ChangeNotifierProvider.value(
+          value: BusinessSessionProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => OnlineCartsProvider(),
+        ChangeNotifierProvider.value(
+          value: OnlineCartsProvider(),
         ),
         ChangeNotifierProvider(
           create: (_) => TranslationProvider(),
@@ -1595,148 +1610,149 @@ class _MyAppState extends State<MyApp>
         ChangeNotifierProvider.value(
           value: ConnectivityProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => SubscriptionProvider(),
+        ChangeNotifierProvider.value(
+          value: SubscriptionProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => SubPaymentProvider(),
+        ChangeNotifierProvider.value(
+          value: SubPaymentProvider(),
         ),
         ChangeNotifierProvider(
           create: (_) => AppVersionProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => MultiDisplayProvider(),
+        ChangeNotifierProvider.value(
+          value: MultiDisplayProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => EventsLogProvider(),
+        ChangeNotifierProvider.value(
+          value: EventsLogProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => DepartmentProvider(),
+        ChangeNotifierProvider.value(
+          value: DepartmentProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => InventoryUpdatesProvider(),
+        ChangeNotifierProvider.value(
+          value: InventoryUpdatesProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => SubStaffProvider(),
+        ChangeNotifierProvider.value(
+          value: SubStaffProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => ShopDashboardProvider(),
+        ChangeNotifierProvider.value(
+          value: ShopDashboardProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => PermissionProvider(),
+        ChangeNotifierProvider.value(
+          value: PermissionProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => CategoriesProvider(),
+        ChangeNotifierProvider.value(
+          value: CategoriesProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => DepartmentsDashboardProvider(),
+        ChangeNotifierProvider.value(
+          value: DepartmentsDashboardProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => StorageProductProvider(),
+        ChangeNotifierProvider.value(
+          value: StorageProductProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => SuppliersProvider(),
+        ChangeNotifierProvider.value(
+          value: SuppliersProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => PurchaseProvider(),
+        ChangeNotifierProvider.value(
+          value: PurchaseProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => PurchaseActionProvider(),
+        ChangeNotifierProvider.value(
+          value: PurchaseActionProvider(),
         ),
         // ChangeNotifierProvider(
         //   create: (_) => WaybillProvider(),
         // ),
-        ChangeNotifierProvider(
-          create: (_) => UtilityWidgetProvider(),
+        ChangeNotifierProvider.value(
+          value: UtilityWidgetProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => UtilityConstantProvider(),
+        ChangeNotifierProvider.value(
+          value: UtilityConstantProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => CountryProvider(),
+        ChangeNotifierProvider.value(
+          value: CountryProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => ErrorLogProvider(),
+        ChangeNotifierProvider.value(
+          value: ErrorLogProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => QuantityUpdateProvider(),
+        ChangeNotifierProvider.value(
+          value: QuantityUpdateProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => ItemHistoryProvider(),
+        ChangeNotifierProvider.value(
+          value: ItemHistoryProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => ProductionItemHistoryProvider(),
+        ChangeNotifierProvider.value(
+          value: ProductionItemHistoryProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => MaterialsItemHistoryProvider(),
+        ChangeNotifierProvider.value(
+          value: MaterialsItemHistoryProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => MaterialsProvider(),
+        ChangeNotifierProvider.value(
+          value: MaterialsProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => MaterialQuantityUpdateProvider(),
+        ChangeNotifierProvider.value(
+          value: MaterialQuantityUpdateProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => ProductionItemsProvider(),
+        ChangeNotifierProvider.value(
+          value: ProductionItemsProvider(),
         ),
-        ChangeNotifierProvider(
-          create:
-              (_) =>
-                  ProductionItemsQuantityUpdateProvider(),
+        ChangeNotifierProvider.value(
+          value: ProductionItemsQuantityUpdateProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => ProductionRecordsProvider(),
+        ChangeNotifierProvider.value(
+          value: ProductionRecordsProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => ProductionsActionProvider(),
+        ChangeNotifierProvider.value(
+          value: ProductionsActionProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => MaterialsUsageProvider(),
+        ChangeNotifierProvider.value(
+          value: MaterialsUsageProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => MaterialsUsageActionProvider(),
+        ChangeNotifierProvider.value(
+          value: MaterialsUsageActionProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => CustomerAccountReceiptsProvider(),
+        ChangeNotifierProvider.value(
+          value: CustomerAccountReceiptsProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => OrdersProvider(),
+        ChangeNotifierProvider.value(
+          value: OrdersProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => DraftsProvider(),
+        ChangeNotifierProvider.value(
+          value: DraftsProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => OrdersActionProvider(),
+        ChangeNotifierProvider.value(
+          value: OrdersActionProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => StorageItemHistoryProvider(),
+        ChangeNotifierProvider.value(
+          value: StorageItemHistoryProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => RoomsProvider(),
+        ChangeNotifierProvider.value(
+          value: RoomsProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => RoomCategoriesProvider(),
+        ChangeNotifierProvider.value(
+          value: RoomCategoriesProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => RoomAttendantsProvider(),
+        ChangeNotifierProvider.value(
+          value: RoomAttendantsProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => BookingRecordsProvider(),
+        ChangeNotifierProvider.value(
+          value: RoomServiceRecordsProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => ServicesProvider(),
+        ChangeNotifierProvider.value(
+          value: BookingRecordsProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => ServiceRecordsProvider(),
+        ChangeNotifierProvider.value(
+          value: ServicesProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => ServiceCategoriesProvider(),
+        ChangeNotifierProvider.value(
+          value: ServiceRecordsProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => ServiceAttendantsProvider(),
+        ChangeNotifierProvider.value(
+          value: ServiceAttendantsProvider(),
         ),
-        ChangeNotifierProvider(
-          create: (_) => ServicesViewPrefs(),
+        ChangeNotifierProvider.value(
+          value: ServiceCategoriesProvider(),
+        ),
+        ChangeNotifierProvider.value(
+          value: ServicesViewPrefs(),
         ),
       ],
       child: MaterialApp(

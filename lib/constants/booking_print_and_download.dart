@@ -19,12 +19,25 @@ import 'package:stockall/components/alert_dialogues/printer_settings_dialog.dart
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/report/components/export/report_export_spec.dart'
+    show ExportAlign;
+import 'package:stockall/pages/report/components/export/report_roll_builder.dart'
+    show
+        RollDivider,
+        RollGap,
+        RollLine,
+        RollPair,
+        RollPaper,
+        RollText,
+        rollDocumentHeader,
+        rollDocumentRemark;
 import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
 import 'package:stockall/services/documents/document_sections.dart';
 import 'package:stockall/services/documents/pdf_document_kit.dart';
 import 'package:stockall/services/documents/roll_pdf_header.dart';
+import 'package:stockall/services/pos_printing/pos_print_dispatcher.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 
 String _shortBookingRef(BookingRecord booking) {
@@ -152,6 +165,12 @@ DocLayout bookingDetailsLayout({
   final infoFields = <DocField>[
     DocField('Room', booking.roomName),
     DocField('Customer', bookingCustomerText(booking)),
+    if (booking.customerPhone != null &&
+        booking.customerPhone!.trim().isNotEmpty)
+      DocField('Customer Phone', booking.customerPhone!.trim()),
+    if (booking.customerIdNumber != null &&
+        booking.customerIdNumber!.trim().isNotEmpty)
+      DocField('Customer ID', booking.customerIdNumber!.trim()),
     DocField('Status', statusText),
     DocField('Booking Type', BookingType.label(booking.bookingType)),
     DocField('Check-in (Start)', formatDateWithTime(booking.start)),
@@ -179,6 +198,8 @@ DocLayout bookingDetailsLayout({
         '- ${fmt.money(booking.subtotal - booking.amount)}',
       ),
     DocTotalRow('Room Total', fmt.money(money.room)),
+    if (money.overstay > 0)
+      DocTotalRow(overstayChargeLabel(booking), fmt.money(money.overstay)),
     if (money.extraServicesTotal > 0)
       DocTotalRow(
         'Extra Services Total',
@@ -491,6 +512,12 @@ Future<Uint8List> buildBookingDetailsRollPdf({
               divider(),
               infoRow('Booking #:', ref),
               infoRow('Customer:', bookingCustomerText(booking)),
+              if (booking.customerPhone != null &&
+                  booking.customerPhone!.trim().isNotEmpty)
+                infoRow('Phone:', booking.customerPhone!.trim()),
+              if (booking.customerIdNumber != null &&
+                  booking.customerIdNumber!.trim().isNotEmpty)
+                infoRow('Customer ID:', booking.customerIdNumber!.trim()),
               infoRow('Type:', BookingType.label(booking.bookingType)),
               infoRow('Start:', formatDateWithTime(booking.start)),
               infoRow('End:', formatDateWithTime(booking.end)),
@@ -499,6 +526,11 @@ Future<Uint8List> buildBookingDetailsRollPdf({
                 infoRow('Staff:', booking.staffName!),
               divider(),
               row('Room Total:', fmt.money(money.room)),
+              if (money.overstay > 0)
+                row(
+                  '${overstayChargeLabel(booking)}:',
+                  fmt.money(money.overstay),
+                ),
               if (money.extraServicesTotal > 0)
                 row('Extra Services:', fmt.money(money.extraServicesTotal)),
               if (itemOrders.isNotEmpty)
@@ -584,6 +616,177 @@ Future<Uint8List> buildBookingDetailsRollPdf({
   return pdf.save();
 }
 
+// The booking summary for the roll printer (ESC/POS): the same content,
+// in the same order, as buildBookingDetailsRollPdf, which web and "Use
+// system print" print. A change to one goes in both.
+List<RollLine> bookingDetailsRollLines({
+  required BookingRecord booking,
+  required BookingMoney money,
+  required List<TempMainReceipt> payments,
+  required List<BookingOrderEntry> orders,
+  required List<BookingRoomService> services,
+  required TempShopClass shop,
+  required DocShopAssets assets,
+  required DocumentTemplate template,
+  required RollPaper paper,
+}) {
+  final fmt = docFormatFor(shop);
+  final docShop = templateDocShop(shop, assets, template);
+  final ref = _shortBookingRef(booking);
+  final statusText = _bookingStatusText(booking, DateTime.now());
+  final itemOrders = bookingItemOrders(orders);
+  final extraServices = bookingExtraServiceLines(booking, orders);
+  final comment = booking.comment?.trim() ?? '';
+  final cancelReason = booking.cancelReason?.trim() ?? '';
+
+  return [
+    ...rollDocumentHeader(docShop, paper),
+    const RollDivider(),
+    const RollText('BOOKING DETAILS', align: ExportAlign.center, bold: true),
+    RollText(
+      '${booking.roomName} - $statusText',
+      align: ExportAlign.center,
+      bold: true,
+    ),
+    const RollDivider(),
+    RollPair('Booking #:', ref),
+    RollPair('Customer:', bookingCustomerText(booking)),
+    if (booking.customerPhone != null &&
+        booking.customerPhone!.trim().isNotEmpty)
+      RollPair('Phone:', booking.customerPhone!.trim()),
+    if (booking.customerIdNumber != null &&
+        booking.customerIdNumber!.trim().isNotEmpty)
+      RollPair('Customer ID:', booking.customerIdNumber!.trim()),
+    RollPair('Type:', BookingType.label(booking.bookingType)),
+    RollPair('Start:', formatDateWithTime(booking.start)),
+    RollPair('End:', formatDateWithTime(booking.end)),
+    RollPair('Duration:', _bookingDurationText(booking)),
+    if (booking.staffName != null && booking.staffName!.isNotEmpty)
+      RollPair('Staff:', booking.staffName!),
+    const RollDivider(),
+    RollPair('Room Total:', fmt.money(money.room)),
+    if (money.overstay > 0)
+      RollPair('${overstayChargeLabel(booking)}:', fmt.money(money.overstay)),
+    if (money.extraServicesTotal > 0)
+      RollPair('Extra Services:', fmt.money(money.extraServicesTotal)),
+    if (itemOrders.isNotEmpty)
+      RollPair('Orders Total:', fmt.money(money.items)),
+    RollPair('Grand Total:', fmt.money(money.total), bold: true),
+    RollPair('Paid:', fmt.money(money.paid)),
+    if (money.unpaidBalance > bookingMoneyTolerance)
+      RollPair('Balance Due:', fmt.money(money.unpaidBalance), bold: true)
+    else if (money.balance < -bookingMoneyTolerance)
+      RollPair('Overpaid:', fmt.money(-money.balance), bold: true)
+    else
+      const RollPair('Balance:', 'Settled'),
+    if (payments.isNotEmpty) ...[
+      const RollDivider(),
+      const RollText('PAYMENTS & REFUNDS', bold: true),
+      for (final p in payments) ...[
+        RollPair(
+          '${p.salesTypeIndex == 5 ? 'Refund' : 'Payment'} (${p.displayPayments().map((e) => e.method).join(', ')})',
+          '${p.salesTypeIndex == 5 ? '-' : ''}${fmt.money(p.getTotalRevenue().abs())}',
+        ),
+        RollText(formatDateWithTime(p.createdAt)),
+      ],
+    ],
+    if (itemOrders.isNotEmpty) ...[
+      const RollDivider(),
+      const RollText('ORDERS', bold: true),
+      for (final o in itemOrders) ...[
+        RollPair(
+          '${o.kind.label} #${o.number} (${o.itemCount} ${o.itemCount == 1 ? 'item' : 'items'})',
+          fmt.money(o.total),
+          bold: true,
+        ),
+        for (final item in _bookingOrderItemLines(o))
+          RollPair(
+            '- ${item.name.isEmpty ? 'Item' : item.name} x${fmt.number(item.quantity)}',
+            fmt.money(item.amount),
+          ),
+      ],
+    ],
+    if (extraServices.isNotEmpty) ...[
+      const RollDivider(),
+      const RollText('EXTRA SERVICES', bold: true),
+      for (final es in extraServices) ...[
+        RollPair(_extraServiceName(es), fmt.money(es.total)),
+        RollText(
+          '${formatDateWithTime(es.time)} | ${es.doneBy ?? 'No attendant'}${es.status == null ? '' : ' | ${_extraServiceStatus(es)}'}',
+        ),
+      ],
+    ],
+    if (services.isNotEmpty) ...[
+      const RollDivider(),
+      const RollText('ROOM SERVICES', bold: true),
+      for (final s in services) ...[
+        RollText(s.note ?? '-', bold: true),
+        RollText(
+          '${formatDateWithTime(s.time)} | ${s.subStaffName ?? 'No attendant'}',
+        ),
+      ],
+    ],
+    if (comment.isNotEmpty) ...[
+      const RollDivider(),
+      RollText('Note: $comment'),
+    ],
+    if (cancelReason.isNotEmpty) ...[
+      const RollDivider(),
+      RollText('Cancel Reason: $cancelReason'),
+    ],
+    const RollDivider(),
+    RollText('Booking #$ref', align: ExportAlign.center),
+    const RollGap(),
+    ...rollDocumentRemark(template.closingRemark, docShop),
+  ];
+}
+
+/// Builds the booking details PDF bytes according to [settings] (A4 or
+/// Receipt Roll 58mm/80mm) and the matching Booking [DocumentTemplate]
+/// (A4 or Roll).
+Future<Uint8List> buildBookingDetailsPdfForSettings({
+  required BookingRecord booking,
+  required BookingMoney money,
+  required List<TempMainReceipt> payments,
+  required List<BookingOrderEntry> orders,
+  required List<BookingRoomService> services,
+  required TempShopClass shop,
+  required DocShopAssets assets,
+  required AppPrinterSettings settings,
+  DocumentTemplate? template,
+  DocFonts? fonts,
+}) {
+  if (settings.documentType == AppPrintDocumentType.a4) {
+    return buildBookingDetailsA4Pdf(
+      booking: booking,
+      money: money,
+      payments: payments,
+      orders: orders,
+      services: services,
+      shop: shop,
+      assets: assets,
+      template:
+          template ??
+          currentTemplate(TemplateDocType.booking, TemplateFormat.a4),
+      fonts: fonts,
+    );
+  }
+  return buildBookingDetailsRollPdf(
+    booking: booking,
+    money: money,
+    payments: payments,
+    orders: orders,
+    services: services,
+    shop: shop,
+    assets: assets,
+    template:
+        template ??
+        currentTemplate(TemplateDocType.booking, TemplateFormat.roll),
+    printerType: settings.printerTypeInt,
+    fonts: fonts,
+  );
+}
+
 Future<void> downloadBookingDetailsPdf({
   required BuildContext context,
   required ThemeProvider theme,
@@ -607,8 +810,9 @@ Future<void> downloadBookingDetailsPdf({
             action: () async {
               Navigator.of(confirmDialog).pop();
               try {
+                final activeSettings = await AppPrinterService.loadSettings();
                 final shop = returnShopProvider().userShop()!;
-                final bytes = await buildBookingDetailsA4Pdf(
+                final bytes = await buildBookingDetailsPdfForSettings(
                   booking: booking,
                   money: money,
                   payments: payments,
@@ -616,10 +820,7 @@ Future<void> downloadBookingDetailsPdf({
                   services: services,
                   shop: shop,
                   assets: DocShopAssets.current(),
-                  template: currentTemplate(
-                    TemplateDocType.booking,
-                    TemplateFormat.a4,
-                  ),
+                  settings: activeSettings,
                 );
                 final now = DateTime.now();
                 final ref = _shortBookingRef(booking);
@@ -707,30 +908,43 @@ Future<void> printBookingDetails({
                   await AppPrinterService.printPdf(
                     onLayout: (_) async => bytes,
                     name: 'Booking_$ref',
+                    format: PdfPageFormat.a4,
                   );
                 } else {
-                  final pType = activeSettings.printerTypeInt;
-                  final bytes = await buildBookingDetailsRollPdf(
-                    booking: booking,
-                    money: money,
-                    payments: payments,
-                    orders: orders,
-                    services: services,
-                    shop: shop,
-                    assets: assets,
-                    template: currentTemplate(
-                      TemplateDocType.booking,
-                      TemplateFormat.roll,
-                    ),
-                    printerType: pType,
+                  final template = currentTemplate(
+                    TemplateDocType.booking,
+                    TemplateFormat.roll,
                   );
-                  await AppPrinterService.printPdf(
-                    onLayout: (_) async => bytes,
-                    name: 'Booking_$ref',
-                    format:
-                        pType == 1
-                            ? PdfPageFormat.roll57
-                            : PdfPageFormat.roll80,
+                  if (!safeContext.mounted) return;
+                  // Straight to the POS printer (ESC/POS) on mobile and
+                  // desktop; the system print dialog on web.
+                  await printRollLines(
+                    context: safeContext,
+                    shopPrintType: activeSettings.printerTypeInt,
+                    lines:
+                        (paper) => bookingDetailsRollLines(
+                          booking: booking,
+                          money: money,
+                          payments: payments,
+                          orders: orders,
+                          services: services,
+                          shop: shop,
+                          assets: assets,
+                          template: template,
+                          paper: paper,
+                        ),
+                    rollPdf:
+                        (type) => buildBookingDetailsRollPdf(
+                          booking: booking,
+                          money: money,
+                          payments: payments,
+                          orders: orders,
+                          services: services,
+                          shop: shop,
+                          assets: assets,
+                          template: template,
+                          printerType: type,
+                        ),
                   );
                 }
               } catch (e, s) {

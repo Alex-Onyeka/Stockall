@@ -23,12 +23,18 @@ String _unitSuffix(int? unit) {
   }
 }
 
-// "26 hours" (short-time) or "2 days" (full-time, whole days).
+// "26 hours" (short-time), "2 days" (full-time), or "1 day, 2 hours" (full-time + extra hours).
 String billedTimeText(BookingPrice price, int bookingType) {
   final hours = price.billedHours;
-  if (bookingType == BookingType.fullTime && hours % 24 == 0) {
+  if (bookingType == BookingType.fullTime) {
     final days = hours ~/ 24;
-    return '$days day${days == 1 ? '' : 's'}';
+    final remHours = hours % 24;
+    if (days > 0 && remHours > 0) {
+      return '$days day${days == 1 ? '' : 's'}, $remHours hour${remHours == 1 ? '' : 's'}';
+    }
+    if (days > 0) {
+      return '$days day${days == 1 ? '' : 's'}';
+    }
   }
   return '$hours hour${hours == 1 ? '' : 's'}';
 }
@@ -71,6 +77,11 @@ class BookingPriceBreakdown extends StatelessWidget {
         ('Rate', 'No price'),
       if (price.hasRate && isUnit)
         ('Quantity', '× ${formatLargeNumberDouble(roundMoney(price.quantity))}'),
+      if (price.extraHours > 0 && price.extraHoursAmount > 0)
+        (
+          'Extra hours (${price.extraHours} hr${price.extraHours == 1 ? '' : 's'})',
+          '+ ${money(price.extraHoursAmount)}',
+        ),
       if (price.hasRate) ('Subtotal', money(price.subtotal)),
       if (price.discountAmount > 0)
         (

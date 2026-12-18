@@ -477,37 +477,33 @@ class ProductLinkingHelper {
         globalProductId: branchClusterId,
         globalDepartmentProductId: deptClusterId,
         // Reset storage allocations since destination does not share storage
-        storageUuid: null,
         totalQttyInStorage: 0,
         totalQttyInStorageDouble: 0.0,
         // Branch vs Department specific fields
-        departmentUuid:
-            isBranchTransfer
-                ? null
-                : targetDepartment?.uuid,
-        departmentName:
-            isBranchTransfer
-                ? null
-                : targetDepartment?.name,
         departmentUuids:
             isBranchTransfer
                 ? []
                 : (targetDepartment?.uuid != null
                     ? [targetDepartment!.uuid]
                     : []),
-        category:
-            isBranchTransfer
-                ? null
-                : sourceProduct.category,
-        categoryUuid:
-            isBranchTransfer
-                ? null
-                : sourceProduct.categoryUuid,
         categories:
             isBranchTransfer
                 ? []
                 : (sourceProduct.categories ?? []),
       )
+        // Set here because copyWith keeps the source's value for a
+        // null: another branch doesn't have this shop's departments,
+        // categories or storage.
+        ..departmentUuid =
+            isBranchTransfer ? null : targetDepartment?.uuid
+        ..departmentName =
+            isBranchTransfer ? null : targetDepartment?.name
+        ..category =
+            isBranchTransfer ? null : sourceProduct.category
+        ..categoryUuid =
+            isBranchTransfer ? null : sourceProduct.categoryUuid
+        ..storageUuid =
+            isBranchTransfer ? null : sourceProduct.storageUuid
         ..imageUrl = null
         ..imageUrls = const [];
 

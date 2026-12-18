@@ -28,18 +28,24 @@ class StorageDetailsMobile extends StatefulWidget {
   });
 
   @override
-  State<StorageDetailsMobile> createState() => _StorageDetailsMobileState();
+  State<StorageDetailsMobile> createState() =>
+      _StorageDetailsMobileState();
 }
 
-class _StorageDetailsMobileState extends State<StorageDetailsMobile> {
+class _StorageDetailsMobileState
+    extends State<StorageDetailsMobile> {
   bool isLoading = false;
   bool showSuccess = false;
 
   @override
   Widget build(BuildContext context) {
     List<TempStorageProducts>? productList =
-        returnStorageProductProvider(context: context).storageProductListMain
-            .where((product) => product.uuid == widget.productUuid)
+        returnStorageProductProvider(context: context)
+            .storageProductListMain
+            .where(
+              (product) =>
+                  product.uuid == widget.productUuid,
+            )
             .toList();
     if (productList.isEmpty) {
       return Scaffold(
@@ -58,7 +64,8 @@ class _StorageDetailsMobileState extends State<StorageDetailsMobile> {
               title: 'Details',
               widget: Visibility(
                 visible: authorization(
-                  authorized: Authorizations().viewItemsHistory,
+                  authorized:
+                      Authorizations().viewItemsHistory,
                 ),
                 child: InkWell(
                   mouseCursor: SystemMouseCursors.click,
@@ -76,16 +83,26 @@ class _StorageDetailsMobileState extends State<StorageDetailsMobile> {
                     );
                   },
                   child: Container(
-                    padding: EdgeInsets.symmetric(vertical: 5, horizontal: 5),
+                    padding: EdgeInsets.symmetric(
+                      vertical: 5,
+                      horizontal: 5,
+                    ),
                     decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(3),
+                      borderRadius: BorderRadius.circular(
+                        3,
+                      ),
                     ),
                     child: Row(
                       spacing: 3,
                       children: [
                         Text(
                           style: TextStyle(
-                            fontSize: widget.theme.mobileTexts.b3.fontSize,
+                            fontSize:
+                                widget
+                                    .theme
+                                    .mobileTexts
+                                    .b3
+                                    .fontSize,
                             fontWeight: FontWeight.bold,
                           ),
                           'History',
@@ -103,28 +120,43 @@ class _StorageDetailsMobileState extends State<StorageDetailsMobile> {
               ),
             ),
             body: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 15.0),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 15.0,
+              ),
               child: Column(
                 children: [
                   Expanded(
                     child: SingleChildScrollView(
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.center,
+                        crossAxisAlignment:
+                            CrossAxisAlignment.center,
                         children: [
                           SizedBox(height: 10),
                           ItemDetailsHeaderSection(
                             itemUuid: product.uuid,
                             imageUrl: product.imageUrl,
-                            allImageUrls: product.effectiveImageUrls,
+                            allImageUrls:
+                                product.effectiveImageUrls,
                             name: product.name,
                             dateCreatedText:
                                 'Date Created: ${formatDateTime(product.createdAt ?? DateTime.now())}',
                             nameFontSize:
-                                widget.theme.mobileTexts.h4.fontSize,
+                                widget
+                                    .theme
+                                    .mobileTexts
+                                    .h4
+                                    .fontSize,
                             dateFontSize:
-                                widget.theme.mobileTexts.b3.fontSize,
+                                widget
+                                    .theme
+                                    .mobileTexts
+                                    .b3
+                                    .fontSize,
                             dateColor:
-                                widget.theme.lightModeColor.secColor200,
+                                widget
+                                    .theme
+                                    .lightModeColor
+                                    .secColor200,
                             extraSubtitle:
                                 product.quantityType == 2
                                     ? Text(
@@ -135,7 +167,8 @@ class _StorageDetailsMobileState extends State<StorageDetailsMobile> {
                                                 .mobileTexts
                                                 .b3
                                                 .fontSize,
-                                        fontWeight: FontWeight.bold,
+                                        fontWeight:
+                                            FontWeight.bold,
                                       ),
                                       '2D Item. Sheet Size:${formatDimensionsLabel(product.widthDimension, product.heightDimension, unit: product.dimensionUnit)}',
                                     )
@@ -143,11 +176,14 @@ class _StorageDetailsMobileState extends State<StorageDetailsMobile> {
                           ),
                           SizedBox(height: 20),
                           if (authorization(
-                                authorized: Authorizations().manageCostPrice,
+                                authorized:
+                                    Authorizations()
+                                        .manageCostPrice,
                               ) ||
                               authorization(
                                 authorized:
-                                    Authorizations().viewStorageFinance,
+                                    Authorizations()
+                                        .viewStorageFinance,
                               )) ...[
                             Row(
                               children: [
@@ -155,75 +191,98 @@ class _StorageDetailsMobileState extends State<StorageDetailsMobile> {
                                   child: TabContainer(
                                     isMoney: true,
                                     text: 'Cost Price',
-                                    price: product.costPrice ?? 0,
+                                    price:
+                                        product.costPrice ??
+                                        0,
                                     theme: widget.theme,
-                                    backGround: const Color.fromARGB(
-                                      24,
-                                      240,
-                                      206,
-                                      104,
-                                    ),
-                                    border: const Color.fromARGB(
-                                      71,
-                                      228,
-                                      225,
-                                      41,
-                                    ),
+                                    backGround:
+                                        const Color.fromARGB(
+                                          24,
+                                          240,
+                                          206,
+                                          104,
+                                        ),
+                                    border:
+                                        const Color.fromARGB(
+                                          71,
+                                          228,
+                                          225,
+                                          41,
+                                        ),
                                   ),
                                 ),
                               ],
                             ),
                             SizedBox(height: 20),
                           ],
-                          quantityInStockWidgetStorageItem(context, product),
+                          quantityInStockWidgetStorageItem(
+                            context,
+                            product,
+                          ),
                           SizedBox(height: 20),
-                          Divider(height: 15, color: Colors.grey.shade200),
+                          Divider(
+                            height: 15,
+                            color: Colors.grey.shade200,
+                          ),
                           Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
+                            mainAxisAlignment:
+                                MainAxisAlignment.center,
                             children: [
                               Text(
                                 style: TextStyle(
                                   fontSize:
-                                      widget.theme.mobileTexts.b2.fontSize,
-                                  fontWeight: FontWeight.bold,
+                                      widget
+                                          .theme
+                                          .mobileTexts
+                                          .b2
+                                          .fontSize,
+                                  fontWeight:
+                                      FontWeight.bold,
                                 ),
                                 'Products',
                               ),
                             ],
                           ),
-                          Divider(height: 15, color: Colors.grey.shade200),
+                          Divider(
+                            height: 15,
+                            color: Colors.grey.shade200,
+                          ),
                           Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 3.0,
-                            ),
+                            padding:
+                                const EdgeInsets.symmetric(
+                                  horizontal: 3.0,
+                                ),
                             child: Column(
                               spacing: 0,
                               children: [
                                 ManageProductsStorage(
-                                  productUuid: widget.productUuid,
+                                  productUuid:
+                                      widget.productUuid,
                                   theme: widget.theme,
                                 ),
                                 SizedBox(height: 5),
                                 Column(
                                   children:
-                                      returnData(context: context)
-                                          .productListMain
+                                      returnData(
+                                            context:
+                                                context,
+                                          ).productListMain
                                           .where(
                                             (pr) =>
                                                 pr.storageUuid ==
-                                                widget.productUuid,
+                                                widget
+                                                    .productUuid,
                                           )
                                           .toList()
                                           .map(
-                                            (
-                                              pro,
-                                            ) => Column(
+                                            (pro) => Column(
                                               crossAxisAlignment:
                                                   CrossAxisAlignment
                                                       .start,
                                               children: [
                                                 ProductTileMain(
-                                                  product: pro,
+                                                  product:
+                                                      pro,
                                                   theme:
                                                       widget
                                                           .theme,
@@ -246,7 +305,8 @@ class _StorageDetailsMobileState extends State<StorageDetailsMobile> {
                                                 DimensionMismatchLabel(
                                                   storageProduct:
                                                       product,
-                                                  product: pro,
+                                                  product:
+                                                      pro,
                                                   theme:
                                                       widget
                                                           .theme,
@@ -265,12 +325,15 @@ class _StorageDetailsMobileState extends State<StorageDetailsMobile> {
                   ),
                   SizedBox(height: 10),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    mainAxisAlignment:
+                        MainAxisAlignment.center,
                     spacing: 15,
                     children: [
                       Visibility(
                         visible: authorization(
-                          authorized: Authorizations().deleteProduct,
+                          authorized:
+                              Authorizations()
+                                  .deleteStorageProduct,
                         ),
                         child: Expanded(
                           child: EditButton(
@@ -280,16 +343,23 @@ class _StorageDetailsMobileState extends State<StorageDetailsMobile> {
                               showDialog(
                                 context: safeContext,
                                 builder: (confirmDialog) {
-                                  var provider = returnStorageProductProvider();
+                                  var provider =
+                                      returnStorageProductProvider();
                                   var shopId =
-                                      returnShopProvider().userShop()!.shopId!;
+                                      returnShopProvider()
+                                          .userShop()!
+                                          .shopId!;
                                   return ConfirmationAlert(
-                                    theme: returnTheme(context),
+                                    theme: returnTheme(
+                                      context,
+                                    ),
                                     message:
                                         'Are you sure you want to proceed with action?',
                                     title: 'Are you sure?',
                                     action: () async {
-                                      Navigator.of(confirmDialog).pop();
+                                      Navigator.of(
+                                        confirmDialog,
+                                      ).pop();
                                       setState(() {
                                         isLoading = true;
                                       });
@@ -305,28 +375,44 @@ class _StorageDetailsMobileState extends State<StorageDetailsMobile> {
                                             StorageItemHistoryEventClass
                                                 .deletedDestination,
                                         shopId: shopId,
-                                        title: 'Item Deleted',
+                                        title:
+                                            'Item Deleted',
                                         quantityChange: 0,
                                         storageItemNewValue:
-                                            (product.quantity ?? 0).toString(),
-                                        desc: 'Item Deleted Now',
+                                            (product.quantity ??
+                                                    0)
+                                                .toString(),
+                                        desc:
+                                            'Item Deleted Now',
                                         isIncreased: false,
                                         storageItemOldValue:
-                                            (product.quantity ?? 0).toString(),
+                                            (product.quantity ??
+                                                    0)
+                                                .toString(),
                                       );
-                                      await provider.deleteProductMain(
-                                        product: product,
-                                        itemHistory: itemHistory,
-                                      );
-                                      await provider.getStorageProducts(shopId);
+                                      await provider
+                                          .deleteProductMain(
+                                            product:
+                                                product,
+                                            itemHistory:
+                                                itemHistory,
+                                          );
+                                      await provider
+                                          .getStorageProducts(
+                                            shopId,
+                                          );
                                       if (mounted) {
                                         setState(() {
                                           isLoading = false;
-                                          showSuccess = true;
+                                          showSuccess =
+                                              true;
                                         });
                                       }
-                                      if (safeContext.mounted) {
-                                        Navigator.of(safeContext).pop();
+                                      if (safeContext
+                                          .mounted) {
+                                        Navigator.of(
+                                          safeContext,
+                                        ).pop();
                                       }
                                     },
                                   );
@@ -334,14 +420,18 @@ class _StorageDetailsMobileState extends State<StorageDetailsMobile> {
                               );
                             },
                             theme: returnTheme(context),
-                            icon: Icons.delete_forever_outlined,
+                            icon:
+                                Icons
+                                    .delete_forever_outlined,
                             color: Colors.redAccent,
                           ),
                         ),
                       ),
                       Visibility(
                         visible: authorization(
-                          authorized: Authorizations().updateProduct,
+                          authorized:
+                              Authorizations()
+                                  .updateStorageProduct,
                         ),
                         child: Expanded(
                           child: EditButton(
@@ -352,14 +442,17 @@ class _StorageDetailsMobileState extends State<StorageDetailsMobile> {
                                 MaterialPageRoute(
                                   builder: (context) {
                                     return AddStorageItem(
-                                      productStorage: product,
+                                      productStorage:
+                                          product,
                                     );
                                   },
                                 ),
                               ).then((_) async {
                                 await returnStorageProductProvider()
                                     .getSingleStorageProductItemOnline(
-                                      itemUuid: widget.productUuid,
+                                      itemUuid:
+                                          widget
+                                              .productUuid,
                                     );
                                 if (mounted) {
                                   setState(() {});

@@ -38,6 +38,7 @@ import 'package:stockall/pages/settings/components/clear_total_cache_widget.dart
 import 'package:stockall/pages/settings/components/view_app_logs_widget.dart';
 import 'package:stockall/pages/settings/components/view_update_info.dart';
 import 'package:stockall/pages/settings/components/manage_access_pin.dart';
+import 'package:stockall/pages/settings/components/manage_easy_staff_login.dart';
 import 'package:stockall/pages/settings/components/manage_service_charge.dart';
 import 'package:stockall/pages/settings/components/manage_departments_toggle_switch.dart';
 import 'package:stockall/pages/settings/components/manage_inventory_switch_toggle.dart';
@@ -153,147 +154,150 @@ class _SettingsItemsListState
   @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
+    final bool isWaitress = isWaitressRole();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _settingsGroup(
-          theme: theme,
-          title: 'Account & Store',
-          children: [
-            NavListTileDesktopAlt(
-              title: 'Account',
-              action: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) {
-                      return ProfilePage();
-                    },
-                  ),
-                );
-              },
-              height: 18,
-              icon: Icons.person,
-            ),
-            Visibility(
-              visible: authorization(
-                authorized: Authorizations().manageShop,
-              ),
-              child: NavListTileDesktopAlt(
-                height: 18,
+        if (!isWaitress)
+          _settingsGroup(
+            theme: theme,
+            title: 'Account & Store',
+            children: [
+              NavListTileDesktopAlt(
+                title: 'Account',
                 action: () {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
                       builder: (context) {
-                        return ShopPage();
+                        return ProfilePage();
                       },
                     ),
                   );
                 },
-                title: 'Manage Shop',
-                icon: Icons.home_filled,
+                height: 18,
+                icon: Icons.person,
               ),
-            ),
-            Visibility(
-              visible: authorization(
-                authorized:
-                    Authorizations().manageShopDashboard,
-              ),
-              child: SubWrapper(
-                isVisible:
-                    !MultipleStoresAuthAction()
-                        .manageShopDashboardAction(
-                          context: context,
-                        ),
-                mainWidget: NavListTileDesktopAlt(
+              Visibility(
+                visible: authorization(
+                  authorized: Authorizations().manageShop,
+                ),
+                child: NavListTileDesktopAlt(
                   height: 18,
-                  action: () async {
-                    bool isOnline =
-                        ConnectivityProvider().isConnected;
-                    if (isOnline) {
-                      MultipleStoresAuthAction()
-                          .manageShopDashboardAction(
-                            // ignore: use_build_context_synchronously
-                            context: context,
-                            action: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) {
-                                    return ShopDashboard();
-                                  },
-                                ),
-                              );
-                            },
-                          );
-                    } else {
-                      showDialog(
-                        // ignore: use_build_context_synchronously
-                        context: context,
+                  action: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
                         builder: (context) {
-                          return InfoAlert(
-                            theme: theme,
-                            message:
-                                'You need to turn on your internet connecting to access this page.',
-                            title: 'Internet Required',
-                          );
+                          return ShopPage();
                         },
-                      );
-                    }
+                      ),
+                    );
                   },
-                  title: 'Stores Dashboard',
-                  icon: Icons.space_dashboard_outlined,
+                  title: 'Manage Shop',
+                  icon: Icons.home_filled,
                 ),
               ),
-            ),
-            Visibility(
-              visible: authorization(
-                authorized:
-                    Authorizations()
-                        .setBusinessHeadquarters,
+              Visibility(
+                visible: authorization(
+                  authorized:
+                      Authorizations().manageShopDashboard,
+                ),
+                child: SubWrapper(
+                  isVisible:
+                      !MultipleStoresAuthAction()
+                          .manageShopDashboardAction(
+                            context: context,
+                          ),
+                  mainWidget: NavListTileDesktopAlt(
+                    height: 18,
+                    action: () async {
+                      bool isOnline =
+                          ConnectivityProvider()
+                              .isConnected;
+                      if (isOnline) {
+                        MultipleStoresAuthAction()
+                            .manageShopDashboardAction(
+                              // ignore: use_build_context_synchronously
+                              context: context,
+                              action: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) {
+                                      return ShopDashboard();
+                                    },
+                                  ),
+                                );
+                              },
+                            );
+                      } else {
+                        showDialog(
+                          // ignore: use_build_context_synchronously
+                          context: context,
+                          builder: (context) {
+                            return InfoAlert(
+                              theme: theme,
+                              message:
+                                  'You need to turn on your internet connecting to access this page.',
+                              title: 'Internet Required',
+                            );
+                          },
+                        );
+                      }
+                    },
+                    title: 'Stores Dashboard',
+                    icon: Icons.space_dashboard_outlined,
+                  ),
+                ),
               ),
-              child: NavListTileDesktopAlt(
-                height: 18,
-                action: () {
-                  setStoreAsHeadquarters(context);
-                },
-                title: 'Set Business Head Quarter',
-                icon: Icons.settings_suggest_outlined,
+              Visibility(
+                visible: authorization(
+                  authorized:
+                      Authorizations()
+                          .setBusinessHeadquarters,
+                ),
+                child: NavListTileDesktopAlt(
+                  height: 18,
+                  action: () {
+                    setStoreAsHeadquarters(context);
+                  },
+                  title: 'Set Business Head Quarter',
+                  icon: Icons.settings_suggest_outlined,
+                ),
               ),
-            ),
-            Visibility(
-              visible: authorization(
-                authorized:
-                    Authorizations().manageSubscription,
+              Visibility(
+                visible: authorization(
+                  authorized:
+                      Authorizations().manageSubscription,
+                ),
+                child: NavListTileDesktopAlt(
+                  height: 18,
+                  action: () async {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) {
+                          return SubscriptionPage();
+                        },
+                      ),
+                    ).then((_) {
+                      if (context.mounted) {
+                        mainLocalLog('Context is mounted');
+                        setState(() {});
+                      } else {
+                        mainLocalLog(
+                          'Context is not mounted',
+                        );
+                      }
+                    });
+                  },
+                  title: 'Manage Subscription',
+                  icon: Icons.workspace_premium_outlined,
+                ),
               ),
-              child: NavListTileDesktopAlt(
-                height: 18,
-                action: () async {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) {
-                        return SubscriptionPage();
-                      },
-                    ),
-                  ).then((_) {
-                    if (context.mounted) {
-                      mainLocalLog('Context is mounted');
-                      setState(() {});
-                    } else {
-                      mainLocalLog(
-                        'Context is not mounted',
-                      );
-                    }
-                  });
-                },
-                title: 'Manage Subscription',
-                icon: Icons.workspace_premium_outlined,
-              ),
-            ),
-          ],
-        ),
+            ],
+          ),
         _settingsGroup(
           theme: theme,
           title: 'Access & Security',
@@ -313,123 +317,134 @@ class _SettingsItemsListState
                       : 'View Access Pin',
               icon: Icons.key,
             ),
+            if (!isWaitress &&
+                authorization(
+                  authorized:
+                      Authorizations().manageEasyStaffLogin,
+                )) ...[
+              ManageEasyStaffLoginTile(),
+            ],
           ],
         ),
-        _settingsGroup(
-          theme: theme,
-          title: 'Business Operations & Modules',
-          children: [
-            ManageInventoryToggleSwitch(),
-            // UseGroupUnitToggle(),
-            ToggleManageProductions(),
-            ToggleManageServices(),
-            Visibility(
-              visible:
-                  authorization(
-                    authorized: Authorizations().viewServiceAttendants,
-                  ) &&
-                  returnShopProvider(context: context).isServicesOn(),
-              child: NavListTileDesktopAlt(
-                height: 18,
-                action: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => const ServiceAttendantsPage(),
-                    ),
-                  );
-                },
-                title: 'Manage Service Attendants',
-                icon: Icons.badge_outlined,
-              ),
-            ),
-            ToggleManageHotel(),
-            Visibility(
-              visible:
-                  authorization(
-                    authorized:
-                        Authorizations().viewRoomAttendants,
-                  ) &&
-                  (shop(context)?.manageHotel == true),
-              child: NavListTileDesktopAlt(
-                height: 18,
-                action: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder:
-                          (context) =>
-                              const RoomAttendantsPage(),
-                    ),
-                  );
-                },
-                title: 'Manage Room Attendants',
-                icon: Icons.cleaning_services_outlined,
-              ),
-            ),
-            // ToggleWholeSaleSwitch(),
-            ManageDepartmentsToggleSwitch(),
-            Visibility(
-              visible:
-                  authorization(
-                    authorized:
-                        Authorizations()
-                            .manageDepartmentsDashboard,
-                  ) &&
-                  shop(context)?.manageDepartments == true,
-              child: SubWrapper(
-                isVisible:
-                    !GeneralSettingsAuthAction()
-                        .manageDeparmtmentsAction(
-                          context: context,
-                        ),
-                mainWidget: NavListTileDesktopAlt(
+        if (!isWaitress)
+          _settingsGroup(
+            theme: theme,
+            title: 'Business Operations & Modules',
+            children: [
+              ManageInventoryToggleSwitch(),
+              // UseGroupUnitToggle(),
+              ToggleManageProductions(),
+              ToggleManageServices(),
+              Visibility(
+                visible:
+                    authorization(
+                      authorized: Authorizations().viewServiceAttendants,
+                    ) &&
+                    returnShopProvider(context: context).isServicesOn(),
+                child: NavListTileDesktopAlt(
                   height: 18,
                   action: () {
-                    GeneralSettingsAuthAction()
-                        .manageDeparmtmentsAction(
-                          context: context,
-                          action: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) {
-                                  return DepartmentsDashboard();
-                                },
-                              ),
-                            );
-                          },
-                        );
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const ServiceAttendantsPage(),
+                      ),
+                    );
                   },
-                  title: 'View Departments',
-                  icon: Icons.width_normal_outlined,
+                  title: 'Manage Service Attendants',
+                  icon: Icons.badge_outlined,
                 ),
               ),
-            ),
-            Visibility(
-              visible:
-                  !authorization(
-                    authorized:
-                        Authorizations().viewAllDepartments,
+              ToggleManageHotel(),
+              Visibility(
+                visible:
+                    authorization(
+                      authorized:
+                          Authorizations()
+                              .viewRoomAttendants,
+                    ) &&
+                    (shop(context)?.manageHotel == true),
+                child: NavListTileDesktopAlt(
+                  height: 18,
+                  action: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder:
+                            (context) =>
+                                const RoomAttendantsPage(),
+                      ),
+                    );
+                  },
+                  title: 'Manage Room Attendants',
+                  icon: Icons.cleaning_services_outlined,
+                ),
+              ),
+              // ToggleWholeSaleSwitch(),
+              ManageDepartmentsToggleSwitch(),
+              Visibility(
+                visible:
+                    authorization(
+                      authorized:
+                          Authorizations()
+                              .manageDepartmentsDashboard,
+                    ) &&
+                    shop(context)?.manageDepartments ==
+                        true,
+                child: SubWrapper(
+                  isVisible:
+                      !GeneralSettingsAuthAction()
+                          .manageDeparmtmentsAction(
+                            context: context,
+                          ),
+                  mainWidget: NavListTileDesktopAlt(
+                    height: 18,
+                    action: () {
+                      GeneralSettingsAuthAction()
+                          .manageDeparmtmentsAction(
+                            context: context,
+                            action: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) {
+                                    return DepartmentsDashboard();
+                                  },
+                                ),
+                              );
+                            },
+                          );
+                    },
+                    title: 'View Departments',
+                    icon: Icons.width_normal_outlined,
                   ),
-              child: SubWrapper(
-                isVisible:
-                    !GeneralSettingsAuthAction()
-                        .manageDeparmtmentsAction(
-                          context: context,
-                        ),
-                mainWidget: NavListTileDesktopAlt(
-                  height: 18,
-                  action: () {
-                    setDepartment(context: context);
-                  },
-                  title: 'Manage Departments',
-                  icon: Icons.width_normal_outlined,
                 ),
               ),
-            ),
-          ],
-        ),
+              Visibility(
+                visible:
+                    !authorization(
+                      authorized:
+                          Authorizations()
+                              .viewAllDepartments,
+                    ),
+                child: SubWrapper(
+                  isVisible:
+                      !GeneralSettingsAuthAction()
+                          .manageDeparmtmentsAction(
+                            context: context,
+                          ),
+                  mainWidget: NavListTileDesktopAlt(
+                    height: 18,
+                    action: () {
+                      setDepartment(context: context);
+                    },
+                    title: 'Manage Departments',
+                    icon: Icons.width_normal_outlined,
+                  ),
+                ),
+              ),
+            ],
+          ),
         _settingsGroup(
           theme: theme,
           title: 'Printing, Templates & Hardware',
@@ -442,428 +457,484 @@ class _SettingsItemsListState
               title: 'Printer Settings',
               icon: Icons.print_outlined,
             ),
-            TogglePrintSalesDocket(),
+            if (!isWaitress) TogglePrintSalesDocket(),
             TogglePrintContinuousDocket(),
             UseScreenKeyboard(),
-            ToggleUseItemImages(),
+            if (!isWaitress) ToggleUseItemImages(),
           ],
         ),
-        _settingsGroup(
-          theme: theme,
-          title: 'Sessions & Business Hours',
-          children: [
-            // Legacy Set Closing Time hidden; replaced by Open & Close Business.
-            Visibility(
-              visible:
-                  canUserManageBusinessSessionSettings(),
-              child: NavListTileDesktopAlt(
-                height: 18,
-                action: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder:
-                          (_) =>
-                              const BusinessSessionsSettingsPage(),
-                    ),
-                  );
-                },
-                title: 'Business Open & Close Settings',
-                icon: Icons.schedule_rounded,
-              ),
-            ),
-            Visibility(
-              visible:
-                  (returnShopProvider()
-                          .userShop()
-                          ?.isBusinessSessionsEnabled ==
-                      true) &&
-                  canUserOpenCloseBusiness(),
-              child: NavListTileDesktopAlt(
-                height: 18,
-                action: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder:
-                          (_) =>
-                              const BusinessSessionsControlPage(),
-                    ),
-                  );
-                },
-                title: 'Open / Close Business',
-                icon: Icons.storefront_rounded,
-              ),
-            ),
-          ],
-        ),
-        _settingsGroup(
-          theme: theme,
-          title: 'Sales, Cart & Pricing',
-          children: [
-            Visibility(
-              visible: authorization(
-                authorized:
-                    Authorizations().managePaymentMethods,
-              ),
-              child: NavListTileDesktopAlt(
-                height: 18,
-                action: () {
-                  showDialog(
-                    context: context,
-                    builder:
-                        (context) =>
-                            const ManagePaymentMethodsDialog(),
-                  );
-                },
-                title: 'Payment Methods & Bank Accounts',
-                icon: Icons.account_balance_outlined,
-              ),
-            ),
-            ToggleTrackCart(),
-            const ToggleManageOnlineCart(),
-            const ManageServiceCharge(),
-            Visibility(
-              visible: authorization(
-                authorized: Authorizations().updateProduct,
-              ),
-
-              child: SubWrapper(
-                isVisible:
-                    !ItemsAuthAction()
-                        .applyVariationsAction(
-                          context: context,
-                        ),
-                mainWidget: NavListTileDesktopAlt(
+        if (!isWaitress)
+          _settingsGroup(
+            theme: theme,
+            title: 'Sessions & Business Hours',
+            children: [
+              // Legacy Set Closing Time hidden; replaced by Open & Close Business.
+              Visibility(
+                visible:
+                    canUserManageBusinessSessionSettings(),
+                child: NavListTileDesktopAlt(
                   height: 18,
                   action: () {
-                    ItemsAuthAction().applyVariationsAction(
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder:
+                            (_) =>
+                                const BusinessSessionsSettingsPage(),
+                      ),
+                    );
+                  },
+                  title: 'Business Open & Close Settings',
+                  icon: Icons.schedule_rounded,
+                ),
+              ),
+              Visibility(
+                visible:
+                    (returnShopProvider()
+                            .userShop()
+                            ?.isBusinessSessionsEnabled ==
+                        true) &&
+                    canUserOpenCloseBusiness(),
+                child: NavListTileDesktopAlt(
+                  height: 18,
+                  action: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder:
+                            (_) =>
+                                const BusinessSessionsControlPage(),
+                      ),
+                    );
+                  },
+                  title: 'Open / Close Business',
+                  icon: Icons.storefront_rounded,
+                ),
+              ),
+            ],
+          ),
+        if (!isWaitress)
+          _settingsGroup(
+            theme: theme,
+            title: 'Sales, Cart & Pricing',
+            children: [
+              Visibility(
+                visible: authorization(
+                  authorized:
+                      Authorizations().managePaymentMethods,
+                ),
+                child: NavListTileDesktopAlt(
+                  height: 18,
+                  action: () {
+                    showDialog(
                       context: context,
-                      action: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) {
-                              return CategoriesPage();
-                            },
+                      builder:
+                          (context) =>
+                              const ManagePaymentMethodsDialog(),
+                    );
+                  },
+                  title: 'Payment Methods & Bank Accounts',
+                  icon: Icons.account_balance_outlined,
+                ),
+              ),
+              ToggleTrackCart(),
+              const ToggleManageOnlineCart(),
+              const ManageServiceCharge(),
+              Visibility(
+                visible: authorization(
+                  authorized:
+                      Authorizations().updateProduct,
+                ),
+
+                child: SubWrapper(
+                  isVisible:
+                      !ItemsAuthAction()
+                          .applyVariationsAction(
+                            context: context,
                           ),
-                        );
-                      },
-                    );
-                  },
-                  title: 'Manage Categories',
-                  icon: Icons.category_outlined,
-                ),
-              ),
-            ),
-            Visibility(
-              visible: authorization(
-                authorized:
-                    Authorizations().editReceiptTemplate,
-              ),
-
-              child: SubWrapper(
-                isVisible:
-                    !GeneralSettingsAuthAction()
-                        .customizeReceiptTemplateAction(
-                          context: context,
-                        ),
-                mainWidget: NavListTileDesktopAlt(
-                  height: 18,
-                  action: () {
-                    GeneralSettingsAuthAction()
-                        .customizeReceiptTemplateAction(
-                          context: context,
-                          action: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) {
-                                  return EditTemplatesPage();
-                                },
-                              ),
-                            );
-                          },
-                        );
-                  },
-                  title: 'Edit Templates',
-                  icon: Icons.description_outlined,
-                ),
-              ),
-            ),
-            ToggleBulkSale(),
-            Visibility(
-              visible: authorization(
-                authorized: Authorizations().manageSubStaff,
-              ),
-              child: NavListTileDesktopAlt(
-                height: 18,
-                action: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) {
-                        return SubStaffsPage();
-                      },
-                    ),
-                  );
-                },
-                title: 'Manage Sub Staffs',
-                icon: Icons.people_outline_outlined,
-              ),
-            ),
-
-            Visibility(
-              visible: authorization(
-                authorized:
-                    Authorizations().generateBarcode,
-              ),
-              child: SubWrapper(
-                isVisible:
-                    !ItemsAuthAction()
-                        .generateBarcodeAction(
-                          context: context,
-                        ),
-                mainWidget: NavListTileDesktopAlt(
-                  height: 18,
-                  action: () {
-                    ItemsAuthAction().generateBarcodeAction(
-                      context: context,
-                      action: () {
-                        if (kIsWeb) {
-                          settingsGenerateProductBarcode(
-                            context,
-                            widget.productSearch,
-                          );
-                        } else {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) {
-                                return BarcodePrintingPage();
-                              },
-                            ),
-                          );
-                        }
-                      },
-                    );
-                  },
-                  title: 'Generate Product Barcode',
-                  icon: Icons.qr_code_rounded,
-                ),
-              ),
-            ),
-            Visibility(
-              visible: !kIsWeb,
-              child: SubWrapper(
-                isVisible:
-                    !GeneralSettingsAuthAction()
-                        .useCustomPrintsAction(
-                          context: context,
-                        ),
-                mainWidget: NavListTileDesktopAlt(
-                  height: 18,
-                  action: () {
-                    GeneralSettingsAuthAction()
-                        .useCustomPrintsAction(
-                          context: context,
-                          action: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) {
-                                  return CustomPrintingPage();
-                                },
-                              ),
-                            );
-                          },
-                        );
-                  },
-                  title: 'Custom Prints',
-                  icon: Icons.print_outlined,
-                ),
-              ),
-            ),
-            Visibility(
-              visible: authorization(
-                authorized:
-                    Authorizations().generalDiscount,
-              ),
-              child: SubWrapper(
-                isVisible:
-                    !SalesAuthAction().applyDiscountAction(
-                      context: context,
-                    ),
-                mainWidget: NavListTileDesktopAlt(
-                  height: 18,
-                  action: () {
-                    SalesAuthAction().applyDiscountAction(
-                      context: context,
-                      action: () {
-                        showDialog(
-                          context: context,
-                          builder: (confirmDialog) {
-                            bool isDiscountLoading = false;
-                            return StatefulBuilder(
-                              builder: (context, setState) {
-                                return DialogTemplate(
-                                  showTopSection:
-                                      returnShopProvider()
-                                                      .userShop()!
-                                                      .fixedDiscount ==
-                                                  null &&
-                                              returnShopProvider()
-                                                      .userShop()!
-                                                      .percentDiscount ==
-                                                  null
-                                          ? null
-                                          : false,
-                                  showBottomActionButtons:
-                                      returnShopProvider()
-                                                      .userShop()!
-                                                      .fixedDiscount ==
-                                                  null &&
-                                              returnShopProvider()
-                                                      .userShop()!
-                                                      .percentDiscount ==
-                                                  null
-                                          ? null
-                                          : false,
-                                  theme: theme,
-                                  message:
-                                      'Set General Discount',
-                                  title:
-                                      'Set General Discount',
-                                  action: () async {
-                                    var fixedDiscount =
-                                        returnShopProvider()
-                                            .generalFixedDiscount;
-                                    var percentDiscount =
-                                        returnShopProvider()
-                                            .generalPercentDiscount;
-                                    if (!isDiscountLoading) {
-                                      if (fixedDiscount ==
-                                              null &&
-                                          percentDiscount ==
-                                              null &&
-                                          widget
-                                              .discountPercentController
-                                              .text
-                                              .isEmpty) {
-                                        showDialog(
-                                          context: context,
-                                          builder: (
-                                            context,
-                                          ) {
-                                            return InfoAlert(
-                                              theme: theme,
-                                              message:
-                                                  'You have to select or enter a number in the text field before setting discount.',
-                                              title:
-                                                  'Empty Discount',
-                                            );
-                                          },
-                                        );
-                                      } else {
-                                        showDialog(
-                                          context: context,
-                                          builder: (
-                                            mainDialog,
-                                          ) {
-                                            return ConfirmationAlert(
-                                              theme: theme,
-                                              message:
-                                                  'Are you sure you want to proceed to set general discount?',
-                                              title:
-                                                  'Proceed with action?',
-                                              action: () async {
-                                                Navigator.of(
-                                                  mainDialog,
-                                                ).pop();
-                                                if (returnShopProvider()
-                                                        .discountIndex ==
-                                                    0) {
-                                                  setState(() {
-                                                    isDiscountLoading =
-                                                        true;
-                                                  });
-                                                  await returnShopProvider().setPercentDiscount(
-                                                    discount:
-                                                        returnShopProvider().generalPercentDiscount ??
-                                                        double.parse(
-                                                          widget.discountPercentController.text,
-                                                        ),
-                                                  );
-                                                  setState(() {
-                                                    isDiscountLoading =
-                                                        false;
-                                                  });
-                                                } else {
-                                                  setState(() {
-                                                    isDiscountLoading =
-                                                        true;
-                                                  });
-                                                  await returnShopProvider().setFixedDiscount(
-                                                    discount:
-                                                        returnShopProvider().generalFixedDiscount ??
-                                                        double.parse(
-                                                          widget.discountPercentController.text,
-                                                        ),
-                                                  );
-                                                  setState(() {
-                                                    isDiscountLoading =
-                                                        false;
-                                                  });
-                                                }
-                                              },
-                                            );
-                                          },
-                                        );
-                                      }
-                                    }
+                  mainWidget: NavListTileDesktopAlt(
+                    height: 18,
+                    action: () {
+                      ItemsAuthAction()
+                          .applyVariationsAction(
+                            context: context,
+                            action: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) {
+                                    return CategoriesPage();
                                   },
-                                  widget: Stack(
-                                    alignment:
-                                        AlignmentGeometry.xy(
-                                          0,
-                                          0,
-                                        ),
-                                    children: [
-                                      Visibility(
-                                        visible:
-                                            returnShopProvider(
-                                                  context:
-                                                      context,
-                                                ).userShop()?.fixedDiscount ==
+                                ),
+                              );
+                            },
+                          );
+                    },
+                    title: 'Manage Categories',
+                    icon: Icons.category_outlined,
+                  ),
+                ),
+              ),
+              Visibility(
+                visible: authorization(
+                  authorized:
+                      Authorizations().editReceiptTemplate,
+                ),
+
+                child: SubWrapper(
+                  isVisible:
+                      !GeneralSettingsAuthAction()
+                          .customizeReceiptTemplateAction(
+                            context: context,
+                          ),
+                  mainWidget: NavListTileDesktopAlt(
+                    height: 18,
+                    action: () {
+                      GeneralSettingsAuthAction()
+                          .customizeReceiptTemplateAction(
+                            context: context,
+                            action: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) {
+                                    return EditTemplatesPage();
+                                  },
+                                ),
+                              );
+                            },
+                          );
+                    },
+                    title: 'Edit Templates',
+                    icon: Icons.description_outlined,
+                  ),
+                ),
+              ),
+              ToggleBulkSale(),
+              Visibility(
+                visible: authorization(
+                  authorized: Authorizations().manageSubStaff,
+                ),
+                child: NavListTileDesktopAlt(
+                  height: 18,
+                  action: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) {
+                          return SubStaffsPage();
+                        },
+                      ),
+                    );
+                  },
+                  title: 'Manage Sub Staffs',
+                  icon: Icons.people_outline_outlined,
+                ),
+              ),
+
+              Visibility(
+                visible: authorization(
+                  authorized:
+                      Authorizations().generateBarcode,
+                ),
+                child: SubWrapper(
+                  isVisible:
+                      !ItemsAuthAction()
+                          .generateBarcodeAction(
+                            context: context,
+                          ),
+                  mainWidget: NavListTileDesktopAlt(
+                    height: 18,
+                    action: () {
+                      ItemsAuthAction().generateBarcodeAction(
+                        context: context,
+                        action: () {
+                          if (kIsWeb) {
+                            settingsGenerateProductBarcode(
+                              context,
+                              widget.productSearch,
+                            );
+                          } else {
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (context) {
+                                  return BarcodePrintingPage();
+                                },
+                              ),
+                            );
+                          }
+                        },
+                      );
+                    },
+                    title: 'Generate Product Barcode',
+                    icon: Icons.qr_code_rounded,
+                  ),
+                ),
+              ),
+              Visibility(
+                visible: !kIsWeb,
+                child: SubWrapper(
+                  isVisible:
+                      !GeneralSettingsAuthAction()
+                          .useCustomPrintsAction(
+                            context: context,
+                          ),
+                  mainWidget: NavListTileDesktopAlt(
+                    height: 18,
+                    action: () {
+                      GeneralSettingsAuthAction()
+                          .useCustomPrintsAction(
+                            context: context,
+                            action: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) {
+                                    return CustomPrintingPage();
+                                  },
+                                ),
+                              );
+                            },
+                          );
+                    },
+                    title: 'Custom Prints',
+                    icon: Icons.print_outlined,
+                  ),
+                ),
+              ),
+              Visibility(
+                visible: authorization(
+                  authorized:
+                      Authorizations().generalDiscount,
+                ),
+                child: SubWrapper(
+                  isVisible:
+                      !SalesAuthAction()
+                          .applyDiscountAction(
+                            context: context,
+                          ),
+                  mainWidget: NavListTileDesktopAlt(
+                    height: 18,
+                    action: () {
+                      SalesAuthAction().applyDiscountAction(
+                        context: context,
+                        action: () {
+                          showDialog(
+                            context: context,
+                            builder: (confirmDialog) {
+                              bool isDiscountLoading =
+                                  false;
+                              return StatefulBuilder(
+                                builder: (
+                                  context,
+                                  setState,
+                                ) {
+                                  return DialogTemplate(
+                                    showTopSection:
+                                        returnShopProvider()
+                                                        .userShop()!
+                                                        .fixedDiscount ==
+                                                    null &&
+                                                returnShopProvider()
+                                                        .userShop()!
+                                                        .percentDiscount ==
+                                                    null
+                                            ? null
+                                            : false,
+                                    showBottomActionButtons:
+                                        returnShopProvider()
+                                                        .userShop()!
+                                                        .fixedDiscount ==
+                                                    null &&
+                                                returnShopProvider()
+                                                        .userShop()!
+                                                        .percentDiscount ==
+                                                    null
+                                            ? null
+                                            : false,
+                                    theme: theme,
+                                    message:
+                                        'Set General Discount',
+                                    title:
+                                        'Set General Discount',
+                                    action: () async {
+                                      var fixedDiscount =
+                                          returnShopProvider()
+                                              .generalFixedDiscount;
+                                      var percentDiscount =
+                                          returnShopProvider()
+                                              .generalPercentDiscount;
+                                      if (!isDiscountLoading) {
+                                        if (fixedDiscount ==
                                                 null &&
-                                            returnShopProvider(
-                                                  context:
-                                                      context,
-                                                ).userShop()?.percentDiscount ==
-                                                null,
-                                        child: Stack(
-                                          children: [
-                                            DiscountSetterBody(
-                                              addListener:
-                                                  () {},
-                                              removeListener:
-                                                  () {},
-                                              isGeneral:
-                                                  true,
-                                              discountPercentController:
-                                                  widget
-                                                      .discountPercentController,
-                                            ),
-                                            Visibility(
-                                              visible:
-                                                  isDiscountLoading,
-                                              child: ConstrainedBox(
-                                                constraints:
-                                                    BoxConstraints(
-                                                      maxWidth:
-                                                          500,
+                                            percentDiscount ==
+                                                null &&
+                                            widget
+                                                .discountPercentController
+                                                .text
+                                                .isEmpty) {
+                                          showDialog(
+                                            context:
+                                                context,
+                                            builder: (
+                                              context,
+                                            ) {
+                                              return InfoAlert(
+                                                theme:
+                                                    theme,
+                                                message:
+                                                    'You have to select or enter a number in the text field before setting discount.',
+                                                title:
+                                                    'Empty Discount',
+                                              );
+                                            },
+                                          );
+                                        } else {
+                                          showDialog(
+                                            context:
+                                                context,
+                                            builder: (
+                                              mainDialog,
+                                            ) {
+                                              return ConfirmationAlert(
+                                                theme:
+                                                    theme,
+                                                message:
+                                                    'Are you sure you want to proceed to set general discount?',
+                                                title:
+                                                    'Proceed with action?',
+                                                action: () async {
+                                                  Navigator.of(
+                                                    mainDialog,
+                                                  ).pop();
+                                                  if (returnShopProvider()
+                                                          .discountIndex ==
+                                                      0) {
+                                                    setState(() {
+                                                      isDiscountLoading =
+                                                          true;
+                                                    });
+                                                    await returnShopProvider().setPercentDiscount(
+                                                      discount:
+                                                          returnShopProvider().generalPercentDiscount ??
+                                                          double.parse(
+                                                            widget.discountPercentController.text,
+                                                          ),
+                                                    );
+                                                    setState(() {
+                                                      isDiscountLoading =
+                                                          false;
+                                                    });
+                                                  } else {
+                                                    setState(() {
+                                                      isDiscountLoading =
+                                                          true;
+                                                    });
+                                                    await returnShopProvider().setFixedDiscount(
+                                                      discount:
+                                                          returnShopProvider().generalFixedDiscount ??
+                                                          double.parse(
+                                                            widget.discountPercentController.text,
+                                                          ),
+                                                    );
+                                                    setState(() {
+                                                      isDiscountLoading =
+                                                          false;
+                                                    });
+                                                  }
+                                                },
+                                              );
+                                            },
+                                          );
+                                        }
+                                      }
+                                    },
+                                    widget: Stack(
+                                      alignment:
+                                          AlignmentGeometry.xy(
+                                            0,
+                                            0,
+                                          ),
+                                      children: [
+                                        Visibility(
+                                          visible:
+                                              returnShopProvider(
+                                                    context:
+                                                        context,
+                                                  ).userShop()?.fixedDiscount ==
+                                                  null &&
+                                              returnShopProvider(
+                                                    context:
+                                                        context,
+                                                  ).userShop()?.percentDiscount ==
+                                                  null,
+                                          child: Stack(
+                                            children: [
+                                              DiscountSetterBody(
+                                                addListener:
+                                                    () {},
+                                                removeListener:
+                                                    () {},
+                                                isGeneral:
+                                                    true,
+                                                discountPercentController:
+                                                    widget
+                                                        .discountPercentController,
+                                              ),
+                                              Visibility(
+                                                visible:
+                                                    isDiscountLoading,
+                                                child: ConstrainedBox(
+                                                  constraints: BoxConstraints(
+                                                    maxWidth:
+                                                        500,
+                                                  ),
+                                                  child: Container(
+                                                    color: const Color.fromARGB(
+                                                      47,
+                                                      255,
+                                                      255,
+                                                      255,
                                                     ),
-                                                child: Container(
+                                                    height:
+                                                        180,
+                                                    width:
+                                                        500,
+                                                    child: Center(
+                                                      child:
+                                                          CircularProgressIndicator(),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        Visibility(
+                                          visible:
+                                              returnShopProvider()
+                                                      .userShop()
+                                                      ?.fixedDiscount !=
+                                                  null ||
+                                              returnShopProvider()
+                                                      .userShop()
+                                                      ?.percentDiscount !=
+                                                  null,
+                                          child: ConstrainedBox(
+                                            constraints:
+                                                BoxConstraints(
+                                                  maxWidth:
+                                                      500,
+                                                ),
+                                            child: Stack(
+                                              alignment:
+                                                  AlignmentGeometry.xy(
+                                                    0,
+                                                    0,
+                                                  ),
+                                              children: [
+                                                Container(
                                                   color:
                                                       const Color.fromARGB(
                                                         47,
@@ -872,370 +943,332 @@ class _SettingsItemsListState
                                                         255,
                                                       ),
                                                   height:
-                                                      180,
+                                                      250,
                                                   width:
                                                       500,
                                                   child: Center(
-                                                    child:
-                                                        CircularProgressIndicator(),
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      Visibility(
-                                        visible:
-                                            returnShopProvider()
-                                                    .userShop()
-                                                    ?.fixedDiscount !=
-                                                null ||
-                                            returnShopProvider()
-                                                    .userShop()
-                                                    ?.percentDiscount !=
-                                                null,
-                                        child: ConstrainedBox(
-                                          constraints:
-                                              BoxConstraints(
-                                                maxWidth:
-                                                    500,
-                                              ),
-                                          child: Stack(
-                                            alignment:
-                                                AlignmentGeometry.xy(
-                                                  0,
-                                                  0,
-                                                ),
-                                            children: [
-                                              Container(
-                                                color:
-                                                    const Color.fromARGB(
-                                                      47,
-                                                      255,
-                                                      255,
-                                                      255,
-                                                    ),
-                                                height: 250,
-                                                width: 500,
-                                                child: Center(
-                                                  child: Column(
-                                                    mainAxisAlignment:
-                                                        MainAxisAlignment.center,
-                                                    mainAxisSize:
-                                                        MainAxisSize.min,
-                                                    spacing:
-                                                        10,
-                                                    children: [
-                                                      Text(
-                                                        style: TextStyle(
-                                                          fontSize:
-                                                              theme.mobileTexts.b1.fontSize,
-                                                          fontWeight:
-                                                              FontWeight.bold,
-                                                        ),
-                                                        'Current Discount Applied',
-                                                      ),
-                                                      Container(
-                                                        height:
-                                                            3,
-                                                        width:
-                                                            200,
-                                                        decoration: BoxDecoration(
-                                                          borderRadius: BorderRadius.circular(
-                                                            10,
+                                                    child: Column(
+                                                      mainAxisAlignment:
+                                                          MainAxisAlignment.center,
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      spacing:
+                                                          10,
+                                                      children: [
+                                                        Text(
+                                                          style: TextStyle(
+                                                            fontSize:
+                                                                theme.mobileTexts.b1.fontSize,
+                                                            fontWeight:
+                                                                FontWeight.bold,
                                                           ),
-                                                          color:
-                                                              theme.lightModeColor.secColor200,
+                                                          'Current Discount Applied',
                                                         ),
-                                                      ),
-                                                      SizedBox(
-                                                        height:
-                                                            10,
-                                                      ),
-                                                      Row(
-                                                        spacing:
-                                                            10,
-                                                        mainAxisSize:
-                                                            MainAxisSize.min,
-                                                        mainAxisAlignment:
-                                                            MainAxisAlignment.center,
-                                                        children: [
-                                                          Icon(
-                                                            size:
-                                                                25,
+                                                        Container(
+                                                          height:
+                                                              3,
+                                                          width:
+                                                              200,
+                                                          decoration: BoxDecoration(
+                                                            borderRadius: BorderRadius.circular(
+                                                              10,
+                                                            ),
                                                             color:
                                                                 theme.lightModeColor.secColor200,
-                                                            Icons.discount,
                                                           ),
-                                                          Flexible(
-                                                            child: Text(
-                                                              style: TextStyle(
-                                                                fontSize:
-                                                                    theme.mobileTexts.h1.fontSize,
-                                                                fontWeight:
-                                                                    FontWeight.bold,
-                                                              ),
-                                                              "${returnShopProvider().userShop()!.fixedDiscount == null ? '%' : ''}${returnShopProvider().userShop()!.percentDiscount ?? formatMoneyMid(amount: returnShopProvider().userShop()!.fixedDiscount ?? 0, context: context)} ",
+                                                        ),
+                                                        SizedBox(
+                                                          height:
+                                                              10,
+                                                        ),
+                                                        Row(
+                                                          spacing:
+                                                              10,
+                                                          mainAxisSize:
+                                                              MainAxisSize.min,
+                                                          mainAxisAlignment:
+                                                              MainAxisAlignment.center,
+                                                          children: [
+                                                            Icon(
+                                                              size:
+                                                                  25,
+                                                              color:
+                                                                  theme.lightModeColor.secColor200,
+                                                              Icons.discount,
                                                             ),
+                                                            Flexible(
+                                                              child: Text(
+                                                                style: TextStyle(
+                                                                  fontSize:
+                                                                      theme.mobileTexts.h1.fontSize,
+                                                                  fontWeight:
+                                                                      FontWeight.bold,
+                                                                ),
+                                                                "${returnShopProvider().userShop()!.fixedDiscount == null ? '%' : ''}${returnShopProvider().userShop()!.percentDiscount ?? formatMoneyMid(amount: returnShopProvider().userShop()!.fixedDiscount ?? 0, context: context)} ",
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                        SizedBox(
+                                                          height:
+                                                              10,
+                                                        ),
+                                                        SizedBox(
+                                                          width:
+                                                              300,
+                                                          child: MainButtonP(
+                                                            themeProvider:
+                                                                theme,
+                                                            action: () async {
+                                                              showDialog(
+                                                                context:
+                                                                    context,
+                                                                builder: (
+                                                                  clearDiscountDialog,
+                                                                ) {
+                                                                  return ConfirmationAlert(
+                                                                    theme:
+                                                                        theme,
+                                                                    message:
+                                                                        'Are you sure you want to clear your current applied discount?',
+                                                                    title:
+                                                                        'Clear Discount?',
+                                                                    action: () async {
+                                                                      setState(
+                                                                        () {
+                                                                          isDiscountLoading =
+                                                                              true;
+                                                                        },
+                                                                      );
+                                                                      Navigator.of(
+                                                                        clearDiscountDialog,
+                                                                      ).pop();
+                                                                      await returnShopProvider().setPercentDiscount(
+                                                                        discount:
+                                                                            null,
+                                                                      );
+                                                                      setState(
+                                                                        () {
+                                                                          isDiscountLoading =
+                                                                              false;
+                                                                        },
+                                                                      );
+                                                                    },
+                                                                  );
+                                                                },
+                                                              );
+                                                            },
+                                                            text:
+                                                                'Clear Discount',
                                                           ),
-                                                        ],
-                                                      ),
-                                                      SizedBox(
-                                                        height:
-                                                            10,
-                                                      ),
-                                                      SizedBox(
-                                                        width:
-                                                            300,
-                                                        child: MainButtonP(
-                                                          themeProvider:
-                                                              theme,
-                                                          action: () async {
-                                                            showDialog(
-                                                              context:
-                                                                  context,
-                                                              builder: (
-                                                                clearDiscountDialog,
-                                                              ) {
-                                                                return ConfirmationAlert(
-                                                                  theme:
-                                                                      theme,
-                                                                  message:
-                                                                      'Are you sure you want to clear your current applied discount?',
-                                                                  title:
-                                                                      'Clear Discount?',
-                                                                  action: () async {
-                                                                    setState(
-                                                                      () {
-                                                                        isDiscountLoading =
-                                                                            true;
-                                                                      },
-                                                                    );
-                                                                    Navigator.of(
-                                                                      clearDiscountDialog,
-                                                                    ).pop();
-                                                                    await returnShopProvider().setPercentDiscount(
-                                                                      discount:
-                                                                          null,
-                                                                    );
-                                                                    setState(
-                                                                      () {
-                                                                        isDiscountLoading =
-                                                                            false;
-                                                                      },
-                                                                    );
-                                                                  },
-                                                                );
-                                                              },
-                                                            );
-                                                          },
-                                                          text:
-                                                              'Clear Discount',
                                                         ),
-                                                      ),
-                                                      SizedBox(
-                                                        width:
-                                                            300,
-                                                        child: MainButtonTransparent(
-                                                          themeProvider:
-                                                              theme,
-                                                          constraints:
-                                                              BoxConstraints(),
-                                                          text:
-                                                              'Cancel',
-                                                          action: () {
-                                                            Navigator.of(
-                                                              confirmDialog,
-                                                            ).pop();
-                                                          },
+                                                        SizedBox(
+                                                          width:
+                                                              300,
+                                                          child: MainButtonTransparent(
+                                                            themeProvider:
+                                                                theme,
+                                                            constraints:
+                                                                BoxConstraints(),
+                                                            text:
+                                                                'Cancel',
+                                                            action: () {
+                                                              Navigator.of(
+                                                                confirmDialog,
+                                                              ).pop();
+                                                            },
+                                                          ),
                                                         ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ),
-                                              Visibility(
-                                                visible:
-                                                    isDiscountLoading,
-                                                child: Container(
-                                                  height:
-                                                      200,
-                                                  width:
-                                                      300,
-                                                  decoration: BoxDecoration(
-                                                    color: const Color.fromARGB(
-                                                      61,
-                                                      255,
-                                                      255,
-                                                      255,
+                                                      ],
                                                     ),
                                                   ),
-                                                  child: Center(
-                                                    child:
-                                                        CircularProgressIndicator(),
+                                                ),
+                                                Visibility(
+                                                  visible:
+                                                      isDiscountLoading,
+                                                  child: Container(
+                                                    height:
+                                                        200,
+                                                    width:
+                                                        300,
+                                                    decoration: BoxDecoration(
+                                                      color: const Color.fromARGB(
+                                                        61,
+                                                        255,
+                                                        255,
+                                                        255,
+                                                      ),
+                                                    ),
+                                                    child: Center(
+                                                      child:
+                                                          CircularProgressIndicator(),
+                                                    ),
                                                   ),
                                                 ),
-                                              ),
-                                            ],
+                                              ],
+                                            ),
                                           ),
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
-                            );
-                          },
-                        ).then((_) {
-                          returnShopProvider()
-                              .clearDiscountsCache();
-                          widget.discountPercentController
-                              .clear();
-                        });
-                      },
-                    );
-                  },
-                  title: 'Manage Discount',
-                  icon: Icons.discount,
-                ),
-              ),
-            ),
-            Visibility(
-              visible: authorization(
-                authorized: Authorizations().manageVAT,
-              ),
-              child: SubWrapper(
-                isVisible:
-                    !GeneralSettingsAuthAction()
-                        .manageVATAction(context: context),
-                mainWidget: NavListTileDesktopAlt(
-                  height: 18,
-                  action: () {
-                    GeneralSettingsAuthAction().manageVATAction(
-                      context: context,
-                      action: () {
-                        var shopProvider =
-                            returnShopProvider();
-                        showDialog(
-                          context: context,
-                          builder: (context) {
-                            return ConfirmationAlert(
-                              theme: theme,
-                              message:
-                                  shopProvider
-                                          .userShop()!
-                                          .applyVAT!
-                                      ? 'VAT of 7% will not be applied to your subsequent sales, are you sure you want to proceed?'
-                                      : 'VAT of 7% will be added to your subsequent sales, are you sure you want to proceed?',
-                              title:
-                                  shopProvider
-                                          .userShop()!
-                                          .applyVAT!
-                                      ? 'Remove VAT'
-                                      : 'Apply VAT',
-                              action: () async {
-                                Navigator.of(context).pop();
-                                shopProvider
-                                    .toggleApplyVAT();
-                              },
-                            );
-                          },
-                        );
-                      },
-                    );
-                  },
-                  endWidget: Builder(
-                    builder: (context) {
-                      if (returnShopProvider(
-                        context: context,
-                      ).isVatLoading) {
-                        return SizedBox(
-                          height: 16,
-                          width: 16,
-                          child: CircularProgressIndicator(
-                            color:
-                                theme
-                                    .lightModeColor
-                                    .secColor200,
-                            strokeWidth: 2,
-                          ),
-                        );
-                      } else {
-                        return MyToggleButton(
-                          isSmall: true,
-                          boolValue:
-                              returnShopProvider(
-                                context: context,
-                              ).userShop()?.applyVAT ??
-                              true,
-                          toggle: () {
-                            GeneralSettingsAuthAction().manageVATAction(
-                              context: context,
-                              action: () {
-                                var shopProvider =
-                                    returnShopProvider();
-                                showDialog(
-                                  context: context,
-                                  builder: (context) {
-                                    return ConfirmationAlert(
-                                      theme: theme,
-                                      message:
-                                          shopProvider
-                                                  .userShop()!
-                                                  .applyVAT!
-                                              ? 'VAT of 7% will not be applied to your subsequent sales, are you sure you want to proceed?'
-                                              : 'VAT of 7% will be added to your subsequent sales, are you sure you want to proceed?',
-                                      title:
-                                          shopProvider
-                                                  .userShop()!
-                                                  .applyVAT!
-                                              ? 'Remove VAT'
-                                              : 'Apply VAT',
-                                      action: () async {
-                                        Navigator.of(
-                                          context,
-                                        ).pop();
-                                        shopProvider
-                                            .toggleApplyVAT();
-                                      },
-                                    );
-                                  },
-                                );
-                              },
-                            );
-                          },
-                          theme: theme,
-                        );
-                      }
+                                      ],
+                                    ),
+                                  );
+                                },
+                              );
+                            },
+                          ).then((_) {
+                            returnShopProvider()
+                                .clearDiscountsCache();
+                            widget.discountPercentController
+                                .clear();
+                          });
+                        },
+                      );
                     },
+                    title: 'Manage Discount',
+                    icon: Icons.discount,
                   ),
-                  title: 'Manage VAT ( $vat )',
-                  icon: Icons.percent,
                 ),
               ),
-            ),
-            //
+              Visibility(
+                visible: authorization(
+                  authorized: Authorizations().manageVAT,
+                ),
+                child: SubWrapper(
+                  isVisible:
+                      !GeneralSettingsAuthAction()
+                          .manageVATAction(
+                            context: context,
+                          ),
+                  mainWidget: NavListTileDesktopAlt(
+                    height: 18,
+                    action: () {
+                      GeneralSettingsAuthAction().manageVATAction(
+                        context: context,
+                        action: () {
+                          var shopProvider =
+                              returnShopProvider();
+                          showDialog(
+                            context: context,
+                            builder: (context) {
+                              return ConfirmationAlert(
+                                theme: theme,
+                                message:
+                                    shopProvider
+                                            .userShop()!
+                                            .applyVAT!
+                                        ? 'VAT of 7% will not be applied to your subsequent sales, are you sure you want to proceed?'
+                                        : 'VAT of 7% will be added to your subsequent sales, are you sure you want to proceed?',
+                                title:
+                                    shopProvider
+                                            .userShop()!
+                                            .applyVAT!
+                                        ? 'Remove VAT'
+                                        : 'Apply VAT',
+                                action: () async {
+                                  Navigator.of(
+                                    context,
+                                  ).pop();
+                                  shopProvider
+                                      .toggleApplyVAT();
+                                },
+                              );
+                            },
+                          );
+                        },
+                      );
+                    },
+                    endWidget: Builder(
+                      builder: (context) {
+                        if (returnShopProvider(
+                          context: context,
+                        ).isVatLoading) {
+                          return SizedBox(
+                            height: 16,
+                            width: 16,
+                            child:
+                                CircularProgressIndicator(
+                                  color:
+                                      theme
+                                          .lightModeColor
+                                          .secColor200,
+                                  strokeWidth: 2,
+                                ),
+                          );
+                        } else {
+                          return MyToggleButton(
+                            isSmall: true,
+                            boolValue:
+                                returnShopProvider(
+                                  context: context,
+                                ).userShop()?.applyVAT ??
+                                true,
+                            toggle: () {
+                              GeneralSettingsAuthAction().manageVATAction(
+                                context: context,
+                                action: () {
+                                  var shopProvider =
+                                      returnShopProvider();
+                                  showDialog(
+                                    context: context,
+                                    builder: (context) {
+                                      return ConfirmationAlert(
+                                        theme: theme,
+                                        message:
+                                            shopProvider
+                                                    .userShop()!
+                                                    .applyVAT!
+                                                ? 'VAT of 7% will not be applied to your subsequent sales, are you sure you want to proceed?'
+                                                : 'VAT of 7% will be added to your subsequent sales, are you sure you want to proceed?',
+                                        title:
+                                            shopProvider
+                                                    .userShop()!
+                                                    .applyVAT!
+                                                ? 'Remove VAT'
+                                                : 'Apply VAT',
+                                        action: () async {
+                                          Navigator.of(
+                                            context,
+                                          ).pop();
+                                          shopProvider
+                                              .toggleApplyVAT();
+                                        },
+                                      );
+                                    },
+                                  );
+                                },
+                              );
+                            },
+                            theme: theme,
+                          );
+                        }
+                      },
+                    ),
+                    title: 'Manage VAT ( $vat )',
+                    icon: Icons.percent,
+                  ),
+                ),
+              ),
+              //
 
-            // NavListTileDesktopAlt(
-            //   height: 18,
-            //   action: () {
-            //     Navigator.push(
-            //       context,
-            //       MaterialPageRoute(
-            //         builder: (context) {
-            //           return WaybillList();
-            //         },
-            //       ),
-            //     );
-            //   },
-            //   title: 'Waybill',
-            //   icon:
-            //       Icons
-            //           .earbuds_battery_outlined,
-            // ),
-          ],
-        ),
+              // NavListTileDesktopAlt(
+              //   height: 18,
+              //   action: () {
+              //     Navigator.push(
+              //       context,
+              //       MaterialPageRoute(
+              //         builder: (context) {
+              //           return WaybillList();
+              //         },
+              //       ),
+              //     );
+              //   },
+              //   title: 'Waybill',
+              //   icon:
+              //       Icons
+              //           .earbuds_battery_outlined,
+              // ),
+            ],
+          ),
         _settingsGroup(
           theme: theme,
           title: 'Support, App & Maintenance',

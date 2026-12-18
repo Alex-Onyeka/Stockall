@@ -20,6 +20,8 @@ class _AddCustomerState extends State<AddCustomer> {
       TextEditingController();
   TextEditingController emailController =
       TextEditingController();
+  TextEditingController idNumberController =
+      TextEditingController();
   TextEditingController addressController =
       TextEditingController();
 
@@ -28,6 +30,7 @@ class _AddCustomerState extends State<AddCustomer> {
     super.dispose();
     addressController.dispose();
     emailController.dispose();
+    idNumberController.dispose();
     nameController.dispose();
     phoneController.dispose();
   }
@@ -47,6 +50,7 @@ class _AddCustomerState extends State<AddCustomer> {
             conditionX:
                 nameController.text.isNotEmpty ||
                 emailController.text.isNotEmpty ||
+                idNumberController.text.isNotEmpty ||
                 phoneController.text.isNotEmpty ||
                 addressController.text.isNotEmpty,
           );
@@ -56,6 +60,7 @@ class _AddCustomerState extends State<AddCustomer> {
             if (constraints.maxWidth < mobileScreen) {
               return AddCustomerMobile(
                 emailController: emailController,
+                idNumberController: idNumberController,
                 nameController: nameController,
                 phoneController: phoneController,
                 addressController: addressController,
@@ -64,6 +69,7 @@ class _AddCustomerState extends State<AddCustomer> {
             } else {
               return AddCustomerDesktop(
                 emailController: emailController,
+                idNumberController: idNumberController,
                 nameController: nameController,
                 phoneController: phoneController,
                 addressController: addressController,

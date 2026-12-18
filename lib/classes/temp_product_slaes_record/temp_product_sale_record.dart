@@ -161,6 +161,14 @@ class TempProductSaleRecord {
   @HiveField(48)
   String? serviceStatus;
 
+  // Name of the user who removed or reduced this voided item.
+  @HiveField(49)
+  String? voidedByName;
+
+  // Timestamp when this item was voided/deleted.
+  @HiveField(50)
+  DateTime? voidedAt;
+
   TempProductSaleRecord({
     this.productRecordId,
     required this.createdAt,
@@ -211,6 +219,8 @@ class TempProductSaleRecord {
     this.voidReason,
     this.serviceUuid,
     this.serviceStatus,
+    this.voidedByName,
+    this.voidedAt,
   });
 
   bool get isServiceLine => serviceUuid != null;
@@ -294,6 +304,11 @@ class TempProductSaleRecord {
       voidReason: json['void_reason'] as String?,
       serviceUuid: json['service_uuid'] as String?,
       serviceStatus: json['service_status'] as String?,
+      voidedByName: json['voided_by_name'] as String?,
+      voidedAt:
+          json['voided_at'] != null
+              ? DateTime.tryParse(json['voided_at'] as String)?.toLocal()
+              : null,
     );
   }
 
@@ -351,6 +366,10 @@ class TempProductSaleRecord {
       'dimension_unit_conversion': dimensionUnitConversion,
       if (voidReason != null && voidReason!.isNotEmpty)
         'void_reason': voidReason,
+      if (voidedByName != null && voidedByName!.isNotEmpty)
+        'voided_by_name': voidedByName,
+      if (voidedAt != null)
+        'voided_at': voidedAt!.toUtc().toIso8601String(),
       'service_uuid': serviceUuid,
       'service_status': serviceStatus,
     };
@@ -440,6 +459,9 @@ class TempProductSaleRecord {
     String? wastageUnitUuid,
     String? serviceUuid,
     String? serviceStatus,
+    String? voidReason,
+    String? voidedByName,
+    DateTime? voidedAt,
   }) {
     return TempProductSaleRecord(
       productRecordId:
@@ -501,6 +523,9 @@ class TempProductSaleRecord {
           this.dimensionUnitConversion,
       serviceUuid: serviceUuid ?? this.serviceUuid,
       serviceStatus: serviceStatus ?? this.serviceStatus,
+      voidReason: voidReason ?? this.voidReason,
+      voidedByName: voidedByName ?? this.voidedByName,
+      voidedAt: voidedAt ?? this.voidedAt,
     );
   }
 

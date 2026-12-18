@@ -4,6 +4,7 @@ import 'package:stockall/pages/report/production_report/production_records_table
 import 'package:stockall/pages/report/production_report/production_summary/platforms/production_summary_desktop.dart';
 import 'package:stockall/pages/report/production_report/production_summary/platforms/production_summary_mobile.dart';
 import 'package:stockall/pages/report/sales_report_/receipts_report_main/class/receipts_report_main_logic.dart';
+import 'package:stockall/services/report_access.dart';
 
 class ProductionSummaryPage extends StatelessWidget {
   final ReceiptsReportPeriod? initialPeriod;
@@ -15,6 +16,9 @@ class ProductionSummaryPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (env == null && !canOpenReport(context, ReportId.production)) {
+      return const ReportAccessDenied();
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < tabletScreen) {

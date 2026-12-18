@@ -40,6 +40,16 @@ class RoomPricingRules {
   static const int moneyDecimals = 2;
 }
 
+// Defaults for staying past the booked end.
+class OverstayRules {
+  // Default grace period when a hotel has not enabled one (0 = no grace period).
+  static const int graceMinutes = 0;
+
+  // After the full nights, up to this many hours are charged by the
+  // hour; more than this is one more night.
+  static const int fullNightAfterHours = 6;
+}
+
 int unitHours(int unit) {
   switch (unit) {
     case RoomPriceUnit.hourly:
@@ -81,6 +91,7 @@ int billableHours({
   required DateTime start,
   required DateTime end,
   required int bookingType,
+  int billingMode = FullTimeBillingMode.roundUp,
 }) {
   final minutes =
       bookingType == BookingType.fullTime
@@ -93,6 +104,14 @@ int billableHours({
           : minutes ~/ 60;
   if (bookingType == BookingType.fullTime) {
     const perDay = RoomPricingRules.hoursPerDay;
+    if (billingMode == FullTimeBillingMode.addExtraHours) {
+      return hours;
+    }
+    if (billingMode == FullTimeBillingMode.waiveExtraHours) {
+      final wholeDays = hours ~/ perDay;
+      final days = wholeDays < 1 ? 1 : wholeDays;
+      return days * perDay;
+    }
     final days =
         RoomPricingRules.fullTimeRoundsPartDayUp
             ? (hours + perDay - 1) ~/ perDay
@@ -177,6 +196,10 @@ class BookingPrice {
   final double discountAmount;
   final bool isCustomAmount;
   final double total;
+  // Populated when FullTimeBillingMode.addExtraHours adds partial-day hours
+  // on top of whole days (e.g. 1 day + 2 extra hours).
+  final int extraHours;
+  final double extraHoursAmount;
 
   const BookingPrice({
     required this.billedHours,
@@ -192,6 +215,8 @@ class BookingPrice {
     required this.discountAmount,
     required this.isCustomAmount,
     required this.total,
+    this.extraHours = 0,
+    this.extraHoursAmount = 0,
   });
 
   // No priced rate could be found; staff must pick one or type an amount.
@@ -210,6 +235,7 @@ BookingPrice priceBooking({
   required DateTime start,
   required DateTime end,
   required int bookingType,
+  int billingMode = FullTimeBillingMode.roundUp,
   String? selectedPriceUuid,
   double? discount,
   int discountType = BookingDiscountType.percentage,
@@ -220,6 +246,7 @@ BookingPrice priceBooking({
     start: start,
     end: end,
     bookingType: bookingType,
+    billingMode: billingMode,
   );
 
   RoomPriceClass? rate;
@@ -244,14 +271,33 @@ BookingPrice priceBooking({
 
   double quantity = 0;
   double subtotal = 0;
+  int extraHours = 0;
+  double extraHoursAmount = 0;
   if (rate != null) {
     if (rate.isCustom) {
       quantity =
           RoomPricingRules.customPriceIsFlat ? 1 : hours.toDouble();
+      subtotal = roundMoney(rate.priceValue * quantity);
+    } else if (bookingType == BookingType.fullTime &&
+        billingMode == FullTimeBillingMode.addExtraHours &&
+        rate.unit != RoomPriceUnit.hourly &&
+        hours % RoomPricingRules.hoursPerDay != 0) {
+      const perDay = RoomPricingRules.hoursPerDay;
+      final wholeDays = hours ~/ perDay;
+      extraHours = hours % perDay;
+      final baseHours = wholeDays * perDay;
+      final baseQty = baseHours / unitHours(rate.unit);
+      final baseSubtotal = roundMoney(rate.priceValue * baseQty);
+      final hourlyRate =
+          priceForUnit(prices, RoomPriceUnit.hourly)?.priceValue ??
+          (rate.priceValue / unitHours(rate.unit));
+      extraHoursAmount = roundMoney(extraHours * hourlyRate);
+      quantity = baseQty;
+      subtotal = roundMoney(baseSubtotal + extraHoursAmount);
     } else {
       quantity = hours / unitHours(rate.unit);
+      subtotal = roundMoney(rate.priceValue * quantity);
     }
-    subtotal = roundMoney(rate.priceValue * quantity);
   }
 
   final isFixed = BookingDiscountType.isFixed(discountType);
@@ -297,5 +343,113 @@ BookingPrice priceBooking({
     discountAmount: discountAmount,
     isCustomAmount: useCustomAmount,
     total: roundMoney(total),
+    extraHours: extraHours,
+    extraHoursAmount: extraHoursAmount,
   );
+}
+
+// What staying past the booked end costs, and how it is made up.
+class OverstayCharge {
+  // Time past the booked end.
+  final int minutes;
+  // Charged: whole nights, then hours.
+  final int nights;
+  final int hours;
+  // Null when neither the booking nor the room has such a price.
+  final double? nightPrice;
+  final double? hourPrice;
+  // Null when there is no price to work from: staff type the amount.
+  final double? amount;
+
+  const OverstayCharge({
+    required this.minutes,
+    required this.nights,
+    required this.hours,
+    this.nightPrice,
+    this.hourPrice,
+    this.amount,
+  });
+}
+
+// The overstay charge of [booking] if the guest leaves at [now]: null by
+// the booked end and within the grace period after it.
+//
+// A started hour counts as a full one, and each 24 hours is a night. The
+// hours left over cost the hourly price, or a 24th of a night without
+// one, and never more than a night; past fullNightAfterHours they are a
+// night. With only an hourly price, every hour is charged at it.
+//
+// The booking's own rate comes first, then the room's [prices] (weekly
+// and monthly divided by their days). The booking's discount isn't
+// applied.
+OverstayCharge? overstayChargeFor({
+  required BookingRecord booking,
+  required List<RoomPriceClass> prices,
+  required DateTime now,
+  int graceMinutes = OverstayRules.graceMinutes,
+}) {
+  final effectiveGrace = graceMinutes > 0 ? graceMinutes : 0;
+  final minutes = now.difference(booking.end).inMinutes;
+  if (minutes <= effectiveGrace) return null;
+  final total = (minutes + 59) ~/ 60;
+
+  double? ofUnit(int unit) {
+    final own = booking.rateValue;
+    if (booking.rateUnit == unit && own != null && own > 0) return own;
+    return null;
+  }
+
+  double? nightOf(double? Function(int unit) price) {
+    for (final unit in RoomPriceUnit.timeUnitsDescending.reversed) {
+      if (unit == RoomPriceUnit.hourly) continue;
+      final value = price(unit);
+      if (value != null) {
+        return value * RoomPricingRules.hoursPerDay / unitHours(unit);
+      }
+    }
+    return null;
+  }
+
+  double? roomPrice(int unit) => priceForUnit(prices, unit)?.priceValue;
+
+  final night = nightOf(ofUnit) ?? nightOf(roomPrice);
+  final hour =
+      ofUnit(RoomPriceUnit.hourly) ??
+      roomPrice(RoomPriceUnit.hourly) ??
+      (night == null ? null : night / RoomPricingRules.hoursPerDay);
+
+  var nights = total ~/ RoomPricingRules.hoursPerDay;
+  var hours = total % RoomPricingRules.hoursPerDay;
+  if (night == null && hour != null) {
+    nights = 0;
+    hours = total;
+  } else if (hours > OverstayRules.fullNightAfterHours ||
+      (night != null && hour != null && hours * hour > night)) {
+    nights++;
+    hours = 0;
+  }
+  return OverstayCharge(
+    minutes: minutes,
+    nights: nights,
+    hours: hours,
+    nightPrice: night,
+    hourPrice: hour,
+    amount:
+        hour == null
+            ? null
+            : roundMoney(nights * (night ?? 0) + hours * hour),
+  );
+}
+
+// "2h 10m", "45m", "1d 2h".
+String overstayTimeText(int minutes) {
+  final days = minutes ~/ (60 * RoomPricingRules.hoursPerDay);
+  final hours = minutes ~/ 60 % RoomPricingRules.hoursPerDay;
+  final rest = minutes % 60;
+  final parts = [
+    if (days > 0) '${days}d',
+    if (hours > 0) '${hours}h',
+    if (rest > 0) '${rest}m',
+  ];
+  return parts.isEmpty ? '0m' : parts.join(' ');
 }

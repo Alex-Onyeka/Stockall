@@ -134,11 +134,15 @@ class CustomerDetailsSectionWidget extends StatelessWidget {
                         child: CustomerDetailsColumnSection(
                           theme: theme,
                           title: 'Phone',
-                          text: customer.phone,
+                          text:
+                              customer.phone.trim().isEmpty
+                                  ? 'Not Set'
+                                  : customer.phone,
                         ),
                       ),
                     ],
                   ),
+
                   Row(
                     spacing: 5,
                     children: [
@@ -183,6 +187,27 @@ class CustomerDetailsSectionWidget extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (customer.idNumber != null) ...[
+                    Row(
+                      spacing: 5,
+                      children: [
+                        Expanded(
+                          child: CustomerDetailsColumnSection(
+                            theme: theme,
+                            title: 'ID Number',
+                            text:
+                                (customer.idNumber
+                                            ?.trim()
+                                            .isNotEmpty ??
+                                        false)
+                                    ? customer.idNumber!
+                                        .trim()
+                                    : 'Not Set',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),

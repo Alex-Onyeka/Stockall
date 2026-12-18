@@ -95,13 +95,15 @@ class TempShopClassAdapter extends TypeAdapter<TempShopClass> {
       allowCloseWithOpenCarts: fields[78] as bool?,
       sessionPerDepartment: fields[79] as bool?,
       manageServices: fields[80] as bool?,
+      overstayGraceMinutes: fields[81] as int?,
+      cartPinRules: (fields[82] as Map?)?.cast<String, String>(),
     );
   }
 
   @override
   void write(BinaryWriter writer, TempShopClass obj) {
     writer
-      ..writeByte(78)
+      ..writeByte(80)
       ..writeByte(0)
       ..write(obj.shopId)
       ..writeByte(1)
@@ -257,7 +259,11 @@ class TempShopClassAdapter extends TypeAdapter<TempShopClass> {
       ..writeByte(79)
       ..write(obj.sessionPerDepartment)
       ..writeByte(80)
-      ..write(obj.manageServices);
+      ..write(obj.manageServices)
+      ..writeByte(81)
+      ..write(obj.overstayGraceMinutes)
+      ..writeByte(82)
+      ..write(obj.cartPinRules);
   }
 
   @override

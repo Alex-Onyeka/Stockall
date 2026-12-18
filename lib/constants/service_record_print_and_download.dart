@@ -15,10 +15,23 @@ import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/report/components/export/report_export_spec.dart'
+    show ExportAlign;
+import 'package:stockall/pages/report/components/export/report_roll_builder.dart'
+    show
+        RollDivider,
+        RollGap,
+        RollLine,
+        RollPair,
+        RollPaper,
+        RollText,
+        rollDocumentHeader,
+        rollDocumentRemark;
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
 import 'package:stockall/services/documents/pdf_document_kit.dart';
 import 'package:stockall/services/documents/roll_pdf_header.dart';
+import 'package:stockall/services/pos_printing/pos_print_dispatcher.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 
 String _shortServiceRef(ServiceRecord record) {
@@ -250,6 +263,98 @@ Future<Uint8List> buildServiceRecordRollPdf({
   return pdf.save();
 }
 
+// The service record summary for the roll printer (ESC/POS): the same
+// content, in the same order, as buildServiceRecordRollPdf, which web
+// and "Use system print" print. A change to one goes in both.
+List<RollLine> serviceRecordRollLines({
+  required ServiceRecord record,
+  required ServiceRecordMoney money,
+  required List<ServiceRecordOrderEntry> orders,
+  required List<TempMainReceipt> payments,
+  required TempShopClass shop,
+  required DocShopAssets assets,
+  required DocumentTemplate template,
+  required RollPaper paper,
+}) {
+  final fmt = docFormatFor(shop);
+  final docShop = templateDocShop(shop, assets, template);
+  final dateFmt = DateFormat('d MMM yyyy, h:mm a');
+  final ref = _shortServiceRef(record);
+  final stateLabel = switch (serviceRecordStateOf(record)) {
+    ServiceRecordState.active => 'Active',
+    ServiceRecordState.upcoming => 'Scheduled',
+    ServiceRecordState.ended => 'Ended',
+    ServiceRecordState.cancelled => 'Cancelled',
+    ServiceRecordState.noShow => 'No-Show',
+  };
+
+  return [
+    ...rollDocumentHeader(docShop, paper),
+    const RollDivider(),
+    const RollText('SERVICE RECORD', align: ExportAlign.center, bold: true),
+    RollText(
+      '${record.serviceName} - $stateLabel',
+      align: ExportAlign.center,
+      bold: true,
+    ),
+    const RollDivider(),
+    RollPair('Record #:', ref),
+    RollPair(
+      'Customer:',
+      record.customerName?.isNotEmpty == true
+          ? record.customerName!
+          : 'Walk-in Customer',
+    ),
+    RollPair('Start:', dateFmt.format(record.start)),
+    if (record.endedAt != null)
+      RollPair('Ended:', dateFmt.format(record.endedAt!))
+    else if (record.end != null)
+      RollPair('Scheduled End:', dateFmt.format(record.end!)),
+    if (record.serviceStatus != null)
+      RollPair(
+        'Status:',
+        serviceStatusDefinition(
+          record.serviceStatus!,
+          record.serviceUuid,
+        ).label,
+      ),
+    if (record.subStaffName?.isNotEmpty == true)
+      RollPair('Attendant:', record.subStaffName!),
+    const RollDivider(),
+    RollPair('Service Charge:', fmt.money(money.serviceAmount)),
+    if (money.itemsTotal > 0)
+      RollPair('Added Items:', fmt.money(money.itemsTotal)),
+    RollPair('Total:', fmt.money(money.total), bold: true),
+    RollPair('Paid:', fmt.money(money.paid)),
+    if (money.owed > 0.01)
+      RollPair('Balance Due:', fmt.money(money.owed), bold: true)
+    else
+      const RollPair('Balance:', 'Settled'),
+    if (orders.isNotEmpty) ...[
+      const RollDivider(),
+      const RollText('ADDED ITEMS', bold: true),
+      for (final o in orders) RollPair(o.summary, fmt.money(o.total)),
+    ],
+    if (payments.isNotEmpty) ...[
+      const RollDivider(),
+      const RollText('PAYMENTS', bold: true),
+      for (final p in payments)
+        RollPair(
+          '${p.isServiceRecordRefund ? 'Refund' : 'Payment'} (${p.paymentMethod})',
+          '${p.isServiceRecordRefund ? '-' : ''}${fmt.money(p.getTotalRevenue())}',
+        ),
+    ],
+    if (record.comment?.isNotEmpty == true) ...[
+      const RollDivider(),
+      RollText('Note: ${record.comment!}'),
+    ],
+    const RollDivider(),
+    RollText('Ref: $ref', align: ExportAlign.center),
+    const RollGap(),
+    ...rollDocumentRemark(template.closingRemark, docShop),
+  ];
+}
+
 Future<Uint8List> buildServiceRecordA4Pdf({
   required ServiceRecord record,
   required ServiceRecordMoney money,
@@ -427,28 +532,51 @@ Future<void> printServiceRecord({
   if (ok != true || !context.mounted) return;
   final shop = returnShopProvider().userShop();
   if (shop == null) return;
-  final activeSettings =
-      await AppPrinterService.loadSettings();
-  final bytes =
-      activeSettings.documentType == AppPrintDocumentType.a4
-          ? await buildServiceRecordA4Pdf(
-            record: record,
-            money: money,
-            orders: orders,
-            payments: payments,
-            shop: shop,
-          )
-          : await buildServiceRecordRollPdf(
-            record: record,
-            money: money,
-            orders: orders,
-            payments: payments,
-            shop: shop,
-            printerType: activeSettings.printerTypeInt,
-          );
-  await AppPrinterService.printPdf(
-    onLayout: (_) async => bytes,
-    name: 'service_record_${_shortServiceRef(record)}',
+  final activeSettings = await AppPrinterService.loadSettings();
+  if (activeSettings.documentType == AppPrintDocumentType.a4) {
+    final bytes = await buildServiceRecordA4Pdf(
+      record: record,
+      money: money,
+      orders: orders,
+      payments: payments,
+      shop: shop,
+    );
+    await AppPrinterService.printPdf(
+      onLayout: (_) async => bytes,
+      name: 'service_record_${_shortServiceRef(record)}',
+    );
+    return;
+  }
+  if (!context.mounted) return;
+  // Straight to the POS printer (ESC/POS) on mobile and desktop; the
+  // system print dialog on web.
+  final template = currentTemplate(
+    TemplateDocType.receipt,
+    TemplateFormat.roll,
+  );
+  await printRollLines(
+    context: context,
+    shopPrintType: activeSettings.printerTypeInt,
+    lines:
+        (paper) => serviceRecordRollLines(
+          record: record,
+          money: money,
+          orders: orders,
+          payments: payments,
+          shop: shop,
+          assets: DocShopAssets.current(),
+          template: template,
+          paper: paper,
+        ),
+    rollPdf:
+        (type) => buildServiceRecordRollPdf(
+          record: record,
+          money: money,
+          orders: orders,
+          payments: payments,
+          shop: shop,
+          printerType: type,
+        ),
   );
 }
 

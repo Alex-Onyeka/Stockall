@@ -5,7 +5,8 @@
 // counted, and the quantity total only shows with one known unit and no
 // invoice part payments.
 
-import 'package:stockall/constants/calculations.dart' show formatDimension;
+import 'package:stockall/constants/calculations.dart'
+    show formatDimension, formatTime;
 import 'package:stockall/pages/report/components/export/report_export_format.dart';
 import 'package:stockall/pages/report/components/export/report_export_spec.dart';
 import 'package:stockall/pages/report/components/export/report_export_splits.dart';
@@ -343,13 +344,15 @@ ExportColumn<ItemSalesRow> _column(
       return ExportColumn(
         id: id,
         label: label,
-        value:
-            (r) =>
-                r.isVoid
-                    ? ((r.voidReason ?? '').isNotEmpty
-                        ? 'VOID (${r.voidReason})'
-                        : 'VOID')
-                    : 'No',
+        value: (r) {
+          if (!r.isVoid) return 'No';
+          final parts = <String>[
+            if ((r.voidedByName ?? '').isNotEmpty) 'By: ${r.voidedByName}',
+            if (r.voidedAt != null) formatTime(r.voidedAt!.toLocal()),
+            if ((r.voidReason ?? '').isNotEmpty) r.voidReason!,
+          ];
+          return parts.isEmpty ? 'VOID' : 'VOID (${parts.join(' - ')})';
+        },
         width: 0.6,
         inPdf: voidInPdf,
       );

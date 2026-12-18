@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
 import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/subscription/subscription_class.dart';
@@ -385,7 +386,11 @@ BookingRecord storedBooking(String uuid) =>
 // Set-up
 //
 
-Future<void> setUpHotelAudit({TempShopClass? shop}) async {
+// [httpClient]: a fake server, for the upload tests.
+Future<void> setUpHotelAudit({
+  TempShopClass? shop,
+  http.Client? httpClient,
+}) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   final dir = Directory.systemTemp.createTempSync('stockall_hotel_audit');
   TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -397,6 +402,7 @@ Future<void> setUpHotelAudit({TempShopClass? shop}) async {
     await Supabase.initialize(
       url: 'http://localhost',
       anonKey: 'test-anon-key',
+      httpClient: httpClient,
       authOptions: FlutterAuthClientOptions(
         localStorage: const EmptyLocalStorage(),
         pkceAsyncStorage: _MemoryAsyncStorage(),

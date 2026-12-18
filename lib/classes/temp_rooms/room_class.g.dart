@@ -43,15 +43,18 @@ class RoomClassAdapter extends TypeAdapter<RoomClass> {
       imageUrl: fields[18] as String?,
       imageUrls: (fields[19] as List?)?.cast<String>(),
       housekeepingStatus: fields[20] as int?,
-      ordersRestricted: fields[21] as bool? ?? false,
+      ordersRestricted:
+          fields[21] == null ? false : fields[21] as bool,
       restrictedReason: fields[22] as String?,
+      housekeepingUpdatedAt: fields[23] as DateTime?,
+      housekeepingReadyAt: fields[24] as DateTime?,
     );
   }
 
   @override
   void write(BinaryWriter writer, RoomClass obj) {
     writer
-      ..writeByte(23)
+      ..writeByte(25)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -97,7 +100,11 @@ class RoomClassAdapter extends TypeAdapter<RoomClass> {
       ..writeByte(21)
       ..write(obj.ordersRestricted)
       ..writeByte(22)
-      ..write(obj.restrictedReason);
+      ..write(obj.restrictedReason)
+      ..writeByte(23)
+      ..write(obj.housekeepingUpdatedAt)
+      ..writeByte(24)
+      ..write(obj.housekeepingReadyAt);
   }
 
   @override

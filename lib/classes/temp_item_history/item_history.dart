@@ -114,7 +114,7 @@ class ItemHistory {
       uuid: json['uuid'] as String?,
       createdAt:
           json['created_at'] != null
-              ? DateTime.parse(json['created_at'])
+              ? DateTime.parse(json['created_at']).toLocal()
               : null,
       shopId: json['shop_id'] as int,
       title: json['title'] as String,

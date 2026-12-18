@@ -1538,10 +1538,15 @@ class _ItemSalesReportMainViewState
                 (r) =>
                     r.isVoid
                         ? Tooltip(
-                          message:
-                              (r.voidReason ?? '').isNotEmpty
-                                  ? 'Reason: ${r.voidReason}'
-                                  : 'VOID',
+                          message: [
+                            'VOID',
+                            if ((r.voidedByName ?? '').isNotEmpty)
+                              'By: ${r.voidedByName}',
+                            if (r.voidedAt != null)
+                              'At: ${formatTime(r.voidedAt!.toLocal())}',
+                            if ((r.voidReason ?? '').isNotEmpty)
+                              'Reason: ${r.voidReason}',
+                          ].join(' • '),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1550,6 +1555,35 @@ class _ItemSalesReportMainViewState
                                 'VOID',
                                 theme.lightModeColor.errorColor200,
                               ),
+                              if ((r.voidedByName ?? '').isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    'By: ${r.voidedByName}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize:
+                                          theme.mobileTexts.b4.fontSize,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.grey.shade800,
+                                    ),
+                                  ),
+                                ),
+                              if (r.voidedAt != null)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: Text(
+                                    formatTime(r.voidedAt!.toLocal()),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize:
+                                          theme.mobileTexts.b4.fontSize,
+                                      color: Colors.grey.shade600,
+                                    ),
+                                  ),
+                                ),
                               if ((r.voidReason ?? '').isNotEmpty)
                                 Padding(
                                   padding: const EdgeInsets.only(top: 2),

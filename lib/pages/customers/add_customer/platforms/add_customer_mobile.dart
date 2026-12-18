@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/locations/country_model.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
+import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/components/text_fields/main_dropdown_only.dart';
@@ -13,6 +14,7 @@ class AddCustomerMobile extends StatefulWidget {
   final TempCustomersClass? customer;
   final TextEditingController nameController;
   final TextEditingController emailController;
+  final TextEditingController idNumberController;
   final TextEditingController phoneController;
   final TextEditingController addressController;
 
@@ -20,6 +22,7 @@ class AddCustomerMobile extends StatefulWidget {
     super.key,
     required this.nameController,
     required this.emailController,
+    required this.idNumberController,
     required this.phoneController,
     required this.addressController,
     this.customer,
@@ -50,6 +53,18 @@ class _AddCustomerMobileState
   void checkInputs() {
     var theme = returnTheme(context, listen: false);
     var customerProvider = returnCustomersSingle();
+    if (widget.nameController.text.trim().isEmpty) {
+      showDialog(
+        context: context,
+        builder: (ctx) => InfoAlert(
+          theme: theme,
+          title: 'Missing Name',
+          message: 'Please enter the customer\'s name.',
+        ),
+      );
+      return;
+    }
+    final cleanIdNumber = widget.idNumberController.text.trim();
     if (widget.customer == null) {
       showDialog(
         context: context,
@@ -89,9 +104,10 @@ class _AddCustomerMobileState
                           : widget.addressController.text,
                   dateAdded: DateTime.now(),
 
-                  name: widget.nameController.text,
-                  email: widget.emailController.text,
-                  phone: widget.phoneController.text,
+                  name: widget.nameController.text.trim(),
+                  email: widget.emailController.text.trim(),
+                  phone: widget.phoneController.text.trim(),
+                  idNumber: cleanIdNumber.isEmpty ? null : cleanIdNumber,
                   departmentName:
                       returnDepartmentProvider()
                           .currentDepartment()
@@ -132,9 +148,10 @@ class _AddCustomerMobileState
                       returnShopProvider()
                           .userShop()!
                           .shopId!,
-                  name: widget.nameController.text,
-                  email: widget.emailController.text,
-                  phone: widget.phoneController.text,
+                  name: widget.nameController.text.trim(),
+                  email: widget.emailController.text.trim(),
+                  phone: widget.phoneController.text.trim(),
+                  idNumber: cleanIdNumber.isEmpty ? null : cleanIdNumber,
                   address: widget.addressController.text,
                   country:
                       returnCountryProvider()
@@ -177,6 +194,10 @@ class _AddCustomerMobileState
             widget.customer!.email;
         widget.phoneController.text =
             widget.customer!.phone;
+        if (widget.customer!.idNumber != null) {
+          widget.idNumberController.text =
+              widget.customer!.idNumber!;
+        }
         if (widget.customer!.address != null) {
           widget.addressController.text =
               widget.customer!.address!;
@@ -282,9 +303,9 @@ class _AddCustomerMobileState
                         ),
                         SizedBox(height: 15),
                         PhoneNumberTextField(
-                          title: 'Phone Number',
+                          title: 'Phone Number (Optional)',
                           hint:
-                              'Enter Customers\' Phone Numer',
+                              'Enter Customer\'s Phone Number',
                           controller:
                               widget.phoneController,
                           theme: theme,
@@ -293,12 +314,22 @@ class _AddCustomerMobileState
                         GeneralTextField(
                           title: 'Email (Optional)',
                           hint:
-                              'Enter Customers\' Email Address',
+                              'Enter Customer\'s Email Address',
                           controller:
                               widget.emailController,
                           lines: 1,
                           theme: theme,
                           isEmail: true,
+                        ),
+                        SizedBox(height: 15),
+                        GeneralTextField(
+                          title: 'ID Number (Optional)',
+                          hint:
+                              'e.g. NIN, Passport, Driver\'s License',
+                          controller:
+                              widget.idNumberController,
+                          lines: 1,
+                          theme: theme,
                         ),
                         SizedBox(height: 20),
                         Row(

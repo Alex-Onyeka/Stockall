@@ -83,8 +83,8 @@ void main() {
     expect(s.sessionUuid, b.sessionUuid);
   });
 
-  test('H8 current: moving a guest to another room leaves the old room\'s '
-      'housekeeping as it was', () async {
+  test('H8: moving a guest to another room marks the room they left as '
+      'needing cleaning', () async {
     final b = await book(
       startIn: const Duration(minutes: -30),
       room: room201,
@@ -98,10 +98,13 @@ void main() {
     final res = await bookingsProvider.editBooking(moved);
     expect(res.isOk, isTrue, reason: res.error);
     expect(storedBooking(b.uuid).roomUuid, room101);
-    // expected: the room the guest left is marked dirty (as check-out
-    // does), so housekeeping sees it.
+    // As check-out does, so housekeeping sees it.
     expect(
       RoomsProvider().roomByUuid(room201)!.housekeeping,
+      RoomHousekeepingStatus.dirty,
+    );
+    expect(
+      RoomsProvider().roomByUuid(room101)!.housekeeping,
       RoomHousekeepingStatus.clean,
     );
   });

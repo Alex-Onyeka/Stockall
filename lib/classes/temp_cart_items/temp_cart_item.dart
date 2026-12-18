@@ -97,6 +97,14 @@ class TempCartItem extends HiveObject {
   @HiveField(27)
   String? serviceUuid;
 
+  // Name of the user who removed or reduced this voided cart item.
+  @HiveField(28)
+  String? voidedByName;
+
+  // Timestamp when this cart item was voided/deleted.
+  @HiveField(29)
+  DateTime? voidedAt;
+
   TempCartItem({
     required this.item,
     required this.itemUuid,
@@ -126,6 +134,8 @@ class TempCartItem extends HiveObject {
     this.wastageUnitUuid,
     this.voidReason,
     this.serviceUuid,
+    this.voidedByName,
+    this.voidedAt,
   });
 
   bool get isServiceLine => serviceUuid != null;
@@ -209,6 +219,11 @@ class TempCartItem extends HiveObject {
       wastageUnitUuid: json['wastage_unit_uuid'] as String?,
       voidReason: json['void_reason'] as String?,
       serviceUuid: json['service_uuid'] as String?,
+      voidedByName: json['voided_by_name'] as String?,
+      voidedAt:
+          json['voided_at'] != null
+              ? DateTime.tryParse(json['voided_at'] as String)?.toLocal()
+              : null,
     );
   }
 
@@ -241,6 +256,10 @@ class TempCartItem extends HiveObject {
     'wastage_unit_uuid': wastageUnitUuid,
     if (voidReason != null && voidReason!.isNotEmpty)
       'void_reason': voidReason,
+    if (voidedByName != null && voidedByName!.isNotEmpty)
+      'voided_by_name': voidedByName,
+    if (voidedAt != null)
+      'voided_at': voidedAt!.toUtc().toIso8601String(),
     'service_uuid': serviceUuid,
   };
 
@@ -273,6 +292,8 @@ class TempCartItem extends HiveObject {
     String? wastageUnitUuid,
     String? voidReason,
     String? serviceUuid,
+    String? voidedByName,
+    DateTime? voidedAt,
   }) {
     return TempCartItem(
       item: item ?? this.item,
@@ -311,6 +332,8 @@ class TempCartItem extends HiveObject {
           wastageUnitUuid ?? this.wastageUnitUuid,
       voidReason: voidReason ?? this.voidReason,
       serviceUuid: serviceUuid ?? this.serviceUuid,
+      voidedByName: voidedByName ?? this.voidedByName,
+      voidedAt: voidedAt ?? this.voidedAt,
     );
   }
 

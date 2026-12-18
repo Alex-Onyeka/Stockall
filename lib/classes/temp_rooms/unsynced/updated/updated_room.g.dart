@@ -17,15 +17,20 @@ class UpdatedRoomAdapter extends TypeAdapter<UpdatedRoom> {
       for (int i = 0; i < numOfFields; i++)
         reader.readByte(): reader.read(),
     };
-    return UpdatedRoom(room: fields[0] as RoomClass);
+    return UpdatedRoom(
+      room: fields[0] as RoomClass,
+      housekeepingOnly: fields[1] as bool?,
+    );
   }
 
   @override
   void write(BinaryWriter writer, UpdatedRoom obj) {
     writer
-      ..writeByte(1)
+      ..writeByte(2)
       ..writeByte(0)
-      ..write(obj.room);
+      ..write(obj.room)
+      ..writeByte(1)
+      ..write(obj.housekeepingOnly);
   }
 
   @override

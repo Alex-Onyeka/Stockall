@@ -36,6 +36,7 @@ import 'package:stockall/pages/report/sales_report_/receipts_report_main/compone
 import 'package:stockall/pages/report/sales_report_/receipts_report_main/receipts_report_main_page.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
+import 'package:stockall/services/report_access.dart';
 
 /// Everything the customer report screens read from the app.
 /// [CustomerReportEnv.live] uses the providers; tests pass their
@@ -440,10 +441,12 @@ class CustomerReportEnv {
     }
   }
 
+  /// The page opens without its report's own permission: it was
+  /// reached from one the user can open.
   static Future<void> _push(BuildContext context, Widget page) {
     return Navigator.push(
       context,
-      MaterialPageRoute(builder: (context) => page),
+      MaterialPageRoute(builder: (context) => ReportLink(page)),
     );
   }
 }

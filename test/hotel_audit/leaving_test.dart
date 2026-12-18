@@ -63,10 +63,9 @@ void main() {
     expect(s.status, BookingStatus.checkedOut);
     expect(s.amount, 100000);
     expect(bookingsProvider.bookingMoneyFor(s).owes, isTrue);
-    // Cleaning (with a cleaning time set) or Needs Cleaning.
     expect(
       RoomsProvider().roomByUuid('room-l1')!.housekeeping,
-      isNot(RoomHousekeepingStatus.clean),
+      RoomHousekeepingStatus.dirty,
     );
   });
 

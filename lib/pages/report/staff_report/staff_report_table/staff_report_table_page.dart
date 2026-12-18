@@ -5,6 +5,7 @@ import 'package:stockall/pages/report/staff_report/staff_report_table/class/staf
 import 'package:stockall/pages/report/staff_report/staff_report_table/components/staff_report_table_view.dart';
 import 'package:stockall/pages/report/staff_report/staff_report_table/platforms/staff_report_table_desktop.dart';
 import 'package:stockall/pages/report/staff_report/staff_report_table/platforms/staff_report_table_mobile.dart';
+import 'package:stockall/services/report_access.dart';
 
 class StaffReportTablePage extends StatelessWidget {
   final StaffReportFilters? initialFilters;
@@ -22,6 +23,9 @@ class StaffReportTablePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (env == null && !canOpenReport(context, ReportId.staff)) {
+      return const ReportAccessDenied();
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < tabletScreen) {

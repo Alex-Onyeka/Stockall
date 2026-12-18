@@ -130,7 +130,7 @@ serve(async (req) => {
         .update({
           failed_pin_attempts: attempts,
           pin_locked_until: shouldLock
-            ? new Date(Date.now() + 10 * 60 * 1000).toISOString()
+            ? new Date(Date.now() + 15 * 60 * 1000).toISOString()
             : null,
         })
         .eq("user_id", user.user_id);
@@ -139,7 +139,7 @@ serve(async (req) => {
         ok: false,
         code: shouldLock ? "pin_locked" : "invalid_credentials",
         error: shouldLock
-          ? "Too many failed PIN attempts. Account locked for 10 minutes."
+          ? "Too many failed PIN attempts. Account locked for 15 minutes."
           : "Invalid username or PIN.",
       }, shouldLock ? 429 : 401);
     }

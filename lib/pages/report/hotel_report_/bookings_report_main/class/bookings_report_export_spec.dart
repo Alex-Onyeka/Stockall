@@ -54,6 +54,7 @@ ReportExportSpec bookingsReportExportSpec({
     return {
       'hours': t.billedHours,
       'room_amt': t.roomAmount,
+      'overstay_amt': t.overstayAmount,
       'extra_services_amt': t.extraServicesAmount,
       'orders_amt': t.ordersAmount,
       'total_amt': t.totalAmount,
@@ -80,6 +81,20 @@ ReportExportSpec bookingsReportExportSpec({
       label: 'Customer',
       value: (r) => r.customerName,
       width: 1.9,
+    ),
+    ExportColumn(
+      id: 'customerPhone',
+      label: 'Customer Phone',
+      value: (r) => r.customerPhone ?? '',
+      width: 1.5,
+      inPdf: false,
+    ),
+    ExportColumn(
+      id: 'customerIdNumber',
+      label: 'Customer ID',
+      value: (r) => r.customerIdNumber ?? '',
+      width: 1.5,
+      inPdf: false,
     ),
     ExportColumn(
       id: 'status',
@@ -123,6 +138,14 @@ ReportExportSpec bookingsReportExportSpec({
       label: 'Room Amt',
       format: ExportFormat.money,
       value: (r) => r.roomAmount,
+      width: 1.5,
+      inPdf: false,
+    ),
+    ExportColumn(
+      id: 'overstay_amt',
+      label: 'Overstay Charge',
+      format: ExportFormat.money,
+      value: (r) => r.overstayAmount,
       width: 1.5,
       inPdf: false,
     ),

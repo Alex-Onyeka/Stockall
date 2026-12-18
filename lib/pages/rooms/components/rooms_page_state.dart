@@ -102,6 +102,7 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
     await returnRoomCategoriesProvider().getCategories();
     await returnRoomsProvider().getRooms();
     await returnBookingRecordsProvider().getBookings();
+    await returnRoomServiceRecordsProvider().getRecords();
   }
 
   void cancelSelection() {

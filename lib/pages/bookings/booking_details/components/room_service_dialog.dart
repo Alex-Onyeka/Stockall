@@ -13,14 +13,17 @@ import 'package:stockall/pages/room_attendants/components/room_attendant_picker.
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/auth_service.dart';
 
-// Adds a room service record to [booking], or edits [editing]: when, a
-// short note and the sub-staff. A new record is assigned to the room's
+// Adds a room service record to the room, or edits [editing]: when, a
+// short note and the sub-staff. [booking]: whose booking it goes on; null
+// when it is kept on the room. A new record is assigned to the room's
 // first attendant; the attendant can be removed (X) or changed for this
 // record only. Returns the record once confirmed, or null when closed.
 // The caller saves it.
 Future<BookingRoomService?> showRoomServiceDialog({
   required BuildContext context,
-  required BookingRecord booking,
+  required String roomUuid,
+  required String roomName,
+  BookingRecord? booking,
   BookingRoomService? editing,
 }) {
   final theme = returnTheme(context, listen: false);
@@ -35,7 +38,7 @@ Future<BookingRoomService?> showRoomServiceDialog({
     subStaffName = editing.subStaffName;
   } else {
     final attendants = returnRoomAttendantsProvider().attendantsMain;
-    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
+    final room = returnRoomsProvider().roomByUuid(roomUuid);
     subStaffUuid = defaultRoomServiceAttendant(
       room?.getAttendantUuids() ?? const [],
       attendants.map((a) => a.uuid),
@@ -66,7 +69,7 @@ Future<BookingRoomService?> showRoomServiceDialog({
             theme: theme,
             // Short: DialogTemplate's title row doesn't wrap (fits 360px).
             title: editing == null ? 'Room Service' : 'Edit Room Service',
-            message: 'Record a service on ${booking.roomName}, e.g. cleaning.',
+            message: 'Record a service on $roomName, e.g. cleaning.',
             actionButtonText: 'Save',
             topRightWidget: IconButton(
               tooltip: 'Close',
@@ -95,7 +98,7 @@ Future<BookingRoomService?> showRoomServiceDialog({
                 title: editing == null ? 'Add Room Service?' : 'Save Changes?',
                 message:
                     editing == null
-                        ? 'Are you sure you want to add this room service to the booking?'
+                        ? 'Are you sure you want to add this room service to ${booking == null ? 'the room' : 'the booking'}?'
                         : 'Are you sure you want to save the changes to this room service?',
               );
               if (!ok || !dialogContext.mounted) return;

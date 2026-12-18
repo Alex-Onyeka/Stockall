@@ -17,6 +17,7 @@ import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/constants/subscription/subscription_func.dart';
+import 'package:stockall/helpers/item_department.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/add_product_one/platforms/components/dimension_unit_dialog.dart';
 import 'package:stockall/providers/excel_provider.dart';
@@ -76,7 +77,7 @@ class _BulkUploadProductsPageState
                   _TemplateOption(
                     title: 'Full template',
                     description:
-                        'Everything in the simple template, plus item settings: custom price, manage quantity, derive quantity from price, wastage, discount and size type. '
+                        'Everything in the simple template, plus item settings: custom price, manage quantity, derive quantity from price, wastage, discount, size type and description. '
                         'Yes/No columns use 1 = Yes, 0 = No.',
                     onTap:
                         () => Navigator.of(
@@ -270,13 +271,13 @@ class _BulkUploadProductsPageState
               actionButtonText: 'Upload Anyway',
               action: () {
                 Navigator.of(dialogContext).pop();
-                _import(validation);
+                importProducts(validation);
               },
             ),
       );
       return;
     }
-    _import(validation);
+    importProducts(validation);
   }
 
   void _clearFile() {
@@ -286,13 +287,18 @@ class _BulkUploadProductsPageState
     });
   }
 
-  Future<void> _import(
+  // Public for tests: the file chooser can't run in them.
+  @visibleForTesting
+  Future<void> importProducts(
     BulkValidationResult validation,
   ) async {
     setState(() => isBusy = true);
     try {
+      final department = ItemDepartment.current();
       final products =
-          validation.rows.map(_buildProduct).toList();
+          validation.rows
+              .map((row) => _buildProduct(row, department))
+              .toList();
       await returnData().bulkCreateProducts(products);
       if (!mounted) return;
       setState(() {
@@ -313,7 +319,10 @@ class _BulkUploadProductsPageState
     }
   }
 
-  TempProductClass _buildProduct(BulkProductRow row) {
+  TempProductClass _buildProduct(
+    BulkProductRow row,
+    ItemDepartment department,
+  ) {
     final uuid = uuidGen();
     final now = DateTime.now();
     final is2D = row.is2D;
@@ -355,6 +364,7 @@ class _BulkUploadProductsPageState
       deriveQuantityFromPrice: row.deriveQuantityFromPrice,
       discount: row.discount,
       sizeType: row.sizeType,
+      description: row.description,
       name: row.name,
       barcode: row.barcode,
       unit: baseUnit,
@@ -369,8 +379,9 @@ class _BulkUploadProductsPageState
       updatedAt: now,
       setCustomPrice: row.setCustomPrice ?? false,
       isManaged: row.isManaged ?? true,
-      departmentName: null,
-      departmentUuid: null,
+      departmentName: department.name,
+      departmentUuid: department.uuid,
+      departmentUuids: department.uuids,
       groupUnit: 'Group(s)',
       qttyPerGroup: null,
       wholeSalePrice: null,
@@ -596,6 +607,10 @@ class _BulkUploadProductsPageState
             .where((r) => r.hasErrors || r.hasWarnings)
             .toList();
     final shown = problems.take(_previewLimit).toList();
+    final described =
+        validation.rows
+            .where((r) => r.description != null)
+            .length;
 
     return [
       const SizedBox(height: 20),
@@ -638,6 +653,7 @@ class _BulkUploadProductsPageState
         Text(
           '${validation.rows.length} products found  •  '
           '${validation.rows.where((r) => r.is2D).length} 2-D  •  '
+          '${described == 0 ? '' : '$described with descriptions  •  '}'
           '${validation.errorRowCount} with errors  •  '
           '${validation.warningRowCount} with warnings',
         ),
@@ -663,6 +679,15 @@ class _BulkUploadProductsPageState
                     fontWeight: FontWeight.bold,
                   ),
                 ),
+                if (row.description != null)
+                  Text(
+                    'Description: ${row.description}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.grey.shade700,
+                    ),
+                  ),
                 for (final e in row.errors)
                   Text(
                     e,

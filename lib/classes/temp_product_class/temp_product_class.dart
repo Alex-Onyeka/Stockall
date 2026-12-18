@@ -159,6 +159,9 @@ class TempProductClass {
   @HiveField(48)
   List<String>? imageUrls;
 
+  @HiveField(49)
+  String? description;
+
   List<String> get effectiveImageUrls {
     final list = <String>[];
     if (imageUrl != null && imageUrl!.isNotEmpty) {
@@ -234,6 +237,7 @@ class TempProductClass {
     this.departmentUuids,
     this.imageUrl,
     this.imageUrls,
+    this.description,
   });
 
   factory TempProductClass.fromJson(
@@ -360,6 +364,7 @@ class TempProductClass {
               ?.map((e) => e.toString())
               .where((e) => e.isNotEmpty)
               .toList(),
+      description: json['description'] as String?,
     );
   }
 
@@ -427,6 +432,8 @@ class TempProductClass {
       'department_uuids': departmentUuids ?? [],
       'image_url': imageUrl,
       'image_urls': imageUrls ?? (imageUrl != null ? [imageUrl!] : []),
+      'description':
+          (description?.trim().isEmpty ?? true) ? null : description!.trim(),
     };
   }
 
@@ -480,6 +487,7 @@ class TempProductClass {
     List<String>? departmentUuids,
     String? imageUrl,
     List<String>? imageUrls,
+    String? description,
   }) {
     return TempProductClass(
       id: id ?? this.id,
@@ -542,6 +550,7 @@ class TempProductClass {
       departmentUuids: departmentUuids ?? this.departmentUuids,
       imageUrl: imageUrl ?? this.imageUrl,
       imageUrls: imageUrls ?? this.imageUrls,
+      description: description ?? this.description,
     );
   }
 

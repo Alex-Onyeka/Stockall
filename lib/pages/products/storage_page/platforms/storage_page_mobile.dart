@@ -120,7 +120,10 @@ class _StoragePageMobileState
     final safeStart =
         filteredStorageProducts.isEmpty
             ? 0
-            : start.clamp(0, filteredStorageProducts.length - 1);
+            : start.clamp(
+              0,
+              filteredStorageProducts.length - 1,
+            );
     final safeEnd =
         searchController.text.isNotEmpty
             ? filteredStorageProducts.length.clamp(0, 100)
@@ -209,11 +212,13 @@ class _StoragePageMobileState
                         enabled:
                             authorization(
                               authorized:
-                                  Authorizations().viewItemsSummary,
+                                  Authorizations()
+                                      .viewItemsSummary,
                             ) ||
                             authorization(
                               authorized:
-                                  Authorizations().viewStorageFinance,
+                                  Authorizations()
+                                      .viewStorageFinance,
                             ) ||
                             authorization(
                               authorized:
@@ -665,7 +670,8 @@ class _StoragePageMobileState
                               sortIndex == 1 &&
                               authorization(
                                 authorized:
-                                    Authorizations().addProduct,
+                                    Authorizations()
+                                        .addStorageProduct,
                               ),
                           child: Material(
                             color: Colors.transparent,

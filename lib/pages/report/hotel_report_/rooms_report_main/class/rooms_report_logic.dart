@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
+import 'package:stockall/classes/temp_room_service_records/room_service_history.dart';
 import 'package:stockall/classes/temp_rooms/room_class.dart';
 import 'package:stockall/classes/temp_rooms/room_price_class.dart';
 import 'package:stockall/classes/temp_rooms/room_pricing.dart';
@@ -12,6 +13,7 @@ enum RoomsSortField {
   category,
   defaultRate,
   totalBookings,
+  roomServices,
   billedHours,
   roomRevenue,
   ordersRevenue,
@@ -89,6 +91,8 @@ class RoomsReportRow {
   final int activeBookings;
   final int checkedOutBookings;
   final int cancelledBookings;
+  // Done in the period, for a guest or with nobody in the room.
+  final int roomServices;
   final int billedHours;
   final double roomRevenue;
   final double ordersRevenue;
@@ -110,6 +114,7 @@ class RoomsReportRow {
     required this.activeBookings,
     required this.checkedOutBookings,
     required this.cancelledBookings,
+    this.roomServices = 0,
     required this.billedHours,
     required this.roomRevenue,
     required this.ordersRevenue,
@@ -125,6 +130,7 @@ class RoomsReportTotals {
   final int bookedCount;
   final int unavailableCount;
   final int totalBookings;
+  final int roomServices;
   final int billedHours;
   final double roomRevenue;
   final double ordersRevenue;
@@ -138,6 +144,7 @@ class RoomsReportTotals {
     required this.bookedCount,
     required this.unavailableCount,
     required this.totalBookings,
+    this.roomServices = 0,
     required this.billedHours,
     required this.roomRevenue,
     required this.ordersRevenue,
@@ -194,17 +201,27 @@ class RoomsReportBuilder {
     required Map<String, String> categoryNames,
     required Map<String, String> departmentNames,
     required Map<String, String> attendantNames,
+    // Counted by the day they were done, not by their booking's day.
+    Iterable<RoomServiceEntry> services = const [],
     DateTimeRange? range,
   }) {
+    bool inRange(DateTime at) {
+      if (range == null) return true;
+      final d = DateTime(at.year, at.month, at.day);
+      final s = DateTime(range.start.year, range.start.month, range.start.day);
+      final e = DateTime(range.end.year, range.end.month, range.end.day);
+      return !d.isBefore(s) && !d.isAfter(e);
+    }
+
     final byRoom = <String, List<BookingRecord>>{};
     for (final b in bookings) {
-      if (range != null) {
-        final d = DateTime(b.createdAt.year, b.createdAt.month, b.createdAt.day);
-        final s = DateTime(range.start.year, range.start.month, range.start.day);
-        final e = DateTime(range.end.year, range.end.month, range.end.day);
-        if (d.isBefore(s) || d.isAfter(e)) continue;
-      }
+      if (!inRange(b.createdAt)) continue;
       byRoom.putIfAbsent(b.roomUuid, () => []).add(b);
+    }
+    final servicesByRoom = <String, int>{};
+    for (final s in services) {
+      if (!inRange(s.service.time)) continue;
+      servicesByRoom.update(s.roomUuid, (n) => n + 1, ifAbsent: () => 1);
     }
 
     return rooms.map((room) {
@@ -246,7 +263,7 @@ class RoomsReportBuilder {
         if (b.status != BookingStatus.cancelled &&
             b.status != BookingStatus.noShow) {
           hours += b.billedHours;
-          roomRev += m.room;
+          roomRev += m.room + m.overstay;
           // Recorded before Services: billed with the room.
           extraRev += m.extraServices;
         }
@@ -272,6 +289,7 @@ class RoomsReportBuilder {
         activeBookings: active,
         checkedOutBookings: checkedOut,
         cancelledBookings: cancelled,
+        roomServices: servicesByRoom[room.uuid] ?? 0,
         billedHours: hours,
         roomRevenue: roundMoney(roomRev),
         ordersRevenue: roundMoney(ordersRev),
@@ -358,6 +376,8 @@ class RoomsReportBuilder {
           cmp = a.defaultRate.compareTo(b.defaultRate);
         case RoomsSortField.totalBookings:
           cmp = a.totalBookings.compareTo(b.totalBookings);
+        case RoomsSortField.roomServices:
+          cmp = a.roomServices.compareTo(b.roomServices);
         case RoomsSortField.billedHours:
           cmp = a.billedHours.compareTo(b.billedHours);
         case RoomsSortField.roomRevenue:
@@ -384,6 +404,7 @@ class RoomsReportBuilder {
     var booked = 0;
     var unavail = 0;
     var bookings = 0;
+    var services = 0;
     var hours = 0;
     var roomRev = 0.0;
     var ordersRev = 0.0;
@@ -396,6 +417,7 @@ class RoomsReportBuilder {
       if (r.status == RoomStatus.booked) booked++;
       if (r.status == RoomStatus.unavailable) unavail++;
       bookings += r.totalBookings;
+      services += r.roomServices;
       hours += r.billedHours;
       roomRev += r.roomRevenue;
       ordersRev += r.ordersRevenue;
@@ -410,6 +432,7 @@ class RoomsReportBuilder {
       bookedCount: booked,
       unavailableCount: unavail,
       totalBookings: bookings,
+      roomServices: services,
       billedHours: hours,
       roomRevenue: roundMoney(roomRev),
       ordersRevenue: roundMoney(ordersRev),

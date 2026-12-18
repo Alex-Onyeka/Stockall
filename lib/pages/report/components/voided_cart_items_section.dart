@@ -62,13 +62,15 @@ List<VoidedCartItemEntry> extractVoidedCartItems(
       final key = 'r:${r.uuid}:${line.uuid}';
       if (!seen.add(key)) continue;
       final staff =
-          line.staffName?.trim().isNotEmpty == true
-              ? line.staffName!.trim()
-              : (r.checkoutStaffName?.trim().isNotEmpty == true
-                  ? r.checkoutStaffName!.trim()
-                  : (r.staffName?.trim().isNotEmpty == true
-                      ? r.staffName!.trim()
-                      : 'Staff'));
+          line.voidedByName?.trim().isNotEmpty == true
+              ? line.voidedByName!.trim()
+              : (line.staffName?.trim().isNotEmpty == true
+                  ? line.staffName!.trim()
+                  : (r.checkoutStaffName?.trim().isNotEmpty == true
+                      ? r.checkoutStaffName!.trim()
+                      : (r.staffName?.trim().isNotEmpty == true
+                          ? r.staffName!.trim()
+                          : 'Staff')));
       final reason = line.voidReason?.trim();
       out.add(
         VoidedCartItemEntry(
@@ -83,7 +85,7 @@ List<VoidedCartItemEntry> extractVoidedCartItems(
           amount: line.revenue,
           staffName: staff,
           voidReason: (reason != null && reason.isNotEmpty) ? reason : null,
-          createdAt: line.createdAt.toLocal(),
+          createdAt: (line.voidedAt ?? line.createdAt).toLocal(),
           refCode: ref,
         ),
       );
@@ -104,13 +106,15 @@ List<VoidedCartItemEntry> extractVoidedCartItems(
       final key = 'i:${inv.uuid}:${line.uuid}';
       if (!seen.add(key)) continue;
       final staff =
-          line.staffName?.trim().isNotEmpty == true
-              ? line.staffName!.trim()
-              : (inv.checkoutStaffName?.trim().isNotEmpty == true
-                  ? inv.checkoutStaffName!.trim()
-                  : (inv.staffName.trim().isNotEmpty
-                      ? inv.staffName.trim()
-                      : 'Staff'));
+          line.voidedByName?.trim().isNotEmpty == true
+              ? line.voidedByName!.trim()
+              : (line.staffName?.trim().isNotEmpty == true
+                  ? line.staffName!.trim()
+                  : (inv.checkoutStaffName?.trim().isNotEmpty == true
+                      ? inv.checkoutStaffName!.trim()
+                      : (inv.staffName.trim().isNotEmpty
+                          ? inv.staffName.trim()
+                          : 'Staff')));
       final reason = line.voidReason?.trim();
       out.add(
         VoidedCartItemEntry(
@@ -125,7 +129,7 @@ List<VoidedCartItemEntry> extractVoidedCartItems(
           amount: line.revenue,
           staffName: staff,
           voidReason: (reason != null && reason.isNotEmpty) ? reason : null,
-          createdAt: line.createdAt.toLocal(),
+          createdAt: (line.voidedAt ?? line.createdAt).toLocal(),
           refCode: ref,
         ),
       );

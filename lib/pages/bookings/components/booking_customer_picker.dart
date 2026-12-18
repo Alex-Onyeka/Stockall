@@ -11,8 +11,15 @@ import 'package:stockall/providers/theme_provider.dart';
 class BookingCustomer {
   final String? uuid;
   final String name;
+  final String? phone;
+  final String? idNumber;
 
-  const BookingCustomer({this.uuid, required this.name});
+  const BookingCustomer({
+    this.uuid,
+    required this.name,
+    this.phone,
+    this.idNumber,
+  });
 
   bool get isSaved => uuid != null;
 }
@@ -86,9 +93,13 @@ Future<BookingCustomer?> showBookingCustomerPicker({
                         context: chooserContext,
                         builder:
                             (_) => CreateTemporaryCustomerWidget(
-                              onSelected:
-                                  (name) =>
-                                      picked = BookingCustomer(name: name),
+                              onSelectedDetails:
+                                  (temp) =>
+                                      picked = BookingCustomer(
+                                        name: temp.name,
+                                        phone: temp.phone,
+                                        idNumber: temp.idNumber,
+                                      ),
                             ),
                       ),
                 ),
@@ -110,6 +121,14 @@ Future<BookingCustomer?> showBookingCustomerPicker({
                       picked = BookingCustomer(
                         uuid: customer.uuid,
                         name: customer.name,
+                        phone:
+                            customer.phone.trim().isEmpty
+                                ? null
+                                : customer.phone.trim(),
+                        idNumber:
+                            (customer.idNumber?.trim().isEmpty ?? true)
+                                ? null
+                                : customer.idNumber!.trim(),
                       ),
             ),
       ),
@@ -183,9 +202,18 @@ class BookingCustomerField extends StatelessWidget {
                           color: current != null ? null : Colors.grey.shade500,
                         ),
                       ),
-                      if (current != null && !current.isSaved)
+                      if (current != null &&
+                          (!current.isSaved ||
+                              (current.phone?.trim().isNotEmpty ?? false) ||
+                              (current.idNumber?.trim().isNotEmpty ?? false)))
                         Text(
-                          'Temporary customer',
+                          [
+                            if (!current.isSaved) 'Temporary customer',
+                            if (current.phone?.trim().isNotEmpty ?? false)
+                              current.phone!.trim(),
+                            if (current.idNumber?.trim().isNotEmpty ?? false)
+                              'ID: ${current.idNumber!.trim()}',
+                          ].join(' • '),
                           style: TextStyle(
                             fontSize: theme.mobileTexts.b4.fontSize,
                             color: Colors.grey.shade600,

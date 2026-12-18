@@ -6,11 +6,33 @@ part 'booking_record.g.dart';
 class BookingType {
   // Charges exact hours (a partial hour counts as a full hour).
   static const int shortTime = 0;
-  // Rounds up to whole days.
+  // Rounds up to whole days (or per FullTimeBillingMode).
   static const int fullTime = 1;
 
   static String label(int type) =>
       type == shortTime ? 'Short-time' : 'Full-time';
+}
+
+// How full-time bookings handle extra partial-day hours (e.g. early check-in
+// at 11am for a 12pm-to-12pm stay = 25h).
+class FullTimeBillingMode {
+  // Rounds any partial day up to a full extra day (e.g. 25h -> 2 days).
+  static const int roundUp = 0;
+  // Waives extra partial hours and charges only whole days, min 1 day (e.g. 25h -> 1 day).
+  static const int waiveExtraHours = 1;
+  // Charges whole days plus the extra hours (e.g. 25h -> 1 day, 1 hour).
+  static const int addExtraHours = 2;
+
+  static String label(int? mode) {
+    switch (mode) {
+      case waiveExtraHours:
+        return 'Waive Extra Hours';
+      case addExtraHours:
+        return 'Add Extra Hours';
+      default:
+        return 'Charge Extra Day';
+    }
+  }
 }
 
 // How BookingRecord.discount is read.
@@ -153,6 +175,33 @@ class BookingRecord extends HiveObject {
   @HiveField(33)
   String? sessionUuid;
 
+  // When the guest was checked out. [end] stays the booked end when they
+  // left after it.
+  @HiveField(34)
+  DateTime? checkedOutAt;
+
+  // How long after the booked end the guest left, in minutes. Null when
+  // they left by it.
+  @HiveField(35)
+  int? overstayMinutes;
+
+  // Charged for that time, on top of [amount] (the discount doesn't
+  // apply to it). Null: never asked (within the grace period). 0: staff
+  // skipped the charge.
+  @HiveField(36)
+  double? overstayAmount;
+
+  // How full-time extra/early hours are billed (FullTimeBillingMode).
+  // Null or 0 = roundUp (charge extra day).
+  @HiveField(37)
+  int? billingMode;
+
+  @HiveField(38)
+  String? customerPhone;
+
+  @HiveField(39)
+  String? customerIdNumber;
+
   BookingRecord({
     required this.uuid,
     required this.shopId,
@@ -188,9 +237,17 @@ class BookingRecord extends HiveObject {
     this.roomServices,
     this.checkedInAt,
     this.sessionUuid,
+    this.checkedOutAt,
+    this.overstayMinutes,
+    this.overstayAmount,
+    this.billingMode,
+    this.customerPhone,
+    this.customerIdNumber,
   });
 
   double get paid => amountPaid ?? 0;
+
+  double get overstayCharge => overstayAmount ?? 0;
 
   List<BookingRoomService> getRoomServices() => roomServices ?? [];
 
@@ -267,6 +324,12 @@ class BookingRecord extends HiveObject {
               ? null
               : BookingRoomService.listFromJson(json['room_services']),
       sessionUuid: json['session_uuid'] as String?,
+      checkedOutAt: date('checked_out_at'),
+      overstayMinutes: (json['overstay_minutes'] as num?)?.toInt(),
+      overstayAmount: (json['overstay_amount'] as num?)?.toDouble(),
+      billingMode: (json['billing_mode'] as num?)?.toInt(),
+      customerPhone: json['customer_phone'] as String?,
+      customerIdNumber: json['customer_id_number'] as String?,
     );
   }
 
@@ -308,6 +371,17 @@ class BookingRecord extends HiveObject {
       if (roomServices != null)
         'room_services': roomServices!.map((e) => e.toJson()).toList(),
       if (sessionUuid != null) 'session_uuid': sessionUuid,
+      // Set at check out, so sent only then (as room_services).
+      if (checkedOutAt != null)
+        'checked_out_at': checkedOutAt!.toUtc().toIso8601String(),
+      if (overstayMinutes != null) 'overstay_minutes': overstayMinutes,
+      if (overstayAmount != null) 'overstay_amount': overstayAmount,
+      if (billingMode != null && billingMode != FullTimeBillingMode.roundUp)
+        'billing_mode': billingMode,
+      if (customerPhone != null && customerPhone!.trim().isNotEmpty)
+        'customer_phone': customerPhone!.trim(),
+      if (customerIdNumber != null && customerIdNumber!.trim().isNotEmpty)
+        'customer_id_number': customerIdNumber!.trim(),
     };
   }
 
@@ -341,6 +415,12 @@ class BookingRecord extends HiveObject {
     List<BookingRoomService>? roomServices,
     DateTime? checkedInAt,
     String? sessionUuid,
+    DateTime? checkedOutAt,
+    int? overstayMinutes,
+    double? overstayAmount,
+    int? billingMode,
+    String? customerPhone,
+    String? customerIdNumber,
     // Removes the customer (both fields), which the ?? fallbacks can't.
     bool clearCustomer = false,
   }) {
@@ -379,6 +459,14 @@ class BookingRecord extends HiveObject {
       roomServices: roomServices ?? this.roomServices,
       checkedInAt: checkedInAt ?? this.checkedInAt,
       sessionUuid: sessionUuid ?? this.sessionUuid,
+      checkedOutAt: checkedOutAt ?? this.checkedOutAt,
+      overstayMinutes: overstayMinutes ?? this.overstayMinutes,
+      overstayAmount: overstayAmount ?? this.overstayAmount,
+      billingMode: billingMode ?? this.billingMode,
+      customerPhone:
+          clearCustomer ? null : (customerPhone ?? this.customerPhone),
+      customerIdNumber:
+          clearCustomer ? null : (customerIdNumber ?? this.customerIdNumber),
     );
   }
 }

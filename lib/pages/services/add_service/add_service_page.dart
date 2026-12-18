@@ -19,6 +19,7 @@ import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/subscription/general_settings_auth.dart';
 import 'package:stockall/constants/subscription/subscription_func.dart';
+import 'package:stockall/helpers/item_department.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/add_product_one/platforms/components/allow_to_set_custom_price_add_item_page.dart';
 import 'package:stockall/pages/products/add_product_one/platforms/components/markup_margin_fields.dart';
@@ -165,26 +166,13 @@ class _AddServicePageState extends State<AddServicePage> {
         returnData().initCategories(categories: []);
       }
 
-      if (existing != null &&
-          existing.effectiveDepartmentUuids.isNotEmpty) {
-        returnData().initDepartments(
-          departments: List<String>.from(
-            existing.effectiveDepartmentUuids,
-          ),
-        );
-      } else {
-        final currentDept =
-            returnDepartmentProvider()
-                .currentDepartment()
-                ?.uuid;
-        if (currentDept != null) {
-          returnData().initDepartments(
-            departments: [currentDept],
-          );
-        } else {
-          returnData().initDepartments(departments: []);
-        }
-      }
+      // Only a new service starts in the selected department: one
+      // saved with none keeps none.
+      returnData().initDepartments(
+        departments:
+            existing?.effectiveDepartmentUuids ??
+            ItemDepartment.current().uuids,
+      );
       _initialSnapshot = _snapshot();
     });
   }
@@ -462,16 +450,13 @@ class _AddServicePageState extends State<AddServicePage> {
       _loadingMessage = 'Creating Services...';
       _isLoading = true;
     });
-    final dept =
-        returnDepartmentProvider()
-            .currentDepartment()
-            ?.uuid;
+    final department = ItemDepartment.current();
     final now = DateTime.now();
     final services = [
       for (final draft in filled)
         draft.toService(
           shopId: shopId(),
-          departments: dept == null ? [] : [dept],
+          departments: department.uuids,
           now: now,
         ),
     ];
@@ -948,9 +933,10 @@ class _AddServicePageState extends State<AddServicePage> {
               categories: List<String>.from(
                 data.selectedCategories,
               ),
-              departmentUuids: List<String>.from(
-                data.selectedDepartments,
-              ),
+              departmentUuids:
+                  ItemDepartment.picked(
+                    data.selectedDepartments,
+                  ).uuids,
               cost: enteredCost,
               setCustomPrice: setCustomPrice,
               useMultiplePrices: useMultiplePrices,

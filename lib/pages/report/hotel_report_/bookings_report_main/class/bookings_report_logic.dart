@@ -140,6 +140,8 @@ class BookingsReportRow {
   final BookingMoney money;
   final String ref;
   final String customerName;
+  final String? customerPhone;
+  final String? customerIdNumber;
   final BookingsReportStatusFilter status;
   final String statusLabel;
   final String bookingTypeLabel;
@@ -151,6 +153,7 @@ class BookingsReportRow {
   final String departmentName;
   final double roomAmount;
   final double extraServicesAmount;
+  final double overstayAmount;
   final double ordersAmount;
   final double totalAmount;
   final double amountPaid;
@@ -163,6 +166,8 @@ class BookingsReportRow {
     required this.money,
     required this.ref,
     required this.customerName,
+    this.customerPhone,
+    this.customerIdNumber,
     required this.status,
     required this.statusLabel,
     required this.bookingTypeLabel,
@@ -174,6 +179,7 @@ class BookingsReportRow {
     required this.departmentName,
     required this.roomAmount,
     this.extraServicesAmount = 0.0,
+    this.overstayAmount = 0.0,
     required this.ordersAmount,
     required this.totalAmount,
     required this.amountPaid,
@@ -191,6 +197,7 @@ class BookingsReportTotals {
   final int billedHours;
   final double roomAmount;
   final double extraServicesAmount;
+  final double overstayAmount;
   final double ordersAmount;
   final double totalAmount;
   final double amountPaid;
@@ -204,6 +211,7 @@ class BookingsReportTotals {
     required this.billedHours,
     required this.roomAmount,
     this.extraServicesAmount = 0.0,
+    this.overstayAmount = 0.0,
     required this.ordersAmount,
     required this.totalAmount,
     required this.amountPaid,
@@ -305,6 +313,14 @@ class BookingsReportBuilder {
           money: m,
           ref: ref,
           customerName: bookingCustomerText(b),
+          customerPhone:
+              (b.customerPhone?.trim().isNotEmpty ?? false)
+                  ? b.customerPhone!.trim()
+                  : null,
+          customerIdNumber:
+              (b.customerIdNumber?.trim().isNotEmpty ?? false)
+                  ? b.customerIdNumber!.trim()
+                  : null,
           status: status,
           statusLabel: status.label,
           bookingTypeLabel: BookingType.label(b.bookingType),
@@ -320,6 +336,7 @@ class BookingsReportBuilder {
           departmentName: deptName,
           roomAmount: m.room,
           extraServicesAmount: m.extraServicesTotal,
+          overstayAmount: m.overstay,
           ordersAmount: m.items,
           totalAmount: m.total,
           amountPaid: m.paid,
@@ -346,6 +363,8 @@ class BookingsReportBuilder {
                 r.ref.toLowerCase().contains(q) ||
                 r.booking.roomName.toLowerCase().contains(q) ||
                 r.customerName.toLowerCase().contains(q) ||
+                (r.customerPhone?.toLowerCase().contains(q) ?? false) ||
+                (r.customerIdNumber?.toLowerCase().contains(q) ?? false) ||
                 r.staffName.toLowerCase().contains(q);
             if (!match) return false;
           }
@@ -432,6 +451,7 @@ class BookingsReportBuilder {
     var hours = 0;
     var roomAmt = 0.0;
     var extraAmt = 0.0;
+    var overstayAmt = 0.0;
     var ordersAmt = 0.0;
     var totalAmt = 0.0;
     var paid = 0.0;
@@ -447,6 +467,7 @@ class BookingsReportBuilder {
       }
       roomAmt += r.roomAmount;
       extraAmt += r.extraServicesAmount;
+      overstayAmt += r.overstayAmount;
       ordersAmt += r.ordersAmount;
       totalAmt += r.totalAmount;
       paid += r.amountPaid;
@@ -461,6 +482,7 @@ class BookingsReportBuilder {
       billedHours: hours,
       roomAmount: roundMoney(roomAmt),
       extraServicesAmount: roundMoney(extraAmt),
+      overstayAmount: roundMoney(overstayAmt),
       ordersAmount: roundMoney(ordersAmt),
       totalAmount: roundMoney(totalAmt),
       amountPaid: roundMoney(paid),

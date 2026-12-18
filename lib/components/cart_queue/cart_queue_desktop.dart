@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/cart_pin_settings/cart_pin_settings.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/cart_queue/close_cart_helper.dart';
-import 'package:stockall/components/pin_code_widget/my_pin_code_widget.dart';
 import 'package:stockall/components/text_fields/general_textfield_only.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -101,8 +101,10 @@ class _CartQueueDesktopState
                                     .cartItems
                                     .isNotEmpty) {
                                   var res =
-                                      await pinCodeAction(
-                                        isMain: false,
+                                      await verifyCartPinAction(
+                                        activity:
+                                            CartPinActivity
+                                                .renameCart,
                                         context: context,
                                       );
                                   if (res) {
@@ -151,14 +153,7 @@ class _CartQueueDesktopState
                     child: Container(
                       padding: EdgeInsets.symmetric(
                         horizontal:
-                            cartItem.id ==
-                                        salesP
-                                            .cartIdCache &&
-                                    salesP
-                                            .currentMainCart()
-                                            .cartQueue
-                                            .length >
-                                        1
+                            salesP.canCloseCart(cartItem)
                                 ? 8
                                 : 12,
                         vertical: 5,
@@ -169,14 +164,7 @@ class _CartQueueDesktopState
                         // spacing:
                         //     10,
                         mainAxisAlignment:
-                            cartItem.id ==
-                                        salesP
-                                            .cartIdCache &&
-                                    salesP
-                                            .currentMainCart()
-                                            .cartQueue
-                                            .length >
-                                        1
+                            salesP.canCloseCart(cartItem)
                                 ? MainAxisAlignment
                                     .spaceBetween
                                 : MainAxisAlignment.center,
@@ -209,25 +197,15 @@ class _CartQueueDesktopState
                                     '',
                           ),
                           Visibility(
-                            visible:
-                                cartItem.id ==
-                                    salesP.cartIdCache &&
-                                salesP
-                                        .currentMainCart()
-                                        .cartQueue
-                                        .length >
-                                    1,
+                            visible: salesP.canCloseCart(
+                              cartItem,
+                            ),
                             child: SizedBox(width: 10),
                           ),
                           Visibility(
-                            visible:
-                                cartItem.id ==
-                                    salesP.cartIdCache &&
-                                salesP
-                                        .currentMainCart()
-                                        .cartQueue
-                                        .length >
-                                    1,
+                            visible: salesP.canCloseCart(
+                              cartItem,
+                            ),
                             child: Material(
                               color: Colors.transparent,
                               child: Ink(

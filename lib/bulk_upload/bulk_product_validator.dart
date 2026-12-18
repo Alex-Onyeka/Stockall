@@ -19,6 +19,7 @@ class BulkProductRow {
   final bool? manageSalesWastage;
   final double? discount;
   final String? sizeType;
+  final String? description;
 
   final List<String> errors;
   final List<String> warnings;
@@ -40,6 +41,7 @@ class BulkProductRow {
     this.manageSalesWastage,
     this.discount,
     this.sizeType,
+    this.description,
     required this.errors,
     required this.warnings,
   });
@@ -88,6 +90,7 @@ class BulkProductValidator {
     'manage_wastage',
     'discount_percent',
     'size_type',
+    'description',
   ];
 
   /// Columns of the Full template: the simple ones, then the extras.
@@ -373,6 +376,12 @@ class BulkProductValidator {
         }
       }
 
+      // Line breaks inside the cell are kept, as plain ones.
+      final description = cell(
+        row,
+        'description',
+      ).replaceAll(RegExp(r'\r\n?'), '\n');
+
       if (name.isNotEmpty) {
         final k = _key(name);
         fileNameCount[k] = (fileNameCount[k] ?? 0) + 1;
@@ -400,6 +409,7 @@ class BulkProductValidator {
           manageSalesWastage: manageWastage,
           discount: discount,
           sizeType: sizeType,
+          description: description.isEmpty ? null : description,
           errors: errors,
           warnings: warnings,
         ),

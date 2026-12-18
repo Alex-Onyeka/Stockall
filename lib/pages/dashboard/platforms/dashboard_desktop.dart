@@ -40,6 +40,7 @@ import 'package:stockall/pages/products/storage_page/storage_page.dart';
 import 'package:stockall/pages/report/report_page.dart';
 import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
 import 'package:stockall/services/auth_service.dart';
+import 'package:stockall/services/report_access.dart';
 
 class DashboardDesktop extends StatefulWidget {
   // final int? shopId;
@@ -637,6 +638,9 @@ class _DashboardDesktopState
                                                             Authorizations()
                                                                 .viewReports,
                                                       ) &&
+                                                      canSeeAnyReport(
+                                                        context,
+                                                      ) &&
                                                       !(authorization(
                                                             authorized:
                                                                 Authorizations()
@@ -960,6 +964,9 @@ class _DashboardDesktopState
                                                                 );
                                                               },
                                                             ),
+                                                            if (canSeeAnyReport(
+                                                              context,
+                                                            ))
                                                             ButtonTab(
                                                               theme:
                                                                   theme,

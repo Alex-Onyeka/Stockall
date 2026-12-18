@@ -3,6 +3,7 @@ import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/pages/report/items_report_/item_history_summary/class/item_history_summary_logic.dart';
 import 'package:stockall/pages/report/items_report_/item_level_stock_movements/platforms/item_level_stock_movements_desktop.dart';
 import 'package:stockall/pages/report/items_report_/item_level_stock_movements/platforms/item_level_stock_movements_mobile.dart';
+import 'package:stockall/services/report_access.dart';
 
 class ItemLevelStockMovementsPage extends StatelessWidget {
   final ItemHistoryPeriod? initialPeriod;
@@ -24,6 +25,9 @@ class ItemLevelStockMovementsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!canOpenReport(context, ReportId.items)) {
+      return const ReportAccessDenied();
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         if (constraints.maxWidth < tabletScreen) {

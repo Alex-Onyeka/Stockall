@@ -410,16 +410,17 @@ class ItemHistoryTileState extends State<ItemHistoryTile> {
                                         FontWeight.bold,
                                   ),
                                   formatDateTimeTime(
-                                    widget
-                                            .itemHistory
-                                            ?.createdAt ??
-                                        widget
-                                            .productionItemHistory
-                                            ?.createdAt ??
-                                        widget
-                                            .materialsItemHistory
-                                            ?.createdAt ??
-                                        DateTime.now(),
+                                    (widget
+                                                .itemHistory
+                                                ?.createdAt ??
+                                            widget
+                                                .productionItemHistory
+                                                ?.createdAt ??
+                                            widget
+                                                .materialsItemHistory
+                                                ?.createdAt ??
+                                            DateTime.now())
+                                        .toLocal(),
                                   ),
                                 ),
                               ],
@@ -538,14 +539,15 @@ class _ItemHistoryDetailsWidgetState
                 ItemHistorySectionWidget(
                   title: 'Created Date',
                   message: formatDateWithTime(
-                    widget.itemHistory?.createdAt ??
-                        widget
-                            .productionItemHistory
-                            ?.createdAt ??
-                        widget
-                            .materialsItemHistory
-                            ?.createdAt ??
-                        DateTime.now(),
+                    (widget.itemHistory?.createdAt ??
+                            widget
+                                .productionItemHistory
+                                ?.createdAt ??
+                            widget
+                                .materialsItemHistory
+                                ?.createdAt ??
+                            DateTime.now())
+                        .toLocal(),
                   ),
                 ),
                 ItemHistorySectionWidget(

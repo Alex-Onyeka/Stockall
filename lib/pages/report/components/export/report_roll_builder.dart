@@ -231,6 +231,25 @@ List<RollLine> _templateHeader(DocShop shop, RollPaper paper) {
   ];
 }
 
+/// The shop header of a document printed from RollLines (the booking
+/// and service record summaries), as its roll template shows it: what
+/// the reports print, then the shop ID, as on receipts.
+List<RollLine> rollDocumentHeader(DocShop shop, RollPaper paper) => [
+  ..._templateHeader(shop, paper),
+  if (shop.reference != null)
+    RollText(shop.reference!, align: _templateAlign(shop)),
+];
+
+/// The template's closing remark, in capitals. Nothing when there is no
+/// remark.
+List<RollLine> rollDocumentRemark(String? remark, DocShop shop) {
+  final text = remark?.trim() ?? '';
+  return [
+    if (text.isNotEmpty)
+      RollText(text.toUpperCase(), align: _templateAlign(shop), bold: true),
+  ];
+}
+
 List<RollLine> _header(ResolvedMeta m, RollPaper paper, ExportFormatter f) {
   final shop = m.context.shopName;
   final template = m.context.rollHeader;

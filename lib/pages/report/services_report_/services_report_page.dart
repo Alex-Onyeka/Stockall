@@ -6,6 +6,7 @@ import 'package:stockall/main.dart';
 import 'package:stockall/pages/report/components/report_list_tile.dart';
 import 'package:stockall/pages/report/services_report_/service_analysis_report_page.dart';
 import 'package:stockall/pages/report/services_report_/service_table_report_page.dart';
+import 'package:stockall/services/report_access.dart';
 
 /// Services Report hub page (mirrors HotelReportPage).
 class ServicesReportPage extends StatelessWidget {
@@ -13,6 +14,9 @@ class ServicesReportPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!canOpenReport(context, ReportId.services)) {
+      return const ReportAccessDenied();
+    }
     final theme = returnTheme(context);
     final isDesktop = MediaQuery.of(context).size.width > mobileScreen;
 

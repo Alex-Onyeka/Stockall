@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import 'package:stockall/components/alert_dialogues/printer_settings_dialog.dart';
 import 'package:stockall/main.dart' show mainLocalLog, returnShopProvider;
+import 'package:stockall/pages/report/components/export/report_roll_builder.dart'
+    show RollLine, RollPaper, RollPaperInfo, renderRollEscPos;
 import 'package:stockall/providers/pos_printer/device_service.dart';
 import 'package:stockall/services/documents/document_model.dart';
 import 'package:stockall/services/documents/document_sections.dart'
@@ -13,6 +15,8 @@ import 'package:stockall/services/pos_printing/pos_print_rules.dart';
 import 'package:stockall/services/pos_printing/pos_printer_store.dart';
 import 'package:stockall/services/pos_printing/pos_transports.dart';
 import 'package:stockall/services/pos_printing/roll_document_escpos.dart';
+import 'package:stockall/services/printing/escpos_builder.dart'
+    show EscPosBuilder;
 import 'package:stockall/services/printing/pdf_escpos_raster.dart';
 
 // Prints a document on the roll printer.
@@ -53,6 +57,45 @@ Future<void> printRollDocument({
               feedLines: DeviceService.isPos ? 5 : 4,
             ).build(),
   );
+}
+
+// A document built as RollLines (the booking and service record
+// summaries). [lines] builds the content for the printer's paper width.
+Future<void> printRollLines({
+  required BuildContext context,
+  required List<RollLine> Function(RollPaper paper) lines,
+  required Future<Uint8List> Function(int printerType) rollPdf,
+  int? shopPrintType,
+}) {
+  return _dispatchRollPrint(
+    context: context,
+    rollPdf: rollPdf,
+    shopPrintType: shopPrintType,
+    buildChunks:
+        (target) async =>
+            rollLinesEscPos(
+              lines,
+              paper: target.paper,
+              cut: target.cut,
+              feedLines: DeviceService.isPos ? 5 : 4,
+            ).build(),
+  );
+}
+
+// [feedLines]: blank lines at the end, at least what the reports feed
+// for this paper. [cut]: the printer's cut setting.
+EscPosBuilder rollLinesEscPos(
+  List<RollLine> Function(RollPaper paper) lines, {
+  required PosPaper paper,
+  bool cut = false,
+  int feedLines = 4,
+}) {
+  final rollPaper = paper == PosPaper.mm58 ? RollPaper.mm58 : RollPaper.mm80;
+  final b = renderRollEscPos(lines(rollPaper), rollPaper);
+  final more = feedLines - rollPaper.endFeed;
+  if (more > 0) b.feed(more);
+  if (cut) b.cut();
+  return b;
 }
 
 Future<void> printRollPdfBytes({

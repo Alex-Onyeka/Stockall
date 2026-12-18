@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
 import 'package:stockall/classes/temp_room_attendants/room_attendant_class.dart';
+import 'package:stockall/classes/temp_room_service_records/room_service_history.dart';
 import 'package:stockall/classes/temp_rooms/room_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/major/desktop_page_container.dart';
@@ -34,6 +35,14 @@ class RoomAttendantDetailsPage extends StatefulWidget {
 
 class _RoomAttendantDetailsPageState extends State<RoomAttendantDetailsPage> {
   bool isBusy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) returnRoomServiceRecordsProvider().getRecords();
+    });
+  }
 
   Future<void> _editAttendant(RoomAttendantClass attendant) async {
     await showRoomAttendantFormDialog(context: context, attendant: attendant);
@@ -94,6 +103,16 @@ class _RoomAttendantDetailsPageState extends State<RoomAttendantDetailsPage> {
     return list;
   }
 
+  // Room services the attendant did, newest first: on bookings and on
+  // rooms with nobody in them.
+  List<RoomServiceEntry> _roomServices(String attendantUuid) {
+    returnBookingRecordsProvider(context: context);
+    return returnRoomServiceRecordsProvider(context: context)
+        .history()
+        .where((e) => e.service.subStaffUuid == attendantUuid)
+        .toList();
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
@@ -119,6 +138,7 @@ class _RoomAttendantDetailsPageState extends State<RoomAttendantDetailsPage> {
 
     final rooms = _assignedRooms(attendant.uuid);
     final bookings = _assignedBookings(attendant.uuid);
+    final services = _roomServices(attendant.uuid);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -151,6 +171,7 @@ class _RoomAttendantDetailsPageState extends State<RoomAttendantDetailsPage> {
                 _assignedRoomsCard(theme, attendant, rooms),
                 _assignedBookingsCard(theme, attendant, bookings),
               ],
+              _roomServicesCard(theme, services),
             ],
           ),
         );
@@ -486,6 +507,88 @@ class _RoomAttendantDetailsPageState extends State<RoomAttendantDetailsPage> {
                 ],
               ],
             ),
+        ],
+      ),
+    );
+  }
+
+  // The latest five; the count is all of them.
+  Widget _roomServicesCard(
+    ThemeProvider theme,
+    List<RoomServiceEntry> services,
+  ) {
+    final preview = services.take(5).toList();
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 15),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(5),
+        boxShadow: const [
+          BoxShadow(color: Color.fromARGB(26, 0, 0, 0), blurRadius: 10),
+        ],
+        color: Colors.white,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(7),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.grey.shade100,
+                ),
+                child: const Icon(size: 16, Icons.cleaning_services_outlined),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'ROOM SERVICES (${services.length})',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b4.fontSize,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (preview.isEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 15),
+              child: Text(
+                'No room services by this attendant yet.',
+                style: TextStyle(
+                  fontSize: theme.mobileTexts.b3.fontSize,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+            )
+          else
+            for (var i = 0; i < preview.length; i++) ...[
+              if (i > 0) Divider(height: 1, color: Colors.grey.shade200),
+              ListTile(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: Text(
+                  preview[i].service.note ?? 'Room service',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b2.fontSize,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                subtitle: Text(
+                  '${preview[i].roomName ?? 'Room'}  |  ${formatDateWithTime(preview[i].service.time)}  |  ${preview[i].guestText}',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b4.fontSize,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+              ),
+            ],
         ],
       ),
     );

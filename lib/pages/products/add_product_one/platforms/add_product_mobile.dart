@@ -22,6 +22,7 @@ import 'package:stockall/constants/scan_barcode.dart';
 import 'package:stockall/constants/subscription/general_settings_auth.dart';
 import 'package:stockall/constants/subscription/items_auth.dart';
 import 'package:stockall/constants/subscription/subscription_func.dart';
+import 'package:stockall/helpers/item_department.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/add_product_one/platforms/components/allow_to_manage_item_quantity_add_item_page.dart';
 import 'package:stockall/pages/products/add_product_one/platforms/components/allow_to_set_custom_price_add_item_page.dart';
@@ -40,6 +41,7 @@ class AddProductMobile extends StatefulWidget {
   final TextEditingController costController;
   final TextEditingController sellingController;
   final TextEditingController nameController;
+  final TextEditingController descriptionController;
   final TextEditingController lowQttyController;
   // final TextEditingController quantityController;
   final TextEditingController discountController;
@@ -58,6 +60,7 @@ class AddProductMobile extends StatefulWidget {
     required this.costController,
     required this.sellingController,
     required this.nameController,
+    required this.descriptionController,
     required this.lowQttyController,
     // required this.quantityController,
     required this.discountController,
@@ -233,6 +236,9 @@ class _AddProductMobileState
                 originalUrls: const [],
               );
 
+              final department = ItemDepartment.picked(
+                dataProvider.selectedDepartments,
+              );
               await dataProvider.createProduct(
                 isMultiple: false,
                 itemHistory: itemHistory,
@@ -275,35 +281,15 @@ class _AddProductMobileState
                       dataProvider.selectedCategories
                           .toList(),
                   storageUuid: null,
-                  departmentUuids:
-                      dataProvider.selectedDepartments
-                          .toList(),
-                  departmentName:
-                      dataProvider
-                              .selectedDepartments
-                              .isNotEmpty
-                          ? returnDepartmentProvider()
-                              .departments
-                              .where(
-                                (dept) =>
-                                    dept.uuid ==
-                                    dataProvider
-                                        .selectedDepartments
-                                        .first,
-                              )
-                              .firstOrNull
-                              ?.name
-                          : null,
-                  departmentUuid:
-                      dataProvider
-                              .selectedDepartments
-                              .isNotEmpty
-                          ? dataProvider
-                              .selectedDepartments
-                              .first
-                          : null,
+                  departmentUuids: department.uuids,
+                  departmentName: department.name,
+                  departmentUuid: department.uuid,
                   isManaged: dataProvider.isManaged,
                   name: widget.nameController.text.trim(),
+                  description:
+                      widget.descriptionController.text.trim().isEmpty
+                          ? null
+                          : widget.descriptionController.text.trim(),
                   unit:
                       (dataProvider.useMultipleUnits
                           ? dataProvider.selectedUnit
@@ -728,6 +714,10 @@ class _AddProductMobileState
                   totalQttyInStorageDouble: null,
                   uuid: widget.product!.uuid,
                   name: widget.nameController.text,
+                  description:
+                      widget.descriptionController.text.trim().isEmpty
+                          ? null
+                          : widget.descriptionController.text.trim(),
                   unit:
                       (provider.useMultipleUnits
                           ? provider.selectedUnit
@@ -902,10 +892,7 @@ class _AddProductMobileState
       setState(() {
         createdProductUuid = uuidGen();
       });
-      final currentDept =
-          returnDepartmentProvider()
-              .currentDepartment()
-              ?.uuid;
+      final currentDept = ItemDepartment.current().uuid;
       if (currentDept != null) {
         returnData().departmentUuid = currentDept;
         returnData().initDepartments(
@@ -954,6 +941,8 @@ class _AddProductMobileState
           widget.product!.barcode != null ? true : false;
 
       widget.nameController.text = widget.product!.name;
+      widget.descriptionController.text =
+          widget.product!.description ?? '';
       widget.lowQttyController.text =
           widget.product!.lowQtty!.toString();
       widget.costController.text =
@@ -1024,11 +1013,7 @@ class _AddProductMobileState
       widget.widthController.text =
           widget.product?.widthDimension?.toString() ?? '';
     } else if (mounted) {
-      final currentDept =
-          returnDepartmentProvider(
-            context: context,
-            listen: false,
-          ).currentDepartment()?.uuid;
+      final currentDept = ItemDepartment.current().uuid;
       if (currentDept != null) {
         returnData(
           context: context,
@@ -1158,6 +1143,18 @@ class _AddProductMobileState
                                   title: 'Item Name',
                                   controller:
                                       widget.nameController,
+                                ),
+                                SizedBox(height: 10),
+                                GeneralTextField(
+                                  theme: theme,
+                                  hint:
+                                      'Enter Item Description',
+                                  lines: 2,
+                                  title:
+                                      'Description (Optional)',
+                                  controller:
+                                      widget
+                                          .descriptionController,
                                 ),
                                 SizedBox(height: 10),
                                 Visibility(

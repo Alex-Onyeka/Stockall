@@ -275,6 +275,8 @@ class AltHotelView extends StatelessWidget {
             title: paymentStatus.isNotEmpty ? 'Payment ($paymentStatus)' : 'Payment Summary',
             rows: [
               ('Room', _money(_num('room_amount')), null),
+              if (_num('overstay_amount') > 0)
+                ('Overstay Charge', _money(_num('overstay_amount')), null),
               if (_num('extra_services_amount') > 0)
                 ('Extra Services', _money(_num('extra_services_amount')), null),
               ('Items / Orders', _money(_num('items_amount')), null),

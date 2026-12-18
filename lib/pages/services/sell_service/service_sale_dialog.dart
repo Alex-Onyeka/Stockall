@@ -8,7 +8,7 @@ import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/small_button_main.dart';
 import 'package:stockall/components/discount_setter.dart/discount_setter_widget.dart';
 import 'package:stockall/components/on_screen_keyboard_pin.dart/on_screen_keyboard_pin.dart';
-import 'package:stockall/components/pin_code_widget/my_pin_code_widget.dart';
+import 'package:stockall/classes/cart_pin_settings/cart_pin_settings.dart';
 import 'package:stockall/constants/app_version_compare.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
@@ -20,7 +20,8 @@ import 'package:stockall/pages/products/product_details/platforms/components/pri
 import 'package:stockall/pages/services/record_service/record_service_page.dart';
 import 'package:stockall/pages/services/sell_service/service_tile_cart_search.dart';
 
-const String serviceUnavailableTitle = 'Service Unavailable';
+const String serviceUnavailableTitle =
+    'Service Unavailable';
 const String serviceUnavailableMessage =
     'This service is set to Unavailable, so it can\'t be added to a '
     'cart. Make it available on its details page first.';
@@ -85,7 +86,9 @@ Future<void> addServiceToCartFromList({
     if (added == true) onAdded?.call();
     return;
   }
-  if (!authorization(authorized: Authorizations().createServiceRecord)) {
+  if (!authorization(
+    authorized: Authorizations().createServiceRecord,
+  )) {
     await showDialog(
       context: context,
       builder:
@@ -146,7 +149,8 @@ class ServiceSaleDialog extends StatefulWidget {
       _ServiceSaleDialogState();
 }
 
-class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
+class _ServiceSaleDialogState
+    extends State<ServiceSaleDialog> {
   late final TempCartItem base;
   late final bool isUnitBased;
   late final bool allowsCustomPrice;
@@ -188,14 +192,17 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
                 ServicePricingMethod.unitBased
             : unitName != 'Service';
     requiresCustomPrice =
-        service?.pricingMethodEnum == ServicePricingMethod.custom;
+        service?.pricingMethodEnum ==
+        ServicePricingMethod.custom;
     allowsCustomPrice =
         service != null
             ? serviceAllowsCustomPrice(service)
             : base.item.setCustomPrice;
     allowsDiscount = service?.allowDiscount ?? true;
     priceUuid = base.priceUuid;
-    quantityController.text = formatDimension(base.quantity);
+    quantityController.text = formatDimension(
+      base.quantity,
+    );
     if (base.customPrice != null) {
       customPriceController.text = formatDimension(
         base.customPrice!,
@@ -207,7 +214,9 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
         base.fixedDiscount!,
       );
     } else if (base.discount != null) {
-      discountController.text = formatDimension(base.discount!);
+      discountController.text = formatDimension(
+        base.discount!,
+      );
     }
     customPriceOn =
         allowsCustomPrice &&
@@ -237,14 +246,17 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
     final discountValue =
         allowsDiscount ? _parse(discountController) : null;
     final customPrice =
-        customPriceOn ? _parse(customPriceController) : null;
+        customPriceOn
+            ? _parse(customPriceController)
+            : null;
     return TempCartItem(
       item: base.item,
       itemUuid: base.itemUuid,
       serviceUuid: base.serviceUuid,
       quantity: _parse(quantityController) ?? 0,
       discount: isPercentDiscount ? discountValue : null,
-      fixedDiscount: isPercentDiscount ? null : discountValue,
+      fixedDiscount:
+          isPercentDiscount ? null : discountValue,
       customPrice: customPrice,
       setCustomPrice: customPrice != null,
       addToStock: false,
@@ -267,7 +279,9 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
 
   // What stops [line] being saved, titled as the item dialog's
   // alerts are, or null.
-  ({String title, String message})? validate(TempCartItem line) {
+  ({String title, String message})? validate(
+    TempCartItem line,
+  ) {
     const quantityTitle = 'Invalid Quantity';
     const priceTitle = 'Custom Price Not Set';
     const discountTitle = 'Invalid Discount';
@@ -278,14 +292,18 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
         message: 'Enter a quantity greater than 0.',
       );
     }
-    if (!isUnitBased && quantity != quantity.roundToDouble()) {
+    if (!isUnitBased &&
+        quantity != quantity.roundToDouble()) {
       return (
         title: quantityTitle,
         message: 'Enter a whole number of services.',
       );
     }
     if (requiresCustomPrice && line.customPrice == null) {
-      return (title: priceTitle, message: 'Enter the price for this sale.');
+      return (
+        title: priceTitle,
+        message: 'Enter the price for this sale.',
+      );
     }
     if (customPriceOn && line.customPrice == null) {
       return (
@@ -312,14 +330,16 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
       if (isPercentDiscount && discountValue > 100) {
         return (
           title: discountTitle,
-          message: 'A percentage discount can\'t be more than 100.',
+          message:
+              'A percentage discount can\'t be more than 100.',
         );
       }
       if (!isPercentDiscount &&
           discountValue > line.totalCost() + 1e-9) {
         return (
           title: discountTitle,
-          message: 'The discount can\'t be more than the line total.',
+          message:
+              'The discount can\'t be more than the line total.',
         );
       }
     }
@@ -357,12 +377,11 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
         if (mounted) Navigator.of(context).pop(false);
         return;
       }
-      // As the item dialog: lowering a tracked cart needs the PIN.
-      if (returnShopProvider().userShop()?.trackCart == true &&
-          line.quantity < existing.quantity) {
-        final ok = await pinCodeAction(
+      // As the item dialog: lowering a tracked cart obeys the configured PIN rule.
+      if (line.quantity < existing.quantity) {
+        final ok = await verifyCartPinAction(
           context: context,
-          isMain: false,
+          activity: CartPinActivity.deductItemQuantity,
         );
         if (!ok) {
           if (mounted) setState(() => isSaving = false);
@@ -413,18 +432,22 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
   // dialog's keypad sends them.
   void onKeypad(String value) {
     // A field that is hidden now can't be typed into.
-    if ((keypadTarget == _KeypadTarget.customPrice && !customPriceOn) ||
-        (keypadTarget == _KeypadTarget.discount && !allowsDiscount)) {
+    if ((keypadTarget == _KeypadTarget.customPrice &&
+            !customPriceOn) ||
+        (keypadTarget == _KeypadTarget.discount &&
+            !allowsDiscount)) {
       keypadTarget = _KeypadTarget.quantity;
     }
     final controller = keypadController();
     var text = controller.text.replaceAll(',', '');
     if (value == '00') {
-      if (text.isNotEmpty) text = text.substring(0, text.length - 1);
+      if (text.isNotEmpty)
+        text = text.substring(0, text.length - 1);
     } else if (value == '.') {
       // Whole services take no decimal point.
       final wholeOnly =
-          keypadTarget == _KeypadTarget.quantity && !isUnitBased;
+          keypadTarget == _KeypadTarget.quantity &&
+          !isUnitBased;
       if (wholeOnly) return;
       if (!keypadTyping) {
         text = '0.';
@@ -475,7 +498,11 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
         mouseCursor: SystemMouseCursors.click,
         borderRadius: BorderRadius.circular(5),
         onTap: onTap,
-        child: SizedBox(height: 30, width: 50, child: Icon(icon)),
+        child: SizedBox(
+          height: 30,
+          width: 50,
+          child: Icon(icon),
+        ),
       ),
     );
   }
@@ -491,7 +518,9 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
       children: [
         Text(
           label,
-          style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+          style: TextStyle(
+            fontSize: theme.mobileTexts.b3.fontSize,
+          ),
         ),
         Text(
           value,
@@ -516,7 +545,8 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
     // Price During Sales. Without it the menu is hidden and the line
     // keeps its price (the primary price for a new line).
     final canChoosePrice = authorization(
-      authorized: Authorizations().selectMultiplePriceDuringSales,
+      authorized:
+          Authorizations().selectMultiplePriceDuringSales,
     );
     final quantityText =
         '${formatLargeNumberDouble(quantity)}'
@@ -534,12 +564,17 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
               conversion: 1,
               theme: theme,
               priceUuid:
-                  prices.any((price) => price.uuid == priceUuid)
+                  prices.any(
+                        (price) => price.uuid == priceUuid,
+                      )
                       ? priceUuid
                       : (prices
-                              .where((price) => price.isPrimary)
-                              .firstOrNull ??
-                          prices.first)
+                                  .where(
+                                    (price) =>
+                                        price.isPrimary,
+                                  )
+                                  .firstOrNull ??
+                              prices.first)
                           .uuid,
               setPriceUuid:
                   (uuid) => setState(() {
@@ -552,7 +587,8 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
           focusNode: quantityNode,
           autoFocus: wide,
           onTap: () => target(_KeypadTarget.quantity),
-          onChanged: (_) => setState(() => keypadTyping = true),
+          onChanged:
+              (_) => setState(() => keypadTyping = true),
           title:
               isUnitBased
                   ? 'Enter Quantity ($unitName)'
@@ -591,7 +627,8 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
             key: const ValueKey('serviceCustomPriceField'),
             autoFocus: false,
             onTap: () => target(_KeypadTarget.customPrice),
-            onChanged: (_) => setState(() => keypadTyping = true),
+            onChanged:
+                (_) => setState(() => keypadTyping = true),
             title:
                 isUnitBased
                     ? 'Price per $unitName'
@@ -605,7 +642,9 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
           const SizedBox(height: 10),
           Center(
             child: InkWell(
-              key: const ValueKey('serviceCustomPriceToggle'),
+              key: const ValueKey(
+                'serviceCustomPriceToggle',
+              ),
               mouseCursor: SystemMouseCursors.click,
               onTap: toggleCustomPrice,
               child: Padding(
@@ -622,14 +661,18 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
                           ? 'Cancel Custom Price'
                           : 'Set Custom Price',
                       style: TextStyle(
-                        fontSize: theme.mobileTexts.b1.fontSize,
+                        fontSize:
+                            theme.mobileTexts.b1.fontSize,
                         fontWeight: FontWeight.bold,
                       ),
                     ),
                     Icon(
-                      customPriceOn ? Icons.clear : Icons.edit_outlined,
+                      customPriceOn
+                          ? Icons.clear
+                          : Icons.edit_outlined,
                       size: 20,
-                      color: theme.lightModeColor.secColor200,
+                      color:
+                          theme.lightModeColor.secColor200,
                     ),
                   ],
                 ),
@@ -643,22 +686,32 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
             children: [
               Expanded(
                 child: DiscountSelectionTab(
-                  key: const ValueKey('serviceDiscountPercent'),
+                  key: const ValueKey(
+                    'serviceDiscountPercent',
+                  ),
                   genNum: isPercentDiscount ? 0 : 1,
                   myNum: 0,
                   title: 'Discount %',
                   theme: theme,
-                  action: () => setState(() => isPercentDiscount = true),
+                  action:
+                      () => setState(
+                        () => isPercentDiscount = true,
+                      ),
                 ),
               ),
               Expanded(
                 child: DiscountSelectionTab(
-                  key: const ValueKey('serviceDiscountAmount'),
+                  key: const ValueKey(
+                    'serviceDiscountAmount',
+                  ),
                   genNum: isPercentDiscount ? 0 : 1,
                   myNum: 1,
                   title: 'Discount Amount',
                   theme: theme,
-                  action: () => setState(() => isPercentDiscount = false),
+                  action:
+                      () => setState(
+                        () => isPercentDiscount = false,
+                      ),
                 ),
               ),
             ],
@@ -670,7 +723,8 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
             discount: isPercentDiscount,
             showTitle: false,
             onTap: () => target(_KeypadTarget.discount),
-            onChanged: (_) => setState(() => keypadTyping = true),
+            onChanged:
+                (_) => setState(() => keypadTyping = true),
             title: '',
             hint:
                 isPercentDiscount
@@ -692,12 +746,20 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
           ),
           child: Column(
             children: [
-              totalRow(label: 'Total Quantity:', value: quantityText),
+              totalRow(
+                label: 'Total Quantity:',
+                value: quantityText,
+              ),
               const Divider(height: 5),
               totalRow(
                 label: 'Total Price',
-                value: formatMoneyMid(amount: total, context: context),
-                valueKey: const ValueKey('serviceLineTotal'),
+                value: formatMoneyMid(
+                  amount: total,
+                  context: context,
+                ),
+                valueKey: const ValueKey(
+                  'serviceLineTotal',
+                ),
               ),
             ],
           ),
@@ -711,7 +773,10 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
               key: const ValueKey('serviceSaleCancel'),
               mouseCursor: SystemMouseCursors.click,
               onPressed:
-                  isSaving ? null : () => Navigator.of(context).pop(false),
+                  isSaving
+                      ? null
+                      : () =>
+                          Navigator.of(context).pop(false),
               child: const Text('Cancel'),
             ),
             SmallButtonMain(
@@ -726,7 +791,9 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
     );
 
     return AlertDialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 15),
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: 15,
+      ),
       contentPadding: const EdgeInsets.symmetric(
         horizontal: 15,
         vertical: 20,
@@ -767,7 +834,9 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
                   child: Row(
                     children: [
                       Container(
-                        margin: const EdgeInsets.symmetric(horizontal: 15),
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: 15,
+                        ),
                         color: Colors.grey.shade400,
                         width: 1,
                         height: 400,
@@ -776,11 +845,14 @@ class _ServiceSaleDialogState extends State<ServiceSaleDialog> {
                         child: Container(
                           padding: const EdgeInsets.all(15),
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius:
+                                BorderRadius.circular(10),
                             color: Colors.white,
                           ),
                           child: OnScreenKeyboardPin(
-                            key: const ValueKey('serviceSaleKeypad'),
+                            key: const ValueKey(
+                              'serviceSaleKeypad',
+                            ),
                             action: onKeypad,
                           ),
                         ),

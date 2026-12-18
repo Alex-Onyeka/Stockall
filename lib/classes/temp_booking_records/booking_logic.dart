@@ -29,11 +29,24 @@ const double bookingMoneyTolerance = 0.01;
 
 // What is still owed. Negative when more was paid than the amount (after
 // an edit lowered it): shown as "Overpaid by X".
-double bookingBalance(BookingRecord booking) =>
-    roundMoney(booking.amount + booking.extraServicesTotal - booking.paid);
+double bookingBalance(BookingRecord booking) => roundMoney(
+  booking.amount +
+      booking.overstayCharge +
+      booking.extraServicesTotal -
+      booking.paid,
+);
+
+// "Overstay Charge (2h 10m)", for Booking Details and the prints.
+String overstayChargeLabel(BookingRecord booking) {
+  final minutes = booking.overstayMinutes ?? 0;
+  return minutes > 0
+      ? 'Overstay Charge (${overstayTimeText(minutes)})'
+      : 'Overstay Charge';
+}
 
 // What a booking adds to a session's (and the Summary Report's) Bookings
-// total: its amount, except a cancelled or no-show booking, whose room
+// total: its amount and overstay charge (in the session the booking was
+// made in), except a cancelled or no-show booking, whose room
 // isn't charged: there it counts what was paid and kept (amount paid is
 // already net of refunds), never more than its amount and never below 0.
 double bookingSessionAmount(BookingRecord booking) {
@@ -41,7 +54,7 @@ double bookingSessionAmount(BookingRecord booking) {
     final cap = booking.amount < 0 ? 0.0 : booking.amount;
     return roundMoney(booking.paid.clamp(0.0, cap).toDouble());
   }
-  return roundMoney(booking.amount);
+  return roundMoney(booking.amount + booking.overstayCharge);
 }
 
 enum BookingPaymentStatus { unpaid, part, paid, overpaid }
@@ -654,6 +667,7 @@ BookingRecord applyBookingPrice({
   required DateTime end,
   required int bookingType,
   required BookingPrice price,
+  int? billingMode,
 }) {
   return BookingRecord(
     uuid: base.uuid,
@@ -662,6 +676,8 @@ BookingRecord applyBookingPrice({
     roomName: roomName,
     customerUuid: base.customerUuid,
     customerName: base.customerName,
+    customerPhone: base.customerPhone,
+    customerIdNumber: base.customerIdNumber,
     start: start,
     end: end,
     bookingType: bookingType,
@@ -690,7 +706,17 @@ BookingRecord applyBookingPrice({
     amountPaid: base.amountPaid,
     // Saved only with a discount; null reads as a percentage.
     discountType: price.discount > 0 ? price.discountType : null,
+    billingMode:
+        bookingType == BookingType.fullTime
+            ? ((billingMode ?? base.billingMode) ==
+                    FullTimeBillingMode.roundUp
+                ? null
+                : (billingMode ?? base.billingMode))
+            : null,
     roomServices: base.roomServices,
+    checkedOutAt: base.checkedOutAt,
+    overstayMinutes: base.overstayMinutes,
+    overstayAmount: base.overstayAmount,
   );
 }
 
@@ -1032,7 +1058,7 @@ String? customerChangeBlockedReason(BookingRecord booking, {DateTime? now}) {
 //
 
 // Why room service (and extra services) can't be added, changed or removed,
-// or null.
+// or null. Allowed for a guest past check-out until they are checked out.
 String? roomServiceBlockedReason(
   BookingRecord booking, {
   DateTime? now,
@@ -1045,17 +1071,22 @@ String? roomServiceBlockedReason(
   if (!booking.holdsRoom) {
     return 'This booking is checked out, so its room service can\'t be changed.';
   }
-  if (!booking.end.isAfter(now ?? DateTime.now())) {
+  final at = now ?? DateTime.now();
+  if (!booking.end.isAfter(at) && !isOverstaying(booking, at)) {
     return 'This booking has ended, so its room service can\'t be changed.';
   }
-  if (isRoomRestricted) {
-    final why = restrictedReason?.trim();
-    if (why != null && why.isNotEmpty) {
-      return 'This room is restricted, so no service can be entered ($why).';
-    }
-    return 'This room is restricted, so no service can be entered.';
-  }
+  if (isRoomRestricted) return restrictedRoomServiceReason(restrictedReason);
   return null;
+}
+
+// Why no room service can be entered in a restricted room, with or
+// without a booking.
+String restrictedRoomServiceReason(String? restrictedReason) {
+  final why = restrictedReason?.trim();
+  if (why != null && why.isNotEmpty) {
+    return 'This room is restricted, so no service can be entered ($why).';
+  }
+  return 'This room is restricted, so no service can be entered.';
 }
 
 // [records] with [record] added, or in place of the one with its uuid.
@@ -1172,7 +1203,9 @@ TempMainReceipt buildBookingPaymentReceipt({
     bank: breakdown.bank,
     account: breakdown.account,
     entries: entries.where((e) => e.amount > 0).toList(),
-    balance: roundMoney(booking.amount - booking.paid - total),
+    balance: roundMoney(
+      booking.amount + booking.overstayCharge - booking.paid - total,
+    ),
     selectedBank: selectedBank,
     comment: comment,
   );

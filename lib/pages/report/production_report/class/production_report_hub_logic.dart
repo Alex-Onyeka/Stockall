@@ -267,11 +267,11 @@ class ProductionReportHub {
 
   /// Whether the Reports page shows the Production Report tile: the
   /// shop manages productions, the plan allows it, and the user can
-  /// view productions.
+  /// view the report.
   static bool tileVisible({
     required bool manageProductions,
     required bool planAllowsProductions,
-    required bool canViewProductions,
+    required bool canViewReport,
   }) =>
-      manageProductions && planAllowsProductions && canViewProductions;
+      manageProductions && planAllowsProductions && canViewReport;
 }

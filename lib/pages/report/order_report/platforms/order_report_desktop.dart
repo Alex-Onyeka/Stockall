@@ -62,7 +62,7 @@ class OrderReportDesktop extends StatelessWidget {
                             visible: authorization(
                                   authorized:
                                       Authorizations()
-                                          .viewInvoiceSalesReport,
+                                          .viewOrderReport,
                                 ) &&
                                 SalesAuthAction().manageOrdersAction(
                                   context: context,
@@ -89,7 +89,7 @@ class OrderReportDesktop extends StatelessWidget {
                             visible: authorization(
                                   authorized:
                                       Authorizations()
-                                          .viewInvoiceSalesReport,
+                                          .viewOrderReport,
                                 ) &&
                                 SalesAuthAction().manageOrdersAction(
                                   context: context,

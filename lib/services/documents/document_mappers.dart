@@ -186,11 +186,18 @@ SalesDocument receiptDocument({
   }
   final documentDiscount =
       receipt.fixedDiscount != null || receipt.generalDiscount != null;
+  // A payment or refund on a service record (salesTypeIndex 6 and 7) has
+  // no item lines: the service, for this payment's amount.
+  final isServiceRecord = receipt.isServiceRecordReceipt && records.isEmpty;
   final lines = [
     for (final record in records)
       saleDocLine(record, documentDiscount: documentDiscount),
+    if (isServiceRecord) _serviceRecordLine(receipt),
   ];
-  final subtotal = receipt.originalCost ?? _sumAmounts(lines);
+  final subtotal =
+      isServiceRecord
+          ? _sumAmounts(lines)
+          : receipt.originalCost ?? _sumAmounts(lines);
   final discount = _discount(
     fmt: fmt,
     fixed: receipt.fixedDiscount,
@@ -204,6 +211,8 @@ SalesDocument receiptDocument({
   _add(info, 'Date', fmt.dateTime(receipt.createdAt));
   _add(info, 'Staff', staffName);
   _add(info, 'Customer', receipt.customerName);
+  _add(info, 'Customer Phone', receipt.customerPhone);
+  _add(info, 'Customer ID', receipt.customerIdNumber);
   _add(info, 'Waiter', receipt.subStaffName);
   _add(info, 'Cart', receipt.cartName);
   _add(info, 'Department', receipt.departmentName);
@@ -245,6 +254,18 @@ SalesDocument receiptDocument({
     notes: _text(receipt.comment),
     barcode: _barcode(number),
     footerText: _text(footerText),
+  );
+}
+
+DocLine _serviceRecordLine(TempMainReceipt receipt) {
+  final amount = receipt.getTotalRevenue();
+  return DocLine(
+    name: _text(receipt.serviceRecordServiceName) ?? 'Service',
+    quantity: 1,
+    unit: receipt.isServiceRecordRefund ? 'Refund' : 'Service',
+    unitPrice: amount,
+    amount: amount,
+    isService: true,
   );
 }
 
@@ -293,6 +314,8 @@ SalesDocument _paymentReceiptDocument({
   _add(info, 'Staff', staffName);
   _add(info, isPayment ? 'Invoice No' : 'Order No', parent);
   _add(info, 'Customer', receipt.customerName);
+  _add(info, 'Customer Phone', receipt.customerPhone);
+  _add(info, 'Customer ID', receipt.customerIdNumber);
   _add(info, 'Waiter', receipt.subStaffName);
   _add(info, 'Cart', receipt.cartName);
   _add(info, 'Department', receipt.departmentName);

@@ -28,6 +28,7 @@ import 'package:stockall/providers/production_folder/production_record_provider.
 import 'package:stockall/providers/purchase_provider.dart';
 import 'package:stockall/providers/receipts_provider.dart';
 import 'package:stockall/providers/shop_provider.dart';
+import 'package:stockall/services/report_access.dart';
 
 class SessionDetailReportPage extends StatefulWidget {
   final BusinessSession session;
@@ -84,6 +85,9 @@ class _SessionDetailReportPageState extends State<SessionDetailReportPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (!canOpenReport(context, ReportId.sessions)) {
+      return const ReportAccessDenied();
+    }
     final theme = returnTheme(context);
     final shop = context.watch<ShopProvider>().userShop();
     final s = widget.session;
@@ -417,7 +421,8 @@ class _SessionDetailReportPageState extends State<SessionDetailReportPage> {
                   b.staffName ?? '',
                   _formatShortTime(b.createdAt),
                   formatMoneyMid(
-                    amount: b.isCancelled ? b.paid : b.amount,
+                    amount:
+                        b.isCancelled ? b.paid : b.amount + b.overstayCharge,
                     context: context,
                   ),
                 ],

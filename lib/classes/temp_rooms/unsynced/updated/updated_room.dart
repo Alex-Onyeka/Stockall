@@ -8,5 +8,12 @@ class UpdatedRoom extends HiveObject {
   @HiveField(0)
   RoomClass room;
 
-  UpdatedRoom({required this.room});
+  // Only the room's housekeeping changed: just those columns are
+  // uploaded. Queued beside a full update of the same room, not over it.
+  @HiveField(1)
+  bool? housekeepingOnly;
+
+  UpdatedRoom({required this.room, this.housekeepingOnly});
+
+  bool get isHousekeepingOnly => housekeepingOnly == true;
 }

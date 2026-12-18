@@ -7,6 +7,7 @@ import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/functions.dart';
+import 'package:stockall/helpers/item_department.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -213,15 +214,15 @@ mixin RoomCategoriesState<T extends StatefulWidget> on State<T> {
             final provider = returnRoomCategoriesProvider();
             final int res;
             if (category == null) {
-              final dept = returnDepartmentProvider().currentDepartment();
+              final department = ItemDepartment.current();
               res = await provider.createCategory(
                 RoomCategoryClass(
                   uuid: uuidGen(),
                   shopId: shopId(),
                   name: name,
                   createdAt: DateTime.now(),
-                  departmentId: dept?.uuid,
-                  departmentName: dept?.name,
+                  departmentId: department.uuid,
+                  departmentName: department.name,
                 ),
               );
             } else {

@@ -505,7 +505,7 @@ void main() {
               ProductionReportHub.tileVisible(
                 manageProductions: setting,
                 planAllowsProductions: plan,
-                canViewProductions: permission,
+                canViewReport: permission,
               ),
               setting && plan && permission,
               reason: 'setting $setting, plan $plan, permission $permission',

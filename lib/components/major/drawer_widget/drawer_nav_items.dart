@@ -27,6 +27,7 @@ import 'package:stockall/pages/shop_setup/shop_page/shop_page.dart';
 import 'package:stockall/pages/suppliers/supplier_list/supplier_list.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/auth_service.dart';
+import 'package:stockall/services/report_access.dart';
 
 enum DrawerMode { mobile, tablet, desktop }
 
@@ -322,9 +323,9 @@ class DrawerNavItems extends StatelessWidget {
           ),
         ),
         Visibility(
-          visible: authorization(
-            authorized: Authorizations().viewReports,
-          ),
+          visible:
+              authorization(authorized: Authorizations().viewReports) &&
+              canSeeAnyReport(context),
           child: buildTile(
             itemIndex: 8,
             height: 14,

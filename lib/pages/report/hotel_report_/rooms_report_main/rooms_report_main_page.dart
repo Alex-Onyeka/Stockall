@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/pages/report/hotel_report_/rooms_report_main/components/rooms_report_view.dart';
+import 'package:stockall/services/report_access.dart';
 
 class RoomsReportMainPage extends StatelessWidget {
   final String? initialCategoryKey;
@@ -14,6 +15,9 @@ class RoomsReportMainPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!canOpenReport(context, ReportId.hotel)) {
+      return const ReportAccessDenied();
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         return RoomsReportView(

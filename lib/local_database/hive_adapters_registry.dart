@@ -181,6 +181,10 @@ import 'package:stockall/classes/temp_room_attendants/room_attendant_class.dart'
 import 'package:stockall/classes/temp_room_attendants/unsynced/created/created_room_attendant.dart';
 import 'package:stockall/classes/temp_room_attendants/unsynced/deleted/deleted_room_attendant.dart';
 import 'package:stockall/classes/temp_room_attendants/unsynced/updated/updated_room_attendant.dart';
+import 'package:stockall/classes/temp_room_service_records/room_service_record.dart';
+import 'package:stockall/classes/temp_room_service_records/unsynced/created/created_room_service_record.dart';
+import 'package:stockall/classes/temp_room_service_records/unsynced/deleted/deleted_room_service_record.dart';
+import 'package:stockall/classes/temp_room_service_records/unsynced/updated/updated_room_service_record.dart';
 import 'package:stockall/classes/manage_services/manage_services_local.dart';
 import 'package:stockall/classes/services/temp_service.dart';
 import 'package:stockall/local_database/new_feature_pop_up_func/new_feature_pop_up_class.dart';
@@ -374,6 +378,11 @@ void registerAllHiveAdapters() {
   safeRegisterAdapter(CreatedServiceCategoryAdapter());
   safeRegisterAdapter(UpdatedServiceCategoryAdapter());
   safeRegisterAdapter(DeletedServiceCategoryAdapter());
+  // Room Service Records (typeIds 203-206)
+  safeRegisterAdapter(RoomServiceRecordAdapter());
+  safeRegisterAdapter(CreatedRoomServiceRecordAdapter());
+  safeRegisterAdapter(UpdatedRoomServiceRecordAdapter());
+  safeRegisterAdapter(DeletedRoomServiceRecordAdapter());
   // Service Attendants (typeIds 207-210)
   safeRegisterAdapter(ServiceAttendantAdapter());
   safeRegisterAdapter(CreatedServiceAttendantAdapter());

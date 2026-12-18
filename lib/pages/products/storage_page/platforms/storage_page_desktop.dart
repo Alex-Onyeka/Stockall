@@ -169,7 +169,10 @@ class StoragePageDesktopState
     final safeStart =
         filteredStorageProducts.isEmpty
             ? 0
-            : start.clamp(0, filteredStorageProducts.length - 1);
+            : start.clamp(
+              0,
+              filteredStorageProducts.length - 1,
+            );
     final safeEnd =
         searchController.text.isNotEmpty
             ? filteredStorageProducts.length.clamp(0, 100)
@@ -571,7 +574,8 @@ class StoragePageDesktopState
                                               padding:
                                                   const EdgeInsets.only(
                                                     top: 6,
-                                                    bottom: 20,
+                                                    bottom:
+                                                        20,
                                                   ),
                                               itemCount:
                                                   products
@@ -984,7 +988,7 @@ class StoragePageDesktopState
                                         authorization(
                                           authorized:
                                               Authorizations()
-                                                  .addProduct,
+                                                  .addStorageProduct,
                                         ),
                                     child: Material(
                                       color:
@@ -1130,18 +1134,19 @@ class StoragePageDesktopState
                                                 }
                                               }
                                             }
-                                              setState(() {
-                                                final storageLen =
-                                                    returnStorageProductProvider()
-                                                        .storageProductListMain
-                                                        .length;
-                                                start = 0;
-                                                end =
-                                                    storageLen > 50
-                                                        ? 50
-                                                        : storageLen;
-                                                count = 1;
-                                              });
+                                            setState(() {
+                                              final storageLen =
+                                                  returnStorageProductProvider()
+                                                      .storageProductListMain
+                                                      .length;
+                                              start = 0;
+                                              end =
+                                                  storageLen >
+                                                          50
+                                                      ? 50
+                                                      : storageLen;
+                                              count = 1;
+                                            });
                                             // setState(() {});
                                           } else {
                                             setState(() {});
@@ -1521,7 +1526,8 @@ class StorageSummaryWidget extends StatelessWidget {
         children: [
           Visibility(
             visible: authorization(
-              authorized: Authorizations().viewStorageFinance,
+              authorized:
+                  Authorizations().viewStorageFinance,
             ),
             child: Column(
               children: [
