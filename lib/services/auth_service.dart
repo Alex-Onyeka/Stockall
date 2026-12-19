@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_logged_in_user/logged_in_user.dart';
+import 'package:stockall/classes/temp_main_cart/temp_main_cart.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
@@ -733,6 +734,30 @@ class AuthService extends ChangeNotifier {
     return null;
   }
 
+  // Whether Make Sales' carts block logout as "Cart Not Empty". Without
+  // online carts, any cart with items does. With them, only a cart that
+  // never goes online (booking, receipt/invoice/order edit) does; the
+  // others only have to be synced (syncAllBeforeLeaving).
+  @visibleForTesting
+  static bool cartBlocksLogout({
+    required bool onlineCartsOn,
+    required bool cartsEmpty,
+    required List<TempMainCart> mainCarts,
+  }) {
+    if (cartsEmpty) return false;
+    if (!onlineCartsOn) return true;
+    return mainCarts
+        .expand((m) => m.cartQueue)
+        .any(
+          (cart) =>
+              cart.getCartItemsAll().isNotEmpty &&
+              (cart.bookingUuid != null ||
+                  cart.isReceiptEdit ||
+                  cart.invoiceUuidEdit != null ||
+                  cart.orderUuidEdit != null),
+        );
+  }
+
   Future<int> signOut({
     required BuildContext context,
     required bool allowLogout,
@@ -751,27 +776,12 @@ class AuthService extends ChangeNotifier {
           },
         );
         return 0;
-      } else if (!returnSalesProvider().isEmptyCart() &&
-          !allowLogout &&
-          (!OnlineCartsProvider().isFeatureEnabled ||
-              await () async {
-                await OnlineCartsProvider().flushPendingDebounces();
-                final hasLocalOnlyEdit = returnSalesProvider()
-                    .mainCartQueue
-                    .expand((m) => m.cartQueue)
-                    .any(
-                      (cart) =>
-                          cart.getCartItemsAll().isNotEmpty &&
-                          (cart.bookingUuid != null ||
-                              cart.isReceiptEdit ||
-                              cart.invoiceUuidEdit != null ||
-                              cart.orderUuidEdit != null),
-                    );
-                final isOnlineNow = await ConnectivityProvider().isOnline();
-                return hasLocalOnlyEdit ||
-                    (!isOnlineNow &&
-                        OnlineCartsProvider().hasUnsyncedOnlineCarts);
-              }())) {
+      } else if (!allowLogout &&
+          cartBlocksLogout(
+            onlineCartsOn: OnlineCartsProvider().isFeatureEnabled,
+            cartsEmpty: returnSalesProvider().isEmptyCart(),
+            mainCarts: returnSalesProvider().mainCartQueue,
+          )) {
         final sales = returnSalesProvider();
         final blocking = sales.firstNonEmptyCart()!;
         final cartNumber =
@@ -806,6 +816,26 @@ class AuthService extends ChangeNotifier {
             );
           },
         );
+        return 0;
+      } else if (!allowLogout &&
+          OnlineCartsProvider().isFeatureEnabled &&
+          !await OnlineCartsProvider().syncAllBeforeLeaving()) {
+        // Logout clears the cart queue: a change not yet online (even an
+        // emptied cart's delete) would be lost.
+        if (context.mounted) {
+          showDialog(
+            context: context,
+            builder: (errorContext) {
+              return InfoAlert(
+                theme: returnTheme(context, listen: false),
+                message: OnlineCartsProvider.unsyncedCartsMessage(
+                  'logging out',
+                ),
+                title: OnlineCartsProvider.unsyncedCartsTitle,
+              );
+            },
+          );
+        }
         return 0;
       } else if (bookingWithUncheckedOrder() != null && !allowLogout) {
         // Like a Make Sales tab: a booking's New Order with items.

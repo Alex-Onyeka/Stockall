@@ -37,6 +37,8 @@ class OnlineCartsProvider extends ChangeNotifier {
   static bool suppressSync = false;
 
   bool _isSyncing = false;
+  // The sync in progress, so syncAllBeforeLeaving can wait for it.
+  Future<void>? _syncInFlight;
   final Map<String, Timer> _debounceTimers = {};
   final Map<String, TempCart> _pendingDebouncedCarts = {};
   final Map<String, String> _lastKnownFingerprints = {};
@@ -200,6 +202,8 @@ class OnlineCartsProvider extends ChangeNotifier {
   Future<void> syncPendingCarts() async {
     if (_isSyncing || !isFeatureEnabled) return;
     _isSyncing = true;
+    final done = Completer<void>();
+    _syncInFlight = done.future;
     try {
       await _ensureBoxes();
       final isOnline = await ConnectivityProvider().isOnline();
@@ -232,7 +236,27 @@ class OnlineCartsProvider extends ChangeNotifier {
       }
     } finally {
       _isSyncing = false;
+      _syncInFlight = null;
+      done.complete();
     }
+  }
+
+  static const String unsyncedCartsTitle = 'Carts Not Synced';
+
+  // [action]: what is blocked, e.g. 'logging out'.
+  static String unsyncedCartsMessage(String action) =>
+      'Some carts haven\'t synced yet. Connect to the internet and wait for them to sync before $action.';
+
+  /// Before logout or a shop switch, which clear every cart on this device:
+  /// saves debounced edits, waits for a sync already running, then syncs
+  /// once more (nothing is sent while offline). True when no cart change
+  /// is left queued.
+  Future<bool> syncAllBeforeLeaving() async {
+    await flushPendingDebounces();
+    final running = _syncInFlight;
+    if (running != null) await running;
+    await syncPendingCarts();
+    return !hasUnsyncedOnlineCarts;
   }
 
   /// Fetches all active (un-checked-out) online carts for [shopId] and reconciles

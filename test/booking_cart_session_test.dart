@@ -22,6 +22,7 @@ import 'package:stockall/providers/business_session_provider.dart';
 import 'package:stockall/providers/data_provider.dart';
 import 'package:stockall/providers/invoices_provider.dart';
 import 'package:stockall/providers/nav_provider.dart';
+import 'package:stockall/providers/online_carts_provider.dart';
 import 'package:stockall/providers/receipts_provider.dart';
 import 'package:stockall/providers/sales_provider.dart';
 import 'package:stockall/providers/shop_provider.dart';
@@ -640,6 +641,80 @@ void main() {
         ]);
         expect(sales.firstNonEmptyBookingCart(), isNotNull);
         expect(AuthService().bookingWithUncheckedOrder(), isNull);
+      },
+    );
+
+    test(
+      'without online carts, a Make Sales cart with items blocks logout',
+      () {
+        final carts = [
+          mainCart('m1', [cart('c1', items: [sodaLine(1)])]),
+        ];
+        expect(
+          AuthService.cartBlocksLogout(
+            onlineCartsOn: false,
+            cartsEmpty: false,
+            mainCarts: carts,
+          ),
+          isTrue,
+        );
+        expect(
+          AuthService.cartBlocksLogout(
+            onlineCartsOn: false,
+            cartsEmpty: true,
+            mainCarts: [
+              mainCart('m1', [cart('c1')]),
+            ],
+          ),
+          isFalse,
+        );
+      },
+    );
+
+    test(
+      'with online carts, a cart with items only has to sync; an edit cart '
+      '(never online) still blocks as Cart Not Empty',
+      () {
+        expect(
+          AuthService.cartBlocksLogout(
+            onlineCartsOn: true,
+            cartsEmpty: false,
+            mainCarts: [
+              mainCart('m1', [cart('c1', items: [sodaLine(1)])]),
+            ],
+          ),
+          isFalse,
+        );
+        final edit = cart('c2', items: [sodaLine(1)])..isReceiptEdit = true;
+        expect(
+          AuthService.cartBlocksLogout(
+            onlineCartsOn: true,
+            cartsEmpty: false,
+            mainCarts: [
+              mainCart('m1', [cart('c1'), edit]),
+            ],
+          ),
+          isTrue,
+        );
+      },
+    );
+
+    test(
+      'with online carts, a change still queued blocks logout, even an '
+      'emptied cart\'s delete',
+      () async {
+        final online = OnlineCartsProvider();
+        await online.clearAll();
+        expect(await online.syncAllBeforeLeaving(), isTrue);
+
+        // Online carts are off in this harness, so nothing is sent, as
+        // when there is no connection.
+        await online.enqueueDeleteCart('c-emptied');
+        expect(online.hasUnsyncedOnlineCarts, isTrue);
+        expect(await online.syncAllBeforeLeaving(), isFalse);
+
+        await online.clearAll();
+        expect(await online.syncAllBeforeLeaving(), isTrue);
       },
     );
   });
