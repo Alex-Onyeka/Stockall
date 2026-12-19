@@ -18,6 +18,9 @@ class RoomTile extends StatelessWidget {
   final Function()? longPress;
   // Booked by a guest past check-out: "Due for Check-Out".
   final bool overdue;
+  // Booked by a reservation not checked in yet: "Booked · Awaiting
+  // Check-In".
+  final bool awaitingCheckIn;
 
   const RoomTile({
     super.key,
@@ -29,6 +32,7 @@ class RoomTile extends StatelessWidget {
     this.isSelected = false,
     this.longPress,
     this.overdue = false,
+    this.awaitingCheckIn = false,
   });
 
   String _categoriesText(BuildContext context) {
@@ -243,6 +247,7 @@ class RoomTile extends StatelessWidget {
                                       status: status,
                                       theme: theme,
                                       overdue: overdue,
+                                      awaitingCheckIn: awaitingCheckIn,
                                     ),
                                     if (!isSelectMode) ...[
                                       const SizedBox(width: 4),
@@ -457,16 +462,20 @@ class _PriceText extends StatelessWidget {
 // Colours match the room calendar: booked green, available white,
 // unavailable grey. [overdue]: booked by a guest past check-out who
 // hasn't been checked out, shown as "Due for Check-Out" (orange).
+// [awaitingCheckIn]: booked by a reservation whose guest hasn't been
+// checked in, shown as "Booked · Awaiting Check-In" (amber).
 class RoomStatusChip extends StatelessWidget {
   final RoomStatus status;
   final ThemeProvider theme;
   final bool overdue;
+  final bool awaitingCheckIn;
 
   const RoomStatusChip({
     super.key,
     required this.status,
     required this.theme,
     this.overdue = false,
+    this.awaitingCheckIn = false,
   });
 
   @override
@@ -478,11 +487,22 @@ class RoomStatusChip extends StatelessWidget {
     late final String label;
     switch (status) {
       case RoomStatus.booked:
-        fill = overdue ? Colors.orange.shade700 : Colors.green.shade600;
-        border = overdue ? Colors.orange.shade700 : Colors.green.shade600;
+        final waiting = awaitingCheckIn && !overdue;
+        fill =
+            overdue
+                ? Colors.orange.shade700
+                : waiting
+                ? Colors.amber.shade700
+                : Colors.green.shade600;
+        border = fill;
         text = Colors.white;
         dot = Colors.white;
-        label = overdue ? 'Due for Check-Out' : 'Booked';
+        label =
+            overdue
+                ? 'Due for Check-Out'
+                : waiting
+                ? 'Booked · Awaiting Check-In'
+                : 'Booked';
       case RoomStatus.available:
         fill = Colors.white;
         border = Colors.grey.shade400;

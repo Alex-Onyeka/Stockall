@@ -2158,6 +2158,8 @@ class ShopProvider extends ChangeNotifier {
     String? bookingEndTimeString,
     required int? roomCleaningMinutes,
     int? overstayGraceMinutes,
+    // Null leaves the setting as it is.
+    bool? manageBookingsUnderDepartment,
   }) async {
     final shop = userShop();
     if (shop == null || shop.shopId == null) return 0;
@@ -2174,6 +2176,9 @@ class ShopProvider extends ChangeNotifier {
                   'booking_end_time': bookingEndTimeString,
                   'room_cleaning_minutes': roomCleaningMinutes,
                   'overstay_grace_minutes': overstayGraceMinutes,
+                  if (manageBookingsUnderDepartment != null)
+                    'manage_bookings_under_department':
+                        manageBookingsUnderDepartment,
                 })
                 .eq('shop_id', shop.shopId!)
                 .select()
@@ -2190,6 +2195,9 @@ class ShopProvider extends ChangeNotifier {
         shop.bookingEndTimeString = bookingEndTimeString;
         shop.roomCleaningMinutes = roomCleaningMinutes;
         shop.overstayGraceMinutes = overstayGraceMinutes;
+        if (manageBookingsUnderDepartment != null) {
+          shop.manageBookingsUnderDepartment = manageBookingsUnderDepartment;
+        }
         await ShopFunc().updateShop(shop);
         await UpdatedShopFunc().createUpdatedShop(UpdatedShop(shop: shop));
       }

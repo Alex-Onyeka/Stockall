@@ -949,7 +949,8 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
 
   Future<void> checkInBooking(ThemeProvider theme, BookingRecord booking) async {
     final now = DateTime.now();
-    final isEarly = now.isBefore(booking.start);
+    // Within bookingCheckInTolerance of the start is on time (as checkIn).
+    final isEarly = !startsNow(booking.start, now);
     final message =
         isEarly
             ? '${bookingCustomerText(booking)} is checking in early. The stay start will update from ${formatDateWithTime(booking.start)} to Now and the bill will recalculate for the extra time.'
@@ -1300,8 +1301,11 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
         return Colors.blue.shade500;
       case BookingState.ended:
         return Colors.orange.shade500;
+      case BookingState.awaitingCheckIn:
+        return Colors.amber.shade700;
       case BookingState.checkedOut:
       case BookingState.noShow:
+      case BookingState.notCheckedIn:
         return Colors.grey.shade400;
       case BookingState.cancelled:
         return Colors.red.shade400;
@@ -1433,6 +1437,35 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
                         ),
                       ],
                     ),
+                    if (bookingCheckInText(booking) != null) ...[
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.login_rounded,
+                            size: 14,
+                            color:
+                                booking.isReserved
+                                    ? Colors.amber.shade800
+                                    : Colors.grey.shade700,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              bookingCheckInText(booking)!,
+                              style: TextStyle(
+                                fontSize: theme.mobileTexts.b4.fontSize,
+                                color:
+                                    booking.isReserved
+                                        ? Colors.brown.shade700
+                                        : Colors.grey.shade800,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     if (booking.isCancelled) ...[
                       const SizedBox(height: 10),
                       Container(
@@ -1722,7 +1755,9 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
                 const SizedBox(width: 6),
                 Expanded(
                   child: Text(
-                    'Check out is available once the booking has started.',
+                    booking.isReserved
+                        ? 'Check the guest in first to check out.'
+                        : 'Check out is available once the booking has started.',
                     style: TextStyle(
                       fontSize: theme.mobileTexts.b4.fontSize,
                       color: Colors.grey.shade600,
@@ -2543,10 +2578,19 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
   }
 
   Widget _infoSection(ThemeProvider theme, BookingRecord booking) {
+    final checkedInAt = checkInTimeOf(booking);
     final rows = <(String, String)>[
       ('Booked', formatDateWithTime(booking.createdAt)),
       if (booking.staffName != null) ('Booked By', booking.staffName!),
-      if (booking.departmentName != null)
+      if (checkedInAt != null)
+        ('Checked In', formatDateWithTime(checkedInAt))
+      else if (booking.isReserved)
+        ('Checked In', 'Not checked in yet'),
+      // With Manage Bookings Under Department off, bookings belong to
+      // no department (an older booking's department is history).
+      if (booking.departmentName != null &&
+          returnShopProvider().userShop()?.manageBookingsUnderDepartment !=
+              false)
         ('Department', booking.departmentName!),
     ];
     return Column(

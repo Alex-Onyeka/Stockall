@@ -18,6 +18,17 @@ String bookingCustomerText(BookingRecord booking) {
 String bookingDatesText(BookingRecord booking) =>
     '${formatDateWithTime(booking.start)} – ${formatDateWithTime(booking.end)}';
 
+// "Checked in Dec 19, 2026 | 2:15 PM"; "Not checked in yet" for a
+// reserved booking; null for a cancelled or no-show booking that was
+// never checked in. Checked in or not comes from the status
+// (checkInTimeOf), never from a missing time.
+String? bookingCheckInText(BookingRecord booking) {
+  final at = checkInTimeOf(booking);
+  if (at != null) return 'Checked in ${formatDateWithTime(at)}';
+  if (booking.isReserved) return 'Not checked in yet';
+  return null;
+}
+
 // What is owed, as shown on booking rows (Bookings list, Customer
 // Details, Room Details' Active Booking): "Paid X" for a cancelled
 // booking, "Overpaid by X", "Balance X" or "Fully paid". [money] formats
@@ -86,8 +97,9 @@ List<String> roomDayDetailLines(RoomDayInfo info, BuildContext context) {
     lines.add('Marked Booked by staff');
   }
   for (final booking in info.bookings) {
+    final checkIn = bookingCheckInText(booking);
     lines.add(
-      '${bookingCustomerText(booking)}\n${bookingDatesText(booking)}\n${formatMoneyMid(amount: booking.amount, context: context)}${booking.status == BookingStatus.checkedOut ? ' (checked out)' : ''}',
+      '${bookingCustomerText(booking)}\n${bookingDatesText(booking)}${checkIn == null ? '' : '\n$checkIn'}\n${formatMoneyMid(amount: booking.amount, context: context)}${booking.status == BookingStatus.checkedOut ? ' (checked out)' : ''}',
     );
   }
   return lines;

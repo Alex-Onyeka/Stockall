@@ -795,13 +795,19 @@ mixin RoomDetailsState<T extends StatefulWidget>
     RoomClass room,
   ) {
     final now = DateTime.now();
-    final booking = activeBookingFor(
+    // The checked-in guest, or a reservation covering now whose guest
+    // hasn't been checked in (amber, "Awaiting Check-In").
+    final booking = currentBookingFor(
       returnBookingRecordsProvider().bookingsForRoom(
         room.uuid,
       ),
       now,
     );
     if (booking == null) return const SizedBox.shrink();
+    final awaiting = booking.isReserved;
+    final MaterialColor accent =
+        awaiting ? Colors.amber : Colors.green;
+    final checkInText = bookingCheckInText(booking);
     // Opens Booking Details only for staff who may view bookings.
     final canOpen = authorization(
       authorized: Authorizations().viewBookings,
@@ -895,7 +901,7 @@ mixin RoomDetailsState<T extends StatefulWidget>
                       Container(
                         width: 4,
                         decoration: BoxDecoration(
-                          color: Colors.green.shade600,
+                          color: accent.shade600,
                           borderRadius:
                               const BorderRadius.only(
                                 topLeft: Radius.circular(
@@ -920,27 +926,18 @@ mixin RoomDetailsState<T extends StatefulWidget>
                                     width: 38,
                                     height: 38,
                                     decoration: BoxDecoration(
-                                      color:
-                                          Colors
-                                              .green
-                                              .shade50,
+                                      color: accent.shade50,
                                       shape:
                                           BoxShape.circle,
                                       border: Border.all(
-                                        color:
-                                            Colors
-                                                .green
-                                                .shade200,
+                                        color: accent.shade200,
                                       ),
                                     ),
                                     child: Icon(
                                       Icons
                                           .person_outline_rounded,
                                       size: 20,
-                                      color:
-                                          Colors
-                                              .green
-                                              .shade700,
+                                      color: accent.shade700,
                                     ),
                                   ),
                                   const SizedBox(width: 12),
@@ -1016,6 +1013,46 @@ mixin RoomDetailsState<T extends StatefulWidget>
                                             ),
                                           ],
                                         ),
+                                        if (checkInText != null) ...[
+                                          const SizedBox(
+                                            height: 3,
+                                          ),
+                                          Row(
+                                            children: [
+                                              Icon(
+                                                Icons.login_rounded,
+                                                size: 12,
+                                                color:
+                                                    Colors
+                                                        .grey
+                                                        .shade600,
+                                              ),
+                                              const SizedBox(
+                                                width: 5,
+                                              ),
+                                              Expanded(
+                                                child: Text(
+                                                  checkInText,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow
+                                                          .ellipsis,
+                                                  style: TextStyle(
+                                                    fontSize:
+                                                        theme
+                                                            .mobileTexts
+                                                            .b4
+                                                            .fontSize,
+                                                    color:
+                                                        Colors
+                                                            .grey
+                                                            .shade700,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ],
                                       ],
                                     ),
                                   ),
@@ -1027,19 +1064,13 @@ mixin RoomDetailsState<T extends StatefulWidget>
                                           vertical: 3,
                                         ),
                                     decoration: BoxDecoration(
-                                      color:
-                                          Colors
-                                              .green
-                                              .shade50,
+                                      color: accent.shade50,
                                       borderRadius:
                                           BorderRadius.circular(
                                             20,
                                           ),
                                       border: Border.all(
-                                        color:
-                                            Colors
-                                                .green
-                                                .shade200,
+                                        color: accent.shade200,
                                       ),
                                     ),
                                     child: Row(
@@ -1050,10 +1081,7 @@ mixin RoomDetailsState<T extends StatefulWidget>
                                           width: 6,
                                           height: 6,
                                           decoration: BoxDecoration(
-                                            color:
-                                                Colors
-                                                    .green
-                                                    .shade600,
+                                            color: accent.shade600,
                                             shape:
                                                 BoxShape
                                                     .circle,
@@ -1063,7 +1091,9 @@ mixin RoomDetailsState<T extends StatefulWidget>
                                           width: 4,
                                         ),
                                         Text(
-                                          'Active',
+                                          awaiting
+                                              ? 'Awaiting Check-In'
+                                              : 'Active',
                                           style: TextStyle(
                                             fontSize:
                                                 theme
@@ -1074,9 +1104,13 @@ mixin RoomDetailsState<T extends StatefulWidget>
                                                 FontWeight
                                                     .bold,
                                             color:
-                                                Colors
-                                                    .green
-                                                    .shade800,
+                                                awaiting
+                                                    ? Colors
+                                                        .brown
+                                                        .shade800
+                                                    : Colors
+                                                        .green
+                                                        .shade800,
                                           ),
                                         ),
                                       ],
@@ -1537,6 +1571,7 @@ mixin RoomDetailsState<T extends StatefulWidget>
                       status: status.status,
                       theme: theme,
                       overdue: status.isOverdue,
+                      awaitingCheckIn: status.awaitingCheckIn,
                     ),
                   ],
                 ),

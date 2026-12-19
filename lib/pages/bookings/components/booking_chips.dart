@@ -55,8 +55,17 @@ class BookingChip extends StatelessWidget {
           text: Colors.orange.shade900,
           theme: theme,
         );
+      case BookingState.awaitingCheckIn:
+        return BookingChip(
+          label: state.label,
+          fill: Colors.amber.shade50,
+          border: Colors.amber.shade700,
+          text: Colors.brown.shade800,
+          theme: theme,
+        );
       case BookingState.checkedOut:
       case BookingState.noShow:
+      case BookingState.notCheckedIn:
         return BookingChip(
           label: state.label,
           fill: Colors.grey.shade200,
