@@ -266,6 +266,7 @@ class GroupedPermissionsList extends StatelessWidget {
           a.createDepartments,
           a.updateDepartments,
           a.deleteDepartments,
+          a.workOutsideDepartment,
         },
       ),
       (
@@ -524,20 +525,28 @@ class RolePermissionGroups {
 /// permission. The Services permissions come from the app
 /// ([servicesPermissions]), so an Owner can grant them even before the
 /// server's list has them. They are listed only when [servicesOn], under
-/// their own heading, and never in the general list. [query] filters both
-/// lists, ignoring case.
+/// their own heading, and never in the general list. "Work Outside
+/// Department" is listed only when [departmentsOn] (Manage Departments).
+/// [query] filters both lists, ignoring case.
 RolePermissionGroups groupRolePermissions({
   required List<String> catalogue,
   required String query,
   required bool servicesOn,
+  bool departmentsOn = false,
 }) {
   final services = servicesPermissions();
+  final workOutside = Authorizations().workOutsideDepartment;
   final q = query.trim().toLowerCase();
   bool matches(String p) => q.isEmpty || p.toLowerCase().contains(q);
 
   final general =
       catalogue
-          .where((p) => !services.contains(p) && matches(p))
+          .where(
+            (p) =>
+                !services.contains(p) &&
+                (departmentsOn || p != workOutside) &&
+                matches(p),
+          )
           .toSet()
           .toList()
         ..sort();

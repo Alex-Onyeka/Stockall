@@ -20,6 +20,9 @@ class _StoreKeeperDepartmentSwitchWidgetState
         returnDepartmentProvider(context: context).currentDepartment();
     if (dept != null) {
       return cutLongText(dept.name, 22);
+    } else if (returnDepartmentProvider()
+        .isWorkingOutsideDepartment()) {
+      return 'No Department';
     } else {
       return 'Department Not Set';
     }

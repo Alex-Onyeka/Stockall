@@ -39,6 +39,53 @@ class DepartmentProvider with ChangeNotifier {
     );
   }
 
+  /// Stored as the current department when staff with "Work Outside
+  /// Department" choose "No Department".
+  static const String noDepartmentId = '__no_department__';
+
+  /// The "No Department" choice, without providers (testable):
+  /// departments are on, the user lacks `viewAllDepartments`, has
+  /// `workOutsideDepartment` and chose No Department. If the
+  /// permission is removed the choice is ignored.
+  static bool outsideDepartmentMode({
+    required bool manageDepartments,
+    required bool canViewAll,
+    required bool hasPermission,
+    required String? storedDepartmentId,
+  }) {
+    return manageDepartments &&
+        !canViewAll &&
+        hasPermission &&
+        storedDepartmentId == noDepartmentId;
+  }
+
+  /// Departments are on, the user lacks `viewAllDepartments` and has
+  /// `workOutsideDepartment`: the switcher offers "No Department".
+  bool canWorkOutsideDepartment() {
+    return returnShopProvider().userShop()?.manageDepartments ==
+            true &&
+        !canUserViewAllDepartments() &&
+        authorization(
+          authorized: Authorizations().workOutsideDepartment,
+        );
+  }
+
+  /// The user chose "No Department" (see [outsideDepartmentMode]).
+  /// They work like staff in no department: they see and create
+  /// records in no department only.
+  bool isWorkingOutsideDepartment() {
+    if (!canWorkOutsideDepartment()) return false;
+    return outsideDepartmentMode(
+      manageDepartments: true,
+      canViewAll: false,
+      hasPermission: true,
+      storedDepartmentId:
+          CurrentDepartmentFunc()
+              .getCurrentDepartment()
+              ?.currentDepartmentId,
+    );
+  }
+
   /// Departments are on, the user lacks `viewAllDepartments` and
   /// is assigned to no department.
   bool isUnassignedStaff() {
@@ -64,7 +111,8 @@ class DepartmentProvider with ChangeNotifier {
     return departmentRecordVisible(
       manageDepartments: manageDepartments,
       canViewAll: canUserViewAllDepartments(),
-      isUnassignedUser: isUnassignedStaff(),
+      isUnassignedUser:
+          isUnassignedStaff() || isWorkingOutsideDepartment(),
       currentDeptUuid: currentDepartment()?.uuid,
       departmentUuid: departmentUuid,
       departmentUuids: departmentUuids,
@@ -117,6 +165,8 @@ class DepartmentProvider with ChangeNotifier {
     // stored one is ignored), so lists and reports agree: they see
     // only records in no department.
     if (isUnassignedStaff()) return null;
+    // "No Department" chosen: records go in no department.
+    if (isWorkingOutsideDepartment()) return null;
     var offlineDepartment =
         CurrentDepartmentFunc().getCurrentDepartment();
     if (canUserViewAllDepartments()) {
@@ -169,8 +219,11 @@ class DepartmentProvider with ChangeNotifier {
     }
   }
 
+  /// [noDepartment]: "No Department", only for staff who
+  /// [canWorkOutsideDepartment]; otherwise it is ignored.
   Future<void> selectDepartment({
     DepartmentClass? departmentClass,
+    bool noDepartment = false,
   }) async {
     try {
       if (returnShopProvider()
@@ -184,7 +237,14 @@ class DepartmentProvider with ChangeNotifier {
       }
       await mainLocalLog('Department Selection Started');
       int res =
-          departmentClass != null
+          noDepartment && canWorkOutsideDepartment()
+              ? await CurrentDepartmentFunc()
+                  .createCurrentDepartment(
+                    TempCurrentDepartment(
+                      currentDepartmentId: noDepartmentId,
+                    ),
+                  )
+              : departmentClass != null
               ? await CurrentDepartmentFunc()
                   .createCurrentDepartment(
                     TempCurrentDepartment(

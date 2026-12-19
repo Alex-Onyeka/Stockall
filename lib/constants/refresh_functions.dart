@@ -787,6 +787,7 @@ class RefreshFunctions {
           !authorization(
             authorized: Authorizations().viewAllDepartments,
           ) &&
+          !deptP.isWorkingOutsideDepartment() &&
           deptP.departments.isNotEmpty) {
         deptP.selectDepartment(
           departmentClass: deptP.departments.first,
@@ -1043,6 +1044,7 @@ class RefreshFunctions {
             !authorization(
               authorized: Authorizations().viewAllDepartments,
             ) &&
+            !deptP.isWorkingOutsideDepartment() &&
             deptP.departments.isNotEmpty) {
           deptP.selectDepartment(
             departmentClass: deptP.departments.first,

@@ -1596,9 +1596,33 @@ void categoriesBottomSheet(
 
 void departmentsBottomSheet(
   BuildContext context,
-  Function()? action,
-) async {
+  Function()? action, {
+  // A list of department uuids for the sheet to change in place of
+  // DataProvider.selectedDepartments (the item form's), e.g. a
+  // customer's departments.
+  List<String>? selected,
+  String subtitle = 'Select Item Department(s)',
+}) async {
   var shopDepts = returnDepartmentProvider().departments;
+  // Redraws the sheet when [selected] changes; DataProvider's list
+  // redraws it through Provider.
+  final selectedChanged = ValueNotifier<int>(0);
+  bool isSelected(BuildContext c, String uuid) =>
+      selected != null
+          ? selected.contains(uuid)
+          : returnData(
+            context: c,
+          ).selectedDepartments.contains(uuid);
+  bool anySelected(BuildContext c) =>
+      selected != null
+          ? selected.isNotEmpty
+          : returnData(
+            context: c,
+          ).selectedDepartments.isNotEmpty;
+  void toggleSelected(String uuid) {
+    if (!selected!.remove(uuid)) selected.add(uuid);
+    selectedChanged.value++;
+  }
 
   await showModalBottomSheet(
     context: context,
@@ -1661,7 +1685,7 @@ void departmentsBottomSheet(
                               ),
                             ),
                             Text(
-                              'Select Item Department(s)',
+                              subtitle,
                               style: TextStyle(
                                 fontSize:
                                     returnTheme(context)
@@ -1681,12 +1705,14 @@ void departmentsBottomSheet(
                               context,
                             ).unfocus();
                           },
-                          icon: Icon(
-                            returnData(context: context)
-                                    .selectedDepartments
-                                    .isNotEmpty
-                                ? Icons.check
-                                : Icons.clear_rounded,
+                          icon: ValueListenableBuilder<int>(
+                            valueListenable: selectedChanged,
+                            builder:
+                                (iconContext, value, child) => Icon(
+                                  anySelected(iconContext)
+                                      ? Icons.check
+                                      : Icons.clear_rounded,
+                                ),
                           ),
                         ),
                       ],
@@ -1767,47 +1793,68 @@ void departmentsBottomSheet(
                                           dept.name,
                                         ),
                                         onTap: () {
-                                          returnData()
-                                              .selectDepartments(
-                                                dept,
-                                              );
+                                          if (selected != null) {
+                                            toggleSelected(
+                                              dept.uuid,
+                                            );
+                                          } else {
+                                            returnData()
+                                                .selectDepartments(
+                                                  dept,
+                                                );
+                                          }
                                         },
-                                        trailing: Checkbox(
-                                          shape: CircleBorder(
-                                            side:
-                                                BorderSide(),
-                                          ),
-                                          side: BorderSide(
-                                            color:
-                                                Colors
-                                                    .grey
-                                                    .shade400,
-                                            width: 1.2,
-                                          ),
-                                          activeColor:
-                                              returnTheme(
-                                                    context,
-                                                  )
-                                                  .lightModeColor
-                                                  .prColor250,
-                                          value: returnData(
-                                                context:
-                                                    context,
-                                              )
-                                              .selectedDepartments
-                                              .contains(
+                                        trailing: ValueListenableBuilder<
+                                          int
+                                        >(
+                                          valueListenable:
+                                              selectedChanged,
+                                          builder: (
+                                            boxContext,
+                                            tick,
+                                            child,
+                                          ) {
+                                            return Checkbox(
+                                              shape: CircleBorder(
+                                                side:
+                                                    BorderSide(),
+                                              ),
+                                              side: BorderSide(
+                                                color:
+                                                    Colors
+                                                        .grey
+                                                        .shade400,
+                                                width: 1.2,
+                                              ),
+                                              activeColor:
+                                                  returnTheme(
+                                                        context,
+                                                      )
+                                                      .lightModeColor
+                                                      .prColor250,
+                                              value: isSelected(
+                                                boxContext,
                                                 dept.uuid,
                                               ),
-                                          onChanged: (
-                                            value,
-                                          ) {
-                                            Provider.of<
-                                              DataProvider
-                                            >(
-                                              context,
-                                              listen: false,
-                                            ).selectDepartments(
-                                              dept,
+                                              onChanged: (
+                                                value,
+                                              ) {
+                                                if (selected !=
+                                                    null) {
+                                                  toggleSelected(
+                                                    dept.uuid,
+                                                  );
+                                                } else {
+                                                  Provider.of<
+                                                    DataProvider
+                                                  >(
+                                                    context,
+                                                    listen: false,
+                                                  ).selectDepartments(
+                                                    dept,
+                                                  );
+                                                }
+                                              },
                                             );
                                           },
                                         ),
@@ -1872,6 +1919,7 @@ void departmentsBottomSheet(
       );
     },
   );
+  selectedChanged.dispose();
   if (action != null) {
     action();
   }

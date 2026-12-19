@@ -23,10 +23,10 @@ class TempCustomersClass extends HiveObject {
   @HiveField(4)
   String name;
 
-  @HiveField(5)
+  @HiveField(5, defaultValue: '')
   String email;
 
-  @HiveField(6)
+  @HiveField(6, defaultValue: '')
   String phone;
 
   @HiveField(7)
@@ -59,6 +59,26 @@ class TempCustomersClass extends HiveObject {
   @HiveField(16)
   String? idNumber;
 
+  // Every department the customer is in. [departmentUuid] and
+  // [departmentName] stay as the first one, for older app versions.
+  @HiveField(17)
+  List<String>? departmentUuids;
+
+  /// The customer's departments: [departmentUuids], else the single
+  /// [departmentUuid] (customers saved before the list existed).
+  List<String> get effectiveDepartmentUuids {
+    final list =
+        (departmentUuids ?? const <String>[])
+            .where((d) => d.trim().isNotEmpty)
+            .toList();
+    if (list.isNotEmpty) return list;
+    if (departmentUuid != null &&
+        departmentUuid!.trim().isNotEmpty) {
+      return [departmentUuid!];
+    }
+    return [];
+  }
+
   TempCustomersClass({
     this.country,
     this.id,
@@ -77,6 +97,7 @@ class TempCustomersClass extends HiveObject {
     required this.balance,
     required this.cashReward,
     this.idNumber,
+    this.departmentUuids,
   });
 
   factory TempCustomersClass.fromJson(
@@ -103,6 +124,14 @@ class TempCustomersClass extends HiveObject {
       balance: (json['balance'] as num?)?.toDouble(),
       cashReward: (json['cash_reward'] as num?)?.toDouble(),
       idNumber: json['id_number'] as String?,
+      departmentUuids:
+          (json['department_uuids'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          (json['department_uuid'] != null &&
+                  (json['department_uuid'] as String).isNotEmpty
+              ? [json['department_uuid'] as String]
+              : null),
     );
   }
 
@@ -122,6 +151,7 @@ class TempCustomersClass extends HiveObject {
         'state': state,
         'department_uuid': departmentUuid,
         'department_name': departmentName,
+        'department_uuids': effectiveDepartmentUuids,
         'uuid': uuid,
         'updated_at': updatedAt?.toIso8601String(),
         'balance': balance,
@@ -142,6 +172,7 @@ class TempCustomersClass extends HiveObject {
         'state': state,
         'department_uuid': departmentUuid,
         'department_name': departmentName,
+        'department_uuids': effectiveDepartmentUuids,
         'uuid': uuid,
         'updated_at': updatedAt?.toIso8601String(),
         'id_number':
@@ -169,6 +200,7 @@ class TempCustomersClass extends HiveObject {
     double? balance,
     double? cashReward,
     String? idNumber,
+    List<String>? departmentUuids,
   }) {
     return TempCustomersClass(
       name: name ?? this.name,
@@ -187,6 +219,8 @@ class TempCustomersClass extends HiveObject {
       updatedAt: updatedAt ?? this.updatedAt,
       uuid: uuid ?? this.uuid,
       idNumber: idNumber ?? this.idNumber,
+      departmentUuids:
+          departmentUuids ?? this.departmentUuids,
     );
   }
 
