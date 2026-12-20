@@ -859,6 +859,24 @@ class ShopProvider extends ChangeNotifier {
       );
       // ignore: use_build_context_synchronously
       returnData().syncData();
+    } else if (OnlineCartsProvider().isFeatureEnabled &&
+        !await OnlineCartsProvider().syncAllBeforeLeaving()) {
+      // Switching clears the cart queue: a change not yet online (even an
+      // emptied cart's delete) would be lost.
+      if (context.mounted) {
+        showDialog(
+          context: context,
+          builder: (context) {
+            return InfoAlert(
+              theme: returnTheme(context, listen: false),
+              message: OnlineCartsProvider.unsyncedCartsMessage(
+                'switching shops',
+              ),
+              title: OnlineCartsProvider.unsyncedCartsTitle,
+            );
+          },
+        );
+      }
     } else {
       final rejected =
           returnReceiptProviderSingle()
