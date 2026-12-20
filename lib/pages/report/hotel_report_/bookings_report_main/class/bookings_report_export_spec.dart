@@ -110,29 +110,27 @@ ReportExportSpec bookingsReportExportSpec({
       inPdf: false,
     ),
     ExportColumn(
-      id: 'start',
-      label: 'Start',
+      id: 'created_at',
+      label: 'Created',
       format: ExportFormat.dateTime,
-      value: (r) => r.booking.start,
+      value: (r) => r.booking.createdAt,
       width: 1.8,
-      inPdf: false,
     ),
     ExportColumn(
       id: 'checked_in',
-      label: 'Checked In',
+      label: 'Check-In',
       format: ExportFormat.dateTime,
-      // Empty when the guest wasn't checked in.
+      // Nil/empty when the guest hasn't checked in yet.
       value: (r) => r.checkedInAt,
       width: 1.8,
-      inPdf: false,
     ),
     ExportColumn(
-      id: 'end',
-      label: 'End',
+      id: 'checked_out',
+      label: 'Check-Out',
       format: ExportFormat.dateTime,
-      value: (r) => r.booking.end,
+      // Nil/empty when the guest hasn't checked out yet.
+      value: (r) => r.checkedOutAt,
       width: 1.8,
-      inPdf: false,
     ),
     ExportColumn(
       id: 'hours',

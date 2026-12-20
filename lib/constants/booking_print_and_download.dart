@@ -162,6 +162,11 @@ DocLayout bookingDetailsLayout({
   final itemOrders = bookingItemOrders(orders);
   final extraServices = bookingExtraServiceLines(booking, orders);
 
+  final checkInAt = checkInTimeOf(booking);
+  final checkOutAt =
+      booking.checkedOutAt ??
+      (booking.status == BookingStatus.checkedOut ? booking.end : null);
+
   final infoFields = <DocField>[
     DocField('Room', booking.roomName),
     DocField('Customer', bookingCustomerText(booking)),
@@ -173,16 +178,20 @@ DocLayout bookingDetailsLayout({
       DocField('Customer ID', booking.customerIdNumber!.trim()),
     DocField('Status', statusText),
     DocField('Booking Type', BookingType.label(booking.bookingType)),
-    DocField('Check-in (Start)', formatDateWithTime(booking.start)),
-    if (booking.checkedInAt != null)
-      DocField('Checked In At', formatDateWithTime(booking.checkedInAt!)),
-    DocField('Check-out (End)', formatDateWithTime(booking.end)),
+    DocField('Created', formatDateWithTime(booking.createdAt)),
+    DocField(
+      'Check-In',
+      checkInAt != null ? formatDateWithTime(checkInAt) : 'Nil',
+    ),
+    DocField(
+      'Check-Out',
+      checkOutAt != null ? formatDateWithTime(checkOutAt) : 'Nil',
+    ),
     DocField('Billed Duration', _bookingDurationText(booking)),
     if (booking.rateName != null && booking.rateName!.isNotEmpty)
       DocField('Rate', booking.rateName!),
     if (booking.staffName != null && booking.staffName!.isNotEmpty)
       DocField('Staff', booking.staffName!),
-    DocField('Created', formatDateWithTime(booking.createdAt)),
     if (booking.status == BookingStatus.cancelled &&
         booking.cancelledAt != null)
       DocField('Cancelled At', formatDateWithTime(booking.cancelledAt!)),
@@ -519,8 +528,25 @@ Future<Uint8List> buildBookingDetailsRollPdf({
                   booking.customerIdNumber!.trim().isNotEmpty)
                 infoRow('Customer ID:', booking.customerIdNumber!.trim()),
               infoRow('Type:', BookingType.label(booking.bookingType)),
-              infoRow('Start:', formatDateWithTime(booking.start)),
-              infoRow('End:', formatDateWithTime(booking.end)),
+              infoRow('Created:', formatDateWithTime(booking.createdAt)),
+              infoRow(
+                'Check-In:',
+                checkInTimeOf(booking) != null
+                    ? formatDateWithTime(checkInTimeOf(booking)!)
+                    : 'Nil',
+              ),
+              infoRow(
+                'Check-Out:',
+                (booking.checkedOutAt ??
+                            (booking.status == BookingStatus.checkedOut
+                                ? booking.end
+                                : null)) !=
+                        null
+                    ? formatDateWithTime(
+                      booking.checkedOutAt ?? booking.end,
+                    )
+                    : 'Nil',
+              ),
               infoRow('Duration:', _bookingDurationText(booking)),
               if (booking.staffName != null && booking.staffName!.isNotEmpty)
                 infoRow('Staff:', booking.staffName!),
@@ -658,8 +684,23 @@ List<RollLine> bookingDetailsRollLines({
         booking.customerIdNumber!.trim().isNotEmpty)
       RollPair('Customer ID:', booking.customerIdNumber!.trim()),
     RollPair('Type:', BookingType.label(booking.bookingType)),
-    RollPair('Start:', formatDateWithTime(booking.start)),
-    RollPair('End:', formatDateWithTime(booking.end)),
+    RollPair('Created:', formatDateWithTime(booking.createdAt)),
+    RollPair(
+      'Check-In:',
+      checkInTimeOf(booking) != null
+          ? formatDateWithTime(checkInTimeOf(booking)!)
+          : 'Nil',
+    ),
+    RollPair(
+      'Check-Out:',
+      (booking.checkedOutAt ??
+                  (booking.status == BookingStatus.checkedOut
+                      ? booking.end
+                      : null)) !=
+              null
+          ? formatDateWithTime(booking.checkedOutAt ?? booking.end)
+          : 'Nil',
+    ),
     RollPair('Duration:', _bookingDurationText(booking)),
     if (booking.staffName != null && booking.staffName!.isNotEmpty)
       RollPair('Staff:', booking.staffName!),

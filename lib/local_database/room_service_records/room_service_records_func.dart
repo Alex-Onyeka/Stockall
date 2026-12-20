@@ -106,6 +106,30 @@ class RoomServiceRecordsFunc {
     }
   }
 
+  // Merges fetched records into Hive without removing records from other
+  // dates, skipping any UUID with pending local create/update/delete.
+  Future<int> mergeFetched(List<RoomServiceRecord> items) async {
+    if (items.isEmpty) return 1;
+    try {
+      final toPut = <String, RoomServiceRecord>{};
+      for (final item in items) {
+        if (CreatedRoomServiceRecordsFunc().contains(item.uuid) ||
+            UpdatedRoomServiceRecordsFunc().contains(item.uuid) ||
+            DeletedRoomServiceRecordsFunc().contains(item.uuid)) {
+          continue;
+        }
+        toPut[item.uuid] = item;
+      }
+      if (toPut.isNotEmpty) {
+        await box.putAll(toPut);
+      }
+      return 1;
+    } catch (e) {
+      await mainLocalLog('Offline Room Service Records merge failed ❌: $e');
+      return 0;
+    }
+  }
+
   Future<int> delete(String uuid) async {
     try {
       await box.delete(uuid);

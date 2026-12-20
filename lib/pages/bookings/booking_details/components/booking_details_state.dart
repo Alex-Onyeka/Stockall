@@ -18,6 +18,7 @@ import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/constants/booking_print_and_download.dart';
 import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/book_room/book_room_page.dart';
@@ -28,6 +29,7 @@ import 'package:stockall/pages/bookings/booking_details/components/booking_overp
 import 'package:stockall/pages/bookings/booking_details/components/booking_order_dialog.dart';
 import 'package:stockall/pages/bookings/booking_details/components/booking_order_tile.dart';
 import 'package:stockall/pages/bookings/booking_details/components/booking_payment_dialog.dart';
+import 'package:stockall/pages/bookings/booking_details/components/early_checkin_charge_dialog.dart';
 import 'package:stockall/pages/bookings/booking_details/components/extra_service_dialog.dart';
 import 'package:stockall/pages/bookings/booking_details/components/overstay_charge_dialog.dart';
 import 'package:stockall/pages/bookings/booking_details/components/room_service_dialog.dart';
@@ -951,34 +953,61 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
     final now = DateTime.now();
     // Within bookingCheckInTolerance of the start is on time (as checkIn).
     final isEarly = !startsNow(booking.start, now);
-    final message =
-        isEarly
-            ? '${bookingCustomerText(booking)} is checking in early. The stay start will update from ${formatDateWithTime(booking.start)} to Now and the bill will recalculate for the extra time.'
-            : 'Check in ${bookingCustomerText(booking)} to ${booking.roomName}?';
+    final room = returnRoomsProvider().roomByUuid(booking.roomUuid);
     // As in Book Room: a room that isn't Ready is allowed, after a warning.
-    final housekeeping =
-        returnRoomsProvider().roomByUuid(booking.roomUuid)?.housekeeping ??
-        RoomHousekeepingStatus.clean;
+    final housekeeping = room?.housekeeping ?? RoomHousekeepingStatus.clean;
     final isReady = housekeeping == RoomHousekeepingStatus.clean;
     final label = RoomHousekeepingStatus.label(housekeeping);
-    final ok = await confirmHotelAction(
-      context: context,
-      theme: theme,
-      title:
-          !isReady
-              ? 'Room $label'
-              : isEarly
-              ? 'Early Check-In?'
-              : 'Check In Guest?',
-      message:
-          isReady
-              ? message
-              : '${booking.roomName} is currently marked "$label". $message',
-      actionButtonText: isReady ? null : 'Check In Anyway',
-    );
-    if (!ok || !mounted) return;
+
+    int? chosenBillingMode;
+    double? chosenCustomAmount;
+
+    if (isEarly &&
+        booking.bookingType == BookingType.fullTime &&
+        !booking.isCustomAmount &&
+        room != null) {
+      final choice = await showEarlyCheckInChargeDialog(
+        context: context,
+        booking: booking,
+        room: room,
+        checkInTime: now,
+        housekeepingWarning:
+            isReady
+                ? null
+                : '${booking.roomName} is currently marked "$label".',
+      );
+      if (choice == null || !mounted) return;
+      chosenBillingMode = choice.billingMode;
+      chosenCustomAmount = choice.customAmount;
+    } else {
+      final message =
+          isEarly
+              ? '${bookingCustomerText(booking)} is checking in early. The stay start will update from ${formatDateWithTime(booking.start)} to Now and the bill will recalculate for the extra time.'
+              : 'Check in ${bookingCustomerText(booking)} to ${booking.roomName}?';
+      final ok = await confirmHotelAction(
+        context: context,
+        theme: theme,
+        title:
+            !isReady
+                ? 'Room $label'
+                : isEarly
+                ? 'Early Check-In?'
+                : 'Check In Guest?',
+        message:
+            isReady
+                ? message
+                : '${booking.roomName} is currently marked "$label". $message',
+        actionButtonText: isReady ? null : 'Check In Anyway',
+      );
+      if (!ok || !mounted) return;
+    }
+
     _setBusy(true);
-    final res = await returnBookingRecordsProvider().checkIn(booking);
+    final res = await returnBookingRecordsProvider().checkIn(
+      booking,
+      billingMode: chosenBillingMode,
+      extraHoursCustomAmount: chosenCustomAmount,
+    );
     _setBusy(false);
     if (!res.isOk) {
       final msg =
@@ -1349,64 +1378,88 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 44,
-                          height: 44,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(11),
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: [
-                                accent.withValues(alpha: 0.16),
-                                accent.withValues(alpha: 0.06),
-                              ],
+                    Builder(
+                      builder: (context) {
+                        final isMobile = screenWidth(context) < mobileScreen;
+                        final leftSection = Row(
+                          mainAxisSize:
+                              isMobile ? MainAxisSize.max : MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(11),
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    accent.withValues(alpha: 0.16),
+                                    accent.withValues(alpha: 0.06),
+                                  ],
+                                ),
+                                border: Border.all(
+                                  color: accent.withValues(alpha: 0.22),
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.king_bed_rounded,
+                                size: 22,
+                                color: accent,
+                              ),
                             ),
-                            border: Border.all(
-                              color: accent.withValues(alpha: 0.22),
+                            const SizedBox(width: 12),
+                            Flexible(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    booking.roomName,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: theme.mobileTexts.h4.fontSize,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.black87,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${BookingType.label(booking.bookingType)}  •  ${billedTimeText(bookingPriceOf(booking), booking.bookingType)}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: theme.mobileTexts.b4.fontSize,
+                                      fontWeight: FontWeight.w500,
+                                      color: Colors.grey.shade600,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                          child: Icon(
-                            Icons.king_bed_rounded,
-                            size: 22,
-                            color: accent,
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                          ],
+                        );
+                        return SizedBox(
+                          width: double.infinity,
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 10,
+                            runSpacing: 10,
                             children: [
-                              Text(
-                                booking.roomName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: theme.mobileTexts.h4.fontSize,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.black87,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${BookingType.label(booking.bookingType)}  •  ${billedTimeText(bookingPriceOf(booking), booking.bookingType)}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: theme.mobileTexts.b4.fontSize,
-                                  fontWeight: FontWeight.w500,
-                                  color: Colors.grey.shade600,
-                                ),
-                              ),
+                              if (isMobile)
+                                SizedBox(
+                                  width: double.infinity,
+                                  child: leftSection,
+                                )
+                              else
+                                leftSection,
+                              BookingChip.state(state, theme),
                             ],
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        BookingChip.state(state, theme),
-                      ],
+                        );
+                      },
                     ),
                     const SizedBox(height: 12),
                     Divider(
@@ -1421,7 +1474,7 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
                       children: [
                         Icon(
                           Icons.calendar_today_outlined,
-                          size: 14,
+                          size: 14 * 0.8,
                           color: theme.lightModeColor.secColor200,
                         ),
                         const SizedBox(width: 8),
@@ -1429,7 +1482,8 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
                           child: Text(
                             bookingDatesText(booking),
                             style: TextStyle(
-                              fontSize: theme.mobileTexts.b3.fontSize,
+                              fontSize:
+                                  (theme.mobileTexts.b3.fontSize ?? 13) * 0.8,
                               color: theme.lightModeColor.secColor200,
                               fontWeight: FontWeight.w600,
                             ),
@@ -1740,9 +1794,26 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
               onTap: () => refundOverpayment(booking),
             ),
           if (buttons.isNotEmpty)
-            Row(
-              spacing: 10,
-              children: [for (final b in buttons) Expanded(child: b)],
+            LayoutBuilder(
+              builder: (context, constraints) {
+                const gap = 10.0;
+                final isMobile = screenWidth(context) < mobileScreen;
+                final cols =
+                    isMobile
+                        ? (buttons.length == 1 ? 1 : 2)
+                        : buttons.length;
+                final itemWidth =
+                    ((constraints.maxWidth - gap * (cols - 1)) / cols)
+                        .clamp(0.0, constraints.maxWidth);
+                return Wrap(
+                  spacing: gap,
+                  runSpacing: gap,
+                  children: [
+                    for (final b in buttons)
+                      SizedBox(width: itemWidth, child: b),
+                  ],
+                );
+              },
             ),
           if (showCheckOutHint)
             Row(
@@ -2579,13 +2650,19 @@ mixin BookingDetailsState<T extends StatefulWidget> on State<T> {
 
   Widget _infoSection(ThemeProvider theme, BookingRecord booking) {
     final checkedInAt = checkInTimeOf(booking);
+    final checkedOutAt =
+        booking.checkedOutAt ??
+        (booking.status == BookingStatus.checkedOut ? booking.end : null);
     final rows = <(String, String)>[
       ('Booked', formatDateWithTime(booking.createdAt)),
       if (booking.staffName != null) ('Booked By', booking.staffName!),
       if (checkedInAt != null)
         ('Checked In', formatDateWithTime(checkedInAt))
       else if (booking.isReserved)
-        ('Checked In', 'Not checked in yet'),
+        ('Checked In', 'Not checked in yet')
+      else
+        ('Checked In', 'Nil'),
+      ('Checked Out', checkedOutAt != null ? formatDateWithTime(checkedOutAt) : 'Nil'),
       // With Manage Bookings Under Department off, bookings belong to
       // no department (an older booking's department is history).
       if (booking.departmentName != null &&

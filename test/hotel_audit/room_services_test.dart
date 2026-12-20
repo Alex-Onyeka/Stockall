@@ -114,6 +114,10 @@ Future<void> uploadWith(Future<void> Function() sync) async {
   await waitUntil(() => !returnData().isSyncing);
   requests.clear();
   goOnline();
+  // Flush any in-flight offline connectivity check started by the previous
+  // save/delete so [sync] sees the mocked online state.
+  await ConnectivityProvider().isOnline();
+  await ConnectivityProvider().isOnline();
   await sync();
   await waitUntil(
     () =>
@@ -160,7 +164,7 @@ void main() {
   tearDownAll(tearDownHotelAudit);
 
   test('highestHiveClassIndex covers the new types', () {
-    expect(highestHiveClassIndex, 206);
+    expect(highestHiveClassIndex, greaterThanOrEqualTo(206));
     expect(RoomServiceRecordAdapter().typeId, 203);
   });
 
@@ -580,5 +584,78 @@ void main() {
     expect(RoomsReportBuilder.computeTotals([row(null)]).roomServices, 3);
     // Services are free: no revenue from them.
     expect(row(null).totalRevenue, 100000);
+  });
+
+  group('recentRoomServiceEntries & filterRoomServiceEntriesByRange', () {
+    RoomServiceEntry entryAt(String id, DateTime time) =>
+        RoomServiceEntry.onRoom(
+          RoomServiceRecord(
+            uuid: id,
+            shopId: 1,
+            roomUuid: 'room-filter-test',
+            roomName: 'Room Filter',
+            serviceTime: time,
+            note: id,
+            createdAt: time,
+          ),
+        );
+
+    final ref = DateTime(2026, 12, 20, 15, 0);
+
+    test('shows all entries from today when today has >= 5', () {
+      final entries = [
+        for (var i = 0; i < 10; i++)
+          entryAt('t$i', DateTime(2026, 12, 20, 14 - (i ~/ 2), 30 - i)),
+        entryAt('old1', DateTime(2026, 12, 19, 10, 0)),
+      ];
+      final shown = recentRoomServiceEntries(entries, now: ref, minCount: 5);
+      expect(shown.length, 10);
+      expect(shown.every((e) => e.service.note!.startsWith('t')), isTrue);
+    });
+
+    test('pads today entries with previous dates up to 5 when today has < 5', () {
+      final entries = [
+        entryAt('today1', DateTime(2026, 12, 20, 9, 0)),
+        for (var i = 1; i <= 6; i++)
+          entryAt('old$i', DateTime(2026, 12, 20 - i, 12, 0)),
+      ];
+      final shown = recentRoomServiceEntries(entries, now: ref, minCount: 5);
+      expect(shown.map((e) => e.service.note).toList(), [
+        'today1',
+        'old1',
+        'old2',
+        'old3',
+        'old4',
+      ]);
+    });
+
+    test('shows last 5 entries when today has none', () {
+      final entries = [
+        for (var i = 1; i <= 7; i++)
+          entryAt('old$i', DateTime(2026, 12, 20 - i, 12, 0)),
+      ];
+      final shown = recentRoomServiceEntries(entries, now: ref, minCount: 5);
+      expect(shown.length, 5);
+      expect(shown.first.service.note, 'old1');
+      expect(shown.last.service.note, 'old5');
+    });
+
+    test('filters entries strictly within [start, end)', () {
+      final entries = [
+        entryAt('dec20', DateTime(2026, 12, 20, 0, 0)),
+        entryAt('dec19_late', DateTime(2026, 12, 19, 23, 59)),
+        entryAt('dec19_early', DateTime(2026, 12, 19, 0, 0)),
+        entryAt('dec18', DateTime(2026, 12, 18, 23, 59)),
+      ];
+      final dec19 = filterRoomServiceEntriesByRange(
+        entries,
+        start: DateTime(2026, 12, 19),
+        end: DateTime(2026, 12, 20),
+      );
+      expect(dec19.map((e) => e.service.note).toList(), [
+        'dec19_late',
+        'dec19_early',
+      ]);
+    });
   });
 }

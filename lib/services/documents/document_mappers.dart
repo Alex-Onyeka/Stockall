@@ -2,6 +2,8 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:stockall/classes/document_templates/document_template.dart';
+import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
+import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
 import 'package:stockall/classes/temp_item_purchase_record/temp_item_purchase_record.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
@@ -146,6 +148,7 @@ SalesDocument receiptDocument({
   required DocFormat fmt,
   String? footerText,
   String? parentNumber,
+  BookingRecord? booking,
 }) {
   final kind = receiptKindOf(receipt);
   if (kind == DocReceiptKind.bookingPayment ||
@@ -158,6 +161,7 @@ SalesDocument receiptDocument({
       fmt: fmt,
       footerText: footerText,
       parentNumber: parentNumber,
+      booking: booking,
     );
   }
   if (kind == DocReceiptKind.servicePayment ||
@@ -373,24 +377,40 @@ SalesDocument _bookingReceiptDocument({
   required DocFormat fmt,
   required String? footerText,
   required String? parentNumber,
+  BookingRecord? booking,
 }) {
   final isRefund = kind == DocReceiptKind.bookingRefund;
   final bookingNo =
       parentNumber ?? _documentNumber(null, receipt.bookingUuid);
   final number = _documentNumber(receipt.barcode, receipt.uuid);
   final amount = receipt.getTotalRevenue();
-  final room = _text(receipt.roomName) ?? 'Room';
-  final start = receipt.bookingStart;
-  final end = receipt.bookingEnd;
+  final room = _text(receipt.roomName) ?? _text(booking?.roomName) ?? 'Room';
+  final start = booking?.start ?? receipt.bookingStart;
+  final end = booking?.end ?? receipt.bookingEnd;
+  final checkInAt = booking != null ? checkInTimeOf(booking) : null;
+  final checkOutAt =
+      booking == null
+          ? null
+          : (booking.checkedOutAt ??
+              (booking.status == BookingStatus.checkedOut
+                  ? booking.end
+                  : null));
 
   final info = <DocField>[];
   _add(info, 'Receipt No', number);
   _add(info, 'Date', fmt.dateTime(receipt.createdAt));
   _add(info, 'Staff', staffName);
   _add(info, 'Booking No', bookingNo);
-  _add(info, 'Room', receipt.roomName);
-  _add(info, 'Check-in', start == null ? null : fmt.dateTime(start));
-  _add(info, 'Check-out', end == null ? null : fmt.dateTime(end));
+  _add(info, 'Room', receipt.roomName ?? booking?.roomName);
+  if (booking != null) {
+    _add(info, 'Created', fmt.dateTime(booking.createdAt));
+  }
+  _add(info, 'Check-In', checkInAt != null ? fmt.dateTime(checkInAt) : 'Nil');
+  _add(
+    info,
+    'Check-Out',
+    checkOutAt != null ? fmt.dateTime(checkOutAt) : 'Nil',
+  );
   _add(info, 'Customer', receipt.customerName);
   _add(info, 'Department', receipt.departmentName);
 

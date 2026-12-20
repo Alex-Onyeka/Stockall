@@ -606,7 +606,11 @@ class BookingRecordsProvider extends ChangeNotifier {
     await returnRoomsProvider().markNeedsCleaning(stay.roomUuid);
   }
 
-  Future<BookingResult> checkIn(BookingRecord shown) async {
+  Future<BookingResult> checkIn(
+    BookingRecord shown, {
+    int? billingMode,
+    double? extraHoursCustomAmount,
+  }) async {
     final booking = bookingByUuid(shown.uuid);
     if (booking == null) {
       return BookingResult.error('This booking no longer exists.');
@@ -646,16 +650,29 @@ class BookingRecordsProvider extends ChangeNotifier {
       final conflicts = conflictsFor(early);
       if (!conflicts.isEmpty) return BookingResult.clash(conflicts);
       if (room != null && !booking.isCustomAmount) {
+        final effectiveBillingMode =
+            billingMode ??
+            booking.billingMode ??
+            returnShopProvider().userShop()?.effectiveDefaultEarlyCheckInBillingMode ??
+            FullTimeBillingMode.roundUp;
+        final effectiveCustomExtra =
+            effectiveBillingMode == FullTimeBillingMode.customAmount
+                ? (extraHoursCustomAmount ??
+                    booking.extraHoursCustomAmount ??
+                    returnShopProvider().userShop()?.defaultEarlyCheckInCustomAmount)
+                : null;
         final priced = priceBooking(
           prices: room.getPrices(),
           start: now,
           end: booking.end,
           bookingType: booking.bookingType,
+          billingMode: effectiveBillingMode,
           selectedPriceUuid:
               booking.isCustomRate ? booking.ratePriceUuid : null,
           discount: booking.discount,
           discountType:
               booking.discountType ?? BookingDiscountType.percentage,
+          extraHoursCustomAmount: effectiveCustomExtra,
           allowCustomAmount: false,
         );
         if (priced.hasRate) {
@@ -663,6 +680,8 @@ class BookingRecordsProvider extends ChangeNotifier {
             billedHours: priced.billedHours,
             subtotal: priced.subtotal,
             amount: priced.total,
+            billingMode: effectiveBillingMode,
+            extraHoursCustomAmount: effectiveCustomExtra,
           );
         } else {
           updated = early;

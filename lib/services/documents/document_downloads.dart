@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:stockall/classes/document_templates/document_template.dart';
+import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
 import 'package:stockall/classes/temp_item_purchase_record/temp_item_purchase_record.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
@@ -11,7 +12,10 @@ import 'package:stockall/classes/temp_purchase/temp_purchase.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/constants/constants_main.dart' show shopRef;
 import 'package:stockall/main.dart'
-    show returnDocumentTemplateProvider, returnShopProvider;
+    show
+        returnBookingRecordsProvider,
+        returnDocumentTemplateProvider,
+        returnShopProvider;
 import 'package:stockall/services/documents/a4_document_pdf.dart';
 import 'package:stockall/services/documents/document_mappers.dart';
 import 'package:stockall/services/documents/document_model.dart';
@@ -81,6 +85,7 @@ SalesDocument receiptDownloadDocument({
   required TempShopClass shop,
   required DocShopAssets assets,
   required DocumentTemplate template,
+  BookingRecord? booking,
 }) => receiptDocument(
   receipt: receipt,
   records: records,
@@ -88,6 +93,11 @@ SalesDocument receiptDownloadDocument({
   shop: templateDocShop(shop, assets, template),
   fmt: docFormatFor(shop),
   footerText: template.closingRemark,
+  booking:
+      booking ??
+      (receipt.bookingUuid != null
+          ? returnBookingRecordsProvider().bookingByUuid(receipt.bookingUuid!)
+          : null),
 );
 
 SalesDocument invoiceDownloadDocument({

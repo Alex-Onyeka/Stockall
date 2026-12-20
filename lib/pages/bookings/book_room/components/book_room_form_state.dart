@@ -175,6 +175,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
             idNumber: _prefill!.customerIdNumber,
           );
   BookingPayNow payNow = BookingPayNow.paid;
+  bool checkInNow = true;
   final TextEditingController partController = TextEditingController();
   BookingPaymentChoice paymentChoice = const BookingPaymentChoice();
   bool isSaving = false;
@@ -281,10 +282,17 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
   }
 
   // The booking as it would be saved (used for the clash check too).
+  bool get _canCheckInNow =>
+      !isEditing &&
+      authorization(authorized: Authorizations().checkInBookings) &&
+      start != null &&
+      startsNow(start!, DateTime.now());
+
   BookingRecord draftFor(RoomClass room, BookingPrice price) {
     final staff = currentUser();
     // None when bookings aren't managed under departments (Room Settings).
     final dept = returnBookingRecordsProvider().departmentForNewBooking();
+    final shouldCheckInNow = _canCheckInNow && checkInNow;
     final base =
         editingBooking ??
         BookingRecord(
@@ -302,9 +310,11 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
           billedHours: 0,
           subtotal: 0,
           amount: 0,
-          // Every new booking starts not checked in. One starting now is
-          // offered Check In right after it is saved (_offerCheckIn).
-          status: BookingStatus.reserved,
+          status:
+              shouldCheckInNow
+                  ? BookingStatus.active
+                  : BookingStatus.reserved,
+          checkedInAt: shouldCheckInNow ? DateTime.now() : null,
           staffId: AuthService().currentUser ?? staff.userId,
           staffName: '${staff.name} ${staff.lastName ?? ''}'.trim(),
           departmentUuid: dept?.uuid,
@@ -603,10 +613,6 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
     if (!mounted) return;
     setState(() => isSaving = false);
     if (result.isOk) {
-      if (!isEditing) {
-        await _offerCheckIn(theme, room, result.booking ?? draft);
-        if (!mounted) return;
-      }
       Navigator.of(context).pop(true);
     } else if (result.conflicts != null) {
       _showClash(theme, result.conflicts!);
@@ -617,50 +623,6 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
         result.error ?? 'Please try again.',
       );
     }
-  }
-
-  // After a new booking is saved (always not checked in): one starting
-  // now (within bookingCheckInTolerance) asks staff who may check guests
-  // in whether the guest is checking in. Check In records the time;
-  // Not Now leaves it reserved, to check in from Booking Details. A
-  // room that isn't Ready is warned about here.
-  Future<void> _offerCheckIn(
-    ThemeProvider theme,
-    RoomClass room,
-    BookingRecord booking,
-  ) async {
-    if (!offerCheckInAfterBooking(
-      booking,
-      DateTime.now(),
-      canCheckIn: authorization(
-        authorized: Authorizations().checkInBookings,
-      ),
-    )) {
-      return;
-    }
-    final checkIn = await askGuestCheckingInNow(
-      context: context,
-      theme: theme,
-      room: returnRoomsProvider().roomByUuid(room.uuid) ?? room,
-      booking: booking,
-    );
-    if (!checkIn || !mounted) return;
-    setState(() => isSaving = true);
-    final res = await returnBookingRecordsProvider().checkIn(booking);
-    if (!mounted) return;
-    setState(() => isSaving = false);
-    if (res.isOk) return;
-    // Awaited, so the page closes after it.
-    await showDialog(
-      context: context,
-      builder:
-          (_) => InfoAlert(
-            theme: theme,
-            title: 'Not Checked In',
-            message:
-                '${res.error ?? 'Please try again.'} The booking is saved; check the guest in from Booking Details.',
-          ),
-    );
   }
 
   Future<bool?> _confirm(
@@ -767,6 +729,45 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
             ),
           ],
         ),
+        if (_canCheckInNow) ...[
+          const SizedBox(height: 12),
+          InkWell(
+            mouseCursor: SystemMouseCursors.click,
+            borderRadius: BorderRadius.circular(8),
+            onTap: () => setState(() => checkInNow = !checkInNow),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade50,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: Colors.grey.shade200),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Customer is Checking in Now?',
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b3.fontSize,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.grey.shade800,
+                      ),
+                    ),
+                  ),
+                  Checkbox(
+                    value: checkInNow,
+                    activeColor: theme.lightModeColor.prColor300,
+                    materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    visualDensity: VisualDensity.compact,
+                    onChanged:
+                        (v) => setState(() => checkInNow = v ?? true),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         if (conflicts != null && !conflicts.isEmpty) ...[
           const SizedBox(height: 10),
           BookingClashBox(theme: theme, conflicts: conflicts),

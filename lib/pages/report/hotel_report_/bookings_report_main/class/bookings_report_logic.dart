@@ -191,6 +191,12 @@ class BookingsReportRow {
   // When the guest was checked in (an estimate for older bookings with
   // no recorded time), or null if they weren't (checkInTimeOf).
   DateTime? get checkedInAt => checkInTimeOf(booking);
+
+  // When the guest was checked out (or booked end for legacy checked-out
+  // bookings with no recorded time), or null if not checked out yet.
+  DateTime? get checkedOutAt =>
+      booking.checkedOutAt ??
+      (booking.status == BookingStatus.checkedOut ? booking.end : null);
 }
 
 class BookingsReportTotals {

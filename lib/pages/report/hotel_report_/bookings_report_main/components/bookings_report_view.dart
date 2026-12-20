@@ -856,26 +856,23 @@ class _BookingsReportViewState extends State<BookingsReportView> {
             ),
       ),
       _Col(
-        label: 'Start',
+        label: 'Created',
         width: 150,
-        sort: BookingsSortField.start,
+        sort: BookingsSortField.createdAt,
         cell:
             (r, _) => Text(
-              formatDateWithTime(r.booking.start),
+              formatDateWithTime(r.booking.createdAt),
               style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
             ),
       ),
       _Col(
-        label: 'Checked In',
+        label: 'Check-In',
         width: 150,
+        sort: BookingsSortField.start,
         cell: (r, _) {
           final at = r.checkedInAt;
           return Text(
-            at != null
-                ? formatDateWithTime(at)
-                : r.booking.isReserved
-                ? 'Not checked in'
-                : '—',
+            at != null ? formatDateWithTime(at) : 'Nil',
             style: TextStyle(
               fontSize: theme.mobileTexts.b3.fontSize,
               color: at == null ? Colors.grey.shade600 : null,
@@ -884,14 +881,19 @@ class _BookingsReportViewState extends State<BookingsReportView> {
         },
       ),
       _Col(
-        label: 'End',
+        label: 'Check-Out',
         width: 150,
         sort: BookingsSortField.end,
-        cell:
-            (r, _) => Text(
-              formatDateWithTime(r.booking.end),
-              style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+        cell: (r, _) {
+          final at = r.checkedOutAt;
+          return Text(
+            at != null ? formatDateWithTime(at) : 'Nil',
+            style: TextStyle(
+              fontSize: theme.mobileTexts.b3.fontSize,
+              color: at == null ? Colors.grey.shade600 : null,
             ),
+          );
+        },
       ),
       _Col(
         label: 'Hours',

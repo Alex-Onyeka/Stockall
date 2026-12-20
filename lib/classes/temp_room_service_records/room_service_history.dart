@@ -76,3 +76,34 @@ String? roomServiceEntryBlockedReason(
     restrictedReason: restrictedReason,
   );
 }
+
+// All room service entries from today (same calendar day as [now]); if fewer
+// than [minCount] occurred today, returns the latest [minCount] entries
+// overall so recent history stays visible. Expects [entries] newest-first.
+List<RoomServiceEntry> recentRoomServiceEntries(
+  List<RoomServiceEntry> entries, {
+  DateTime? now,
+  int minCount = 5,
+}) {
+  final ref = now ?? DateTime.now();
+  final today = entries.where((e) {
+    final t = e.service.time;
+    return t.year == ref.year && t.month == ref.month && t.day == ref.day;
+  }).toList();
+  if (today.length >= minCount) return today;
+  return entries.take(minCount).toList();
+}
+
+// Entries whose service time falls in [start, end).
+List<RoomServiceEntry> filterRoomServiceEntriesByRange(
+  List<RoomServiceEntry> entries, {
+  required DateTime start,
+  required DateTime end,
+}) {
+  return entries
+      .where(
+        (e) =>
+            !e.service.time.isBefore(start) && e.service.time.isBefore(end),
+      )
+      .toList();
+}

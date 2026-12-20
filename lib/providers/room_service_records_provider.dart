@@ -320,6 +320,100 @@ class RoomServiceRecordsProvider extends ChangeNotifier {
     return getRecordsOffline();
   }
 
+  // Loads today's room service records for [roomUuid]; if fewer than
+  // [minCount] exist for today, also loads the latest [minCount] overall
+  // from previous dates so Room Details stays fast and lightweight.
+  Future<List<RoomServiceRecord>> getRecentRecordsForRoom(
+    String roomUuid, {
+    int minCount = 5,
+  }) async {
+    await getRecordsOffline();
+    try {
+      if (!_hotelOn() || !await connectivity.isOnline()) {
+        return recordsMain;
+      }
+      final shop = shopId();
+      final now = DateTime.now();
+      final startOfToday = DateTime(now.year, now.month, now.day).toUtc();
+
+      final todayData = await supabase
+          .from(tableName)
+          .select()
+          .eq('shop_id', shop)
+          .eq('room_uuid', roomUuid)
+          .gte('service_time', startOfToday.toIso8601String())
+          .order('service_time', ascending: false);
+
+      final fetched = <String, RoomServiceRecord>{
+        for (final json in todayData)
+          (json['uuid'] as String): RoomServiceRecord.fromJson(json),
+      };
+
+      if (fetched.length < minCount) {
+        final recentData = await supabase
+            .from(tableName)
+            .select()
+            .eq('shop_id', shop)
+            .eq('room_uuid', roomUuid)
+            .order('service_time', ascending: false)
+            .limit(minCount);
+        for (final json in recentData) {
+          final rec = RoomServiceRecord.fromJson(json);
+          fetched[rec.uuid] = rec;
+        }
+      }
+
+      await RoomServiceRecordsFunc().mergeFetched(fetched.values.toList());
+      await mainLocalLog(
+        'Recent Room Service Records Gotten ($roomUuid): ${fetched.length}',
+      );
+    } catch (e) {
+      await mainLocalLog('Error Getting Recent Room Service Records: $e');
+    }
+    return getRecordsOffline();
+  }
+
+  // Loads room service records for [roomUuid] whose service_time falls in
+  // [start, end), used by the "See All" Room Services date filter view.
+  Future<List<RoomServiceRecord>> getRecordsForRoomInRange({
+    required String roomUuid,
+    required DateTime start,
+    required DateTime end,
+  }) async {
+    await getRecordsOffline();
+    try {
+      if (!_hotelOn() || !await connectivity.isOnline()) {
+        return recordsMain;
+      }
+      final shop = shopId();
+      final fetched = <RoomServiceRecord>[];
+      const pageSize = 1000;
+      var from = 0;
+      while (true) {
+        final data = await supabase
+            .from(tableName)
+            .select()
+            .eq('shop_id', shop)
+            .eq('room_uuid', roomUuid)
+            .gte('service_time', start.toUtc().toIso8601String())
+            .lt('service_time', end.toUtc().toIso8601String())
+            .order('service_time', ascending: false)
+            .order('uuid')
+            .range(from, from + pageSize - 1);
+        fetched.addAll(data.map((json) => RoomServiceRecord.fromJson(json)));
+        if (data.length < pageSize) break;
+        from += pageSize;
+      }
+      await RoomServiceRecordsFunc().mergeFetched(fetched);
+      await mainLocalLog(
+        'Range Room Service Records Gotten ($roomUuid): ${fetched.length}',
+      );
+    } catch (e) {
+      await mainLocalLog('Error Getting Range Room Service Records: $e');
+    }
+    return getRecordsOffline();
+  }
+
   Future<List<RoomServiceRecord>> getRecordsOffline() async {
     final current = shopId();
     recordsMain =

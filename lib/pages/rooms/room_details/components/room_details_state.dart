@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
+import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_room_service_records/room_service_history.dart';
 import 'package:stockall/classes/temp_rooms/room_availability.dart';
 import 'package:stockall/classes/temp_rooms/room_class.dart';
@@ -28,6 +29,7 @@ import 'package:stockall/pages/rooms/components/room_delete_dialogs.dart';
 import 'package:stockall/pages/rooms/components/room_tile.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_calendar_dialog.dart';
+import 'package:stockall/pages/rooms/room_details/components/room_services_history_dialog.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_pill_switch.dart';
 import 'package:stockall/pages/rooms/room_details/components/unavailable_period_dialog.dart';
 import 'package:stockall/pages/room_attendants/components/room_attendant_picker.dart';
@@ -43,10 +45,6 @@ mixin RoomDetailsState<T extends StatefulWidget>
   bool isBusy = false;
   String? _lastAltKey;
 
-  // Room Services lists the latest few until Show All.
-  static const int _shownServices = 5;
-  bool _showAllServices = false;
-
   @override
   void initState() {
     super.initState();
@@ -56,7 +54,7 @@ mixin RoomDetailsState<T extends StatefulWidget>
         roomUuid,
       );
       if (room != null) _projectRoomDetails(room);
-      returnRoomServiceRecordsProvider().getRecords(roomUuid: roomUuid);
+      returnRoomServiceRecordsProvider().getRecentRecordsForRoom(roomUuid);
     });
   }
 
@@ -795,18 +793,60 @@ mixin RoomDetailsState<T extends StatefulWidget>
     RoomClass room,
   ) {
     final now = DateTime.now();
+    final roomBookings = returnBookingRecordsProvider().bookingsForRoom(
+      room.uuid,
+    );
     // The checked-in guest, or a reservation covering now whose guest
     // hasn't been checked in (amber, "Awaiting Check-In").
-    final booking = currentBookingFor(
-      returnBookingRecordsProvider().bookingsForRoom(
-        room.uuid,
-      ),
-      now,
+    final active = currentBookingFor(roomBookings, now);
+    final upcomingList =
+        roomBookings
+            .where(
+              (b) =>
+                  b.uuid != active?.uuid &&
+                  b.holdsRoom &&
+                  b.end.isAfter(now),
+            )
+            .toList()
+          ..sort((a, b) => a.start.compareTo(b.start));
+    final nextNearest = upcomingList.isNotEmpty ? upcomingList.first : null;
+
+    if (active == null && nextNearest == null) {
+      return const SizedBox.shrink();
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (active != null)
+          _singleBookingCard(
+            theme,
+            active,
+            sectionTitle: 'Active Booking',
+            badgeLabel:
+                active.isReserved ? 'Awaiting Check-In' : 'Active',
+            accent: active.isReserved ? Colors.amber : Colors.green,
+          ),
+        if (nextNearest != null)
+          _singleBookingCard(
+            theme,
+            nextNearest,
+            sectionTitle: 'Next Booking',
+            badgeLabel:
+                nextNearest.isReserved ? 'Reserved' : 'Upcoming',
+            accent: Colors.blue,
+          ),
+      ],
     );
-    if (booking == null) return const SizedBox.shrink();
-    final awaiting = booking.isReserved;
-    final MaterialColor accent =
-        awaiting ? Colors.amber : Colors.green;
+  }
+
+  Widget _singleBookingCard(
+    ThemeProvider theme,
+    BookingRecord booking, {
+    required String sectionTitle,
+    required String badgeLabel,
+    required MaterialColor accent,
+  }) {
     final checkInText = bookingCheckInText(booking);
     // Opens Booking Details only for staff who may view bookings.
     final canOpen = authorization(
@@ -851,7 +891,7 @@ mixin RoomDetailsState<T extends StatefulWidget>
         crossAxisAlignment: CrossAxisAlignment.start,
         spacing: 10,
         children: [
-          _sectionTitle(theme, 'Active Booking'),
+          _sectionTitle(theme, sectionTitle),
           Container(
             decoration: BoxDecoration(
               color: Colors.white,
@@ -1091,9 +1131,7 @@ mixin RoomDetailsState<T extends StatefulWidget>
                                           width: 4,
                                         ),
                                         Text(
-                                          awaiting
-                                              ? 'Awaiting Check-In'
-                                              : 'Active',
+                                          badgeLabel,
                                           style: TextStyle(
                                             fontSize:
                                                 theme
@@ -1104,13 +1142,9 @@ mixin RoomDetailsState<T extends StatefulWidget>
                                                 FontWeight
                                                     .bold,
                                             color:
-                                                awaiting
-                                                    ? Colors
-                                                        .brown
-                                                        .shade800
-                                                    : Colors
-                                                        .green
-                                                        .shade800,
+                                                accent == Colors.amber
+                                                    ? Colors.brown.shade800
+                                                    : accent.shade800,
                                           ),
                                         ),
                                       ],
@@ -1314,8 +1348,7 @@ mixin RoomDetailsState<T extends StatefulWidget>
     final allowed = authorization(
       authorized: Authorizations().manageBookingRoomServices,
     );
-    final shown =
-        _showAllServices ? entries : entries.take(_shownServices).toList();
+    final shown = recentRoomServiceEntries(entries, minCount: 5);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1348,7 +1381,7 @@ mixin RoomDetailsState<T extends StatefulWidget>
         const SizedBox(height: 8),
         _box(
           child:
-              entries.isEmpty
+              shown.isEmpty
                   ? Padding(
                     padding: const EdgeInsets.all(15),
                     child: Text(
@@ -1366,25 +1399,25 @@ mixin RoomDetailsState<T extends StatefulWidget>
                           Divider(height: 1, color: Colors.grey.shade300),
                         _roomServiceRow(theme, room, shown[i], allowed),
                       ],
-                      if (entries.length > _shownServices) ...[
-                        Divider(height: 1, color: Colors.grey.shade300),
-                        TextButton(
-                          onPressed:
-                              () => setState(
-                                () => _showAllServices = !_showAllServices,
-                              ),
-                          child: Text(
-                            _showAllServices
-                                ? 'Show Less'
-                                : 'Show All (${entries.length})',
-                            style: TextStyle(
-                              fontSize: theme.mobileTexts.b3.fontSize,
-                            ),
-                          ),
-                        ),
-                      ],
                     ],
                   ),
+        ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: TextButton(
+            onPressed:
+                () => showRoomServicesHistoryDialog(
+                  context: context,
+                  room: room,
+                ),
+            child: Text(
+              'See All',
+              style: TextStyle(
+                fontSize: theme.mobileTexts.b3.fontSize,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
         ),
       ],
     );
