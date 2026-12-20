@@ -22,15 +22,54 @@ class FullTimeBillingMode {
   static const int waiveExtraHours = 1;
   // Charges whole days plus the extra hours (e.g. 25h -> 1 day, 1 hour).
   static const int addExtraHours = 2;
+  // Charges whole days plus 50% of a day's cost for extra partial hours.
+  static const int halfDay = 3;
+  // Charges whole days plus 25% of a day's cost for extra partial hours.
+  static const int quarterDay = 4;
+  // Charges whole days plus a custom entered amount for extra partial hours.
+  static const int customAmount = 5;
+
+  // Canonical menu order for Early Check-In / Late Check-Out selection.
+  static const List<int> orderedModes = [
+    roundUp,
+    halfDay,
+    quarterDay,
+    addExtraHours,
+    waiveExtraHours,
+    customAmount,
+  ];
 
   static String label(int? mode) {
     switch (mode) {
-      case waiveExtraHours:
-        return 'Waive Extra Hours';
+      case halfDay:
+        return 'Charge Half Day';
+      case quarterDay:
+        return 'Charge Quarterly';
       case addExtraHours:
         return 'Add Extra Hours';
+      case waiveExtraHours:
+        return 'Waive Extra Hours';
+      case customAmount:
+        return 'Custom Amount';
       default:
         return 'Charge Extra Day';
+    }
+  }
+
+  static String description(int? mode) {
+    switch (mode) {
+      case halfDay:
+        return 'Charges whole days plus 50% (half day) for early check-in or late check-out.';
+      case quarterDay:
+        return 'Charges whole days plus 25% (quarter day) for early check-in or late check-out.';
+      case addExtraHours:
+        return 'Charges whole days plus the extra hours (e.g. 11am today → 12pm tomorrow = 1 day, 1 hour).';
+      case waiveExtraHours:
+        return 'Waives extra partial-day hours and charges only whole days (e.g. 11am today → 12pm tomorrow = 1 day).';
+      case customAmount:
+        return 'Charges whole days plus a custom amount for early check-in or late check-out.';
+      default:
+        return 'Rounds any partial day up to a full extra day (e.g. 11am today → 12pm tomorrow = 2 days).';
     }
   }
 }
@@ -202,6 +241,20 @@ class BookingRecord extends HiveObject {
   @HiveField(39)
   String? customerIdNumber;
 
+  // Custom extra amount charged for early check-in when
+  // billingMode == FullTimeBillingMode.customAmount.
+  @HiveField(40)
+  double? extraHoursCustomAmount;
+
+  // How late check-out / overstay is billed (FullTimeBillingMode).
+  @HiveField(41)
+  int? lateCheckOutBillingMode;
+
+  // Custom extra amount charged for late check-out when
+  // lateCheckOutBillingMode == FullTimeBillingMode.customAmount.
+  @HiveField(42)
+  double? lateCheckOutCustomAmount;
+
   BookingRecord({
     required this.uuid,
     required this.shopId,
@@ -243,6 +296,9 @@ class BookingRecord extends HiveObject {
     this.billingMode,
     this.customerPhone,
     this.customerIdNumber,
+    this.extraHoursCustomAmount,
+    this.lateCheckOutBillingMode,
+    this.lateCheckOutCustomAmount,
   });
 
   double get paid => amountPaid ?? 0;
@@ -330,6 +386,12 @@ class BookingRecord extends HiveObject {
       billingMode: (json['billing_mode'] as num?)?.toInt(),
       customerPhone: json['customer_phone'] as String?,
       customerIdNumber: json['customer_id_number'] as String?,
+      extraHoursCustomAmount:
+          (json['extra_hours_custom_amount'] as num?)?.toDouble(),
+      lateCheckOutBillingMode:
+          (json['late_check_out_billing_mode'] as num?)?.toInt(),
+      lateCheckOutCustomAmount:
+          (json['late_check_out_custom_amount'] as num?)?.toDouble(),
     );
   }
 
@@ -382,6 +444,13 @@ class BookingRecord extends HiveObject {
         'customer_phone': customerPhone!.trim(),
       if (customerIdNumber != null && customerIdNumber!.trim().isNotEmpty)
         'customer_id_number': customerIdNumber!.trim(),
+      if (extraHoursCustomAmount != null)
+        'extra_hours_custom_amount': extraHoursCustomAmount,
+      if (lateCheckOutBillingMode != null &&
+          lateCheckOutBillingMode != FullTimeBillingMode.roundUp)
+        'late_check_out_billing_mode': lateCheckOutBillingMode,
+      if (lateCheckOutCustomAmount != null)
+        'late_check_out_custom_amount': lateCheckOutCustomAmount,
     };
   }
 
@@ -421,6 +490,9 @@ class BookingRecord extends HiveObject {
     int? billingMode,
     String? customerPhone,
     String? customerIdNumber,
+    double? extraHoursCustomAmount,
+    int? lateCheckOutBillingMode,
+    double? lateCheckOutCustomAmount,
     // Removes the customer (both fields), which the ?? fallbacks can't.
     bool clearCustomer = false,
   }) {
@@ -467,6 +539,12 @@ class BookingRecord extends HiveObject {
           clearCustomer ? null : (customerPhone ?? this.customerPhone),
       customerIdNumber:
           clearCustomer ? null : (customerIdNumber ?? this.customerIdNumber),
+      extraHoursCustomAmount:
+          extraHoursCustomAmount ?? this.extraHoursCustomAmount,
+      lateCheckOutBillingMode:
+          lateCheckOutBillingMode ?? this.lateCheckOutBillingMode,
+      lateCheckOutCustomAmount:
+          lateCheckOutCustomAmount ?? this.lateCheckOutCustomAmount,
     );
   }
 }

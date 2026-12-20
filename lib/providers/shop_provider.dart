@@ -2158,6 +2158,10 @@ class ShopProvider extends ChangeNotifier {
     String? bookingEndTimeString,
     required int? roomCleaningMinutes,
     int? overstayGraceMinutes,
+    int? defaultEarlyCheckInBillingMode,
+    double? defaultEarlyCheckInCustomAmount,
+    int? defaultLateCheckOutBillingMode,
+    double? defaultLateCheckOutCustomAmount,
   }) async {
     final shop = userShop();
     if (shop == null || shop.shopId == null) return 0;
@@ -2174,6 +2178,14 @@ class ShopProvider extends ChangeNotifier {
                   'booking_end_time': bookingEndTimeString,
                   'room_cleaning_minutes': roomCleaningMinutes,
                   'overstay_grace_minutes': overstayGraceMinutes,
+                  'default_early_check_in_billing_mode':
+                      defaultEarlyCheckInBillingMode ?? 0,
+                  'default_early_check_in_custom_amount':
+                      defaultEarlyCheckInCustomAmount,
+                  'default_late_check_out_billing_mode':
+                      defaultLateCheckOutBillingMode ?? 0,
+                  'default_late_check_out_custom_amount':
+                      defaultLateCheckOutCustomAmount,
                 })
                 .eq('shop_id', shop.shopId!)
                 .select()
@@ -2190,6 +2202,14 @@ class ShopProvider extends ChangeNotifier {
         shop.bookingEndTimeString = bookingEndTimeString;
         shop.roomCleaningMinutes = roomCleaningMinutes;
         shop.overstayGraceMinutes = overstayGraceMinutes;
+        shop.defaultEarlyCheckInBillingMode =
+            defaultEarlyCheckInBillingMode ?? 0;
+        shop.defaultEarlyCheckInCustomAmount =
+            defaultEarlyCheckInCustomAmount;
+        shop.defaultLateCheckOutBillingMode =
+            defaultLateCheckOutBillingMode ?? 0;
+        shop.defaultLateCheckOutCustomAmount =
+            defaultLateCheckOutCustomAmount;
         await ShopFunc().updateShop(shop);
         await UpdatedShopFunc().createUpdatedShop(UpdatedShop(shop: shop));
       }

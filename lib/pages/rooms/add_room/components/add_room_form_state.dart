@@ -8,6 +8,7 @@ import 'package:stockall/components/major/item_image_widget.dart';
 import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/components/text_fields/number_textfield.dart';
 import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/date_picker_function.dart';
 import 'package:stockall/helpers/item_department.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/rooms/add_room/components/multi_room_form.dart';
@@ -47,7 +48,14 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
   late List<String> departments = editingRoom?.departmentUuids != null
       ? [...editingRoom!.departmentUuids!]
       : ItemDepartment.current().uuids;
+  late TimeOfDay? customCheckInTime = editingRoom?.customCheckInTime;
+  late TimeOfDay? customCheckOutTime = editingRoom?.customCheckOutTime;
   late List<ItemImageDraft> imageDrafts = _initialImageDrafts();
+
+  String? _toDbTime(TimeOfDay? t) =>
+      t == null
+          ? null
+          : '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
   List<ItemImageDraft> _initialImageDrafts() {
     final urls = editingRoom?.effectiveImageUrls ?? const <String>[];
@@ -155,6 +163,8 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
           createdAt: DateTime.now(),
           imageUrl: imageResult.primaryImageUrl,
           imageUrls: imageResult.imageUrls,
+          bookingStartTimeString: _toDbTime(customCheckInTime),
+          bookingEndTimeString: _toDbTime(customCheckOutTime),
         ),
       );
     } else {
@@ -171,6 +181,8 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
       room.discount = discount == 0 ? null : discount;
       room.imageUrl = imageResult.primaryImageUrl;
       room.imageUrls = imageResult.imageUrls;
+      room.bookingStartTimeString = _toDbTime(customCheckInTime);
+      room.bookingEndTimeString = _toDbTime(customCheckOutTime);
       if (isAvailable) room.unavailableReason = null;
       res = await provider.updateRoom(room);
     }
@@ -457,6 +469,8 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
           ],
         ),
         const SizedBox(height: 20),
+        _roomTimesSection(theme),
+        const SizedBox(height: 20),
         NumberTextField(
           title: 'Discount (%) (Optional)',
           hint: 'e.g. 10',
@@ -510,6 +524,149 @@ mixin AddRoomFormState<T extends StatefulWidget> on State<T> {
         fontSize: theme.mobileTexts.b2.fontSize,
         fontWeight: FontWeight.bold,
       ),
+    );
+  }
+
+  Widget _roomTimesSection(ThemeProvider theme) {
+    final shop = returnShopProvider().userShop();
+    final generalStart =
+        shop?.effectiveBookingStartTime ?? const TimeOfDay(hour: 12, minute: 0);
+    final generalEnd =
+        shop?.effectiveBookingEndTime ?? const TimeOfDay(hour: 12, minute: 0);
+
+    Widget timeRow({
+      required String title,
+      required TimeOfDay? custom,
+      required TimeOfDay fallback,
+      required VoidCallback onPick,
+      required VoidCallback onClear,
+    }) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: Colors.grey.shade300),
+          color: Colors.white,
+        ),
+        child: Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: theme.mobileTexts.b3.fontSize,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    custom != null
+                        ? 'Room override (${formatTimeOfDay(custom)})'
+                        : 'Using General Setting (${formatTimeOfDay(fallback)})',
+                    style: TextStyle(
+                      fontSize: theme.mobileTexts.b4.fontSize,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (custom != null)
+              TextButton(
+                onPressed: onClear,
+                style: TextButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: Text(
+                  'Clear',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b4.fontSize,
+                    color: Colors.grey.shade700,
+                  ),
+                ),
+              ),
+            InkWell(
+              mouseCursor: SystemMouseCursors.click,
+              borderRadius: BorderRadius.circular(6),
+              onTap: onPick,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: theme.lightModeColor.prColor300),
+                  color: theme.lightModeColor.prColor300.withValues(
+                    alpha: 0.08,
+                  ),
+                ),
+                child: Text(
+                  custom != null ? formatTimeOfDay(custom) : 'Set Time',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b4.fontSize,
+                    fontWeight: FontWeight.bold,
+                    color: theme.lightModeColor.prColor300,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        _label(theme, 'Check-In & Check-Out Time (Optional)'),
+        Text(
+          'Override the General Room Settings check-in or check-out time for this room.',
+          style: TextStyle(
+            fontSize: theme.mobileTexts.b4.fontSize,
+            color: Colors.grey.shade600,
+          ),
+        ),
+        timeRow(
+          title: 'Check-In Time',
+          custom: customCheckInTime,
+          fallback: generalStart,
+          onPick: () async {
+            final picked = await myTimePickerAction(
+              theme,
+              context,
+              initialTime: customCheckInTime ?? generalStart,
+            );
+            if (picked != null && mounted) {
+              setState(() => customCheckInTime = picked);
+            }
+          },
+          onClear: () => setState(() => customCheckInTime = null),
+        ),
+        timeRow(
+          title: 'Check-Out Time',
+          custom: customCheckOutTime,
+          fallback: generalEnd,
+          onPick: () async {
+            final picked = await myTimePickerAction(
+              theme,
+              context,
+              initialTime: customCheckOutTime ?? generalEnd,
+            );
+            if (picked != null && mounted) {
+              setState(() => customCheckOutTime = picked);
+            }
+          },
+          onClear: () => setState(() => customCheckOutTime = null),
+        ),
+      ],
     );
   }
 

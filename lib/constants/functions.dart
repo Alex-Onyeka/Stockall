@@ -340,6 +340,8 @@ class Authorizations {
   String checkOutBookings = 'Check Out Bookings';
   String cancelBookings = 'Cancel Bookings';
   String applyBookingDiscount = 'Apply Booking Discount';
+  String manageEarlyBookingExtraHoursCost =
+      'Manage Early Booking Extra Hours Cost';
   String manageBookingPayments = 'Manage Booking Payments';
   String manageBookingExtraServices =
       'Manage Booking Extra Services';
@@ -390,9 +392,12 @@ class Authorizations {
   String deleteServiceRecord = 'Delete Service Record';
   String refundServiceRecord = 'Refund Service Record';
   String viewServiceAttendants = 'View Service Attendants';
-  String createServiceAttendants = 'Create Service Attendants';
-  String updateServiceAttendants = 'Update Service Attendants';
-  String deleteServiceAttendants = 'Delete Service Attendants';
+  String createServiceAttendants =
+      'Create Service Attendants';
+  String updateServiceAttendants =
+      'Update Service Attendants';
+  String deleteServiceAttendants =
+      'Delete Service Attendants';
 
   String manageEasyStaffLogin = 'Manage Easy Staff Login';
 }

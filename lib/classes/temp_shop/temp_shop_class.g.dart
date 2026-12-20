@@ -97,13 +97,17 @@ class TempShopClassAdapter extends TypeAdapter<TempShopClass> {
       manageServices: fields[80] as bool?,
       overstayGraceMinutes: fields[81] as int?,
       cartPinRules: (fields[82] as Map?)?.cast<String, String>(),
+      defaultEarlyCheckInBillingMode: fields[83] as int?,
+      defaultEarlyCheckInCustomAmount: fields[84] as double?,
+      defaultLateCheckOutBillingMode: fields[85] as int?,
+      defaultLateCheckOutCustomAmount: fields[86] as double?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempShopClass obj) {
     writer
-      ..writeByte(80)
+      ..writeByte(84)
       ..writeByte(0)
       ..write(obj.shopId)
       ..writeByte(1)
@@ -258,12 +262,20 @@ class TempShopClassAdapter extends TypeAdapter<TempShopClass> {
       ..write(obj.allowCloseWithOpenCarts)
       ..writeByte(79)
       ..write(obj.sessionPerDepartment)
-      ..writeByte(80)
+      ..writeByte(84)
       ..write(obj.manageServices)
       ..writeByte(81)
       ..write(obj.overstayGraceMinutes)
-      ..writeByte(82)
-      ..write(obj.cartPinRules);
+      ..writeByte(84)
+      ..write(obj.cartPinRules)
+      ..writeByte(83)
+      ..write(obj.defaultEarlyCheckInBillingMode)
+      ..writeByte(84)
+      ..write(obj.defaultEarlyCheckInCustomAmount)
+      ..writeByte(85)
+      ..write(obj.defaultLateCheckOutBillingMode)
+      ..writeByte(86)
+      ..write(obj.defaultLateCheckOutCustomAmount);
   }
 
   @override

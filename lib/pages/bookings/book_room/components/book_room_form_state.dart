@@ -21,6 +21,7 @@ import 'package:stockall/pages/bookings/book_room/components/booking_price_break
 import 'package:stockall/pages/bookings/components/booking_customer_picker.dart';
 import 'package:stockall/pages/bookings/components/booking_discount_section.dart';
 import 'package:stockall/pages/bookings/components/booking_payment_selector.dart';
+import 'package:stockall/pages/bookings/components/early_checkin_billing_menu.dart';
 import 'package:stockall/pages/bookings/components/room_date_time_picker.dart';
 import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 import 'package:stockall/pages/rooms/components/room_tile.dart';
@@ -52,7 +53,55 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
   late DateTime? end = editingBooking?.end;
   late int bookingType = _prefill?.bookingType ?? BookingType.fullTime;
   late int billingMode =
-      _prefill?.billingMode ?? FullTimeBillingMode.roundUp;
+      _prefill?.billingMode ??
+      returnShopProvider()
+          .userShop()
+          ?.effectiveDefaultEarlyCheckInBillingMode ??
+      FullTimeBillingMode.roundUp;
+  late final TextEditingController extraHoursCustomAmountController =
+      TextEditingController(
+        text: () {
+          final prefillVal = _prefill?.extraHoursCustomAmount;
+          if (prefillVal != null && prefillVal > 0) {
+            return formatLargeNumberDouble(prefillVal);
+          }
+          if (_prefill == null) {
+            final shopDefault =
+                returnShopProvider()
+                    .userShop()
+                    ?.defaultEarlyCheckInCustomAmount;
+            if (shopDefault != null && shopDefault > 0) {
+              return formatLargeNumberDouble(shopDefault);
+            }
+          }
+          return '';
+        }(),
+      );
+  late int lateCheckOutBillingMode =
+      _prefill?.lateCheckOutBillingMode ??
+      returnShopProvider()
+          .userShop()
+          ?.effectiveDefaultLateCheckOutBillingMode ??
+      FullTimeBillingMode.roundUp;
+  late final TextEditingController lateCheckOutCustomAmountController =
+      TextEditingController(
+        text: () {
+          final prefillVal = _prefill?.lateCheckOutCustomAmount;
+          if (prefillVal != null && prefillVal > 0) {
+            return formatLargeNumberDouble(prefillVal);
+          }
+          if (_prefill == null) {
+            final shopDefault =
+                returnShopProvider()
+                    .userShop()
+                    ?.defaultLateCheckOutCustomAmount;
+            if (shopDefault != null && shopDefault > 0) {
+              return formatLargeNumberDouble(shopDefault);
+            }
+          }
+          return '';
+        }(),
+      );
   // Null = the default rate.
   late String? selectedPriceUuid =
       _prefill?.isCustomRate == true ? _prefill!.ratePriceUuid : null;
@@ -140,6 +189,8 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
     discountController.dispose();
     fixedDiscountController.dispose();
     customAmountController.dispose();
+    extraHoursCustomAmountController.dispose();
+    lateCheckOutCustomAmountController.dispose();
     partController.dispose();
     super.dispose();
   }
@@ -157,17 +208,33 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
   // Derived values
   //
 
+  bool _isEarlyCheckIn(RoomClass? room) {
+    final s = start;
+    if (s == null) return false;
+    final shopDefault = returnShopProvider().userShop()?.effectiveBookingStartTime;
+    final checkInTime =
+        room != null
+            ? room.effectiveCheckInTime(shopDefault: shopDefault)
+            : (shopDefault ?? const TimeOfDay(hour: 12, minute: 0));
+    final startMinutes = s.hour * 60 + s.minute;
+    final checkInMinutes = checkInTime.hour * 60 + checkInTime.minute;
+    return startMinutes < checkInMinutes;
+  }
+
   BookingPrice? priceFor(RoomClass room) {
     final s = start;
     final e = end;
     if (s == null || e == null || !e.isAfter(s)) return null;
     final customText = customAmountController.text.trim();
+    final early = _isEarlyCheckIn(room);
+    final extraHoursCustom =
+        early ? parseRoomAmount(extraHoursCustomAmountController.text) : null;
     return priceBooking(
       prices: room.getPrices(),
       start: s,
       end: e,
       bookingType: bookingType,
-      billingMode: billingMode,
+      billingMode: early ? billingMode : FullTimeBillingMode.roundUp,
       selectedPriceUuid: selectedPriceUuid,
       discount: parseRoomAmount(_discountText),
       discountType: discountType,
@@ -176,6 +243,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
           room.setCustomPrice && customText.isNotEmpty
               ? parseRoomAmount(customText)
               : null,
+      extraHoursCustomAmount: extraHoursCustom,
     );
   }
 
@@ -223,6 +291,13 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
       bookingType: bookingType,
       price: price,
       billingMode: billingMode,
+      extraHoursCustomAmount: parseRoomAmount(
+        extraHoursCustomAmountController.text,
+      ),
+      lateCheckOutBillingMode: lateCheckOutBillingMode,
+      lateCheckOutCustomAmount: parseRoomAmount(
+        lateCheckOutCustomAmountController.text,
+      ),
     );
   }
 
@@ -273,7 +348,9 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
       initial: start,
       minDay: isEditing ? null : today,
       ignoreBookingUuid: editingBooking?.uuid,
-      defaultTime: shop?.effectiveBookingStartTime,
+      defaultTime: room.effectiveCheckInTime(
+        shopDefault: shop?.effectiveBookingStartTime,
+      ),
     );
     if (picked == null || !mounted) return;
     setState(() {
@@ -297,7 +374,9 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
       initial: end,
       notBefore: s,
       ignoreBookingUuid: editingBooking?.uuid,
-      defaultTime: shop?.effectiveBookingEndTime,
+      defaultTime: room.effectiveCheckOutTime(
+        shopDefault: shop?.effectiveBookingEndTime,
+      ),
     );
     if (picked == null || !mounted) return;
     setState(() => end = picked);
@@ -657,47 +736,54 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
               : 'Full-time charges by the day. Choose below how early check-in or extra hours are billed.',
         ),
         if (bookingType == BookingType.fullTime) ...[
+          if (_isEarlyCheckIn(room)) ...[
+            const SizedBox(height: 14),
+            _label(theme, 'Early Check-In'),
+            const SizedBox(height: 6),
+            EarlyCheckInBillingMenu(
+              theme: theme,
+              selectedMode: billingMode,
+              enabled: authorization(
+                authorized: Authorizations().manageEarlyBookingExtraHoursCost,
+              ),
+              customAmountController: extraHoursCustomAmountController,
+              customAmountTitle: 'Custom Early Check-In Amount',
+              customAmountHint: 'Enter custom early check-in amount',
+              optionCosts: earlyCheckInOptionCosts(
+                prices: room.getPrices(),
+                start: start,
+                end: end,
+                selectedPriceUuid: selectedPriceUuid,
+                extraHoursCustomAmount: parseRoomAmount(
+                  extraHoursCustomAmountController.text,
+                ),
+              ),
+              onSelected: (mode) => setState(() => billingMode = mode),
+              onCustomAmountChanged: () => setState(() {}),
+            ),
+          ],
           const SizedBox(height: 14),
-          _label(theme, 'Early Check-In / Extra Hours'),
+          _label(theme, 'Late Check-Out'),
           const SizedBox(height: 6),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _chip(
-                theme,
-                FullTimeBillingMode.label(FullTimeBillingMode.roundUp),
-                billingMode == FullTimeBillingMode.roundUp,
-                () => setState(
-                  () => billingMode = FullTimeBillingMode.roundUp,
-                ),
+          EarlyCheckInBillingMenu(
+            theme: theme,
+            selectedMode: lateCheckOutBillingMode,
+            enabled: authorization(
+              authorized: Authorizations().manageEarlyBookingExtraHoursCost,
+            ),
+            customAmountController: lateCheckOutCustomAmountController,
+            customAmountTitle: 'Custom Late Check-Out Amount',
+            customAmountHint: 'Enter custom late check-out amount',
+            optionCosts: earlyCheckInOptionCosts(
+              prices: room.getPrices(),
+              selectedPriceUuid: selectedPriceUuid,
+              extraHoursCustomAmount: parseRoomAmount(
+                lateCheckOutCustomAmountController.text,
               ),
-              _chip(
-                theme,
-                FullTimeBillingMode.label(FullTimeBillingMode.waiveExtraHours),
-                billingMode == FullTimeBillingMode.waiveExtraHours,
-                () => setState(
-                  () => billingMode = FullTimeBillingMode.waiveExtraHours,
-                ),
-              ),
-              _chip(
-                theme,
-                FullTimeBillingMode.label(FullTimeBillingMode.addExtraHours),
-                billingMode == FullTimeBillingMode.addExtraHours,
-                () => setState(
-                  () => billingMode = FullTimeBillingMode.addExtraHours,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          _hint(
-            theme,
-            billingMode == FullTimeBillingMode.waiveExtraHours
-                ? 'Waives extra partial-day hours and charges only whole days (e.g. 11am today → 12pm tomorrow = 1 day).'
-                : billingMode == FullTimeBillingMode.addExtraHours
-                ? 'Charges whole days plus the extra hours (e.g. 11am today → 12pm tomorrow = 1 day, 1 hour).'
-                : 'Rounds any partial day up to a full extra day (e.g. 11am today → 12pm tomorrow = 2 days).',
+            ),
+            onSelected:
+                (mode) => setState(() => lateCheckOutBillingMode = mode),
+            onCustomAmountChanged: () => setState(() {}),
           ),
         ],
         const SizedBox(height: 20),

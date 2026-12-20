@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:stockall/classes/temp_booking_records/booking_record.dart';
+import 'package:stockall/classes/temp_rooms/room_form_logic.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/major/desktop_center_container.dart';
@@ -10,6 +12,7 @@ import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/date_picker_function.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/bookings/components/early_checkin_billing_menu.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 class RoomSettingsPage extends StatefulWidget {
@@ -26,6 +29,10 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
   late final TextEditingController minutesController;
   late bool allowGracePeriod;
   late final TextEditingController graceMinutesController;
+  late int defaultEarlyCheckInBillingMode;
+  late final TextEditingController customExtraHoursController;
+  late int defaultLateCheckOutBillingMode;
+  late final TextEditingController customLateCheckOutController;
 
   @override
   void initState() {
@@ -46,12 +53,34 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
     graceMinutesController = TextEditingController(
       text: (graceMins != null && graceMins > 0 ? graceMins : 15).toString(),
     );
+    defaultEarlyCheckInBillingMode =
+        shop?.effectiveDefaultEarlyCheckInBillingMode ??
+        FullTimeBillingMode.roundUp;
+    final defaultEarlyCustom = shop?.defaultEarlyCheckInCustomAmount;
+    customExtraHoursController = TextEditingController(
+      text:
+          defaultEarlyCustom != null && defaultEarlyCustom > 0
+              ? formatLargeNumberDouble(defaultEarlyCustom)
+              : '',
+    );
+    defaultLateCheckOutBillingMode =
+        shop?.effectiveDefaultLateCheckOutBillingMode ??
+        FullTimeBillingMode.roundUp;
+    final defaultLateCustom = shop?.defaultLateCheckOutCustomAmount;
+    customLateCheckOutController = TextEditingController(
+      text:
+          defaultLateCustom != null && defaultLateCustom > 0
+              ? formatLargeNumberDouble(defaultLateCustom)
+              : '',
+    );
   }
 
   @override
   void dispose() {
     minutesController.dispose();
     graceMinutesController.dispose();
+    customExtraHoursController.dispose();
+    customLateCheckOutController.dispose();
     super.dispose();
   }
 
@@ -97,11 +126,59 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
       graceMinutes = parsed;
     }
 
+    double? defaultEarlyCustomAmount;
+    if (defaultEarlyCheckInBillingMode == FullTimeBillingMode.customAmount) {
+      final text = customExtraHoursController.text.trim();
+      if (text.isNotEmpty) {
+        final parsed = parseRoomAmount(text);
+        if (parsed == null || parsed < 0) {
+          showDialog(
+            context: context,
+            builder:
+                (_) => InfoAlert(
+                  theme: theme,
+                  title: 'Invalid Custom Amount',
+                  message:
+                      'Enter a valid non-negative amount for the default early check-in charge.',
+                ),
+          );
+          return;
+        }
+        defaultEarlyCustomAmount = parsed;
+      }
+    }
+
+    double? defaultLateCustomAmount;
+    if (defaultLateCheckOutBillingMode == FullTimeBillingMode.customAmount) {
+      final text = customLateCheckOutController.text.trim();
+      if (text.isNotEmpty) {
+        final parsed = parseRoomAmount(text);
+        if (parsed == null || parsed < 0) {
+          showDialog(
+            context: context,
+            builder:
+                (_) => InfoAlert(
+                  theme: theme,
+                  title: 'Invalid Custom Amount',
+                  message:
+                      'Enter a valid non-negative amount for the default late check-out charge.',
+                ),
+          );
+          return;
+        }
+        defaultLateCustomAmount = parsed;
+      }
+    }
+
     final res = await returnShopProvider().updateRoomSettings(
       bookingStartTimeString: _toDbTime(startTime),
       bookingEndTimeString: _toDbTime(endTime),
       roomCleaningMinutes: cleaningMinutes,
       overstayGraceMinutes: graceMinutes,
+      defaultEarlyCheckInBillingMode: defaultEarlyCheckInBillingMode,
+      defaultEarlyCheckInCustomAmount: defaultEarlyCustomAmount,
+      defaultLateCheckOutBillingMode: defaultLateCheckOutBillingMode,
+      defaultLateCheckOutCustomAmount: defaultLateCustomAmount,
     );
     if (!mounted) return;
     if (res != 1) {
@@ -215,6 +292,58 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
                               minute: 0,
                             ),
                       ),
+                ),
+                const SizedBox(height: 22),
+                _sectionTitle(theme, 'Early Check-In Default'),
+                const SizedBox(height: 4),
+                Text(
+                  'Default billing behavior applied when creating a full-time booking with early check-in hours.',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b4.fontSize,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _card(
+                  child: EarlyCheckInBillingMenu(
+                    theme: theme,
+                    selectedMode: defaultEarlyCheckInBillingMode,
+                    customAmountController: customExtraHoursController,
+                    customAmountTitle: 'Default Early Check-In Custom Amount',
+                    customAmountHint: 'Enter default early check-in amount',
+                    onSelected: (mode) {
+                      setState(() {
+                        defaultEarlyCheckInBillingMode = mode;
+                      });
+                    },
+                    onCustomAmountChanged: () => setState(() {}),
+                  ),
+                ),
+                const SizedBox(height: 22),
+                _sectionTitle(theme, 'Late Check-Out Default'),
+                const SizedBox(height: 4),
+                Text(
+                  'Default billing behavior applied when a guest checks out past their booked check-out time.',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b4.fontSize,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _card(
+                  child: EarlyCheckInBillingMenu(
+                    theme: theme,
+                    selectedMode: defaultLateCheckOutBillingMode,
+                    customAmountController: customLateCheckOutController,
+                    customAmountTitle: 'Default Late Check-Out Custom Amount',
+                    customAmountHint: 'Enter default late check-out amount',
+                    onSelected: (mode) {
+                      setState(() {
+                        defaultLateCheckOutBillingMode = mode;
+                      });
+                    },
+                    onCustomAmountChanged: () => setState(() {}),
+                  ),
                 ),
                 const SizedBox(height: 22),
                 _sectionTitle(theme, 'Housekeeping After Check-Out'),

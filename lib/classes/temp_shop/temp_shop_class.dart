@@ -280,6 +280,26 @@ class TempShopClass {
   @HiveField(82)
   Map<String, String>? cartPinRules;
 
+  /// Default FullTimeBillingMode for early check-in / late check-out bookings.
+  /// Null or 0 = Charge Extra Day (roundUp).
+  @HiveField(83)
+  int? defaultEarlyCheckInBillingMode;
+
+  /// Default custom extra-hours amount when
+  /// defaultEarlyCheckInBillingMode == FullTimeBillingMode.customAmount.
+  @HiveField(84)
+  double? defaultEarlyCheckInCustomAmount;
+
+  /// Default FullTimeBillingMode for late check-out / overstay bookings.
+  /// Null or 0 = Charge Extra Day (roundUp).
+  @HiveField(85)
+  int? defaultLateCheckOutBillingMode;
+
+  /// Default custom extra-hours amount when
+  /// defaultLateCheckOutBillingMode == FullTimeBillingMode.customAmount.
+  @HiveField(86)
+  double? defaultLateCheckOutCustomAmount;
+
   TempShopClass({
     this.shopId,
     required this.createdAt,
@@ -364,7 +384,17 @@ class TempShopClass {
     this.manageServices,
     this.overstayGraceMinutes,
     this.cartPinRules,
+    this.defaultEarlyCheckInBillingMode,
+    this.defaultEarlyCheckInCustomAmount,
+    this.defaultLateCheckOutBillingMode,
+    this.defaultLateCheckOutCustomAmount,
   });
+
+  int get effectiveDefaultEarlyCheckInBillingMode =>
+      defaultEarlyCheckInBillingMode ?? 0;
+
+  int get effectiveDefaultLateCheckOutBillingMode =>
+      defaultLateCheckOutBillingMode ?? 0;
 
   int get effectiveOverstayGraceMinutes =>
       (overstayGraceMinutes != null && overstayGraceMinutes! > 0)
@@ -605,6 +635,14 @@ class TempShopClass {
                 ),
               )
               : null,
+      defaultEarlyCheckInBillingMode:
+          (json['default_early_check_in_billing_mode'] as num?)?.toInt(),
+      defaultEarlyCheckInCustomAmount:
+          (json['default_early_check_in_custom_amount'] as num?)?.toDouble(),
+      defaultLateCheckOutBillingMode:
+          (json['default_late_check_out_billing_mode'] as num?)?.toInt(),
+      defaultLateCheckOutCustomAmount:
+          (json['default_late_check_out_custom_amount'] as num?)?.toDouble(),
     );
   }
 
@@ -720,6 +758,12 @@ class TempShopClass {
         'manage_services': manageServices,
       'overstay_grace_minutes': overstayGraceMinutes,
       if (cartPinRules != null) 'cart_pin_rules': cartPinRules,
+      if (defaultEarlyCheckInBillingMode != null)
+        'default_early_check_in_billing_mode': defaultEarlyCheckInBillingMode,
+      'default_early_check_in_custom_amount': defaultEarlyCheckInCustomAmount,
+      if (defaultLateCheckOutBillingMode != null)
+        'default_late_check_out_billing_mode': defaultLateCheckOutBillingMode,
+      'default_late_check_out_custom_amount': defaultLateCheckOutCustomAmount,
     };
   }
 
@@ -809,6 +853,12 @@ class TempShopClass {
     int? overstayGraceMinutes,
     bool clearOverstayGraceMinutes = false,
     Map<String, String>? cartPinRules,
+    int? defaultEarlyCheckInBillingMode,
+    double? defaultEarlyCheckInCustomAmount,
+    bool clearDefaultEarlyCheckInCustomAmount = false,
+    int? defaultLateCheckOutBillingMode,
+    double? defaultLateCheckOutCustomAmount,
+    bool clearDefaultLateCheckOutCustomAmount = false,
   }) {
     return TempShopClass(
       shopId: shopId ?? this.shopId,
@@ -933,6 +983,20 @@ class TempShopClass {
               ? null
               : (overstayGraceMinutes ?? this.overstayGraceMinutes),
       cartPinRules: cartPinRules ?? this.cartPinRules,
+      defaultEarlyCheckInBillingMode:
+          defaultEarlyCheckInBillingMode ?? this.defaultEarlyCheckInBillingMode,
+      defaultEarlyCheckInCustomAmount:
+          clearDefaultEarlyCheckInCustomAmount
+              ? null
+              : (defaultEarlyCheckInCustomAmount ??
+                  this.defaultEarlyCheckInCustomAmount),
+      defaultLateCheckOutBillingMode:
+          defaultLateCheckOutBillingMode ?? this.defaultLateCheckOutBillingMode,
+      defaultLateCheckOutCustomAmount:
+          clearDefaultLateCheckOutCustomAmount
+              ? null
+              : (defaultLateCheckOutCustomAmount ??
+                  this.defaultLateCheckOutCustomAmount),
     );
   }
 }

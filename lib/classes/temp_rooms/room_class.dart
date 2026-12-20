@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:hive/hive.dart';
 import 'package:stockall/classes/temp_rooms/room_price_class.dart';
 import 'package:stockall/classes/temp_rooms/room_unavailable_period.dart';
@@ -125,6 +126,14 @@ class RoomClass extends HiveObject {
   @HiveField(24)
   DateTime? housekeepingReadyAt;
 
+  // Optional per-room Check-In time override ("HH:mm"). Null = use General Room Settings.
+  @HiveField(25)
+  String? bookingStartTimeString;
+
+  // Optional per-room Check-Out time override ("HH:mm"). Null = use General Room Settings.
+  @HiveField(26)
+  String? bookingEndTimeString;
+
   RoomClass({
     required this.uuid,
     required this.shopId,
@@ -151,7 +160,31 @@ class RoomClass extends HiveObject {
     this.restrictedReason,
     this.housekeepingUpdatedAt,
     this.housekeepingReadyAt,
+    this.bookingStartTimeString,
+    this.bookingEndTimeString,
   });
+
+  static TimeOfDay? parseTimeString(String? raw) {
+    if (raw == null || raw.trim().isEmpty) return null;
+    final parts = raw.trim().split(':');
+    if (parts.length < 2) return null;
+    final h = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) {
+      return null;
+    }
+    return TimeOfDay(hour: h, minute: m);
+  }
+
+  TimeOfDay? get customCheckInTime => parseTimeString(bookingStartTimeString);
+
+  TimeOfDay? get customCheckOutTime => parseTimeString(bookingEndTimeString);
+
+  TimeOfDay effectiveCheckInTime({TimeOfDay? shopDefault}) =>
+      customCheckInTime ?? shopDefault ?? const TimeOfDay(hour: 12, minute: 0);
+
+  TimeOfDay effectiveCheckOutTime({TimeOfDay? shopDefault}) =>
+      customCheckOutTime ?? shopDefault ?? const TimeOfDay(hour: 12, minute: 0);
 
   // Worked out from the saved times, so every device agrees, offline and
   // after a restart.
@@ -243,6 +276,8 @@ class RoomClass extends HiveObject {
       housekeepingStatus: (json['housekeeping_status'] as num?)?.toInt(),
       housekeepingUpdatedAt: _parseTime(json['housekeeping_updated_at']),
       housekeepingReadyAt: _parseTime(json['housekeeping_ready_at']),
+      bookingStartTimeString: json['booking_start_time'] as String?,
+      bookingEndTimeString: json['booking_end_time'] as String?,
     );
   }
 
@@ -286,6 +321,8 @@ class RoomClass extends HiveObject {
       if (imageUrls != null) 'image_urls': imageUrls,
       'orders_restricted': ordersRestricted,
       'restricted_reason': restrictedReason,
+      'booking_start_time': bookingStartTimeString,
+      'booking_end_time': bookingEndTimeString,
     };
   }
 
@@ -315,6 +352,8 @@ class RoomClass extends HiveObject {
     String? restrictedReason,
     DateTime? housekeepingUpdatedAt,
     DateTime? housekeepingReadyAt,
+    String? bookingStartTimeString,
+    String? bookingEndTimeString,
   }) {
     return RoomClass(
       uuid: uuid ?? this.uuid,
@@ -346,6 +385,9 @@ class RoomClass extends HiveObject {
       housekeepingUpdatedAt:
           housekeepingUpdatedAt ?? this.housekeepingUpdatedAt,
       housekeepingReadyAt: housekeepingReadyAt ?? this.housekeepingReadyAt,
+      bookingStartTimeString:
+          bookingStartTimeString ?? this.bookingStartTimeString,
+      bookingEndTimeString: bookingEndTimeString ?? this.bookingEndTimeString,
     );
   }
 }

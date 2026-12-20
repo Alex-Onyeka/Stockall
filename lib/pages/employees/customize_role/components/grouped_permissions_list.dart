@@ -224,6 +224,7 @@ class GroupedPermissionsList extends StatelessWidget {
           a.checkOutBookings,
           a.cancelBookings,
           a.applyBookingDiscount,
+          a.manageEarlyBookingExtraHoursCost,
           a.manageBookingPayments,
           a.manageBookingExtraServices,
           a.manageBookingRoomServices,

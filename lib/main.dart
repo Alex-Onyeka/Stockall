@@ -579,7 +579,8 @@ BusinessSessionProvider returnBusinessSessionProvider(
   );
 }
 
-BusinessSessionProvider returnBusinessSessionProviderSingle() {
+BusinessSessionProvider
+returnBusinessSessionProviderSingle() {
   return BusinessSessionProvider();
 }
 
@@ -1382,7 +1383,8 @@ RoomAttendantsProvider returnRoomAttendantsProvider({
   }
 }
 
-RoomServiceRecordsProvider returnRoomServiceRecordsProvider({
+RoomServiceRecordsProvider
+returnRoomServiceRecordsProvider({
   BuildContext? context,
   bool listen = true,
 }) {
@@ -1556,24 +1558,16 @@ class _MyAppState extends State<MyApp>
         ChangeNotifierProvider(
           create: (_) => CompProvider(),
         ),
-        ChangeNotifierProvider.value(
-          value: NavProvider(),
-        ),
-        ChangeNotifierProvider.value(
-          value: DataProvider(),
-        ),
+        ChangeNotifierProvider.value(value: NavProvider()),
+        ChangeNotifierProvider.value(value: DataProvider()),
         ChangeNotifierProvider.value(
           value: CustomersProvider(),
         ),
         ChangeNotifierProvider(
           create: (_) => ValidateInputProvider(),
         ),
-        ChangeNotifierProvider.value(
-          value: ShopProvider(),
-        ),
-        ChangeNotifierProvider.value(
-          value: UserProvider(),
-        ),
+        ChangeNotifierProvider.value(value: ShopProvider()),
+        ChangeNotifierProvider.value(value: UserProvider()),
         ChangeNotifierProvider.value(
           value: ReceiptsProvider(),
         ),
