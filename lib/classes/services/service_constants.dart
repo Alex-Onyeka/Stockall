@@ -91,6 +91,17 @@ class ServicePricingConfig {
     'Sqcm',
   ];
 
+  /// Listed first when picking a service's unit. The quantity of one priced
+  /// by time also sets how long a booking takes.
+  static const List<String> timeUnits = [
+    'Minute',
+    'Hour',
+    'Day',
+    'Week',
+    'Month',
+    'Year',
+  ];
+
   const ServicePricingConfig({
     required this.method,
     this.price = 0.0,
@@ -706,6 +717,16 @@ class ServiceStatusCatalog {
     completed,
     onHold,
     cancelled,
+  ];
+
+  /// Delivery and workshop statuses, left out of what a new service is
+  /// offered. Services that have them keep them, and they can still be
+  /// added from the service's details.
+  static const List<ServiceStatusDefinition> notSuggested = [
+    processing,
+    ready,
+    enRoute,
+    delivered,
   ];
 
   /// [statuses] in catalogue order ([defaults]), then any custom statuses

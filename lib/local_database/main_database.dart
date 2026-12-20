@@ -51,6 +51,10 @@ import 'package:stockall/local_database/products/products_func.dart';
 import 'package:stockall/local_database/products/unsync_funcs/quantity_update/quantity_update_func.dart';
 import 'package:stockall/local_database/purchases/purchase_func.dart';
 import 'package:stockall/local_database/receipt_printer_func/receipt_printer_func.dart';
+import 'package:stockall/local_database/service_attendants/service_attendants_func.dart';
+import 'package:stockall/local_database/service_attendants/unsync_funcs/created/created_service_attendants_func.dart';
+import 'package:stockall/local_database/service_attendants/unsync_funcs/deleted/deleted_service_attendants_func.dart';
+import 'package:stockall/local_database/service_attendants/unsync_funcs/updated/updated_service_attendants_func.dart';
 import 'package:stockall/local_database/service_categories/service_categories_func.dart';
 import 'package:stockall/local_database/service_records/service_records_func.dart';
 import 'package:stockall/local_database/service_records/unsync_funcs/created/created_service_records_func.dart';
@@ -382,6 +386,10 @@ class MainDatabase extends ChangeNotifier {
         () => ServiceCategoriesFunc().init(),
       );
       await _safeInit(
+        'ServiceAttendantsFunc',
+        () => ServiceAttendantsFunc().init(),
+      );
+      await _safeInit(
         'ServicesViewPrefs',
         () => ServicesViewPrefs().init(),
       );
@@ -558,6 +566,22 @@ class MainDatabase extends ChangeNotifier {
       () => DeletedServiceCategoriesFunc().clear(),
     );
     await _safeClear(
+      'ServiceAttendantsFunc',
+      () => ServiceAttendantsFunc().clear(),
+    );
+    await _safeClear(
+      'CreatedServiceAttendantsFunc',
+      () => CreatedServiceAttendantsFunc().clear(),
+    );
+    await _safeClear(
+      'UpdatedServiceAttendantsFunc',
+      () => UpdatedServiceAttendantsFunc().clear(),
+    );
+    await _safeClear(
+      'DeletedServiceAttendantsFunc',
+      () => DeletedServiceAttendantsFunc().clear(),
+    );
+    await _safeClear(
       'BusinessSessionFunc',
       () => BusinessSessionFunc().clear(),
     );
@@ -573,9 +597,9 @@ class MainDatabase extends ChangeNotifier {
 // templates use 189-190; 191 is BusinessSession and 192 is
 // UnsyncedBusinessSession; Services use 193-202 (195-198 service records,
 // 199-202 service categories, each with its unsynced types); room service
-// records use 203-206.
+// records use 203-206; service attendants use 207-210.
 // feat/group-sales reserved 191 for GroupProductItem, so it must renumber
-// GroupProductItem (to 207 or later) when it merges.
+// GroupProductItem (to 211 or later) when it merges.
 //
 // No code reads this: it only records the number to continue from.
-int highestHiveClassIndex = 206;
+int highestHiveClassIndex = 210;

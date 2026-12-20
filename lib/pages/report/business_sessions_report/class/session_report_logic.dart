@@ -616,8 +616,8 @@ class SessionReportBuilder {
           );
         case SessionSortField.salesCount:
           c = cmp(
-            a.receipts.where((r) => !r.isBookingRefund).length,
-            b.receipts.where((r) => !r.isBookingRefund).length,
+            a.receipts.where(countsAsSale).length,
+            b.receipts.where(countsAsSale).length,
           );
         case SessionSortField.salesRevenue:
           c = cmp(a.salesRevenue, b.salesRevenue);
@@ -661,7 +661,7 @@ class SessionReportBuilder {
         closedCount++;
       }
       salesRev += r.salesRevenue;
-      salesCount += r.receipts.where((rec) => !rec.isBookingRefund).length;
+      salesCount += r.receipts.where(countsAsSale).length;
       expTotal += r.expensesTotal;
       expCount += r.expenses.length;
       invTotal += r.invoicesTotal;

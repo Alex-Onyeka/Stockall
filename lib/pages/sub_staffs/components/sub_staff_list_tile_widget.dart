@@ -1,13 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_sub_staff/temp_sub_staff.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
-import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
-import 'package:stockall/components/text_fields/general_textfield.dart';
-import 'package:stockall/components/text_fields/phone_number_text_field.dart';
-import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/main.dart';
-import 'package:stockall/pages/sales/total_sales/total_sales_page.dart';
+import 'package:stockall/pages/sub_staffs/components/sub_staff_form_dialog.dart';
+import 'package:stockall/pages/sub_staffs/sub_staff_details/sub_staff_details_page.dart';
 
 class SubStaffListTileWidget extends StatefulWidget {
   final TempSubStaff staff;
@@ -23,12 +20,7 @@ class SubStaffListTileWidget extends StatefulWidget {
 
 class _SubStaffListTileWidgetState
     extends State<SubStaffListTileWidget> {
-  bool isLoading = false;
   bool isDeleteLoading = false;
-  TextEditingController nameController =
-      TextEditingController();
-  TextEditingController phoneController =
-      TextEditingController();
 
   @override
   Widget build(BuildContext context) {
@@ -58,12 +50,13 @@ class _SubStaffListTileWidgetState
               mouseCursor: SystemMouseCursors.click,
               borderRadius: BorderRadius.circular(8),
               onTap: () {
+                if (widget.staff.uuid == null) return;
                 Navigator.push(
                   context,
                   MaterialPageRoute(
                     builder: (context) {
-                      return TotalSalesPage(
-                        subStaffId: widget.staff.uuid,
+                      return SubStaffDetailsPage(
+                        uuid: widget.staff.uuid!,
                       );
                     },
                   ),
@@ -257,246 +250,9 @@ class _SubStaffListTileWidgetState
                             borderRadius:
                                 BorderRadius.circular(10),
                             onTap: () {
-                              SalesAuthAction().allowBulkSaleAction(
+                              showSubStaffFormDialog(
                                 context: context,
-                                action: () {
-                                  nameController.text =
-                                      widget
-                                          .staff
-                                          .staffName ??
-                                      '';
-                                  phoneController.text =
-                                      widget.staff.phone ??
-                                      '';
-                                  mainLocalLog("Init");
-                                  showDialog(
-                                    context: context,
-                                    builder: (
-                                      confirmDialog,
-                                    ) {
-                                      return StatefulBuilder(
-                                        builder: (
-                                          context,
-                                          setState,
-                                        ) {
-                                          return DialogTemplate(
-                                            theme: theme,
-                                            message:
-                                                'Enter Sub Staff Details',
-                                            title:
-                                                'Edit Sub Staff',
-                                            action: () async {
-                                              if (!isLoading) {
-                                                if (nameController
-                                                    .text
-                                                    .isEmpty) {
-                                                  showDialog(
-                                                    context:
-                                                        context,
-                                                    builder: (
-                                                      context,
-                                                    ) {
-                                                      return InfoAlert(
-                                                        theme:
-                                                            theme,
-                                                        message:
-                                                            'Staff Name Cannot be empty. Please enter staff name and try again.',
-                                                        title:
-                                                            'Staff Name Empty',
-                                                      );
-                                                    },
-                                                  );
-                                                } else {
-                                                  showDialog(
-                                                    context:
-                                                        context,
-                                                    builder: (
-                                                      mainDialog,
-                                                    ) {
-                                                      return ConfirmationAlert(
-                                                        theme:
-                                                            theme,
-                                                        message:
-                                                            'Are you sure you want to proceed?',
-                                                        title:
-                                                            'Proceed with action?',
-                                                        action: () async {
-                                                          Navigator.of(
-                                                            mainDialog,
-                                                          ).pop();
-                                                          setState(
-                                                            () {
-                                                              isLoading =
-                                                                  true;
-                                                            },
-                                                          );
-                                                          var subStaff = TempSubStaff(
-                                                            phone:
-                                                                phoneController.text.trim(),
-                                                            createdAt:
-                                                                DateTime.now(),
-                                                            shopId:
-                                                                widget.staff.shopId,
-                                                            staffName:
-                                                                nameController.text.trim(),
-                                                            uuid:
-                                                                widget.staff.uuid,
-                                                            departmentName:
-                                                                widget.staff.departmentName,
-                                                            departmentUuid:
-                                                                widget.staff.departmentUuid,
-                                                          );
-                                                          var res = await returnSubStaffProvider().updateSubStaff(
-                                                            subStaff,
-                                                          );
-
-                                                          if (res ==
-                                                              0) {
-                                                            setState(
-                                                              () {
-                                                                isLoading =
-                                                                    false;
-                                                              },
-                                                            );
-                                                            showDialog(
-                                                              // ignore: use_build_context_synchronously
-                                                              context:
-                                                                  context,
-                                                              builder: (
-                                                                context,
-                                                              ) {
-                                                                return InfoAlert(
-                                                                  theme:
-                                                                      theme,
-                                                                  message:
-                                                                      'An Error Occoured. Please and try again.',
-                                                                  title:
-                                                                      'Failed',
-                                                                );
-                                                              },
-                                                            );
-                                                          } else {
-                                                            Navigator.of(
-                                                              confirmDialog,
-                                                            ).pop();
-                                                          }
-                                                        },
-                                                      );
-                                                    },
-                                                  );
-                                                }
-                                              }
-                                            },
-                                            widget: Stack(
-                                              alignment:
-                                                  AlignmentGeometry.xy(
-                                                    0,
-                                                    0,
-                                                  ),
-                                              children: [
-                                                ConstrainedBox(
-                                                  constraints: BoxConstraints(
-                                                    maxWidth:
-                                                        500,
-                                                  ),
-                                                  child: Stack(
-                                                    alignment:
-                                                        AlignmentGeometry.xy(
-                                                          0,
-                                                          0,
-                                                        ),
-                                                    children: [
-                                                      Container(
-                                                        color: const Color.fromARGB(
-                                                          47,
-                                                          255,
-                                                          255,
-                                                          255,
-                                                        ),
-                                                        height:
-                                                            250,
-                                                        width:
-                                                            500,
-                                                        child: Center(
-                                                          child: Padding(
-                                                            padding: const EdgeInsets.symmetric(
-                                                              horizontal:
-                                                                  30.0,
-                                                            ),
-                                                            child: Column(
-                                                              mainAxisAlignment:
-                                                                  MainAxisAlignment.center,
-                                                              mainAxisSize:
-                                                                  MainAxisSize.min,
-                                                              spacing:
-                                                                  10,
-                                                              children: [
-                                                                GeneralTextField(
-                                                                  title:
-                                                                      'Staff Name *',
-                                                                  hint:
-                                                                      'Enter Name',
-                                                                  controller:
-                                                                      nameController,
-                                                                  lines:
-                                                                      1,
-                                                                  theme:
-                                                                      theme,
-                                                                ),
-                                                                PhoneNumberTextField(
-                                                                  controller:
-                                                                      phoneController,
-                                                                  theme:
-                                                                      theme,
-                                                                  title:
-                                                                      'Phone Number (Optional)',
-                                                                  hint:
-                                                                      'Enter Phone',
-                                                                ),
-                                                              ],
-                                                            ),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                      Visibility(
-                                                        visible:
-                                                            isLoading,
-                                                        child: Container(
-                                                          height:
-                                                              200,
-                                                          width:
-                                                              300,
-                                                          decoration: BoxDecoration(
-                                                            color: const Color.fromARGB(
-                                                              61,
-                                                              255,
-                                                              255,
-                                                              255,
-                                                            ),
-                                                          ),
-                                                          child: Center(
-                                                            child:
-                                                                CircularProgressIndicator(),
-                                                          ),
-                                                        ),
-                                                      ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          );
-                                        },
-                                      );
-                                    },
-                                  ).then((_) {
-                                    setState(() {
-                                      isLoading = false;
-                                    });
-                                    nameController.clear();
-                                    phoneController.clear();
-                                  });
-                                },
+                                existingStaff: widget.staff,
                               );
                             },
                             child: Padding(

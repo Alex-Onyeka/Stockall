@@ -105,6 +105,19 @@ class ServiceModel extends HiveObject {
   @HiveField(45)
   String? unavailableReason;
 
+  // The service attendants who can do this service. Null or empty: the
+  // service itself is booked, one customer at a time.
+  @HiveField(46)
+  List<String>? attendantUuids;
+
+  // How long one booking takes. Null: staff set each booking's end.
+  @HiveField(47)
+  int? durationMinutes;
+
+  // Kept free after each booking (cleaning up, setting up).
+  @HiveField(48, defaultValue: 0)
+  int? bufferMinutes;
+
   ServiceModel({
     required this.uuid,
     required this.shopId,
@@ -137,6 +150,9 @@ class ServiceModel extends HiveObject {
     this.useMultiplePrices = false,
     this.pricesList,
     this.unavailableReason,
+    this.attendantUuids,
+    this.durationMinutes,
+    this.bufferMinutes,
   }) : status = status ??
             (isActive == false
                 ? ServiceStatus.unavailable.value
@@ -349,6 +365,12 @@ class ServiceModel extends HiveObject {
           .map((e) => ProductPricesClass.fromJson(Map<String, dynamic>.from(e)))
           .toList(),
       unavailableReason: json['unavailable_reason']?.toString(),
+      attendantUuids: (json['attendant_uuids'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toList() ??
+          const [],
+      durationMinutes: (json['duration_minutes'] as num?)?.toInt(),
+      bufferMinutes: (json['buffer_minutes'] as num?)?.toInt(),
     );
   }
 
@@ -378,7 +400,11 @@ class ServiceModel extends HiveObject {
       'use_multiple_prices': useMultiplePrices,
       'prices_list': pricesList?.map((p) => p.toJson()).toList() ?? [],
       'allow_discount': allowDiscount,
-      if (unavailableReason != null) 'unavailable_reason': unavailableReason,
+      // Sent even when empty, so turning the service back on clears it.
+      'unavailable_reason': unavailableReason,
+      'attendant_uuids': attendantUuids ?? [],
+      'duration_minutes': durationMinutes,
+      'buffer_minutes': bufferMinutes,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };
@@ -417,6 +443,10 @@ class ServiceModel extends HiveObject {
     List<ProductPricesClass>? pricesList,
     String? unavailableReason,
     bool clearUnavailableReason = false,
+    List<String>? attendantUuids,
+    int? durationMinutes,
+    bool clearDuration = false,
+    int? bufferMinutes,
   }) {
     return ServiceModel(
       uuid: uuid ?? this.uuid,
@@ -453,6 +483,10 @@ class ServiceModel extends HiveObject {
           clearUnavailableReason
               ? null
               : (unavailableReason ?? this.unavailableReason),
+      attendantUuids: attendantUuids ?? this.attendantUuids,
+      durationMinutes:
+          clearDuration ? null : (durationMinutes ?? this.durationMinutes),
+      bufferMinutes: bufferMinutes ?? this.bufferMinutes,
     );
   }
 

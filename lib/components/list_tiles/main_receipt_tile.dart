@@ -231,6 +231,8 @@ class _MainReceiptTileMobileState
                               ),
                               widget.mainReceipt.isBookingReceipt
                                   ? 'Room'
+                                  : widget.mainReceipt.isServiceRecordReceipt
+                                  ? 'Service'
                                   : 'Item Name',
                             ),
                             Text(
@@ -245,6 +247,11 @@ class _MainReceiptTileMobileState
                               cutLongText(
                                 widget.mainReceipt.isBookingReceipt
                                     ? widget.mainReceipt.roomName ??
+                                        ''
+                                    : widget.mainReceipt.isServiceRecordReceipt
+                                    ? widget
+                                            .mainReceipt
+                                            .serviceRecordServiceName ??
                                         ''
                                     : getProductRecord()
                                         .isNotEmpty
@@ -494,10 +501,15 @@ class _MainReceiptTileDesktopState
                         subTitle:
                             widget.mainReceipt.isBookingReceipt
                                 ? 'Room'
+                                : widget.mainReceipt.isServiceRecordReceipt
+                                ? 'Service'
                                 : 'First Item Name',
                         title: cutLongText(
                           widget.mainReceipt.isBookingReceipt
                               ? widget.mainReceipt.roomName ?? ''
+                              : widget.mainReceipt.isServiceRecordReceipt
+                              ? widget.mainReceipt.serviceRecordServiceName ??
+                                  ''
                               : getProductRecord().isNotEmpty
                               ? getProductRecord()
                                   .first
@@ -525,6 +537,10 @@ class _MainReceiptTileDesktopState
                         title:
                             widget.mainReceipt.isBookingReceipt
                                 ? (widget.mainReceipt.isBookingRefund
+                                    ? 'Refund'
+                                    : 'Booking')
+                                : widget.mainReceipt.isServiceRecordReceipt
+                                ? (widget.mainReceipt.isServiceRecordRefund
                                     ? 'Refund'
                                     : 'Booking')
                                 : '${getProductRecord().length} Item(s)',

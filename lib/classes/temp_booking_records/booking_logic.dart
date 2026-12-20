@@ -729,7 +729,13 @@ BookingRecord applyBookingPrice({
   required int bookingType,
   required BookingPrice price,
   int? billingMode,
+  double? extraHoursCustomAmount,
+  int? lateCheckOutBillingMode,
+  double? lateCheckOutCustomAmount,
 }) {
+  final effectiveBillingMode = billingMode ?? base.billingMode;
+  final effectiveLateMode =
+      lateCheckOutBillingMode ?? base.lateCheckOutBillingMode;
   return BookingRecord(
     uuid: base.uuid,
     shopId: base.shopId,
@@ -769,10 +775,25 @@ BookingRecord applyBookingPrice({
     discountType: price.discount > 0 ? price.discountType : null,
     billingMode:
         bookingType == BookingType.fullTime
-            ? ((billingMode ?? base.billingMode) ==
-                    FullTimeBillingMode.roundUp
+            ? (effectiveBillingMode == FullTimeBillingMode.roundUp
                 ? null
-                : (billingMode ?? base.billingMode))
+                : effectiveBillingMode)
+            : null,
+    extraHoursCustomAmount:
+        bookingType == BookingType.fullTime &&
+                effectiveBillingMode == FullTimeBillingMode.customAmount
+            ? (extraHoursCustomAmount ?? base.extraHoursCustomAmount)
+            : null,
+    lateCheckOutBillingMode:
+        bookingType == BookingType.fullTime
+            ? (effectiveLateMode == FullTimeBillingMode.roundUp
+                ? null
+                : effectiveLateMode)
+            : null,
+    lateCheckOutCustomAmount:
+        bookingType == BookingType.fullTime &&
+                effectiveLateMode == FullTimeBillingMode.customAmount
+            ? (lateCheckOutCustomAmount ?? base.lateCheckOutCustomAmount)
             : null,
     roomServices: base.roomServices,
     checkedOutAt: base.checkedOutAt,

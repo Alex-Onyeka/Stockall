@@ -33,6 +33,7 @@ import 'package:stockall/pages/custom_printing_page/custom_printing_page.dart';
 import 'package:stockall/pages/departments/departments_dashboard.dart';
 import 'package:stockall/pages/profile/profile_page.dart';
 import 'package:stockall/pages/room_attendants/room_attendants_page.dart';
+import 'package:stockall/pages/service_attendants/service_attendants_page.dart';
 import 'package:stockall/pages/settings/components/clear_total_cache_widget.dart';
 import 'package:stockall/pages/settings/components/view_app_logs_widget.dart';
 import 'package:stockall/pages/settings/components/view_update_info.dart';
@@ -334,6 +335,26 @@ class _SettingsItemsListState
               // UseGroupUnitToggle(),
               ToggleManageProductions(),
               ToggleManageServices(),
+              Visibility(
+                visible:
+                    authorization(
+                      authorized: Authorizations().viewServiceAttendants,
+                    ) &&
+                    returnShopProvider(context: context).isServicesOn(),
+                child: NavListTileDesktopAlt(
+                  height: 18,
+                  action: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => const ServiceAttendantsPage(),
+                      ),
+                    );
+                  },
+                  title: 'Manage Service Attendants',
+                  icon: Icons.badge_outlined,
+                ),
+              ),
               ToggleManageHotel(),
               Visibility(
                 visible:
@@ -591,22 +612,9 @@ class _SettingsItemsListState
               ),
               ToggleBulkSale(),
               Visibility(
-                visible:
-                    shop(context)!.bulkSale == true &&
-                    authorization(
-                      authorized:
-                          Authorizations().manageSubStaff,
-                    ) &&
-                    subPlans
-                        .firstWhere(
-                          (plan) =>
-                              plan.plan ==
-                              returnSubcsription(
-                                context,
-                              ).subscription?.plan,
-                        )
-                        .salesAuth
-                        .bulkSale,
+                visible: authorization(
+                  authorized: Authorizations().manageSubStaff,
+                ),
                 child: NavListTileDesktopAlt(
                   height: 18,
                   action: () {

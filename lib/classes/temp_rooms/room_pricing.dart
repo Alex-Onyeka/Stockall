@@ -107,7 +107,10 @@ int billableHours({
     if (billingMode == FullTimeBillingMode.addExtraHours) {
       return hours;
     }
-    if (billingMode == FullTimeBillingMode.waiveExtraHours) {
+    if (billingMode == FullTimeBillingMode.waiveExtraHours ||
+        billingMode == FullTimeBillingMode.halfDay ||
+        billingMode == FullTimeBillingMode.quarterDay ||
+        billingMode == FullTimeBillingMode.customAmount) {
       final wholeDays = hours ~/ perDay;
       final days = wholeDays < 1 ? 1 : wholeDays;
       return days * perDay;
@@ -196,10 +199,11 @@ class BookingPrice {
   final double discountAmount;
   final bool isCustomAmount;
   final double total;
-  // Populated when FullTimeBillingMode.addExtraHours adds partial-day hours
-  // on top of whole days (e.g. 1 day + 2 extra hours).
+  // Populated when early check-in / late check-out adds an extra charge
+  // on top of whole days (e.g. half day, quarter day, extra hours, custom).
   final int extraHours;
   final double extraHoursAmount;
+  final String? extraChargeLabel;
 
   const BookingPrice({
     required this.billedHours,
@@ -217,6 +221,7 @@ class BookingPrice {
     required this.total,
     this.extraHours = 0,
     this.extraHoursAmount = 0,
+    this.extraChargeLabel,
   });
 
   // No priced rate could be found; staff must pick one or type an amount.
@@ -241,6 +246,7 @@ BookingPrice priceBooking({
   int discountType = BookingDiscountType.percentage,
   bool allowCustomAmount = false,
   double? customAmount,
+  double? extraHoursCustomAmount,
 }) {
   final hours = billableHours(
     start: start,
@@ -269,31 +275,84 @@ BookingPrice priceBooking({
     rate = unit == null ? null : priceForUnit(prices, unit);
   }
 
+  final rawMinutes =
+      bookingType == BookingType.fullTime
+          ? wallClockMinutes(start, end)
+          : end.difference(start).inMinutes;
+  final rawHours =
+      rawMinutes <= 0
+          ? 0
+          : (RoomPricingRules.roundPartialHourUp
+              ? (rawMinutes + 59) ~/ 60
+              : rawMinutes ~/ 60);
+
   double quantity = 0;
   double subtotal = 0;
   int extraHours = 0;
   double extraHoursAmount = 0;
+  String? extraChargeLabel;
   if (rate != null) {
     if (rate.isCustom) {
       quantity =
           RoomPricingRules.customPriceIsFlat ? 1 : hours.toDouble();
       subtotal = roundMoney(rate.priceValue * quantity);
     } else if (bookingType == BookingType.fullTime &&
-        billingMode == FullTimeBillingMode.addExtraHours &&
-        rate.unit != RoomPriceUnit.hourly &&
-        hours % RoomPricingRules.hoursPerDay != 0) {
+        rate.unit != RoomPriceUnit.hourly) {
       const perDay = RoomPricingRules.hoursPerDay;
-      final wholeDays = hours ~/ perDay;
-      extraHours = hours % perDay;
-      final baseHours = wholeDays * perDay;
-      final baseQty = baseHours / unitHours(rate.unit);
-      final baseSubtotal = roundMoney(rate.priceValue * baseQty);
-      final hourlyRate =
-          priceForUnit(prices, RoomPriceUnit.hourly)?.priceValue ??
-          (rate.priceValue / unitHours(rate.unit));
-      extraHoursAmount = roundMoney(extraHours * hourlyRate);
-      quantity = baseQty;
-      subtotal = roundMoney(baseSubtotal + extraHoursAmount);
+      final hasPartialExtra =
+          rawHours > perDay && rawHours % perDay != 0;
+      final dailyCost =
+          priceForUnit(prices, RoomPriceUnit.daily)?.priceValue ??
+          (rate.priceValue * (perDay / unitHours(rate.unit)));
+
+      if (billingMode == FullTimeBillingMode.addExtraHours &&
+          hasPartialExtra) {
+        final wholeDays = rawHours ~/ perDay;
+        extraHours = rawHours % perDay;
+        final baseHours = wholeDays * perDay;
+        final baseQty = baseHours / unitHours(rate.unit);
+        final baseSubtotal = roundMoney(rate.priceValue * baseQty);
+        final hourlyRate =
+            priceForUnit(prices, RoomPriceUnit.hourly)?.priceValue ??
+            (rate.priceValue / unitHours(rate.unit));
+        extraHoursAmount = roundMoney(extraHours * hourlyRate);
+        extraChargeLabel =
+            'Extra hours ($extraHours hr${extraHours == 1 ? '' : 's'})';
+        quantity = baseQty;
+        subtotal = roundMoney(baseSubtotal + extraHoursAmount);
+      } else if (billingMode == FullTimeBillingMode.halfDay &&
+          hasPartialExtra) {
+        extraHours = rawHours % perDay;
+        quantity = hours / unitHours(rate.unit);
+        final baseSubtotal = roundMoney(rate.priceValue * quantity);
+        extraHoursAmount = roundMoney(dailyCost * 0.5);
+        extraChargeLabel = 'Half day (50%)';
+        subtotal = roundMoney(baseSubtotal + extraHoursAmount);
+      } else if (billingMode == FullTimeBillingMode.quarterDay &&
+          hasPartialExtra) {
+        extraHours = rawHours % perDay;
+        quantity = hours / unitHours(rate.unit);
+        final baseSubtotal = roundMoney(rate.priceValue * quantity);
+        extraHoursAmount = roundMoney(dailyCost * 0.25);
+        extraChargeLabel = 'Quarter day (25%)';
+        subtotal = roundMoney(baseSubtotal + extraHoursAmount);
+      } else if (billingMode == FullTimeBillingMode.customAmount) {
+        extraHours = hasPartialExtra ? rawHours % perDay : 0;
+        quantity = hours / unitHours(rate.unit);
+        final baseSubtotal = roundMoney(rate.priceValue * quantity);
+        final customExtra =
+            (extraHoursCustomAmount != null && extraHoursCustomAmount > 0)
+                ? roundMoney(extraHoursCustomAmount)
+                : 0.0;
+        extraHoursAmount = customExtra;
+        if (customExtra > 0) {
+          extraChargeLabel = 'Custom extra hours';
+        }
+        subtotal = roundMoney(baseSubtotal + extraHoursAmount);
+      } else {
+        quantity = hours / unitHours(rate.unit);
+        subtotal = roundMoney(rate.priceValue * quantity);
+      }
     } else {
       quantity = hours / unitHours(rate.unit);
       subtotal = roundMoney(rate.priceValue * quantity);
@@ -345,7 +404,102 @@ BookingPrice priceBooking({
     total: roundMoney(total),
     extraHours: extraHours,
     extraHoursAmount: extraHoursAmount,
+    extraChargeLabel: extraChargeLabel,
   );
+}
+
+// Calculates the extra cost each FullTimeBillingMode adds for a room/stay,
+// so the Early Check-In / Late Check-Out PopupMenu can display costs inline.
+Map<int, double> earlyCheckInOptionCosts({
+  required List<RoomPriceClass> prices,
+  DateTime? start,
+  DateTime? end,
+  String? selectedPriceUuid,
+  double? extraHoursCustomAmount,
+}) {
+  const perDay = RoomPricingRules.hoursPerDay;
+  RoomPriceClass? rate;
+  if (selectedPriceUuid != null) {
+    for (final p in prices) {
+      if (p.uuid == selectedPriceUuid) {
+        rate = p;
+        break;
+      }
+    }
+  }
+  rate ??=
+      priceForUnit(prices, RoomPriceUnit.daily) ??
+      priceForUnit(prices, RoomPriceUnit.weekly) ??
+      priceForUnit(prices, RoomPriceUnit.monthly) ??
+      priceForUnit(prices, RoomPriceUnit.hourly);
+
+  final dailyCost =
+      priceForUnit(prices, RoomPriceUnit.daily)?.priceValue ??
+      (rate != null && !rate.isCustom
+          ? rate.priceValue * (perDay / unitHours(rate.unit))
+          : 0.0);
+
+  final hourlyRate =
+      priceForUnit(prices, RoomPriceUnit.hourly)?.priceValue ??
+      (dailyCost / perDay);
+
+  int extraHours = 1;
+  if (start != null && end != null && end.isAfter(start)) {
+    final rawMinutes = wallClockMinutes(start, end);
+    final rawHours =
+        RoomPricingRules.roundPartialHourUp
+            ? (rawMinutes + 59) ~/ 60
+            : rawMinutes ~/ 60;
+    final rem = rawHours % perDay;
+    extraHours = (rawHours > perDay && rem > 0) ? rem : 0;
+  }
+
+  return {
+    FullTimeBillingMode.roundUp: roundMoney(dailyCost),
+    FullTimeBillingMode.halfDay: roundMoney(dailyCost * 0.5),
+    FullTimeBillingMode.quarterDay: roundMoney(dailyCost * 0.25),
+    FullTimeBillingMode.addExtraHours: roundMoney(extraHours * hourlyRate),
+    FullTimeBillingMode.waiveExtraHours: 0.0,
+    FullTimeBillingMode.customAmount:
+        (extraHoursCustomAmount != null && extraHoursCustomAmount > 0)
+            ? roundMoney(extraHoursCustomAmount)
+            : 0.0,
+  };
+}
+
+// Calculates the late check-out / overstay charge for each FullTimeBillingMode
+// during check-out when a guest stays past their booked end time.
+Map<int, double> lateCheckOutOptionCosts({
+  required OverstayCharge charge,
+  double? customAmount,
+}) {
+  const perDay = RoomPricingRules.hoursPerDay;
+  final dailyCost =
+      charge.nightPrice ??
+      (charge.hourPrice != null ? roundMoney(charge.hourPrice! * perDay) : 0.0);
+  final hourlyRate = charge.hourPrice ?? (dailyCost / perDay);
+  final wholeNightsCost =
+      charge.nights > 0 ? roundMoney(charge.nights * dailyCost) : 0.0;
+  final extraHours =
+      charge.hours > 0
+          ? charge.hours
+          : (charge.nights == 0 && charge.minutes > 0 ? 1 : 0);
+
+  return {
+    FullTimeBillingMode.roundUp: roundMoney(wholeNightsCost + dailyCost),
+    FullTimeBillingMode.halfDay: roundMoney(wholeNightsCost + dailyCost * 0.5),
+    FullTimeBillingMode.quarterDay: roundMoney(
+      wholeNightsCost + dailyCost * 0.25,
+    ),
+    FullTimeBillingMode.addExtraHours: roundMoney(
+      wholeNightsCost + extraHours * hourlyRate,
+    ),
+    FullTimeBillingMode.waiveExtraHours: roundMoney(wholeNightsCost),
+    FullTimeBillingMode.customAmount:
+        (customAmount != null && customAmount > 0)
+            ? roundMoney(customAmount)
+            : 0.0,
+  };
 }
 
 // What staying past the booked end costs, and how it is made up.

@@ -165,6 +165,9 @@ class TempMainReceipt extends HiveObject {
   @HiveField(49)
   String? customerIdNumber;
 
+  @HiveField(50)
+  String? serviceRecordAttendantName;
+
   TempMainReceipt({
     this.id,
     this.barcode,
@@ -216,6 +219,7 @@ class TempMainReceipt extends HiveObject {
     this.serviceRecordServiceName,
     this.serviceRecordStart,
     this.serviceRecordEnd,
+    this.serviceRecordAttendantName,
   });
 
   factory TempMainReceipt.fromJson(
@@ -307,6 +311,8 @@ class TempMainReceipt extends HiveObject {
               : null,
       customerPhone: json['customer_phone'] as String?,
       customerIdNumber: json['customer_id_number'] as String?,
+      serviceRecordAttendantName:
+          json['service_record_attendant_name'] as String?,
     );
   }
 
@@ -377,6 +383,10 @@ class TempMainReceipt extends HiveObject {
         'service_record_start': serviceRecordStart!.toUtc().toIso8601String(),
       if (serviceRecordEnd != null)
         'service_record_end': serviceRecordEnd!.toUtc().toIso8601String(),
+      if (customerPhone != null) 'customer_phone': customerPhone,
+      if (customerIdNumber != null) 'customer_id_number': customerIdNumber,
+      if (serviceRecordAttendantName != null)
+        'service_record_attendant_name': serviceRecordAttendantName,
     };
   }
 
@@ -429,6 +439,7 @@ class TempMainReceipt extends HiveObject {
     DateTime? serviceRecordEnd,
     String? customerPhone,
     String? customerIdNumber,
+    String? serviceRecordAttendantName,
   }) {
     return TempMainReceipt(
       id: id ?? this.id,
@@ -484,6 +495,8 @@ class TempMainReceipt extends HiveObject {
       serviceRecordEnd: serviceRecordEnd ?? this.serviceRecordEnd,
       customerPhone: customerPhone ?? this.customerPhone,
       customerIdNumber: customerIdNumber ?? this.customerIdNumber,
+      serviceRecordAttendantName:
+          serviceRecordAttendantName ?? this.serviceRecordAttendantName,
     );
   }
 

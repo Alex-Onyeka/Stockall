@@ -132,6 +132,33 @@ class ServiceRecord extends HiveObject {
   @HiveField(32)
   DateTime? updatedAt;
 
+  // 33 was used on an old branch: never use it.
+
+  // Who does the service: one or more ServiceAttendants (comma-separated
+  // UUIDs in attendantUuid) and/or ("Myself") a signed-in user by
+  // attendantUserId. The display names are stored in attendantName.
+  @HiveField(34)
+  String? attendantUuid;
+
+  @HiveField(35)
+  String? attendantUserId;
+
+  @HiveField(36)
+  String? attendantName;
+
+  // When it really started (Start, or the In Progress status). Never before
+  // [start]: starting early moves the booking. Null: not marked as started.
+  @HiveField(37)
+  DateTime? startedAt;
+
+  // The customer didn't come.
+  @HiveField(38)
+  DateTime? noShowAt;
+
+  // Kept free after this booking: the service's buffer when it was made.
+  @HiveField(39)
+  int? bufferMinutes;
+
   ServiceRecord({
     required this.uuid,
     required this.shopId,
@@ -166,9 +193,71 @@ class ServiceRecord extends HiveObject {
     this.sessionUuid,
     required this.createdAt,
     this.updatedAt,
+    this.attendantUuid,
+    this.attendantUserId,
+    this.attendantName,
+    this.startedAt,
+    this.noShowAt,
+    this.bufferMinutes,
   });
 
   double get paid => amountPaid ?? 0;
+
+  bool get isNoShow => noShowAt != null && !isCancelled;
+
+  /// Cancelled or a no-show: the service wasn't given, so nothing more is
+  /// owed and no time is held.
+  bool get isCalledOff => isCancelled || isNoShow;
+
+  /// Encodes one or more attendant UUIDs into the stored [attendantUuid]
+  /// string (single UUID stays unchanged for backwards compatibility).
+  static String? encodeAttendantUuids(Iterable<String> uuids) {
+    final seen = <String>{};
+    final clean = <String>[];
+    for (final raw in uuids) {
+      final trimmed = raw.trim();
+      if (trimmed.isNotEmpty && seen.add(trimmed)) {
+        clean.add(trimmed);
+      }
+    }
+    return clean.isEmpty ? null : clean.join(',');
+  }
+
+  /// All attendant UUIDs assigned to this booking.
+  List<String> get attendantUuidList {
+    final raw = attendantUuid;
+    if (raw == null || raw.trim().isEmpty) return const [];
+    return raw
+        .split(',')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+  }
+
+  /// Whether [uuid] is among the attendants assigned to this booking.
+  bool hasAttendantUuid(String uuid) => attendantUuidList.contains(uuid);
+
+  /// Keys identifying every person assigned to this booking (attendant UUIDs
+  /// and/or `user:<id>` for "Myself").
+  List<String> get attendantKeys => [
+    ...attendantUuidList,
+    if (attendantUserId != null && attendantUserId!.trim().isNotEmpty)
+      'user:${attendantUserId!.trim()}',
+  ];
+
+  /// One or more attendants, or "Myself", were picked.
+  bool get hasAttendant =>
+      attendantUuidList.isNotEmpty ||
+      (attendantUserId != null && attendantUserId!.trim().isNotEmpty);
+
+  /// The name to show: the attendant's, or on older bookings the sub-staff
+  /// picked as attendant.
+  String? get attendantLabel {
+    final name = attendantName?.trim() ?? '';
+    if (name.isNotEmpty) return name;
+    final old = subStaffName?.trim() ?? '';
+    return old.isEmpty ? null : old;
+  }
 
   bool get isCancelled =>
       cancelledAt != null ||
@@ -224,6 +313,12 @@ class ServiceRecord extends HiveObject {
       sessionUuid: json['session_uuid']?.toString(),
       createdAt: date('created_at') ?? DateTime.now(),
       updatedAt: date('updated_at'),
+      attendantUuid: json['attendant_uuid']?.toString(),
+      attendantUserId: json['attendant_user_id']?.toString(),
+      attendantName: json['attendant_name']?.toString(),
+      startedAt: date('started_at'),
+      noShowAt: date('no_show_at'),
+      bufferMinutes: (json['buffer_minutes'] as num?)?.toInt(),
     );
   }
 
@@ -260,6 +355,12 @@ class ServiceRecord extends HiveObject {
       'department_uuid': departmentUuid,
       'department_name': departmentName,
       if (sessionUuid != null) 'session_uuid': sessionUuid,
+      'attendant_uuid': attendantUuid,
+      'attendant_user_id': attendantUserId,
+      'attendant_name': attendantName,
+      'started_at': startedAt?.toUtc().toIso8601String(),
+      'no_show_at': noShowAt?.toUtc().toIso8601String(),
+      'buffer_minutes': bufferMinutes,
       'created_at': createdAt.toUtc().toIso8601String(),
       'updated_at': updatedAt?.toUtc().toIso8601String(),
     };
@@ -299,6 +400,18 @@ class ServiceRecord extends HiveObject {
     String? sessionUuid,
     DateTime? updatedAt,
     bool clearCustomer = false,
+    bool clearCancelledAt = false,
+    bool clearComment = false,
+    String? attendantUuid,
+    String? attendantUserId,
+    String? attendantName,
+    // Drops the saved attendant, so the ones given here replace it.
+    bool clearAttendant = false,
+    DateTime? startedAt,
+    bool clearStartedAt = false,
+    DateTime? noShowAt,
+    bool clearNoShowAt = false,
+    int? bufferMinutes,
   }) {
     return ServiceRecord(
       uuid: uuid,
@@ -323,9 +436,10 @@ class ServiceRecord extends HiveObject {
       amountPaid: amountPaid ?? this.amountPaid,
       serviceStatus:
           clearServiceStatus ? null : (serviceStatus ?? this.serviceStatus),
-      cancelledAt: cancelledAt ?? this.cancelledAt,
-      cancelReason: cancelReason ?? this.cancelReason,
-      comment: comment ?? this.comment,
+      cancelledAt: clearCancelledAt ? null : (cancelledAt ?? this.cancelledAt),
+      cancelReason:
+          clearCancelledAt ? null : (cancelReason ?? this.cancelReason),
+      comment: clearComment ? null : (comment ?? this.comment),
       staffId: staffId,
       staffName: staffName,
       subStaffUuid: clearSubStaff ? null : (subStaffUuid ?? this.subStaffUuid),
@@ -335,6 +449,17 @@ class ServiceRecord extends HiveObject {
       sessionUuid: sessionUuid ?? this.sessionUuid,
       createdAt: createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
+      attendantUuid:
+          clearAttendant ? attendantUuid : (attendantUuid ?? this.attendantUuid),
+      attendantUserId:
+          clearAttendant
+              ? attendantUserId
+              : (attendantUserId ?? this.attendantUserId),
+      attendantName:
+          clearAttendant ? attendantName : (attendantName ?? this.attendantName),
+      startedAt: clearStartedAt ? null : (startedAt ?? this.startedAt),
+      noShowAt: clearNoShowAt ? null : (noShowAt ?? this.noShowAt),
+      bufferMinutes: bufferMinutes ?? this.bufferMinutes,
     );
   }
 }

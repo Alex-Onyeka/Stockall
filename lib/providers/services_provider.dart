@@ -324,6 +324,7 @@ class ServicesProvider extends ChangeNotifier {
                 ),
               )
               .toList();
+      _keepPendingServices(shopId, remoteServices);
 
       await _servicesFunc.insertAllServices(
         shopId,
@@ -339,6 +340,28 @@ class ServicesProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  // Changes that haven't uploaded yet win over the server's list: this
+  // device's services still waiting are put in [remote], deleted ones
+  // taken out.
+  void _keepPendingServices(int shopId, List<ServiceModel> remote) {
+    final pending = _servicesFunc.pendingServiceActions();
+    if (pending.isEmpty) return;
+    remote.removeWhere((s) => pending.containsKey(s.uuid));
+    remote.addAll(
+      _servicesFunc
+          .getServices(shopId)
+          .where(
+            (s) => pending.containsKey(s.uuid) && pending[s.uuid] != 'delete',
+          ),
+    );
+    remote.sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  }
+
+  // True when [uuid] has a change waiting to upload. A new change is then
+  // queued behind it, even online, so they reach the server in order.
+  bool _hasPendingChange(String uuid) =>
+      _servicesFunc.pendingServiceActions().containsKey(uuid);
 
   Future<bool> createService(ServiceModel service) async {
     try {
@@ -433,7 +456,7 @@ class ServicesProvider extends ChangeNotifier {
 
       final isOnline =
           await ConnectivityProvider().isOnline();
-      if (isOnline) {
+      if (isOnline && !_hasPendingChange(service.uuid)) {
         try {
           await _supabase
               .from('services')
@@ -460,6 +483,7 @@ class ServicesProvider extends ChangeNotifier {
           shopId: service.shopId,
           payload: service.toJson(),
         );
+        if (isOnline) await syncPendingOperations();
       }
       return true;
     } catch (e) {
@@ -571,7 +595,7 @@ class ServicesProvider extends ChangeNotifier {
 
       final isOnline =
           await ConnectivityProvider().isOnline();
-      if (isOnline) {
+      if (isOnline && !_hasPendingChange(serviceUuid)) {
         try {
           await _supabase
               .from('services')
@@ -596,6 +620,7 @@ class ServicesProvider extends ChangeNotifier {
           uuid: serviceUuid,
           shopId: shopId,
         );
+        if (isOnline) await syncPendingOperations();
       }
       return true;
     } catch (e) {
@@ -669,7 +694,10 @@ class ServicesProvider extends ChangeNotifier {
               .eq('uuid', uuid)
               .eq('shop_id', shopId);
         }
-        await _servicesFunc.removePendingSyncOperation(key);
+        await _servicesFunc.removePendingSyncOperation(
+          key,
+          uploaded: op['_raw']?.toString(),
+        );
       } catch (e) {
         await mainLocalLog(
           'Pending sync failed for $entity/$uuid: $e',

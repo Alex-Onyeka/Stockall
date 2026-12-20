@@ -11,10 +11,12 @@ import 'package:stockall/pages/products/storage_page/storage_item_history_page/c
 
 class StorageItemHistoryMobile extends StatefulWidget {
   final String? productUuid;
+  final String? subStaffUuid;
   final bool fromItemDetails;
   const StorageItemHistoryMobile({
     super.key,
     required this.productUuid,
+    this.subStaffUuid,
     required this.fromItemDetails,
   });
 
@@ -59,12 +61,15 @@ class StorageItemHistoryMobileState extends State<StorageItemHistoryMobile> {
               history.salesStaffName?.toLowerCase().contains(q) == true ||
               (history.desc?.toLowerCase().contains(q) == true) ||
               history.title.toLowerCase().contains(q);
-          if (widget.productUuid != null) {
-            return history.storageItemUuid == widget.productUuid &&
-                matchesQuery;
-          } else {
-            return matchesQuery;
+          if (widget.productUuid != null &&
+              history.storageItemUuid != widget.productUuid) {
+            return false;
           }
+          if (widget.subStaffUuid != null &&
+              history.salesStaffUuid != widget.subStaffUuid) {
+            return false;
+          }
+          return matchesQuery;
         }).toList();
     return Scaffold(
       appBar: appBar(

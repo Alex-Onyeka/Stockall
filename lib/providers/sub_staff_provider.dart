@@ -28,8 +28,28 @@ class SubStaffProvider extends ChangeNotifier {
       return returnDepartmentProvider()
           .matchesCurrentDepartment(
             departmentUuid: cat.departmentUuid,
+            departmentUuids: cat.effectiveDepartmentUuids,
           );
     }).toList();
+  }
+
+  List<TempSubStaff> salesSubStaffs() {
+    return subStaffs()
+        .where((staff) => staff.isSalesEnabled)
+        .toList();
+  }
+
+  List<TempSubStaff> storageSubStaffs() {
+    return subStaffs()
+        .where((staff) => staff.isStorageEnabled)
+        .toList();
+  }
+
+  TempSubStaff? getSubStaffByIdMain(String uuid) {
+    final matches = subStaffsMain.where(
+      (staff) => staff.uuid == uuid,
+    );
+    return matches.isNotEmpty ? matches.first : null;
   }
 
   final String tableName = 'sub_staff';

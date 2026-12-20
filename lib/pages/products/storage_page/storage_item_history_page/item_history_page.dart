@@ -6,10 +6,12 @@ import 'package:stockall/pages/products/storage_page/storage_item_history_page/p
 
 class StorageItemHistoryPage extends StatefulWidget {
   final String? productUuid;
+  final String? subStaffUuid;
   final bool fromItemDetails;
   const StorageItemHistoryPage({
     super.key,
     this.productUuid,
+    this.subStaffUuid,
     required this.fromItemDetails,
   });
 
@@ -33,11 +35,13 @@ class _StorageItemHistoryPageState extends State<StorageItemHistoryPage> {
         if (constraints.maxWidth < tabletScreenSmall) {
           return StorageItemHistoryMobile(
             productUuid: widget.productUuid,
+            subStaffUuid: widget.subStaffUuid,
             fromItemDetails: widget.fromItemDetails,
           );
         } else {
           return StorageItemHistoryDesktop(
             productUuid: widget.productUuid,
+            subStaffUuid: widget.subStaffUuid,
             fromItemDetails: widget.fromItemDetails,
           );
         }

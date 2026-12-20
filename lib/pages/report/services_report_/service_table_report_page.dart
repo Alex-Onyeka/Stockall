@@ -9,6 +9,7 @@ import 'package:stockall/main.dart';
 import 'package:stockall/pages/report/components/export/report_export_button.dart';
 import 'package:stockall/pages/report/components/report_pager.dart';
 import 'package:stockall/pages/report/services_report_/services_report_logic.dart';
+import 'package:stockall/pages/services/components/service_record_badge.dart';
 import 'package:stockall/pages/services/service_record_details/service_record_details_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/report_access.dart';
@@ -109,6 +110,12 @@ class _ServiceTableReportPageState
         departmentNames: deptNames,
         range: _isAllTime ? null : _range,
       );
+      // Nobody in this period: the filter has nothing to show.
+      if (!_baseRows.any(
+        (r) => r.attendantKey == _filters.attendantKey,
+      )) {
+        _filters.attendantKey = null;
+      }
     } finally {
       if (mounted) setState(() => _loading = false);
     }
@@ -149,19 +156,6 @@ class _ServiceTableReportPageState
     });
   }
 
-  Color _stateColor(ServiceRecordState state) {
-    switch (state) {
-      case ServiceRecordState.active:
-        return Colors.green.shade700;
-      case ServiceRecordState.upcoming:
-        return Colors.blue.shade700;
-      case ServiceRecordState.ended:
-        return Colors.grey.shade700;
-      case ServiceRecordState.cancelled:
-        return Colors.red.shade700;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     if (!canOpenReport(context, ReportId.services)) {
@@ -196,6 +190,8 @@ class _ServiceTableReportPageState
         returnServiceCategoriesProvider(
           context: context,
         ).categories();
+    final attendants =
+        ServicesReportBuilder.attendantOptions(_baseRows);
     final dateFmt = DateFormat('d MMM yyyy, h:mm a');
 
     return Scaffold(
@@ -310,7 +306,7 @@ class _ServiceTableReportPageState
                             decoration: InputDecoration(
                               isDense: true,
                               hintText:
-                                  'Search service, customer, staff...',
+                                  'Search service, customer, attendant...',
                               prefixIcon: const Icon(
                                 Icons.search,
                                 size: 18,
@@ -535,6 +531,54 @@ class _ServiceTableReportPageState
                                   }),
                             ),
                           ),
+                          if (attendants.any(
+                            (a) => a.$1.isNotEmpty,
+                          ))
+                            SizedBox(
+                              width: 180,
+                              child: DropdownButtonFormField<
+                                String?
+                              >(
+                                initialValue:
+                                    _filters.attendantKey,
+                                isDense: true,
+                                decoration:
+                                    const InputDecoration(
+                                      labelText:
+                                          'Attendant',
+                                      filled: true,
+                                      fillColor:
+                                          Colors.white,
+                                      border:
+                                          OutlineInputBorder(),
+                                    ),
+                                items: [
+                                  const DropdownMenuItem(
+                                    value: null,
+                                    child: Text(
+                                      'All Attendants',
+                                    ),
+                                  ),
+                                  for (final (key, label)
+                                      in attendants)
+                                    DropdownMenuItem(
+                                      value: key,
+                                      child: Text(
+                                        label,
+                                        overflow:
+                                            TextOverflow
+                                                .ellipsis,
+                                      ),
+                                    ),
+                                ],
+                                onChanged:
+                                    (v) => setState(() {
+                                      _filters
+                                          .attendantKey = v;
+                                      _page = 1;
+                                    }),
+                              ),
+                            ),
                           if (categories.isNotEmpty)
                             SizedBox(
                               width: 180,
@@ -666,6 +710,11 @@ class _ServiceTableReportPageState
                                         ),
                                         const DataColumn(
                                           label: Text(
+                                            'Attendant',
+                                          ),
+                                        ),
+                                        const DataColumn(
+                                          label: Text(
                                             'Category',
                                           ),
                                         ),
@@ -768,7 +817,7 @@ class _ServiceTableReportPageState
                                             row,
                                           ) {
                                             final color =
-                                                _stateColor(
+                                                serviceStateColor(
                                                   row.state,
                                                 );
                                             return DataRow(
@@ -810,6 +859,11 @@ class _ServiceTableReportPageState
                                                 DataCell(
                                                   Text(
                                                     row.customerLabel,
+                                                  ),
+                                                ),
+                                                DataCell(
+                                                  Text(
+                                                    row.attendantLabel,
                                                   ),
                                                 ),
                                                 DataCell(

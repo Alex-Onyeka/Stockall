@@ -60,13 +60,16 @@ class BookingRecordAdapter
       billingMode: fields[37] as int?,
       customerPhone: fields[38] as String?,
       customerIdNumber: fields[39] as String?,
+      extraHoursCustomAmount: fields[40] as double?,
+      lateCheckOutBillingMode: fields[41] as int?,
+      lateCheckOutCustomAmount: fields[42] as double?,
     );
   }
 
   @override
   void write(BinaryWriter writer, BookingRecord obj) {
     writer
-      ..writeByte(40)
+      ..writeByte(43)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -146,7 +149,13 @@ class BookingRecordAdapter
       ..writeByte(38)
       ..write(obj.customerPhone)
       ..writeByte(39)
-      ..write(obj.customerIdNumber);
+      ..write(obj.customerIdNumber)
+      ..writeByte(40)
+      ..write(obj.extraHoursCustomAmount)
+      ..writeByte(41)
+      ..write(obj.lateCheckOutBillingMode)
+      ..writeByte(42)
+      ..write(obj.lateCheckOutCustomAmount);
   }
 
   @override

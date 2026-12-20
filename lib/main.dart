@@ -74,6 +74,7 @@ import 'package:stockall/providers/room_service_records_provider.dart';
 import 'package:stockall/providers/rooms_provider.dart';
 import 'package:stockall/providers/report_provider.dart';
 import 'package:stockall/providers/sales_provider.dart';
+import 'package:stockall/providers/service_attendants_provider.dart';
 import 'package:stockall/providers/service_categories_provider.dart';
 import 'package:stockall/providers/service_records_provider.dart';
 import 'package:stockall/providers/services_provider.dart';
@@ -578,7 +579,8 @@ BusinessSessionProvider returnBusinessSessionProvider(
   );
 }
 
-BusinessSessionProvider returnBusinessSessionProviderSingle() {
+BusinessSessionProvider
+returnBusinessSessionProviderSingle() {
   return BusinessSessionProvider();
 }
 
@@ -1381,7 +1383,8 @@ RoomAttendantsProvider returnRoomAttendantsProvider({
   }
 }
 
-RoomServiceRecordsProvider returnRoomServiceRecordsProvider({
+RoomServiceRecordsProvider
+returnRoomServiceRecordsProvider({
   BuildContext? context,
   bool listen = true,
 }) {
@@ -1431,6 +1434,20 @@ ServiceRecordsProvider returnServiceRecordsProvider({
     return ServiceRecordsProvider();
   } else {
     return Provider.of<ServiceRecordsProvider>(
+      context,
+      listen: listen,
+    );
+  }
+}
+
+ServiceAttendantsProvider returnServiceAttendantsProvider({
+  BuildContext? context,
+  bool listen = true,
+}) {
+  if (context == null) {
+    return ServiceAttendantsProvider();
+  } else {
+    return Provider.of<ServiceAttendantsProvider>(
       context,
       listen: listen,
     );
@@ -1541,24 +1558,16 @@ class _MyAppState extends State<MyApp>
         ChangeNotifierProvider(
           create: (_) => CompProvider(),
         ),
-        ChangeNotifierProvider.value(
-          value: NavProvider(),
-        ),
-        ChangeNotifierProvider.value(
-          value: DataProvider(),
-        ),
+        ChangeNotifierProvider.value(value: NavProvider()),
+        ChangeNotifierProvider.value(value: DataProvider()),
         ChangeNotifierProvider.value(
           value: CustomersProvider(),
         ),
         ChangeNotifierProvider(
           create: (_) => ValidateInputProvider(),
         ),
-        ChangeNotifierProvider.value(
-          value: ShopProvider(),
-        ),
-        ChangeNotifierProvider.value(
-          value: UserProvider(),
-        ),
+        ChangeNotifierProvider.value(value: ShopProvider()),
+        ChangeNotifierProvider.value(value: UserProvider()),
         ChangeNotifierProvider.value(
           value: ReceiptsProvider(),
         ),
@@ -1729,6 +1738,9 @@ class _MyAppState extends State<MyApp>
         ),
         ChangeNotifierProvider.value(
           value: ServiceRecordsProvider(),
+        ),
+        ChangeNotifierProvider.value(
+          value: ServiceAttendantsProvider(),
         ),
         ChangeNotifierProvider.value(
           value: ServiceCategoriesProvider(),

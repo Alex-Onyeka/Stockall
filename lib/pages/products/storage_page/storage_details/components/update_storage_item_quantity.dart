@@ -7,6 +7,7 @@ import 'package:stockall/classes/temp_storage_item_history/storage_item_history.
 import 'package:stockall/classes/temp_storage_item_history/storage_item_history_event_class.dart';
 import 'package:stockall/classes/temp_storage_product/storage_transfer.dart';
 import 'package:stockall/classes/temp_storage_product/temp_storage_products.dart';
+import 'package:stockall/classes/temp_sub_staff/temp_sub_staff.dart';
 import 'package:stockall/classes/user_class/temp_user_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
@@ -86,8 +87,49 @@ class _StorageQuantityUpdateWidgetState
   int currentIndex = 0;
   String? productUuid;
   String? staffUuid;
+  bool isSubStaffSelected = false;
   String? departmentUuid;
   String? unitUuid;
+
+  String? _selectedStaffName() {
+    if (staffUuid == null) return null;
+    if (isSubStaffSelected) {
+      final sub =
+          returnSubStaffProvider().subStaffsMain
+              .where((s) => s.uuid == staffUuid)
+              .firstOrNull;
+      return sub?.staffName;
+    }
+    final user =
+        returnUserProviderSingle().usersMain
+            .where((u) => u.userId == staffUuid)
+            .firstOrNull;
+    return user?.name;
+  }
+
+  List<String> _selectedStaffDepartmentUuids() {
+    if (staffUuid == null) return const [];
+    if (isSubStaffSelected) {
+      final sub =
+          returnSubStaffProvider().subStaffsMain
+              .where((s) => s.uuid == staffUuid)
+              .firstOrNull;
+      if (sub == null) return const [];
+      return sub.effectiveDepartmentUuids
+          .where((u) => u.trim().isNotEmpty)
+          .toSet()
+          .toList();
+    }
+    final user =
+        returnUserProviderSingle().usersMain
+            .where((u) => u.userId == staffUuid)
+            .firstOrNull;
+    if (user == null) return const [];
+    return (user.departmentUuids ?? const [])
+        .where((u) => u.trim().isNotEmpty)
+        .toSet()
+        .toList();
+  }
 
   // Entered quantity in getActualQuantity units (area for 2D).
   double storageActualFromEntered(double quantity) {
@@ -122,6 +164,10 @@ class _StorageQuantityUpdateWidgetState
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (returnUserProviderSingle().usersMain.isEmpty) {
         await returnUserProviderSingle().fetchUsersByShop();
+        if (mounted) setState(() {});
+      }
+      if (returnSubStaffProvider().subStaffsMain.isEmpty) {
+        await returnSubStaffProvider().getSubStaffs();
         if (mounted) setState(() {});
       }
       if (returnShopProvider()
@@ -271,6 +317,7 @@ class _StorageQuantityUpdateWidgetState
                       currentIndex = 0;
                       productUuid = null;
                       staffUuid = null;
+                      isSubStaffSelected = false;
                       unitUuid = null;
                     });
                   },
@@ -286,6 +333,7 @@ class _StorageQuantityUpdateWidgetState
                       currentIndex = 1;
                       productUuid = null;
                       staffUuid = null;
+                      isSubStaffSelected = false;
                       unitUuid = null;
                       quantityController.text = '0';
                     });
@@ -302,6 +350,7 @@ class _StorageQuantityUpdateWidgetState
                       currentIndex = 2;
                       productUuid = null;
                       staffUuid = null;
+                      isSubStaffSelected = false;
                       unitUuid = null;
                     });
                   },
@@ -694,180 +743,368 @@ class _StorageQuantityUpdateWidgetState
                       ),
                       SelectProductButton(
                         icon:
-                            returnUserProviderSingle()
-                                    .usersMain
-                                    .where(
-                                      (user) =>
-                                          user.userId ==
-                                          staffUuid,
-                                    )
-                                    .isNotEmpty
+                            _selectedStaffName() != null
                                 ? Icons.clear
                                 : Icons.add,
                         isBold:
-                            returnUserProviderSingle()
-                                .usersMain
-                                .where(
-                                  (user) =>
-                                      user.userId ==
-                                      staffUuid,
-                                )
-                                .isNotEmpty,
+                            _selectedStaffName() != null,
                         theme: theme,
                         title:
-                            returnUserProviderSingle()
-                                    .usersMain
-                                    .where(
-                                      (user) =>
-                                          user.userId ==
-                                          staffUuid,
-                                    )
-                                    .isNotEmpty
+                            _selectedStaffName() != null
                                 ? cutLongText(
-                                  returnUserProviderSingle()
-                                      .usersMain
-                                      .where(
-                                        (user) =>
-                                            user.userId ==
-                                            staffUuid,
-                                      )
-                                      .first
-                                      .name,
+                                  _selectedStaffName()!,
                                   10,
                                 )
                                 : 'Staff',
                         action: () {
-                          returnUserProviderSingle()
-                                  .usersMain
-                                  .where(
-                                    (user) =>
-                                        user.userId ==
-                                        staffUuid,
-                                  )
-                                  .isNotEmpty
+                          _selectedStaffName() != null
                               ? setState(() {
                                 staffUuid = null;
+                                isSubStaffSelected = false;
                               })
                               : showDialog(
                                 context: context,
                                 builder: (userContext) {
-                                  return DialogTemplate(
-                                    theme: theme,
-                                    message:
-                                        'Choose from the List of Staffs below',
-                                    title: 'Select Staff',
-                                    action: () {},
-                                    showBottomActionButtons:
-                                        false,
-                                    widget: SizedBox(
-                                      height:
-                                          screenHeight(
-                                            context,
-                                          ) -
-                                          150,
-                                      child: Builder(
-                                        builder: (context) {
-                                          if (returnUserProviderSingle()
-                                              .usersMain
-                                              .isEmpty) {
-                                            return EmptyWidgetDisplayOnly(
-                                              title:
-                                                  'No Staffs',
-                                              subText:
-                                                  'You have not created any Staffs',
-                                              theme: theme,
-                                              height: 30,
-                                              icon:
-                                                  Icons
-                                                      .clear,
-                                            );
-                                          } else {
-                                            return SingleChildScrollView(
-                                              child: Column(
-                                                spacing: 5,
-                                                children:
-                                                    returnUserProviderSingle()
-                                                        .usersMain
-                                                        .map(
-                                                          (
-                                                            user,
-                                                          ) => InkWell(
-                                                            mouseCursor:
-                                                                SystemMouseCursors.click,
-                                                            onTap: () {
-                                                              setState(
-                                                                () {
-                                                                  if (staffUuid ==
-                                                                      user.userId) {
-                                                                    staffUuid =
-                                                                        null;
-                                                                  } else {
-                                                                    staffUuid =
-                                                                        user.userId;
-                                                                  }
-                                                                },
-                                                              );
-                                                              Navigator.of(
-                                                                userContext,
-                                                              ).pop();
-                                                            },
-                                                            child: Padding(
-                                                              padding: EdgeInsetsGeometry.symmetric(
-                                                                vertical:
-                                                                    10,
-                                                                horizontal:
-                                                                    10,
-                                                              ),
-                                                              child: Row(
-                                                                mainAxisAlignment:
-                                                                    MainAxisAlignment.spaceBetween,
-                                                                spacing:
-                                                                    5,
-                                                                children: [
-                                                                  Row(
-                                                                    spacing:
-                                                                        10,
-                                                                    children: [
-                                                                      Icon(
-                                                                        size:
-                                                                            14,
-                                                                        color:
-                                                                            theme.lightModeColor.prColor300,
-                                                                        Icons.width_normal_rounded,
-                                                                      ),
-                                                                      Text(
-                                                                        style: TextStyle(
-                                                                          fontSize:
-                                                                              theme.mobileTexts.b4.fontSize,
-                                                                          fontWeight:
-                                                                              FontWeight.bold,
-                                                                        ),
-                                                                        user.name,
-                                                                      ),
-                                                                    ],
-                                                                  ),
-                                                                  Icon(
-                                                                    size:
-                                                                        16,
-                                                                    color:
-                                                                        Colors.grey,
-                                                                    staffUuid ==
-                                                                            user.userId
-                                                                        ? Icons.check
-                                                                        : Icons.add,
-                                                                  ),
-                                                                ],
-                                                              ),
-                                                            ),
-                                                          ),
-                                                        )
-                                                        .toList(),
+                                  int staffTabIndex =
+                                      isSubStaffSelected
+                                          ? 1
+                                          : 0;
+                                  return StatefulBuilder(
+                                    builder: (
+                                      dialogContext,
+                                      setDialogState,
+                                    ) {
+                                      final realStaffs =
+                                          returnUserProviderSingle()
+                                              .usersMain;
+                                      final subStaffs =
+                                          returnSubStaffProvider(
+                                            context:
+                                                dialogContext,
+                                          ).storageSubStaffs();
+                                      return DialogTemplate(
+                                        theme: theme,
+                                        message:
+                                            'Choose from the List of Staffs below',
+                                        title:
+                                            'Select Staff',
+                                        action: () {},
+                                        showBottomActionButtons:
+                                            false,
+                                        widget: ConstrainedBox(
+                                          constraints:
+                                              BoxConstraints(
+                                                maxWidth:
+                                                    600,
+                                                maxHeight:
+                                                    screenHeight(
+                                                      context,
+                                                    ) -
+                                                    250,
                                               ),
-                                            );
-                                          }
-                                        },
-                                      ),
-                                    ),
+                                          child: Column(
+                                            spacing: 10,
+                                            children: [
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.all(
+                                                      3,
+                                                    ),
+                                                decoration: BoxDecoration(
+                                                  color:
+                                                      Colors
+                                                          .grey
+                                                          .shade100,
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                        8,
+                                                      ),
+                                                  border: Border.all(
+                                                    color:
+                                                        Colors.grey.shade200,
+                                                  ),
+                                                ),
+                                                child: Row(
+                                                  spacing:
+                                                      4,
+                                                  children: [
+                                                    ToggleButton(
+                                                      theme:
+                                                          theme,
+                                                      currentIndex:
+                                                          staffTabIndex,
+                                                      myIndex:
+                                                          0,
+                                                      title:
+                                                          'Real Staffs',
+                                                      icon:
+                                                          Icons.verified_user_outlined,
+                                                      action: () {
+                                                        returnUserProviderSingle().fetchUsersByShop();
+                                                        setDialogState(() {
+                                                          staffTabIndex =
+                                                              0;
+                                                        });
+                                                      },
+                                                    ),
+                                                    ToggleButton(
+                                                      theme:
+                                                          theme,
+                                                      currentIndex:
+                                                          staffTabIndex,
+                                                      myIndex:
+                                                          1,
+                                                      title:
+                                                          'Sub Staffs',
+                                                      icon:
+                                                          Icons.people_outline_rounded,
+                                                      action: () {
+                                                        returnSubStaffProvider().getSubStaffs();
+                                                        setDialogState(() {
+                                                          staffTabIndex =
+                                                              1;
+                                                        });
+                                                      },
+                                                    ),
+                                                  ],
+                                                ),
+                                              ),
+                                              Expanded(
+                                                child: Builder(
+                                                  builder: (
+                                                    context,
+                                                  ) {
+                                                    if (staffTabIndex ==
+                                                        0) {
+                                                      if (realStaffs
+                                                          .isEmpty) {
+                                                        return EmptyWidgetDisplayOnly(
+                                                          title:
+                                                              'No Real Staffs',
+                                                          subText:
+                                                              'You have not created any Staffs',
+                                                          theme:
+                                                              theme,
+                                                          height:
+                                                              30,
+                                                          icon:
+                                                              Icons.clear,
+                                                        );
+                                                      }
+                                                      return RefreshIndicator(
+                                                        onRefresh: () {
+                                                          return returnUserProviderSingle().fetchUsersByShop();
+                                                        },
+                                                        child: SingleChildScrollView(
+                                                          child: Column(
+                                                            children:
+                                                                realStaffs
+                                                                    .map(
+                                                                      (
+                                                                        user,
+                                                                      ) => InkWell(
+                                                                        mouseCursor:
+                                                                            SystemMouseCursors.click,
+                                                                        onTap: () {
+                                                                          setState(
+                                                                            () {
+                                                                              if (!isSubStaffSelected &&
+                                                                                  staffUuid ==
+                                                                                      user.userId) {
+                                                                                staffUuid =
+                                                                                    null;
+                                                                              } else {
+                                                                                staffUuid =
+                                                                                    user.userId;
+                                                                                isSubStaffSelected =
+                                                                                    false;
+                                                                              }
+                                                                            },
+                                                                          );
+                                                                          Navigator.of(
+                                                                            userContext,
+                                                                          ).pop();
+                                                                        },
+                                                                        child: Padding(
+                                                                          padding: const EdgeInsets.symmetric(
+                                                                            vertical:
+                                                                                10,
+                                                                            horizontal:
+                                                                                10,
+                                                                          ),
+                                                                          child: Row(
+                                                                            mainAxisAlignment:
+                                                                                MainAxisAlignment.spaceBetween,
+                                                                            spacing:
+                                                                                5,
+                                                                            children: [
+                                                                              Expanded(
+                                                                                child: Row(
+                                                                                  spacing:
+                                                                                      10,
+                                                                                  children: [
+                                                                                    Icon(
+                                                                                      size:
+                                                                                          14,
+                                                                                      color:
+                                                                                          theme.lightModeColor.prColor300,
+                                                                                      Icons.person_outline_rounded,
+                                                                                    ),
+                                                                                    Expanded(
+                                                                                      child: Text(
+                                                                                        style: TextStyle(
+                                                                                          fontSize:
+                                                                                              theme.mobileTexts.b4.fontSize,
+                                                                                          fontWeight:
+                                                                                              FontWeight.bold,
+                                                                                        ),
+                                                                                        user.name,
+                                                                                      ),
+                                                                                    ),
+                                                                                  ],
+                                                                                ),
+                                                                              ),
+                                                                              Icon(
+                                                                                size:
+                                                                                    16,
+                                                                                color:
+                                                                                    Colors.grey,
+                                                                                !isSubStaffSelected &&
+                                                                                        staffUuid ==
+                                                                                            user.userId
+                                                                                    ? Icons.check
+                                                                                    : Icons.add,
+                                                                              ),
+                                                                            ],
+                                                                          ),
+                                                                        ),
+                                                                      ),
+                                                                    )
+                                                                    .toList(),
+                                                          ),
+                                                        ),
+                                                      );
+                                                    } else {
+                                                      if (subStaffs
+                                                          .isEmpty) {
+                                                        return EmptyWidgetDisplayOnly(
+                                                          title:
+                                                              'No Sub Staffs',
+                                                          subText:
+                                                              'No Sub Staffs have Storage turned on.',
+                                                          theme:
+                                                              theme,
+                                                          height:
+                                                              30,
+                                                          icon:
+                                                              Icons.clear,
+                                                        );
+                                                      }
+                                                      return RefreshIndicator(
+                                                        onRefresh: () {
+                                                          return returnSubStaffProvider().getSubStaffs();
+                                                        },
+                                                        child: SingleChildScrollView(
+                                                          child: Column(
+                                                            children:
+                                                                subStaffs
+                                                                    .map(
+                                                                      (
+                                                                        subStaff,
+                                                                      ) => InkWell(
+                                                                        mouseCursor:
+                                                                            SystemMouseCursors.click,
+                                                                        onTap: () {
+                                                                          setState(
+                                                                            () {
+                                                                              if (isSubStaffSelected &&
+                                                                                  staffUuid ==
+                                                                                      subStaff.uuid) {
+                                                                                staffUuid =
+                                                                                    null;
+                                                                                isSubStaffSelected =
+                                                                                    false;
+                                                                              } else {
+                                                                                staffUuid =
+                                                                                    subStaff.uuid;
+                                                                                isSubStaffSelected =
+                                                                                    true;
+                                                                              }
+                                                                            },
+                                                                          );
+                                                                          Navigator.of(
+                                                                            userContext,
+                                                                          ).pop();
+                                                                        },
+                                                                        child: Padding(
+                                                                          padding: const EdgeInsets.symmetric(
+                                                                            vertical:
+                                                                                10,
+                                                                            horizontal:
+                                                                                10,
+                                                                          ),
+                                                                          child: Row(
+                                                                            mainAxisAlignment:
+                                                                                MainAxisAlignment.spaceBetween,
+                                                                            spacing:
+                                                                                5,
+                                                                            children: [
+                                                                              Expanded(
+                                                                                child: Row(
+                                                                                  spacing:
+                                                                                      10,
+                                                                                  children: [
+                                                                                    Icon(
+                                                                                      size:
+                                                                                          14,
+                                                                                      color:
+                                                                                          theme.lightModeColor.secColor200,
+                                                                                      Icons.person,
+                                                                                    ),
+                                                                                    Expanded(
+                                                                                      child: Text(
+                                                                                        style: TextStyle(
+                                                                                          fontSize:
+                                                                                              theme.mobileTexts.b4.fontSize,
+                                                                                          fontWeight:
+                                                                                              FontWeight.bold,
+                                                                                        ),
+                                                                                        subStaff.staffName ??
+                                                                                            'Sub Staff',
+                                                                                      ),
+                                                                                    ),
+                                                                                  ],
+                                                                                ),
+                                                                              ),
+                                                                              Icon(
+                                                                                size:
+                                                                                    16,
+                                                                                color:
+                                                                                    Colors.grey,
+                                                                                isSubStaffSelected &&
+                                                                                        staffUuid ==
+                                                                                            subStaff.uuid
+                                                                                    ? Icons.check
+                                                                                    : Icons.add,
+                                                                              ),
+                                                                            ],
+                                                                          ),
+                                                                        ),
+                                                                      ),
+                                                                    )
+                                                                    .toList(),
+                                                          ),
+                                                        ),
+                                                      );
+                                                    }
+                                                  },
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      );
+                                    },
                                   );
                                 },
                               );
@@ -1065,6 +1302,26 @@ class _StorageQuantityUpdateWidgetState
                       if (quantityController
                           .text
                           .isNotEmpty) {
+                        if (currentIndex != 2 &&
+                            manageDepts &&
+                            departmentUuid == null &&
+                            _selectedStaffDepartmentUuids()
+                                    .length >=
+                                2) {
+                          showDialog(
+                            context: context,
+                            builder: (errorContext) {
+                              return InfoAlert(
+                                theme: theme,
+                                message:
+                                    'The selected staff belongs to multiple departments. Please select a department for this transaction and try again.',
+                                title:
+                                    'Department Required',
+                              );
+                            },
+                          );
+                          return;
+                        }
                         showDialog(
                           context: context,
                           builder: (actionContext) {
@@ -1317,8 +1574,19 @@ class _StorageQuantityUpdateWidgetState
                                     product: newPr,
                                   );
                                 }
+                                final staffDeptUuids =
+                                    _selectedStaffDepartmentUuids();
+                                final autoStaffDeptUuid =
+                                    currentIndex != 2 &&
+                                            staffDeptUuids
+                                                    .length ==
+                                                1
+                                        ? staffDeptUuids
+                                            .first
+                                        : null;
                                 final targetDeptUuid =
                                     departmentUuid ??
+                                    autoStaffDeptUuid ??
                                     newPr?.departmentUuid;
                                 var depts =
                                     returnDepartmentProvider()
@@ -1334,18 +1602,46 @@ class _StorageQuantityUpdateWidgetState
                                     depts.isNotEmpty
                                         ? depts.first
                                         : null;
-                                var usersTemp =
-                                    returnUserProviderSingle()
-                                        .usersMain
-                                        .where(
-                                          (user) =>
-                                              user.userId ==
-                                              staffUuid,
-                                        );
-                                TempUserClass? user =
-                                    usersTemp.isNotEmpty
-                                        ? usersTemp.first
-                                        : null;
+                                TempUserClass? user;
+                                TempSubStaff?
+                                selectedSubStaff;
+                                if (isSubStaffSelected) {
+                                  final subTemp =
+                                      returnSubStaffProvider()
+                                          .subStaffsMain
+                                          .where(
+                                            (s) =>
+                                                s.uuid ==
+                                                staffUuid,
+                                          );
+                                  selectedSubStaff =
+                                      subTemp.isNotEmpty
+                                          ? subTemp.first
+                                          : null;
+                                } else {
+                                  final usersTemp =
+                                      returnUserProviderSingle()
+                                          .usersMain
+                                          .where(
+                                            (user) =>
+                                                user.userId ==
+                                                staffUuid,
+                                          );
+                                  user =
+                                      usersTemp.isNotEmpty
+                                          ? usersTemp.first
+                                          : null;
+                                }
+                                final resolvedSalesStaffUuid =
+                                    isSubStaffSelected
+                                        ? selectedSubStaff
+                                            ?.uuid
+                                        : user?.userId;
+                                final resolvedSalesStaffName =
+                                    isSubStaffSelected
+                                        ? selectedSubStaff
+                                            ?.staffName
+                                        : user?.name;
                                 String desc() {
                                   if (commentController
                                       .text
@@ -1485,9 +1781,9 @@ class _StorageQuantityUpdateWidgetState
                                   storageStaffName:
                                       currentUser().name,
                                   salesStaffUuid:
-                                      user?.userId,
+                                      resolvedSalesStaffUuid,
                                   salesStaffName:
-                                      user?.name,
+                                      resolvedSalesStaffName,
                                   storageItemOldValue:
                                       formatLargeNumberDouble(
                                         widget

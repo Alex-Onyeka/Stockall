@@ -133,9 +133,14 @@ class ServicesFunc {
   }) async {
     if (!_initialized) return;
     final key = '${entity}_$uuid';
+    // One entry per record. An update on top of a queued create stays a
+    // create: the row isn't on the server yet, so there is nothing to
+    // update there.
+    final replacesCreate =
+        action == 'update' && _queuedAction(key) == 'create';
     final entry = jsonEncode({
       'entity': entity,
-      'action': action,
+      'action': replacesCreate ? 'create' : action,
       'uuid': uuid,
       'shop_id': shopId,
       'payload': payload,
@@ -143,6 +148,23 @@ class ServicesFunc {
     });
     await pendingSyncBox.put(key, entry);
   }
+
+  String? _queuedAction(String key) {
+    final raw = pendingSyncBox.get(key);
+    if (raw == null) return null;
+    try {
+      return (jsonDecode(raw) as Map)['action']?.toString();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // The queued actions ('create', 'update', 'delete') by service uuid.
+  Map<String, String> pendingServiceActions() => {
+    for (final op in getPendingSyncOperations())
+      if (op['entity'] == 'service')
+        op['uuid'].toString(): op['action'].toString(),
+  };
 
   List<Map<String, dynamic>> getPendingSyncOperations() {
     if (!_initialized) return [];
@@ -153,14 +175,21 @@ class ServicesFunc {
       try {
         final decoded = Map<String, dynamic>.from(jsonDecode(raw) as Map);
         decoded['_key'] = key.toString();
+        decoded['_raw'] = raw;
         ops.add(decoded);
       } catch (_) {}
     }
     return ops;
   }
 
-  Future<void> removePendingSyncOperation(String key) async {
+  // With [uploaded] (an operation's '_raw'), the entry is kept when a
+  // newer change replaced it while that one was uploading.
+  Future<void> removePendingSyncOperation(
+    String key, {
+    String? uploaded,
+  }) async {
     if (!_initialized) return;
+    if (uploaded != null && pendingSyncBox.get(key) != uploaded) return;
     await pendingSyncBox.delete(key);
   }
 

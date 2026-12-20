@@ -480,4 +480,110 @@ void main() {
       expect(result.total, 0);
     });
   });
+
+  group('early check-in / late check-out billing modes', () {
+    final start = DateTime(2026, 6, 1, 10, 0); // 2h early (26h stay)
+    final end = DateTime(2026, 6, 2, 12, 0);
+
+    test('Charge Half Day adds 50% of daily rate for partial extra hours', () {
+      final result = priceBooking(
+        prices: [hourly, daily],
+        start: start,
+        end: end,
+        bookingType: BookingType.fullTime,
+        billingMode: FullTimeBillingMode.halfDay,
+      );
+      expect(result.billedHours, 24);
+      expect(result.extraHours, 2);
+      expect(result.extraHoursAmount, 5000);
+      expect(result.subtotal, 15000);
+      expect(result.total, 15000);
+    });
+
+    test('Charge Quarterly adds 25% of daily rate for partial extra hours', () {
+      final result = priceBooking(
+        prices: [hourly, daily],
+        start: start,
+        end: end,
+        bookingType: BookingType.fullTime,
+        billingMode: FullTimeBillingMode.quarterDay,
+      );
+      expect(result.billedHours, 24);
+      expect(result.extraHours, 2);
+      expect(result.extraHoursAmount, 2500);
+      expect(result.subtotal, 12500);
+      expect(result.total, 12500);
+    });
+
+    test('Custom Amount adds entered extra amount on top of whole days', () {
+      final result = priceBooking(
+        prices: [hourly, daily],
+        start: start,
+        end: end,
+        bookingType: BookingType.fullTime,
+        billingMode: FullTimeBillingMode.customAmount,
+        extraHoursCustomAmount: 3500,
+      );
+      expect(result.billedHours, 24);
+      expect(result.extraHoursAmount, 3500);
+      expect(result.subtotal, 13500);
+      expect(result.total, 13500);
+    });
+
+    test('exact whole day stay adds 0 for halfDay and quarterDay', () {
+      final exactEnd = DateTime(2026, 6, 2, 10, 0);
+      final half = priceBooking(
+        prices: [hourly, daily],
+        start: start,
+        end: exactEnd,
+        bookingType: BookingType.fullTime,
+        billingMode: FullTimeBillingMode.halfDay,
+      );
+      final quarter = priceBooking(
+        prices: [hourly, daily],
+        start: start,
+        end: exactEnd,
+        bookingType: BookingType.fullTime,
+        billingMode: FullTimeBillingMode.quarterDay,
+      );
+      expect(half.total, 10000);
+      expect(quarter.total, 10000);
+    });
+
+    test('earlyCheckInOptionCosts returns expected costs in menu order', () {
+      final costs = earlyCheckInOptionCosts(
+        prices: [hourly, daily],
+        start: start,
+        end: end,
+        extraHoursCustomAmount: 3500,
+      );
+      expect(costs[FullTimeBillingMode.roundUp], 10000);
+      expect(costs[FullTimeBillingMode.halfDay], 5000);
+      expect(costs[FullTimeBillingMode.quarterDay], 2500);
+      expect(costs[FullTimeBillingMode.addExtraHours], 4000);
+      expect(costs[FullTimeBillingMode.waiveExtraHours], 0);
+      expect(costs[FullTimeBillingMode.customAmount], 3500);
+    });
+
+    test('lateCheckOutOptionCosts computes all 6 check-out options', () {
+      const overstay = OverstayCharge(
+        minutes: 150, // 2h 30m -> 0 nights, 3 hours
+        nights: 0,
+        hours: 3,
+        nightPrice: 20000,
+        hourPrice: 2500,
+        amount: 7500,
+      );
+      final costs = lateCheckOutOptionCosts(
+        charge: overstay,
+        customAmount: 4000,
+      );
+      expect(costs[FullTimeBillingMode.roundUp], 20000);
+      expect(costs[FullTimeBillingMode.halfDay], 10000);
+      expect(costs[FullTimeBillingMode.quarterDay], 5000);
+      expect(costs[FullTimeBillingMode.addExtraHours], 7500);
+      expect(costs[FullTimeBillingMode.waiveExtraHours], 0);
+      expect(costs[FullTimeBillingMode.customAmount], 4000);
+    });
+  });
 }

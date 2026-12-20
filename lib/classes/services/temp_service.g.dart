@@ -48,13 +48,16 @@ class ServiceModelAdapter extends TypeAdapter<ServiceModel> {
       useMultiplePrices: fields[43] as bool,
       pricesList: (fields[44] as List?)?.cast<ProductPricesClass>(),
       unavailableReason: fields[45] as String?,
+      attendantUuids: (fields[46] as List?)?.cast<String>(),
+      durationMinutes: fields[47] as int?,
+      bufferMinutes: fields[48] == null ? 0 : fields[48] as int?,
     );
   }
 
   @override
   void write(BinaryWriter writer, ServiceModel obj) {
     writer
-      ..writeByte(31)
+      ..writeByte(34)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -116,7 +119,13 @@ class ServiceModelAdapter extends TypeAdapter<ServiceModel> {
       ..writeByte(44)
       ..write(obj.pricesList)
       ..writeByte(45)
-      ..write(obj.unavailableReason);
+      ..write(obj.unavailableReason)
+      ..writeByte(46)
+      ..write(obj.attendantUuids)
+      ..writeByte(47)
+      ..write(obj.durationMinutes)
+      ..writeByte(48)
+      ..write(obj.bufferMinutes);
   }
 
   @override

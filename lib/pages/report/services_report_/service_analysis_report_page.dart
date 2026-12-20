@@ -9,6 +9,7 @@ import 'package:stockall/main.dart';
 import 'package:stockall/pages/report/components/export/report_export_button.dart';
 import 'package:stockall/pages/report/services_report_/service_table_report_page.dart';
 import 'package:stockall/pages/report/services_report_/services_report_logic.dart';
+import 'package:stockall/pages/services/components/service_record_badge.dart';
 import 'package:stockall/services/report_access.dart';
 
 class ServiceAnalysisReportPage extends StatefulWidget {
@@ -25,8 +26,8 @@ class _ServiceAnalysisReportPageState
   ServiceAnalysisPeriod _period =
       ServiceAnalysisPeriod.thisMonth;
   DateTimeRange? _customRange;
-  int _distribTab =
-      0; // 0: Service, 1: Category, 2: Customer, 3: Staff
+  // 0: Service, 1: Category, 2: Customer, 3: Attendant, 4: Created By
+  int _distribTab = 0;
   List<ServiceReportRow> _rows = [];
 
   @override
@@ -130,6 +131,8 @@ class _ServiceAnalysisReportPageState
       case 2:
         return ServiceReportGroupBy.customer;
       case 3:
+        return ServiceReportGroupBy.attendant;
+      case 4:
         return ServiceReportGroupBy.staff;
       default:
         return ServiceReportGroupBy.service;
@@ -598,11 +601,26 @@ class _ServiceAnalysisReportPageState
                                             .cancelled,
                                       ),
                                 ),
+                                _StatusBarRow(
+                                  label: 'No-Show',
+                                  count: totals.noShowCount,
+                                  total:
+                                      totals.totalRecords,
+                                  color: serviceStateColor(
+                                    ServiceRecordState
+                                        .noShow,
+                                  ),
+                                  onTap:
+                                      () => _openFilteredTable(
+                                        ServiceRecordState
+                                            .noShow,
+                                      ),
+                                ),
                               ],
                             ),
                           ),
 
-                          // Distribution Breakdown (By Service / Category / Customer / Staff)
+                          // Distribution Breakdown (By Service / Category / Customer / Attendant / Creator)
                           _AnalysisCard(
                             title: 'Revenue Distribution',
                             icon:
@@ -627,7 +645,11 @@ class _ServiceAnalysisReportPageState
                                             2,
                                             'By Customer',
                                           ),
-                                          (3, 'By Staff'),
+                                          (
+                                            3,
+                                            'By Attendant',
+                                          ),
+                                          (4, 'Created By'),
                                         ])
                                       ChoiceChip(
                                         visualDensity:
@@ -651,7 +673,7 @@ class _ServiceAnalysisReportPageState
                                 ),
                                 if (distribBuckets.isEmpty)
                                   Text(
-                                    'No non-cancelled revenue records in this period.',
+                                    'No service revenue in this period.',
                                     style: TextStyle(
                                       color:
                                           Colors

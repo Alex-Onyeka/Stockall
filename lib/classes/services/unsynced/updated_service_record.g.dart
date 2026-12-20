@@ -18,15 +18,18 @@ class UpdatedServiceRecordAdapter extends TypeAdapter<UpdatedServiceRecord> {
     };
     return UpdatedServiceRecord(
       record: fields[0] as ServiceRecord,
+      changedColumns: (fields[1] as List?)?.cast<String>(),
     );
   }
 
   @override
   void write(BinaryWriter writer, UpdatedServiceRecord obj) {
     writer
-      ..writeByte(1)
+      ..writeByte(2)
       ..writeByte(0)
-      ..write(obj.record);
+      ..write(obj.record)
+      ..writeByte(1)
+      ..write(obj.changedColumns);
   }
 
   @override

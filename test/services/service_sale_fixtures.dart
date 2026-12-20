@@ -32,6 +32,7 @@ import 'package:stockall/providers/notifications_provider.dart';
 import 'package:stockall/providers/orders_provider.dart';
 import 'package:stockall/providers/receipts_provider.dart';
 import 'package:stockall/providers/sales_provider.dart';
+import 'package:stockall/providers/service_attendants_provider.dart';
 import 'package:stockall/providers/service_categories_provider.dart';
 import 'package:stockall/providers/service_records_provider.dart';
 import 'package:stockall/providers/services_provider.dart';
@@ -363,6 +364,9 @@ Future<void> pumpSales(
         ),
         ChangeNotifierProvider<ServiceRecordsProvider>.value(
           value: ServiceRecordsProvider(),
+        ),
+        ChangeNotifierProvider<ServiceAttendantsProvider>.value(
+          value: ServiceAttendantsProvider(),
         ),
         ChangeNotifierProvider<ServiceCategoriesProvider>.value(
           value: ServiceCategoriesProvider(),

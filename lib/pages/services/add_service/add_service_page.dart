@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/services/service_constants.dart';
+import 'package:stockall/classes/services/service_record_logic.dart';
 import 'package:stockall/classes/services/temp_service.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
@@ -11,6 +12,7 @@ import 'package:stockall/components/major/desktop_center_container.dart';
 import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/components/text_fields/main_dropdown.dart';
 import 'package:stockall/components/text_fields/money_textfield.dart';
+import 'package:stockall/components/text_fields/number_textfield.dart';
 import 'package:stockall/constants/bottom_sheet_widgets.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
@@ -24,9 +26,11 @@ import 'package:stockall/pages/products/add_product_one/platforms/components/mar
 import 'package:stockall/pages/products/add_product_one/platforms/components/use_multiple_toggle_add_item_page.dart';
 import 'package:stockall/pages/products/add_product_one/product_prices_page/product_prices_page.dart';
 import 'package:stockall/pages/rooms/components/room_multi_select_sheet.dart';
+import 'package:stockall/pages/service_attendants/service_attendants_page.dart';
 import 'package:stockall/pages/services/add_service/components/multi_service_form.dart';
 import 'package:stockall/pages/services/add_service/components/service_draft.dart';
 import 'package:stockall/pages/services/service_categories/service_categories_page.dart';
+import 'package:stockall/providers/theme_provider.dart';
 
 class AddServicePage extends StatefulWidget {
   final ServiceModel? service;
@@ -48,6 +52,12 @@ class _AddServicePageState extends State<AddServicePage> {
       TextEditingController();
   final TextEditingController _unitNameController =
       TextEditingController();
+  final TextEditingController _durationController =
+      TextEditingController();
+  final TextEditingController _bufferController =
+      TextEditingController();
+  List<String> _attendantUuids = [];
+  bool _isAttendantSheetOpen = false;
 
   ServicePricingMethod _pricingMethod =
       ServicePricingMethod.fixed;
@@ -113,6 +123,16 @@ class _AddServicePageState extends State<AddServicePage> {
         _unitNameController.text = config.unitName!;
       }
 
+      if ((existing.durationMinutes ?? 0) > 0) {
+        _durationController.text =
+            '${existing.durationMinutes}';
+      }
+      if ((existing.bufferMinutes ?? 0) > 0) {
+        _bufferController.text =
+            '${existing.bufferMinutes}';
+      }
+      _attendantUuids = [...?existing.attendantUuids];
+
       _selectedStatuses.addAll(existing.allowedStatuses);
     } else {
       _selectedStatuses.addAll(defaultNewServiceStatuses());
@@ -164,6 +184,8 @@ class _AddServicePageState extends State<AddServicePage> {
     _priceController.dispose();
     _costController.dispose();
     _unitNameController.dispose();
+    _durationController.dispose();
+    _bufferController.dispose();
     _draftsScroll.dispose();
     for (final draft in _drafts) {
       draft.dispose();
@@ -177,6 +199,8 @@ class _AddServicePageState extends State<AddServicePage> {
     _priceController,
     _costController,
     _unitNameController,
+    _durationController,
+    _bufferController,
   ];
 
   //
@@ -213,6 +237,9 @@ class _AddServicePageState extends State<AddServicePage> {
               : const [],
       'categories': [...data.selectedCategories]..sort(),
       'departments': [...data.selectedDepartments]..sort(),
+      'duration': _parseMinutes(_durationController),
+      'buffer': _parseMinutes(_bufferController),
+      'attendants': [..._attendantUuids]..sort(),
     });
   }
 
@@ -454,6 +481,172 @@ class _AddServicePageState extends State<AddServicePage> {
     );
   }
 
+  //
+  // Booking: how long it takes, the gap after it, and who can do it
+  //
+
+  // Whole minutes typed in [c]; 0 when empty.
+  int _parseMinutes(TextEditingController c) =>
+      _parseMoney(c).round().clamp(0, 60 * 24 * 365);
+
+  // Priced by a unit of time ("2 hours"): the quantity sets how long.
+  bool get _timedByQuantity =>
+      _pricingMethod == ServicePricingMethod.unitBased &&
+      serviceTimeUnit(_unitNameController.text) != null;
+
+  // This service's open bookings with attendants taken off it here.
+  int _bookingsOfRemovedAttendants() {
+    final removed =
+        (widget.service?.attendantUuids ?? const <String>[])
+            .where(
+              (uuid) => !_attendantUuids.contains(uuid),
+            )
+            .toSet();
+    if (removed.isEmpty) return 0;
+    return returnServiceRecordsProvider()
+        .recordsForService(_serviceUuid)
+        .where(
+          (r) =>
+              removed.contains(r.attendantUuid) &&
+              !isServiceRecordEnded(r),
+        )
+        .length;
+  }
+
+  Future<void> _pickAttendants() async {
+    final provider = returnServiceAttendantsProvider();
+    final canManage = authorization(
+      authorized: Authorizations().viewServiceAttendants,
+    );
+    setState(() => _isAttendantSheetOpen = true);
+    final picked = await showRoomMultiSelectSheet(
+      context: context,
+      title: 'Service Attendants',
+      subtitle: 'Select Who Can Do This Service',
+      options: () {
+        final listed = provider.attendants();
+        return [
+              ...listed,
+              // From another department, but already on the service.
+              ...provider.attendantsMain.where(
+                (a) =>
+                    _attendantUuids.contains(a.uuid) &&
+                    !listed.any((l) => l.uuid == a.uuid),
+              ),
+            ]
+            .map(
+              (a) => RoomSelectOption(
+                uuid: a.uuid,
+                name:
+                    a.isActive
+                        ? a.name
+                        : '${a.name} (Inactive)',
+              ),
+            )
+            .toList();
+      },
+      selected:
+          _attendantUuids
+              .where(
+                (uuid) =>
+                    provider.attendantByUuid(uuid) != null,
+              )
+              .toList(),
+      emptyTitle: 'No Service Attendants',
+      emptyText:
+          canManage
+              ? 'Tap "Manage Attendants" to add one, e.g. a barber or stylist.'
+              : 'Ask someone who manages attendants to add one.',
+      manageText: canManage ? 'Manage Attendants' : null,
+      onManage:
+          canManage
+              ? (sheetContext) => Navigator.of(
+                sheetContext,
+              ).push(
+                MaterialPageRoute(
+                  builder:
+                      (_) => const ServiceAttendantsPage(),
+                ),
+              )
+              : null,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isAttendantSheetOpen = false;
+      if (picked != null) _attendantUuids = picked;
+    });
+    _onFormChanged();
+  }
+
+  List<Widget> _buildBookingFields(ThemeProvider theme) {
+    final attendants = returnServiceAttendantsProvider(
+      context: context,
+    );
+    final count =
+        _attendantUuids
+            .where(
+              (uuid) =>
+                  attendants.attendantByUuid(uuid) != null,
+            )
+            .length;
+    final hintStyle = TextStyle(
+      fontSize: theme.mobileTexts.b4.fontSize,
+      color: Colors.grey.shade600,
+    );
+    final minutes = _parseMinutes(_durationController);
+    return [
+      const SizedBox(height: 12),
+      _buildSectionTitle('Booking'),
+      if (_timedByQuantity)
+        Text(
+          'Priced per ${_unitNameController.text.trim()}, so the quantity sets how long a booking takes.',
+          style: hintStyle,
+        )
+      else ...[
+        NumberTextField(
+          theme: theme,
+          title: 'Duration in Minutes (Optional)',
+          hint: 'e.g. 45',
+          controller: _durationController,
+        ),
+        const SizedBox(height: 4),
+        Text(
+          minutes > 0
+              ? 'Bookings will take ${serviceDurationLabel(minutes)}.'
+              : 'Add a duration so bookings fill in their own end time.',
+          style: hintStyle,
+        ),
+      ],
+      const SizedBox(height: 10),
+      NumberTextField(
+        theme: theme,
+        title:
+            'Gap After Each Booking in Minutes (Optional)',
+        hint: 'e.g. 10, to clean up',
+        controller: _bufferController,
+      ),
+      const SizedBox(height: 12),
+      MainDropdown(
+        valueSet: count > 0,
+        onTap: _pickAttendants,
+        isOpen: _isAttendantSheetOpen,
+        title: 'Service Attendants (Optional)',
+        hint:
+            count > 0
+                ? '($count) ${count == 1 ? 'Attendant' : 'Attendants'} Selected'
+                : 'Select Who Can Do This Service',
+        theme: theme,
+      ),
+      const SizedBox(height: 4),
+      Text(
+        count > 0
+            ? 'It can be booked while at least one of them is free.'
+            : 'Without attendants, it takes one booking at a time.',
+        style: hintStyle,
+      ),
+    ];
+  }
+
   double _parseMoney(TextEditingController c) {
     final cleaned = c.text.replaceAll(',', '').trim();
     return double.tryParse(cleaned) ?? 0.0;
@@ -677,11 +870,16 @@ class _AddServicePageState extends State<AddServicePage> {
     final servicesProvider = returnServicesProvider();
     final isEdit = widget.service != null;
 
+    final keptBookings = _bookingsOfRemovedAttendants();
+    final kept =
+        keptBookings == 0
+            ? ''
+            : ' $keptBookings open ${keptBookings == 1 ? 'booking' : 'bookings'} will stay with attendants you took off it.';
     final confirmed = await _confirm(
       title: isEdit ? 'Save Changes?' : 'Create Service?',
       message:
           isEdit
-              ? 'Are you sure you want to save changes to "$name"?'
+              ? 'Are you sure you want to save changes to "$name"?$kept'
               : 'Are you sure you want to create the service "$name"?',
       actionButtonText: isEdit ? 'Save' : 'Create',
     );
@@ -693,9 +891,15 @@ class _AddServicePageState extends State<AddServicePage> {
     });
 
     final now = DateTime.now();
+    final duration = _parseMinutes(_durationController);
+    final buffer = _parseMinutes(_bufferController);
     final ServiceModel model =
         isEdit
             ? widget.service!.copyWith(
+              durationMinutes: duration,
+              clearDuration: duration == 0,
+              bufferMinutes: buffer,
+              attendantUuids: [..._attendantUuids],
               name: name,
               description:
                   _descriptionController.text.trim().isEmpty
@@ -741,6 +945,10 @@ class _AddServicePageState extends State<AddServicePage> {
               status: _catalogStatus.value,
               createdAt: now,
               updatedAt: now,
+              durationMinutes:
+                  duration == 0 ? null : duration,
+              bufferMinutes: buffer,
+              attendantUuids: [..._attendantUuids],
             );
 
     model.applyPricingConfig(pricingConfig);
@@ -775,86 +983,6 @@ class _AddServicePageState extends State<AddServicePage> {
     }
   }
 
-  // Widget _buildStaffPopupSelector({
-  //   required String label,
-  //   required String displayText,
-  //   required List<({String id, String name})> items,
-  //   required String? selectedId,
-  //   required void Function(String id, String name) onSelected,
-  // }) {
-  //   final theme = returnTheme(context, listen: false);
-  //   return Column(
-  //     crossAxisAlignment: CrossAxisAlignment.start,
-  //     spacing: 5,
-  //     children: [
-  //       Text(
-  //         label,
-  //         style: TextStyle(
-  //           fontSize: theme.mobileTexts.b4.fontSize,
-  //           fontWeight: FontWeight.bold,
-  //         ),
-  //       ),
-  //       PopupMenuButton<String>(
-  //         color: Colors.white,
-  //         onSelected: (id) {
-  //           final match = items.firstWhere((e) => e.id == id);
-  //           onSelected(match.id, match.name);
-  //         },
-  //         itemBuilder: (context) => items.map((item) {
-  //           final isSelected = item.id == selectedId;
-  //           return PopupMenuItem<String>(
-  //             value: item.id,
-  //             child: Padding(
-  //               padding: const EdgeInsets.symmetric(horizontal: 10.0),
-  //               child: Row(
-  //                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
-  //                 children: [
-  //                   Text(
-  //                     item.name,
-  //                     style: TextStyle(
-  //                       fontSize: theme.mobileTexts.b3.fontSize,
-  //                       fontWeight: isSelected ? FontWeight.bold : null,
-  //                     ),
-  //                   ),
-  //                   Visibility(
-  //                     visible: isSelected,
-  //                     child: Icon(
-  //                       size: 17,
-  //                       color: Colors.grey.shade700,
-  //                       Icons.check,
-  //                     ),
-  //                   ),
-  //                 ],
-  //               ),
-  //             ),
-  //           );
-  //         }).toList(),
-  //         child: Container(
-  //           padding: const EdgeInsets.fromLTRB(10, 5, 5, 5),
-  //           decoration: BoxDecoration(
-  //             border: Border.all(color: Colors.grey.shade200),
-  //             borderRadius: BorderRadius.circular(3),
-  //           ),
-  //           child: Row(
-  //             mainAxisAlignment: MainAxisAlignment.spaceBetween,
-  //             children: [
-  //               Text(
-  //                 displayText,
-  //                 style: TextStyle(
-  //                   fontSize: theme.mobileTexts.b3.fontSize,
-  //                   fontWeight: FontWeight.bold,
-  //                 ),
-  //               ),
-  //               const Icon(Icons.keyboard_arrow_down),
-  //             ],
-  //           ),
-  //         ),
-  //       ),
-  //       const SizedBox(height: 10),
-  //     ],
-  //   );
-  // }
-
   Widget _buildSectionTitle(String title) {
     final theme = returnTheme(context, listen: false);
     return Padding(
@@ -885,7 +1013,14 @@ class _AddServicePageState extends State<AddServicePage> {
         shop(context)?.manageDepartments ?? false;
 
     final allStatusOptions = <ServiceStatusDefinition>[
-      ...ServiceStatusCatalog.defaults,
+      ...ServiceStatusCatalog.defaults.where(
+        (d) =>
+            widget.service != null ||
+            !ServiceStatusCatalog.notSuggested.contains(
+              d,
+            ) ||
+            _selectedStatuses.any((s) => s.key == d.key),
+      ),
       ..._selectedStatuses.where(
         (s) =>
             !ServiceStatusCatalog.defaults.any(
@@ -1243,6 +1378,7 @@ class _AddServicePageState extends State<AddServicePage> {
                     _unitNameController.text.trim().isEmpty
                         ? null
                         : _unitNameController.text.trim(),
+                firstUnits: ServicePricingConfig.timeUnits,
                 onUnitChanged: (val) {
                   if (mounted) {
                     setState(() {
@@ -1346,132 +1482,7 @@ class _AddServicePageState extends State<AddServicePage> {
         ],
         const SizedBox(height: 10),
         AllowToSetCustomPriceAddItemPage(theme: theme),
-
-        /*
-        // Staff Assignment (deferred to service record creation on Make Sales Page)
-        const SizedBox(height: 6),
-        _buildSectionTitle('Staff Assignment'),
-        Wrap(
-          spacing: 8,
-          children: [
-            ChoiceChip(
-              mouseCursor: SystemMouseCursors.click,
-              label: const Text('Default (Current User)'),
-              selected: _staffAssignmentMode == null,
-              labelStyle: TextStyle(
-                fontSize: theme.mobileTexts.b3.fontSize,
-              ),
-              onSelected: (_) {
-                setState(() {
-                  _staffAssignmentMode = null;
-                  _selectedUserId = null;
-                  _selectedSubStaffUuid = null;
-                  _selectedStaffName = null;
-                });
-              },
-            ),
-            ChoiceChip(
-              mouseCursor: SystemMouseCursors.click,
-              label: const Text('Real User'),
-              selected:
-                  _staffAssignmentMode ==
-                  ServiceStaffType.realUser,
-              onSelected: (_) {
-                setState(() {
-                  _staffAssignmentMode =
-                      ServiceStaffType.realUser;
-                  _selectedSubStaffUuid = null;
-                });
-              },
-              labelStyle: TextStyle(
-                fontSize: theme.mobileTexts.b3.fontSize,
-              ),
-            ),
-            ChoiceChip(
-              mouseCursor: SystemMouseCursors.click,
-              label: const Text('Sub-Staff'),
-              labelStyle: TextStyle(
-                fontSize: theme.mobileTexts.b3.fontSize,
-              ),
-              selected:
-                  _staffAssignmentMode ==
-                  ServiceStaffType.subStaff,
-              onSelected: (_) {
-                setState(() {
-                  _staffAssignmentMode =
-                      ServiceStaffType.subStaff;
-                  _selectedUserId = null;
-                });
-              },
-            ),
-          ],
-        ),
-        if (_staffAssignmentMode ==
-            ServiceStaffType.realUser) ...[
-          const SizedBox(height: 10),
-          _buildStaffPopupSelector(
-            label: 'Select Real User:',
-            displayText:
-                users
-                        .where((u) => u.userId == _selectedUserId)
-                        .map(
-                          (u) =>
-                              '${u.name}${u.lastName != null && u.lastName!.isNotEmpty ? ' ${u.lastName}' : ''}',
-                        )
-                        .firstOrNull ??
-                    'Select Real User',
-            items:
-                users
-                    .where((u) => u.userId != null)
-                    .map(
-                      (u) => (
-                        id: u.userId!,
-                        name:
-                            '${u.name}${u.lastName != null && u.lastName!.isNotEmpty ? ' ${u.lastName}' : ''}',
-                      ),
-                    )
-                    .toList(),
-            selectedId: _selectedUserId,
-            onSelected: (id, name) {
-              setState(() {
-                _selectedUserId = id;
-                _selectedStaffName = name;
-              });
-            },
-          ),
-        ] else if (_staffAssignmentMode ==
-            ServiceStaffType.subStaff) ...[
-          const SizedBox(height: 10),
-          _buildStaffPopupSelector(
-            label: 'Select Sub-Staff:',
-            displayText:
-                subStaffs
-                        .where(
-                          (s) => s.uuid == _selectedSubStaffUuid,
-                        )
-                        .map((s) => s.staffName ?? 'Sub-Staff')
-                        .firstOrNull ??
-                    'Select Sub-Staff',
-            items:
-                subStaffs
-                    .where((s) => s.uuid != null)
-                    .map(
-                      (s) => (
-                        id: s.uuid!,
-                        name: s.staffName ?? 'Sub-Staff',
-                      ),
-                    )
-                    .toList(),
-            selectedId: _selectedSubStaffUuid,
-            onSelected: (id, name) {
-              setState(() {
-                _selectedSubStaffUuid = id;
-                _selectedStaffName = name;
-              });
-            },
-          ),
-        ],
-        */
+        ..._buildBookingFields(theme),
 
         // Per-service allowed statuses
         const SizedBox(height: 18),

@@ -8,5 +8,11 @@ class UpdatedServiceRecord extends HiveObject {
   @HiveField(0)
   ServiceRecord record;
 
-  UpdatedServiceRecord({required this.record});
+  // The columns changed on this device since the last upload: only these
+  // are sent, so an old copy never undoes another device's change. Null
+  // (queued by an older version) sends every column.
+  @HiveField(1)
+  List<String>? changedColumns;
+
+  UpdatedServiceRecord({required this.record, this.changedColumns});
 }

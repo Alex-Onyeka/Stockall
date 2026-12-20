@@ -77,9 +77,10 @@ class BookingPriceBreakdown extends StatelessWidget {
         ('Rate', 'No price'),
       if (price.hasRate && isUnit)
         ('Quantity', '× ${formatLargeNumberDouble(roundMoney(price.quantity))}'),
-      if (price.extraHours > 0 && price.extraHoursAmount > 0)
+      if (price.extraHoursAmount > 0)
         (
-          'Extra hours (${price.extraHours} hr${price.extraHours == 1 ? '' : 's'})',
+          price.extraChargeLabel ??
+              'Extra hours (${price.extraHours} hr${price.extraHours == 1 ? '' : 's'})',
           '+ ${money(price.extraHoursAmount)}',
         ),
       if (price.hasRate) ('Subtotal', money(price.subtotal)),

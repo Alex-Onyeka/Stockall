@@ -2178,6 +2178,10 @@ class ShopProvider extends ChangeNotifier {
     int? overstayGraceMinutes,
     // Null leaves the setting as it is.
     bool? manageBookingsUnderDepartment,
+    int? defaultEarlyCheckInBillingMode,
+    double? defaultEarlyCheckInCustomAmount,
+    int? defaultLateCheckOutBillingMode,
+    double? defaultLateCheckOutCustomAmount,
   }) async {
     final shop = userShop();
     if (shop == null || shop.shopId == null) return 0;
@@ -2197,6 +2201,14 @@ class ShopProvider extends ChangeNotifier {
                   if (manageBookingsUnderDepartment != null)
                     'manage_bookings_under_department':
                         manageBookingsUnderDepartment,
+                  'default_early_check_in_billing_mode':
+                      defaultEarlyCheckInBillingMode ?? 0,
+                  'default_early_check_in_custom_amount':
+                      defaultEarlyCheckInCustomAmount,
+                  'default_late_check_out_billing_mode':
+                      defaultLateCheckOutBillingMode ?? 0,
+                  'default_late_check_out_custom_amount':
+                      defaultLateCheckOutCustomAmount,
                 })
                 .eq('shop_id', shop.shopId!)
                 .select()
@@ -2216,6 +2228,14 @@ class ShopProvider extends ChangeNotifier {
         if (manageBookingsUnderDepartment != null) {
           shop.manageBookingsUnderDepartment = manageBookingsUnderDepartment;
         }
+        shop.defaultEarlyCheckInBillingMode =
+            defaultEarlyCheckInBillingMode ?? 0;
+        shop.defaultEarlyCheckInCustomAmount =
+            defaultEarlyCheckInCustomAmount;
+        shop.defaultLateCheckOutBillingMode =
+            defaultLateCheckOutBillingMode ?? 0;
+        shop.defaultLateCheckOutCustomAmount =
+            defaultLateCheckOutCustomAmount;
         await ShopFunc().updateShop(shop);
         await UpdatedShopFunc().createUpdatedShop(UpdatedShop(shop: shop));
       }
