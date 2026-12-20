@@ -46,7 +46,8 @@ _updatedReceiptsBox = await openBoxSafely<UpdatedReceipts>(updatedReceiptsBoxNam
     String receiptUuid,
   ) async {
     try {
-      updatedReceiptsBox.add(
+      await updatedReceiptsBox.put(
+        receiptUuid,
         UpdatedReceipts(receiptUuid: receiptUuid),
       );
       await mainLocalLog(
@@ -63,10 +64,17 @@ _updatedReceiptsBox = await openBoxSafely<UpdatedReceipts>(updatedReceiptsBoxNam
 
   Future<int> deleteUpdatedReceipt(String uuid) async {
     try {
-      await mainLocalLog(
-        updatedReceiptsBox.containsKey(uuid).toString(),
-      );
       await updatedReceiptsBox.delete(uuid);
+      final keysToDelete = <dynamic>[];
+      for (final key in updatedReceiptsBox.keys) {
+        final val = updatedReceiptsBox.get(key);
+        if (val != null && val.receiptUuid == uuid) {
+          keysToDelete.add(key);
+        }
+      }
+      for (final key in keysToDelete) {
+        await updatedReceiptsBox.delete(key);
+      }
       await mainLocalLog('Updated Receipt Deleted');
       return 1;
     } catch (e) {

@@ -45,7 +45,12 @@ _updatedOrdersBox = await openBoxSafely<UpdatedOrders>(updatedOrdersBoxName);
 
   Future<int> createUpdatedOrder(Orders order) async {
     try {
-      updatedOrdersBox.add(UpdatedOrders(order: order));
+      final uuid = order.uuid;
+      if (uuid != null && uuid.isNotEmpty) {
+        await updatedOrdersBox.put(uuid, UpdatedOrders(order: order));
+      } else {
+        await updatedOrdersBox.add(UpdatedOrders(order: order));
+      }
       await mainLocalLog(
         'Offline Updated Order inserted successfully ✅',
       );
@@ -60,10 +65,17 @@ _updatedOrdersBox = await openBoxSafely<UpdatedOrders>(updatedOrdersBoxName);
 
   Future<int> deleteUpdatedOrder(String uuid) async {
     try {
-      await mainLocalLog(
-        updatedOrdersBox.containsKey(uuid).toString(),
-      );
       await updatedOrdersBox.delete(uuid);
+      final keysToDelete = <dynamic>[];
+      for (final key in updatedOrdersBox.keys) {
+        final val = updatedOrdersBox.get(key);
+        if (val != null && val.order.uuid == uuid) {
+          keysToDelete.add(key);
+        }
+      }
+      for (final key in keysToDelete) {
+        await updatedOrdersBox.delete(key);
+      }
       await mainLocalLog('Updated Order Deleted');
       return 1;
     } catch (e) {
