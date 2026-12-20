@@ -242,6 +242,11 @@ class _CustomizeRoleDesktopState
                                 servicesOn:
                                     returnShopProvider()
                                         .isServicesOn(),
+                                departmentsOn:
+                                    returnShopProvider()
+                                            .userShop()
+                                            ?.manageDepartments ==
+                                        true,
                               );
                               final List<String> permissionS = [
                                 ...groups.general,

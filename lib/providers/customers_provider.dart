@@ -43,6 +43,7 @@ class CustomersProvider extends ChangeNotifier {
       return returnDepartmentProvider()
           .matchesCurrentDepartment(
             departmentUuid: cat.departmentUuid,
+            departmentUuids: cat.effectiveDepartmentUuids,
             includeUnassignedWhenDeptSelected: true,
           );
     }).toList();

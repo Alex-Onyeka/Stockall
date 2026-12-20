@@ -178,6 +178,11 @@ class _CustomizeRoleMobileState
                               servicesOn:
                                   returnShopProvider()
                                       .isServicesOn(),
+                              departmentsOn:
+                                  returnShopProvider()
+                                          .userShop()
+                                          ?.manageDepartments ==
+                                      true,
                             );
                             final List<String> permissionS = [
                               ...groups.general,

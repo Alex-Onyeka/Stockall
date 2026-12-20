@@ -9,6 +9,7 @@ import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/refresh_functions.dart';
 import 'package:stockall/constants/subscription/general_settings_auth.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/providers/department_provider.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 class DashboardTotalSalesBanner extends StatefulWidget {
@@ -41,6 +42,9 @@ class _DashboardTotalSalesBannerState
             .name,
         22,
       );
+    } else if (returnDepartmentProvider()
+        .isWorkingOutsideDepartment()) {
+      return 'No Department';
     } else {
       return 'Department Not Set';
     }
@@ -697,9 +701,11 @@ void setDepartment({required BuildContext context}) {
       String? selectedDept;
       // setState(() {
       selectedDept =
-          returnDepartmentProvider()
-              .currentDepartment()
-              ?.uuid;
+          returnDepartmentProvider().isWorkingOutsideDepartment()
+              ? DepartmentProvider.noDepartmentId
+              : returnDepartmentProvider()
+                  .currentDepartment()
+                  ?.uuid;
       // });
       showDialog(
         context: context,
@@ -713,6 +719,9 @@ void setDepartment({required BuildContext context}) {
                 action: () {
                   returnDepartmentProvider()
                       .selectDepartment(
+                        noDepartment:
+                            selectedDept ==
+                            DepartmentProvider.noDepartmentId,
                         departmentClass:
                             returnDepartmentProvider()
                                     .departments
@@ -832,6 +841,24 @@ void setDepartment({required BuildContext context}) {
                             return Column(
                               spacing: 5,
                               children: [
+                                // "Work Outside Department" staff
+                                // can also work in no department.
+                                if (returnDepartmentProvider()
+                                    .canWorkOutsideDepartment())
+                                  buildDeptOption(
+                                    label: 'No Department',
+                                    isSelected:
+                                        selectedDept ==
+                                        DepartmentProvider
+                                            .noDepartmentId,
+                                    onTap: () {
+                                      setState(() {
+                                        selectedDept =
+                                            DepartmentProvider
+                                                .noDepartmentId;
+                                      });
+                                    },
+                                  ),
                                 if (showAllDepartmentsOption)
                                   buildDeptOption(
                                     label: 'All Departments',

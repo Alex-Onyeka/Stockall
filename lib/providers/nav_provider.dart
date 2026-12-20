@@ -178,7 +178,8 @@ class NavProvider extends ChangeNotifier {
             null &&
         !authorization(
           authorized: Authorizations().viewAllDepartments,
-        )) {
+        ) &&
+        !returnDepartmentProvider().isWorkingOutsideDepartment()) {
       returnDepartmentProvider().selectDepartment(
         departmentClass:
             returnDepartmentProvider()

@@ -168,7 +168,8 @@ bool canUserAccessSessionDepartment(String? departmentUuid) {
     return departmentUuid == null || departmentUuid.isEmpty;
   }
   if (departmentUuid == null || departmentUuid.isEmpty) {
-    return false;
+    // "Work Outside Department" staff may use the No Department scope.
+    return deptProvider.canWorkOutsideDepartment();
   }
   final allowed = currentUser().departmentUuids;
   return allowed != null && allowed.contains(departmentUuid);

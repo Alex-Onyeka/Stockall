@@ -606,9 +606,9 @@ class DepartmentsDashboardProvider extends ChangeNotifier {
             ? allCustomers
             : allCustomers
                 .where(
-                  (customer) =>
-                      customer.departmentUuid ==
-                      department.uuid,
+                  (customer) => customer
+                      .effectiveDepartmentUuids
+                      .contains(department.uuid),
                 )
                 .toList();
     return tempCustomers;

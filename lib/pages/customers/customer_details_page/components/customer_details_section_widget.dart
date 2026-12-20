@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_customers/temp_customers_class.dart';
 import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/helpers/customer_departments.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/customers/add_customer/add_customer.dart';
 import 'package:stockall/pages/invoices/invoice_page/invoice_page_desktop.dart';
@@ -208,6 +209,24 @@ class CustomerDetailsSectionWidget extends StatelessWidget {
                       ],
                     ),
                   ],
+                  if (returnShopProvider()
+                          .userShop()
+                          ?.manageDepartments ==
+                      true)
+                    Row(
+                      spacing: 5,
+                      children: [
+                        Expanded(
+                          child: CustomerDetailsColumnSection(
+                            theme: theme,
+                            title: 'Departments',
+                            text: customerDepartmentsLabel(
+                              customer,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),

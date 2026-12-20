@@ -252,6 +252,9 @@ class Authorizations {
   String createDepartments = 'Create Departments';
   String updateDepartments = 'Update Departments';
   String deleteDepartments = 'Delete Departments';
+  // Staff in departments may also choose "No Department" and work on
+  // records outside every department.
+  String workOutsideDepartment = 'Work Outside Department';
   String updateItemQuantity = 'Update Item Quantity';
   String viewItemQuantity = 'View Item Quantity';
   String setCustomReceiptCreatedDate =

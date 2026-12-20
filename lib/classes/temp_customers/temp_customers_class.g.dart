@@ -20,8 +20,8 @@ class TempCustomersClassAdapter extends TypeAdapter<TempCustomersClass> {
       country: fields[3] as String?,
       id: fields[0] as int?,
       name: fields[4] as String,
-      email: (fields[5] as String?) ?? '',
-      phone: (fields[6] as String?) ?? '',
+      email: fields[5] == null ? '' : fields[5] as String,
+      phone: fields[6] == null ? '' : fields[6] as String,
       address: fields[7] as String?,
       city: fields[8] as String?,
       state: fields[9] as String?,
@@ -34,13 +34,14 @@ class TempCustomersClassAdapter extends TypeAdapter<TempCustomersClass> {
       balance: fields[14] as double?,
       cashReward: fields[15] as double?,
       idNumber: fields[16] as String?,
+      departmentUuids: (fields[17] as List?)?.cast<String>(),
     );
   }
 
   @override
   void write(BinaryWriter writer, TempCustomersClass obj) {
     writer
-      ..writeByte(17)
+      ..writeByte(18)
       ..writeByte(0)
       ..write(obj.id)
       ..writeByte(1)
@@ -74,7 +75,9 @@ class TempCustomersClassAdapter extends TypeAdapter<TempCustomersClass> {
       ..writeByte(15)
       ..write(obj.cashReward)
       ..writeByte(16)
-      ..write(obj.idNumber);
+      ..write(obj.idNumber)
+      ..writeByte(17)
+      ..write(obj.departmentUuids);
   }
 
   @override

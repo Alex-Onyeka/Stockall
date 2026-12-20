@@ -7,7 +7,9 @@ import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/components/text_fields/main_dropdown_only.dart';
 import 'package:stockall/components/text_fields/phone_number_text_field.dart';
+import 'package:stockall/helpers/customer_departments.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/customers/add_customer/components/customer_departments_field.dart';
 import 'package:stockall/pages/shop_setup/shop_setup_two/functions.dart';
 
 class AddCustomerMobile extends StatefulWidget {
@@ -48,6 +50,12 @@ class _AddCustomerMobileState
 
   bool isLoading = false;
 
+  // The customer's departments (uuids), changed by the Departments
+  // field when editing.
+  late final List<String> customerDepts = List<String>.from(
+    widget.customer?.effectiveDepartmentUuids ?? const <String>[],
+  );
+
   //
 
   void checkInputs() {
@@ -65,6 +73,9 @@ class _AddCustomerMobileState
       return;
     }
     final cleanIdNumber = widget.idNumberController.text.trim();
+    final currentDept = returnDepartmentProvider().currentDepartment();
+    // Without the Departments field the customer keeps its departments.
+    final editDepts = canEditCustomerDepartments();
     if (widget.customer == null) {
       showDialog(
         context: context,
@@ -108,14 +119,12 @@ class _AddCustomerMobileState
                   email: widget.emailController.text.trim(),
                   phone: widget.phoneController.text.trim(),
                   idNumber: cleanIdNumber.isEmpty ? null : cleanIdNumber,
-                  departmentName:
-                      returnDepartmentProvider()
-                          .currentDepartment()
-                          ?.name,
-                  departmentUuid:
-                      returnDepartmentProvider()
-                          .currentDepartment()
-                          ?.uuid,
+                  departmentName: currentDept?.name,
+                  departmentUuid: currentDept?.uuid,
+                  departmentUuids:
+                      currentDept == null
+                          ? null
+                          : [currentDept.uuid],
                 ),
                 context,
               );
@@ -166,9 +175,20 @@ class _AddCustomerMobileState
                   dateAdded: widget.customer!.dateAdded,
                   updatedAt: DateTime.now(),
                   departmentName:
-                      widget.customer!.departmentName,
+                      !editDepts
+                          ? widget.customer!.departmentName
+                          : customerDepts.isEmpty
+                          ? null
+                          : shopDepartmentNames()[customerDepts
+                              .first],
                   departmentUuid:
-                      widget.customer!.departmentUuid,
+                      !editDepts
+                          ? widget.customer!.departmentUuid
+                          : customerDepts.firstOrNull,
+                  departmentUuids:
+                      !editDepts
+                          ? widget.customer!.departmentUuids
+                          : List<String>.from(customerDepts),
                 ),
               );
               Navigator.of(context).pop();
@@ -331,6 +351,14 @@ class _AddCustomerMobileState
                           lines: 1,
                           theme: theme,
                         ),
+                        if (widget.customer != null &&
+                            canEditCustomerDepartments()) ...[
+                          SizedBox(height: 15),
+                          CustomerDepartmentsField(
+                            selected: customerDepts,
+                            onChanged: () => setState(() {}),
+                          ),
+                        ],
                         SizedBox(height: 20),
                         Row(
                           spacing: 5,
