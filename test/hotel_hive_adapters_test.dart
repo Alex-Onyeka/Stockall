@@ -82,6 +82,40 @@ void main() {
       final read = await roundTrip('shopNull', shop());
       expect(read!.manageHotel, isNull);
     });
+
+    test('manageBookingsUnderDepartment (field 83) survives, with the '
+        'fields before it', () async {
+      for (final value in [true, false, null]) {
+        final read = await roundTrip(
+          'shopBookingsDept$value',
+          shop(manageHotel: true)
+            ..overstayGraceMinutes = 10
+            ..cartPinRules = {'void': 'admin'}
+            ..manageBookingsUnderDepartment = value,
+        );
+        expect(read!.manageBookingsUnderDepartment, value);
+        expect(read.overstayGraceMinutes, 10);
+        expect(read.cartPinRules, {'void': 'admin'});
+        expect(read.manageHotel, isTrue);
+        // Null and true both mean on.
+        expect(read.bookingsByDepartment, isFalse); // departments off
+      }
+    });
+
+    test('the adapter writes as many fields as its count byte says',
+        () async {
+      // A count above the pairs written leaves the box unreadable on
+      // reopen ("Not enough bytes available"); reading it back twice
+      // through a fresh box proves the record is whole.
+      final box = await Hive.openBox<TempShopClass>('shopCount');
+      await box.put('a', shop()..manageBookingsUnderDepartment = false);
+      await box.put('b', shop(manageHotel: true));
+      await box.close();
+      final reopened = await Hive.openBox<TempShopClass>('shopCount');
+      expect(reopened.get('a')!.manageBookingsUnderDepartment, isFalse);
+      expect(reopened.get('b')!.manageHotel, isTrue);
+      await reopened.close();
+    });
   });
 
   group('TempMainReceipt', () {

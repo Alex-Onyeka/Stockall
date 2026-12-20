@@ -24,6 +24,51 @@ class BookingReceiptType {
 const double bookingMoneyTolerance = 0.01;
 
 //
+// Check in
+//
+
+// A booking starting no more than this far ahead starts "now": Book Room
+// asks whether the guest is checking in, and checking in then is on
+// time (the start and price stay as booked).
+const Duration bookingCheckInTolerance = Duration(minutes: 5);
+
+bool startsNow(DateTime start, DateTime now) =>
+    !start.isAfter(now.add(bookingCheckInTolerance));
+
+// Book Room asks "Is the guest checking in now?" after saving a new
+// booking that starts now, and only staff who may check guests in.
+bool offerCheckInAfterBooking(
+  BookingRecord booking,
+  DateTime now, {
+  required bool canCheckIn,
+}) => canCheckIn && booking.isReserved && startsNow(booking.start, now);
+
+// When the guest was checked in, or null if they weren't (reserved,
+// or cancelled / no-show before check-in). Whether a booking is checked
+// in comes from its status only: an active or checked-out booking with
+// no recorded time (made before check-in times were synced, or by an
+// older app) shows the later of created and start, the same estimate
+// the server's backfill stores.
+DateTime? checkInTimeOf(BookingRecord booking) {
+  final at = booking.checkedInAt;
+  if (at != null) return at;
+  if (booking.status != BookingStatus.active &&
+      booking.status != BookingStatus.checkedOut) {
+    return null;
+  }
+  return booking.createdAt.isAfter(booking.start)
+      ? booking.createdAt
+      : booking.start;
+}
+
+// Reserved and its start has come (within the tolerance): the guest is
+// expected but hasn't been checked in.
+bool isAwaitingCheckIn(BookingRecord booking, DateTime now) =>
+    booking.isReserved &&
+    startsNow(booking.start, now) &&
+    booking.end.isAfter(now);
+
+//
 // Money
 //
 
@@ -133,8 +178,10 @@ extension BookingListTabLabel on BookingListTab {
   }
 }
 
-// Active: holding the room now. Upcoming: not started yet. Past: ended,
-// checked out or cancelled. Unpaid: money still owed.
+// Active: checked in and holding the room now. Upcoming: not started
+// yet, or reserved and not checked in before its end. Past: ended,
+// checked out, cancelled, no-show, or reserved and never checked in by
+// its end. Unpaid: money still owed.
 // [balanceOf]: what a booking owes, cancelled bookings included (the
 // Bookings page passes BookingMoney.unpaidBalance: a cancelled booking
 // stays unpaid while its invoices owe). Without it, the room's balance,
@@ -153,11 +200,10 @@ bool bookingInTab(
           !booking.start.isAfter(now) &&
           booking.end.isAfter(now);
     case BookingListTab.upcoming:
-      return booking.isReserved ||
+      return (booking.isReserved && booking.end.isAfter(now)) ||
           (booking.isCheckedIn && booking.start.isAfter(now));
     case BookingListTab.past:
-      return !booking.holdsRoom ||
-          (booking.isCheckedIn && !booking.end.isAfter(now));
+      return !booking.holdsRoom || !booking.end.isAfter(now);
     case BookingListTab.unpaid:
       if (balanceOf != null) {
         return balanceOf(booking) > bookingMoneyTolerance;
@@ -182,6 +228,21 @@ BookingRecord? activeBookingFor(
   // A guest past check-out who hasn't been checked out still holds it.
   for (final booking in roomBookings) {
     if (isOverstaying(booking, now)) return booking;
+  }
+  return null;
+}
+
+// Room Details' Active Booking card: the checked-in guest
+// (activeBookingFor), or else a reserved booking whose stay covers [now]
+// (shown as Awaiting Check-In).
+BookingRecord? currentBookingFor(
+  Iterable<BookingRecord> roomBookings,
+  DateTime now,
+) {
+  final active = activeBookingFor(roomBookings, now);
+  if (active != null) return active;
+  for (final booking in roomBookings) {
+    if (booking.isReserved && booking.covers(now)) return booking;
   }
   return null;
 }
@@ -733,6 +794,10 @@ enum BookingState {
   checkedOut,
   cancelled,
   noShow,
+  // Reserved, its start has come, not checked in yet.
+  awaitingCheckIn,
+  // Reserved, its end has passed, never checked in.
+  notCheckedIn,
 }
 
 extension BookingStateLabel on BookingState {
@@ -740,6 +805,10 @@ extension BookingStateLabel on BookingState {
     switch (this) {
       case BookingState.reserved:
         return 'Reserved';
+      case BookingState.awaitingCheckIn:
+        return 'Awaiting Check-In';
+      case BookingState.notCheckedIn:
+        return 'Not Checked In';
       case BookingState.upcoming:
         return 'Upcoming';
       case BookingState.active:
@@ -767,6 +836,8 @@ BookingState bookingStateOf(BookingRecord booking, DateTime now) {
     return BookingState.noShow;
   }
   if (booking.status == BookingStatus.reserved) {
+    if (!booking.end.isAfter(now)) return BookingState.notCheckedIn;
+    if (startsNow(booking.start, now)) return BookingState.awaitingCheckIn;
     return BookingState.reserved;
   }
   if (booking.start.isAfter(now)) return BookingState.upcoming;

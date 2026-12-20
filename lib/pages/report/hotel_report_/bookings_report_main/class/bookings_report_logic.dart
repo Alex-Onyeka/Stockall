@@ -187,6 +187,10 @@ class BookingsReportRow {
     required this.ordersCount,
     required this.servicesCount,
   });
+
+  // When the guest was checked in (an estimate for older bookings with
+  // no recorded time), or null if they weren't (checkInTimeOf).
+  DateTime? get checkedInAt => checkInTimeOf(booking);
 }
 
 class BookingsReportTotals {

@@ -280,6 +280,13 @@ class TempShopClass {
   @HiveField(82)
   Map<String, String>? cartPinRules;
 
+  /// Rooms > Manage Room Settings > Manage Bookings Under Department.
+  /// Null or true: a booking belongs to the department it was made in
+  /// and follows the department rules. False: bookings belong to no
+  /// department and every staff member sees them all.
+  @HiveField(83)
+  bool? manageBookingsUnderDepartment;
+
   TempShopClass({
     this.shopId,
     required this.createdAt,
@@ -364,6 +371,7 @@ class TempShopClass {
     this.manageServices,
     this.overstayGraceMinutes,
     this.cartPinRules,
+    this.manageBookingsUnderDepartment,
   });
 
   int get effectiveOverstayGraceMinutes =>
@@ -380,6 +388,11 @@ class TempShopClass {
 
   bool get isPerDepartmentSessions =>
       manageDepartments == true && (sessionPerDepartment ?? true);
+
+  // Bookings follow the department rules only with departments on and
+  // Manage Bookings Under Department on (the default).
+  bool get bookingsByDepartment =>
+      manageDepartments == true && (manageBookingsUnderDepartment ?? true);
 
   String get effectiveBusinessOpenRule => businessOpenRule ?? 'manual';
 
@@ -597,6 +610,8 @@ class TempShopClass {
       manageServices: json['manage_services'] as bool?,
       overstayGraceMinutes:
           (json['overstay_grace_minutes'] as num?)?.toInt(),
+      manageBookingsUnderDepartment:
+          json['manage_bookings_under_department'] as bool?,
       cartPinRules:
           json['cart_pin_rules'] is Map
               ? Map<String, String>.from(
@@ -720,6 +735,8 @@ class TempShopClass {
         'manage_services': manageServices,
       'overstay_grace_minutes': overstayGraceMinutes,
       if (cartPinRules != null) 'cart_pin_rules': cartPinRules,
+      if (manageBookingsUnderDepartment != null)
+        'manage_bookings_under_department': manageBookingsUnderDepartment,
     };
   }
 
@@ -809,6 +826,7 @@ class TempShopClass {
     int? overstayGraceMinutes,
     bool clearOverstayGraceMinutes = false,
     Map<String, String>? cartPinRules,
+    bool? manageBookingsUnderDepartment,
   }) {
     return TempShopClass(
       shopId: shopId ?? this.shopId,
@@ -933,6 +951,9 @@ class TempShopClass {
               ? null
               : (overstayGraceMinutes ?? this.overstayGraceMinutes),
       cartPinRules: cartPinRules ?? this.cartPinRules,
+      manageBookingsUnderDepartment:
+          manageBookingsUnderDepartment ??
+          this.manageBookingsUnderDepartment,
     );
   }
 }

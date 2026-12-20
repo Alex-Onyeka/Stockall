@@ -866,6 +866,24 @@ class _BookingsReportViewState extends State<BookingsReportView> {
             ),
       ),
       _Col(
+        label: 'Checked In',
+        width: 150,
+        cell: (r, _) {
+          final at = r.checkedInAt;
+          return Text(
+            at != null
+                ? formatDateWithTime(at)
+                : r.booking.isReserved
+                ? 'Not checked in'
+                : '—',
+            style: TextStyle(
+              fontSize: theme.mobileTexts.b3.fontSize,
+              color: at == null ? Colors.grey.shade600 : null,
+            ),
+          );
+        },
+      ),
+      _Col(
         label: 'End',
         width: 150,
         sort: BookingsSortField.end,

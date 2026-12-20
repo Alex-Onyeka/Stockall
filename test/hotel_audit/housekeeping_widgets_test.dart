@@ -15,6 +15,7 @@ import 'package:stockall/pages/rooms/room_details/room_details_page.dart';
 import 'package:stockall/providers/booking_records_provider.dart';
 import 'package:stockall/providers/room_attendants_provider.dart';
 import 'package:stockall/providers/rooms_provider.dart';
+import 'package:stockall/providers/theme_provider.dart';
 
 import '../hotel_screen_harness.dart';
 
@@ -200,11 +201,14 @@ void main() {
         expect(find.text('Check In Anyway'), findsNothing);
       });
 
-      for (final (stay, startIn, warns) in [
-        ('from now', const Duration(), true),
-        ('for later', const Duration(days: 20), false),
+      // Creating a booking doesn't check the guest in any more: the
+      // warning comes with "Is the guest checking in now?" after saving
+      // (below), never before.
+      for (final (stay, startIn) in [
+        ('from now', const Duration()),
+        ('for later', const Duration(days: 20)),
       ]) {
-        testWidgets('Book Room $stay:${warns ? 'a' : 'no'} warning when the '
+        testWidgets('Book Room $stay: no warning before saving when the '
             'room is not Ready', (tester) async {
           housekeeping(RoomHousekeepingStatus.dirty);
           await pumpHotel(
@@ -230,15 +234,60 @@ void main() {
           await settle(tester);
           await tester.tap(save);
           await settle(tester);
-          expect(
-            find.text('Room Needs Cleaning'),
-            warns ? findsOneWidget : findsNothing,
-          );
+          expect(find.text('Room Needs Cleaning'), findsNothing);
+          expect(find.textContaining('currently marked'), findsNothing);
+          expect(find.text('Is the Guest Checking In Now?'), findsNothing);
           expect(tester.takeException(), isNull);
           // Opening the page starts the rooms' status timer: stop it, and
           // put the rooms back.
           RoomsProvider().clearRooms();
           RoomsProvider().roomsMain = RoomsFunc().getAll();
+        });
+      }
+
+      for (final (status, warns) in [
+        (RoomHousekeepingStatus.dirty, true),
+        (RoomHousekeepingStatus.clean, false),
+      ]) {
+        testWidgets('Book Room\'s "checking in now?" question: '
+            '${warns ? 'warns' : 'no warning'} when the room is '
+            '${warns ? 'not ' : ''}Ready', (tester) async {
+          housekeeping(status);
+          bool? answer;
+          await pumpHotel(
+            tester,
+            dialogHost(
+              (context) async =>
+                  answer = await askGuestCheckingInNow(
+                    context: context,
+                    theme: ThemeProvider(),
+                    room: room,
+                    booking: BookingRecordsProvider().bookingByUuid(
+                      reservedUuid,
+                    )!,
+                  ),
+            ),
+            size: size,
+          );
+          await openDialog(tester);
+          expect(find.text('Is the Guest Checking In Now?'), findsOneWidget);
+          expect(find.text('Not Now'), findsOneWidget);
+          expect(
+            find.textContaining('is currently marked "Needs Cleaning"'),
+            warns ? findsOneWidget : findsNothing,
+          );
+          expect(
+            find.text(warns ? 'Check In Anyway' : 'Check In'),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+          await tester.tap(find.text('Not Now'));
+          await settle(tester);
+          expect(answer, isFalse);
+          await openDialog(tester);
+          await tester.tap(find.text(warns ? 'Check In Anyway' : 'Check In'));
+          await settle(tester);
+          expect(answer, isTrue);
         });
       }
     });

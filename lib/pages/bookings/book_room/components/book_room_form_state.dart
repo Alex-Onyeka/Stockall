@@ -28,6 +28,39 @@ import 'package:stockall/pages/rooms/room_details/components/room_booking_text.d
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/auth_service.dart';
 
+// "Is the guest checking in now?", after Book Room saved [booking] (not
+// checked in) in [room]. A room that isn't Ready is mentioned, with
+// Check In Anyway. True: check in; false (Not Now, or dismissed): leave
+// it reserved.
+Future<bool> askGuestCheckingInNow({
+  required BuildContext context,
+  required ThemeProvider theme,
+  required RoomClass room,
+  required BookingRecord booking,
+}) async {
+  final housekeeping = room.housekeeping;
+  final isReady = housekeeping == RoomHousekeepingStatus.clean;
+  final label = RoomHousekeepingStatus.label(housekeeping);
+  final question =
+      'The booking for ${bookingCustomerText(booking)} in ${room.name} is saved. Is the guest checking in now?';
+  final checkIn = await showDialog<bool>(
+    context: context,
+    builder:
+        (dialogContext) => ConfirmationAlert(
+          theme: theme,
+          title: 'Is the Guest Checking In Now?',
+          message:
+              isReady
+                  ? question
+                  : '${room.name} is currently marked "$label". $question',
+          actionButtonText: isReady ? 'Check In' : 'Check In Anyway',
+          cancelButtonText: 'Not Now',
+          action: () => Navigator.of(dialogContext).pop(true),
+        ),
+  );
+  return checkIn == true;
+}
+
 // Book Room form shared by book_room_mobile.dart and book_room_desktop.dart.
 // Creating: dates, type, rate, discount, custom amount (when the room
 // allows it), customer and the first payment. Editing (editingBooking
@@ -182,10 +215,8 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
   // The booking as it would be saved (used for the clash check too).
   BookingRecord draftFor(RoomClass room, BookingPrice price) {
     final staff = currentUser();
-    final dept = returnDepartmentProvider().currentDepartment();
-    final isFutureReservation =
-        editingBooking == null &&
-        start!.isAfter(DateTime.now().add(const Duration(minutes: 5)));
+    // None when bookings aren't managed under departments (Room Settings).
+    final dept = returnBookingRecordsProvider().departmentForNewBooking();
     final base =
         editingBooking ??
         BookingRecord(
@@ -203,11 +234,9 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
           billedHours: 0,
           subtotal: 0,
           amount: 0,
-          status:
-              isFutureReservation
-                  ? BookingStatus.reserved
-                  : BookingStatus.active,
-          checkedInAt: isFutureReservation ? null : DateTime.now(),
+          // Every new booking starts not checked in. One starting now is
+          // offered Check In right after it is saved (_offerCheckIn).
+          status: BookingStatus.reserved,
           staffId: AuthService().currentUser ?? staff.userId,
           staffName: '${staff.name} ${staff.lastName ?? ''}'.trim(),
           departmentUuid: dept?.uuid,
@@ -338,6 +367,8 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
                       status: returnRoomsProvider().statusOf(room).status,
                       theme: theme,
                       overdue: returnRoomsProvider().statusOf(room).isOverdue,
+                      awaitingCheckIn:
+                          returnRoomsProvider().statusOf(room).awaitingCheckIn,
                     ),
                   ],
                 ),
@@ -407,19 +438,9 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
       _info(theme, 'Check the Booking', formError);
       return;
     }
+    // A room that isn't Ready is warned about at check in (_offerCheckIn),
+    // not here: the booking itself doesn't check the guest in.
     final draft = draftFor(room, price);
-    if (!isEditing &&
-        draft.status == BookingStatus.active &&
-        room.housekeeping != RoomHousekeepingStatus.clean) {
-      final proceed = await confirmHotelAction(
-        context: context,
-        theme: theme,
-        title: 'Room ${RoomHousekeepingStatus.label(room.housekeeping)}',
-        message:
-            '${room.name} is currently marked "${RoomHousekeepingStatus.label(room.housekeeping)}". Do you still want to check this guest in now?',
-      );
-      if (!proceed || !mounted) return;
-    }
     if (!isEditing || editingBooking!.roomUuid != room.uuid) {
       final off = provider.roomSwitchedOffMessage(room);
       if (off != null) {
@@ -503,6 +524,10 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
     if (!mounted) return;
     setState(() => isSaving = false);
     if (result.isOk) {
+      if (!isEditing) {
+        await _offerCheckIn(theme, room, result.booking ?? draft);
+        if (!mounted) return;
+      }
       Navigator.of(context).pop(true);
     } else if (result.conflicts != null) {
       _showClash(theme, result.conflicts!);
@@ -513,6 +538,50 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
         result.error ?? 'Please try again.',
       );
     }
+  }
+
+  // After a new booking is saved (always not checked in): one starting
+  // now (within bookingCheckInTolerance) asks staff who may check guests
+  // in whether the guest is checking in. Check In records the time;
+  // Not Now leaves it reserved, to check in from Booking Details. A
+  // room that isn't Ready is warned about here.
+  Future<void> _offerCheckIn(
+    ThemeProvider theme,
+    RoomClass room,
+    BookingRecord booking,
+  ) async {
+    if (!offerCheckInAfterBooking(
+      booking,
+      DateTime.now(),
+      canCheckIn: authorization(
+        authorized: Authorizations().checkInBookings,
+      ),
+    )) {
+      return;
+    }
+    final checkIn = await askGuestCheckingInNow(
+      context: context,
+      theme: theme,
+      room: returnRoomsProvider().roomByUuid(room.uuid) ?? room,
+      booking: booking,
+    );
+    if (!checkIn || !mounted) return;
+    setState(() => isSaving = true);
+    final res = await returnBookingRecordsProvider().checkIn(booking);
+    if (!mounted) return;
+    setState(() => isSaving = false);
+    if (res.isOk) return;
+    // Awaited, so the page closes after it.
+    await showDialog(
+      context: context,
+      builder:
+          (_) => InfoAlert(
+            theme: theme,
+            title: 'Not Checked In',
+            message:
+                '${res.error ?? 'Please try again.'} The booking is saved; check the guest in from Booking Details.',
+          ),
+    );
   }
 
   Future<bool?> _confirm(
@@ -845,6 +914,8 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
               status: returnRoomsProvider().statusOf(room).status,
               theme: theme,
               overdue: returnRoomsProvider().statusOf(room).isOverdue,
+              awaitingCheckIn:
+                  returnRoomsProvider().statusOf(room).awaitingCheckIn,
             ),
         ],
       ),

@@ -118,6 +118,15 @@ ReportExportSpec bookingsReportExportSpec({
       inPdf: false,
     ),
     ExportColumn(
+      id: 'checked_in',
+      label: 'Checked In',
+      format: ExportFormat.dateTime,
+      // Empty when the guest wasn't checked in.
+      value: (r) => r.checkedInAt,
+      width: 1.8,
+      inPdf: false,
+    ),
+    ExportColumn(
       id: 'end',
       label: 'End',
       format: ExportFormat.dateTime,

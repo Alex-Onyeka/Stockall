@@ -10,6 +10,7 @@ import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/date_picker_function.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 class RoomSettingsPage extends StatefulWidget {
@@ -26,11 +27,19 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
   late final TextEditingController minutesController;
   late bool allowGracePeriod;
   late final TextEditingController graceMinutesController;
+  // Manage Bookings Under Department; has an effect only with Manage
+  // Departments on.
+  late bool departmentsOn;
+  late bool bookingsUnderDepartment;
+  late bool savedBookingsUnderDepartment;
 
   @override
   void initState() {
     super.initState();
     final shop = returnShopProvider().userShop();
+    departmentsOn = shop?.manageDepartments == true;
+    bookingsUnderDepartment = shop?.manageBookingsUnderDepartment ?? true;
+    savedBookingsUnderDepartment = bookingsUnderDepartment;
     startTime =
         shop?.effectiveBookingStartTime ??
         const TimeOfDay(hour: 12, minute: 0);
@@ -97,11 +106,32 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
       graceMinutes = parsed;
     }
 
+    final bookingsChanged =
+        departmentsOn &&
+        bookingsUnderDepartment != savedBookingsUnderDepartment;
+    if (bookingsChanged) {
+      final ok = await confirmHotelAction(
+        context: context,
+        theme: theme,
+        title:
+            bookingsUnderDepartment
+                ? 'Manage Bookings Under Department?'
+                : 'Stop Managing Bookings Under Department?',
+        message:
+            bookingsUnderDepartment
+                ? 'New bookings will belong to the department they are made in, and staff will see bookings by the department rules again. Bookings made while this was off stay in no department, so staff in every department can still see them.'
+                : 'New bookings will belong to no department, and every staff member will see all bookings, whatever their department. Existing bookings keep their department and are scoped again if you turn this back on.',
+      );
+      if (!ok || !mounted) return;
+    }
+
     final res = await returnShopProvider().updateRoomSettings(
       bookingStartTimeString: _toDbTime(startTime),
       bookingEndTimeString: _toDbTime(endTime),
       roomCleaningMinutes: cleaningMinutes,
       overstayGraceMinutes: graceMinutes,
+      manageBookingsUnderDepartment:
+          departmentsOn ? bookingsUnderDepartment : null,
     );
     if (!mounted) return;
     if (res != 1) {
@@ -117,6 +147,11 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
       );
       return;
     }
+    if (departmentsOn) {
+      savedBookingsUnderDepartment = bookingsUnderDepartment;
+    }
+    // The booking lists read the new rule.
+    returnBookingRecordsProvider().refreshVisibility();
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
       SnackBar(
         content: Text(
@@ -444,6 +479,67 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
                           ),
                         ),
                       ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 22),
+                _sectionTitle(theme, 'Bookings and Departments'),
+                const SizedBox(height: 4),
+                Text(
+                  'Choose whether bookings belong to a department or are shared by all staff.',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b4.fontSize,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _card(
+                  child: Row(
+                    spacing: 12,
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 3,
+                          children: [
+                            Text(
+                              'Manage Bookings Under Department',
+                              style: TextStyle(
+                                fontSize: theme.mobileTexts.b3.fontSize,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            Text(
+                              !departmentsOn
+                                  ? 'Turn on Manage Departments to use this.'
+                                  : bookingsUnderDepartment
+                                  ? 'Each booking belongs to the department it was made in. Staff see bookings by the department rules.'
+                                  : 'Bookings belong to no department. Every staff member sees all bookings.',
+                              style: TextStyle(
+                                fontSize: theme.mobileTexts.b4.fontSize,
+                                color: Colors.grey.shade600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      IgnorePointer(
+                        ignoring: !departmentsOn,
+                        child: Opacity(
+                          opacity: departmentsOn ? 1 : 0.4,
+                          child: MyToggleButton(
+                            isSmall: true,
+                            boolValue: bookingsUnderDepartment,
+                            theme: theme,
+                            toggle: () {
+                              setState(() {
+                                bookingsUnderDepartment =
+                                    !bookingsUnderDepartment;
+                              });
+                            },
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),

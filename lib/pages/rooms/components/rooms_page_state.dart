@@ -506,6 +506,7 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
             room: room,
             status: statusInfo.status,
             overdue: statusInfo.isOverdue,
+            awaitingCheckIn: statusInfo.awaitingCheckIn,
             theme: theme,
             isSelectMode: roomsProvider.isSelectRooms,
             isSelected: roomsProvider.selectedRoomUuids.contains(room.uuid),

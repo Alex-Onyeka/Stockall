@@ -7,6 +7,7 @@ import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart'
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_booking_records/booking_room_service.dart';
 import 'package:stockall/classes/temp_customer_account_receipts/customer_account_receipts.dart';
+import 'package:stockall/classes/temp_departments_class/department_class.dart';
 import 'package:stockall/classes/temp_event_log/temp_event_log_class.dart';
 import 'package:stockall/classes/temp_main_cart/temp_main_cart.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
@@ -80,11 +81,14 @@ class BookingRecordsProvider extends ChangeNotifier {
   bool isLoading = false;
 
   // Bookings visible to the current user:
+  // - With Manage Bookings Under Department off (Room Settings), everyone
+  //   sees all bookings, whatever their department.
   // - Users with "View All Bookings" see all bookings regardless of department.
   // - Otherwise, departmental separation only (bookings in their department +
   //   bookings in no department). Never filtered by who created them.
   List<BookingRecord> bookings() {
-    if (authorization(authorized: Authorizations().viewAllBookings)) {
+    if (!bookingsByDepartment() ||
+        authorization(authorized: Authorizations().viewAllBookings)) {
       return List<BookingRecord>.from(bookingsMain);
     }
     return bookingsMain.where((booking) {
@@ -108,6 +112,21 @@ class BookingRecordsProvider extends ChangeNotifier {
 
   bool _hotelOn() => returnShopProvider().isHotelOn();
 
+  // Manage Bookings Under Department (Room Settings), and Manage
+  // Departments, both on.
+  bool bookingsByDepartment() =>
+      returnShopProvider().userShop()?.bookingsByDepartment ?? false;
+
+  // The department a new booking belongs to: the staff's current one,
+  // or none when bookings aren't managed under departments.
+  DepartmentClass? departmentForNewBooking() =>
+      bookingsByDepartment()
+          ? returnDepartmentProvider().currentDepartment()
+          : null;
+
+  // Lists read bookings() again (after the department rule changed).
+  void refreshVisibility() => notifyListeners();
+
   void clearBookings() {
     bookingsMain.clear();
     _serverReceipts.clear();
@@ -125,10 +144,16 @@ class BookingRecordsProvider extends ChangeNotifier {
   }) async {
     try {
       booking.updatedAt = DateTime.now();
+      // A booking in no department because bookings aren't managed
+      // under departments still goes into the staff's open session (the
+      // one Book Room checked is open).
       booking.sessionUuid ??= returnBusinessSessionProviderSingle()
           .activeSessionUuidForNewRecord(
             BusinessSessionRecordTypes.bookings,
-            booking.departmentUuid,
+            booking.departmentUuid ??
+                (bookingsByDepartment()
+                    ? null
+                    : returnDepartmentProvider().currentDepartment()?.uuid),
           );
       await BookingRecordsFunc().put(booking);
       await CreatedBookingRecordsFunc().put(
@@ -608,7 +633,10 @@ class BookingRecordsProvider extends ChangeNotifier {
       status: BookingStatus.active,
       checkedInAt: now,
     );
-    if (now.isBefore(booking.start)) {
+    // Early only when the start is more than bookingCheckInTolerance
+    // away: a walk-in checked in right after Book Room keeps its start
+    // and price (a short-time stay would otherwise gain an hour).
+    if (!startsNow(booking.start, now)) {
       final early = updated.copyWith(start: now);
       final room = _roomOf(early);
       if (room != null) {

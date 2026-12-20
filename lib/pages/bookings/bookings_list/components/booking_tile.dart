@@ -36,8 +36,11 @@ class BookingTile extends StatelessWidget {
         return Colors.blue.shade500;
       case BookingState.ended:
         return Colors.orange.shade500;
+      case BookingState.awaitingCheckIn:
+        return Colors.amber.shade700;
       case BookingState.checkedOut:
       case BookingState.noShow:
+      case BookingState.notCheckedIn:
         return Colors.grey.shade400;
       case BookingState.cancelled:
         return Colors.red.shade400;
@@ -228,6 +231,31 @@ class BookingTile extends StatelessWidget {
                                     ),
                                   ],
                                 ),
+                                if (checkInTimeOf(booking) != null) ...[
+                                  const SizedBox(height: 3),
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons.login_rounded,
+                                        size: 12,
+                                        color: Colors.grey.shade600,
+                                      ),
+                                      const SizedBox(width: 5),
+                                      Expanded(
+                                        child: Text(
+                                          bookingCheckInText(booking)!,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize:
+                                                theme.mobileTexts.b4.fontSize,
+                                            color: Colors.grey.shade700,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
                                 const SizedBox(height: 8),
                                 Divider(
                                   height: 1,

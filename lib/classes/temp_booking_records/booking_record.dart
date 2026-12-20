@@ -324,6 +324,7 @@ class BookingRecord extends HiveObject {
               ? null
               : BookingRoomService.listFromJson(json['room_services']),
       sessionUuid: json['session_uuid'] as String?,
+      checkedInAt: date('checked_in_at'),
       checkedOutAt: date('checked_out_at'),
       overstayMinutes: (json['overstay_minutes'] as num?)?.toInt(),
       overstayAmount: (json['overstay_amount'] as num?)?.toDouble(),
@@ -371,6 +372,9 @@ class BookingRecord extends HiveObject {
       if (roomServices != null)
         'room_services': roomServices!.map((e) => e.toJson()).toList(),
       if (sessionUuid != null) 'session_uuid': sessionUuid,
+      // Set at check in, so sent only then (as checked_out_at).
+      if (checkedInAt != null)
+        'checked_in_at': checkedInAt!.toUtc().toIso8601String(),
       // Set at check out, so sent only then (as room_services).
       if (checkedOutAt != null)
         'checked_out_at': checkedOutAt!.toUtc().toIso8601String(),

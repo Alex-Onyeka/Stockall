@@ -56,6 +56,10 @@ class RoomStatusInfo {
     this.reason,
     this.isOverdue = false,
   });
+
+  // Booked by a reservation whose guest hasn't been checked in: the room
+  // is held, shown as "Booked · Awaiting Check-In".
+  bool get awaitingCheckIn => booking?.isReserved ?? false;
 }
 
 // Unavailable wins over Booked when both apply.

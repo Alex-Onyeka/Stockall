@@ -7,6 +7,7 @@ import 'package:stockall/classes/temp_orders/orders.dart';
 import 'package:stockall/classes/temp_rooms/room_class.dart';
 import 'package:stockall/classes/temp_rooms/room_price_class.dart';
 import 'package:stockall/classes/temp_rooms/room_unavailable_period.dart';
+import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 
 TempMainReceipt receipt({
   String? bookingUuid,
@@ -330,6 +331,97 @@ void main() {
     expect(BookingDiscountType.isFixed(old.discountType), isFalse);
     // copyWith keeps it.
     expect(booking.copyWith(amount: 1).discountType, BookingDiscountType.fixed);
+  });
+
+  group('BookingRecord checked_in_at', () {
+    BookingRecord make({DateTime? checkedInAt, int? status}) => BookingRecord(
+      uuid: 'b1',
+      shopId: 1,
+      roomUuid: 'room-1',
+      roomName: 'Room 101',
+      start: DateTime.utc(2026, 12, 5, 11),
+      end: DateTime.utc(2026, 12, 6, 11),
+      bookingType: BookingType.fullTime,
+      billedHours: 24,
+      subtotal: 10000,
+      amount: 10000,
+      status: status ?? BookingStatus.active,
+      createdAt: DateTime.utc(2026, 12, 5, 9),
+      checkedInAt: checkedInAt,
+    );
+
+    test('round-trips in UTC', () {
+      final json = make(checkedInAt: DateTime.utc(2026, 12, 5, 11, 20)).toJson();
+      expect(json['checked_in_at'], '2026-12-05T11:20:00.000Z');
+      final back = BookingRecord.fromJson(json);
+      expect(
+        back.checkedInAt!.isAtSameMomentAs(DateTime.utc(2026, 12, 5, 11, 20)),
+        isTrue,
+      );
+      expect(back.checkedInAt!.isUtc, isFalse); // read as local time
+    });
+
+    test('not sent until the guest is checked in; old rows read as none',
+        () {
+      final json = make(status: BookingStatus.reserved).toJson();
+      expect(json.containsKey('checked_in_at'), isFalse);
+      expect(BookingRecord.fromJson(json).checkedInAt, isNull);
+    });
+
+    test('copyWith keeps it', () {
+      final at = DateTime.utc(2026, 12, 5, 11, 20);
+      expect(make(checkedInAt: at).copyWith(amount: 1).checkedInAt, at);
+    });
+  });
+
+  group('TempShopClass manage_bookings_under_department', () {
+    TempShopClass shop(bool? value) => TempShopClass(
+      shopId: 1,
+      createdAt: DateTime.utc(2026),
+      userId: 'owner-1',
+      name: 'Shop',
+      currency: 'NGN',
+      isVerified: true,
+      applyVAT: false,
+      manageInventoryStorage: false,
+      wholeSale: false,
+      manageDepartments: true,
+      printSalesDocket: false,
+      closeSaleTimeString: null,
+      trackCart: false,
+      accessPin: null,
+      manageProductions: false,
+      manageProductionsStorage: false,
+      manageProductionItems: false,
+      customerPercentageReward: 0,
+      manageCustomerReward: false,
+      manageCustomerAccount: false,
+      manageBookingsUnderDepartment: value,
+    );
+
+    test('round-trips; not sent while unset (null = on)', () {
+      for (final value in [true, false]) {
+        final json = shop(value).toJson();
+        expect(json['manage_bookings_under_department'], value);
+        final back = TempShopClass.fromJson(json);
+        expect(back.manageBookingsUnderDepartment, value);
+        expect(back.bookingsByDepartment, value);
+      }
+      final json = shop(null).toJson();
+      expect(json.containsKey('manage_bookings_under_department'), isFalse);
+      final back = TempShopClass.fromJson(json);
+      expect(back.manageBookingsUnderDepartment, isNull);
+      expect(back.bookingsByDepartment, isTrue);
+    });
+
+    test('has no effect with Manage Departments off; copyWith keeps it', () {
+      final off = shop(true)..manageDepartments = false;
+      expect(off.bookingsByDepartment, isFalse);
+      expect(
+        shop(false).copyWith(name: 'X').manageBookingsUnderDepartment,
+        isFalse,
+      );
+    });
   });
 
   // Sales, invoices and orders made from a booking.
