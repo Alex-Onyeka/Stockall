@@ -3,10 +3,13 @@ import 'package:intl/intl.dart';
 import 'package:stockall/classes/services/service_record.dart';
 import 'package:stockall/classes/services/service_record_logic.dart';
 import 'package:stockall/classes/services/temp_service.dart';
+import 'package:stockall/classes/temp_rooms/room_status.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
+import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/date_picker_function.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/components/month_jump_list.dart';
+import 'package:stockall/pages/rooms/room_details/components/room_calendar_dialog.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:table_calendar/table_calendar.dart';
 
@@ -162,210 +165,354 @@ class _ServiceDateTimeDialogState extends State<_ServiceDateTimeDialog> {
     Navigator.of(context).pop(moment);
   }
 
-  Color _dayFill(ServiceDayInfo info, bool enabled, bool selected) {
-    if (!enabled) return Colors.grey.shade100;
-    if (info.isUnavailable) return Colors.grey.shade300;
-    if (info.hasRecords) return Colors.green.shade100;
-    return Colors.white;
+  RoomStatus _statusOf(ServiceDayInfo info) {
+    if (info.isUnavailable) return RoomStatus.unavailable;
+    if (info.hasRecords) return RoomStatus.booked;
+    return RoomStatus.available;
+  }
+
+  String _statusLabel(ServiceDayInfo info) {
+    if (info.isUnavailable) return 'Unavailable';
+    if (info.hasRecords) {
+      return _hasAttendants ? 'Has Bookings' : 'Booked';
+    }
+    return 'Available';
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
-    final selectedDayInfo = picked != null ? _info(picked!) : null;
-    final timeFmt = DateFormat('h:mm a');
-    final dateFmt = DateFormat('EEE, d MMM yyyy');
-
+    // Rebuild when service records change.
+    returnServiceRecordsProvider(context: context);
+    final current = picked;
     return Dialog(
       backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      insetPadding: const EdgeInsets.symmetric(
+        horizontal: 15,
+        vertical: 25,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+      ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        widget.title,
-                        style: TextStyle(
-                          fontSize: theme.mobileTexts.h4.fontSize,
-                          fontWeight: FontWeight.bold,
-                        ),
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            15,
+            10,
+            15,
+            20,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      '${widget.title}  |  ${widget.service.name}',
+                      style: TextStyle(
+                        fontSize:
+                            theme.mobileTexts.b1.fontSize,
+                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                    TextButton.icon(
-                      onPressed: _setToNow,
-                      icon: const Icon(Icons.schedule, size: 16),
-                      label: const Text('Now'),
-                    ),
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close, size: 20),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                TableCalendar(
-                  firstDay: DateTime(2020, 1, 1),
-                  lastDay: DateTime(2035, 12, 31),
-                  focusedDay: focusedDay,
-                  selectedDayPredicate:
-                      (d) => picked != null && isSameDay(d, picked),
-                  enabledDayPredicate: _enabled,
-                  onDaySelected: (sel, foc) => _pickDay(sel),
-                  onPageChanged: (foc) => setState(() => focusedDay = foc),
-                  headerStyle: const HeaderStyle(
-                    formatButtonVisible: false,
-                    titleCentered: true,
                   ),
-                  calendarBuilders: CalendarBuilders(
-                    headerTitleBuilder:
-                        (ctx, day) => MonthJumpTitle(
-                          month: day,
-                          theme: theme,
-                          onPicked:
-                              (pickedMonth) =>
-                                  setState(() => focusedDay = pickedMonth),
-                        ),
-                    defaultBuilder: (ctx, day, foc) {
-                      final info = _info(day);
-                      return _DayCell(
-                        day: day,
-                        fill: _dayFill(info, true, false),
-                        borderColor:
-                            info.hasRecords
-                                ? Colors.green.shade400
-                                : Colors.grey.shade200,
-                      );
-                    },
-                    todayBuilder: (ctx, day, foc) {
-                      final info = _info(day);
-                      return _DayCell(
-                        day: day,
-                        fill: _dayFill(info, true, false),
-                        borderColor: theme.lightModeColor.prColor300,
-                        borderWidth: 1.5,
-                      );
-                    },
-                    selectedBuilder: (ctx, day, foc) {
-                      return _DayCell(
-                        day: day,
-                        fill: theme.lightModeColor.prColor300,
-                        textColor: Colors.white,
-                        borderColor: theme.lightModeColor.prColor300,
-                      );
-                    },
+                  IconButton(
+                    tooltip: 'Close',
+                    mouseCursor: SystemMouseCursors.click,
+                    onPressed:
+                        () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.clear, size: 20),
                   ),
-                ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 6,
-                  children: [
-                    _LegendDot(color: Colors.white, border: Colors.grey.shade400, label: 'Available'),
-                    _LegendDot(color: Colors.green.shade100, border: Colors.green.shade400, label: _hasAttendants ? 'Has Bookings' : 'Booked'),
-                    _LegendDot(color: Colors.grey.shade300, border: Colors.grey.shade500, label: 'Unavailable'),
-                  ],
-                ),
+                ],
+              ),
+              _calendar(theme),
+              const SizedBox(height: 10),
+              if (current != null) ...[
+                _dayStatus(theme, _info(current)),
                 const SizedBox(height: 12),
-                if (picked != null)
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.grey.shade50,
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: Colors.grey.shade300),
-                    ),
-                    child: Row(
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final nowLabel =
+                        constraints.maxWidth >= 380
+                            ? 'Current Time'
+                            : constraints.maxWidth >= 320
+                            ? 'Set to Now'
+                            : 'Now';
+                    return Row(
+                      spacing: 8,
                       children: [
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                dateFmt.format(picked!),
-                                style: TextStyle(
-                                  fontSize: theme.mobileTexts.b3.fontSize,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              Text(
-                                'Time: ${timeFmt.format(picked!)}',
-                                style: TextStyle(
-                                  fontSize: theme.mobileTexts.b3.fontSize,
-                                  color: Colors.grey.shade700,
-                                ),
-                              ),
-                            ],
+                          child: Text(
+                            formatDateWithDay(current),
+                            style: TextStyle(
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b2
+                                      .fontSize,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _setToNow,
+                          icon: const Icon(
+                            Icons.schedule_rounded,
+                            size: 16,
+                          ),
+                          label: Text(
+                            nowLabel,
+                            style: TextStyle(
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b3
+                                      .fontSize,
+                            ),
                           ),
                         ),
                         OutlinedButton.icon(
                           onPressed: () => _pickTime(theme),
-                          icon: const Icon(Icons.access_time, size: 16),
-                          label: const Text('Change Time'),
+                          icon: const Icon(
+                            Icons.access_time_rounded,
+                            size: 18,
+                          ),
+                          label: Text(
+                            formatTime(current),
+                            style: TextStyle(
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b3
+                                      .fontSize,
+                            ),
+                          ),
                         ),
                       ],
-                    ),
-                  ),
-                if (selectedDayInfo != null &&
-                    selectedDayInfo.records.isNotEmpty) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    'Booked slots on this day:',
-                    style: TextStyle(
-                      fontSize: theme.mobileTexts.b4.fontSize,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.grey.shade700,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  ...selectedDayInfo.records.take(4).map((r) {
-                    final endTxt =
-                        r.effectiveEnd != null
-                            ? timeFmt.format(r.effectiveEnd!)
-                            : 'Open-ended';
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: 3),
-                      child: Text(
-                        '• ${timeFmt.format(r.start)} – $endTxt (${r.customerName?.isNotEmpty == true ? r.customerName : 'Walk-in'}${r.hasAttendant && r.attendantLabel != null ? ', ${r.attendantLabel}' : ''})',
-                        style: TextStyle(
-                          fontSize: theme.mobileTexts.b4.fontSize,
-                          color: Colors.green.shade800,
-                        ),
-                      ),
                     );
-                  }),
-                ],
-                if (error != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    error!,
-                    style: TextStyle(
-                      color: Colors.red.shade700,
-                      fontSize: theme.mobileTexts.b4.fontSize,
-                      fontWeight: FontWeight.w600,
-                    ),
+                  },
+                ),
+              ] else
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    final nowLabel =
+                        constraints.maxWidth >= 380
+                            ? 'Current Time'
+                            : constraints.maxWidth >= 320
+                            ? 'Set to Now'
+                            : 'Now';
+                    return Row(
+                      spacing: 8,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            'Pick a day and time for this service.',
+                            style: TextStyle(
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b3
+                                      .fontSize,
+                              color: Colors.grey.shade700,
+                            ),
+                          ),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: _setToNow,
+                          icon: const Icon(
+                            Icons.schedule_rounded,
+                            size: 16,
+                          ),
+                          label: Text(
+                            nowLabel,
+                            style: TextStyle(
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b3
+                                      .fontSize,
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              if (error != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  error!,
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b3.fontSize,
+                    color: Colors.red.shade700,
+                    fontWeight: FontWeight.w600,
                   ),
-                ],
-                const SizedBox(height: 14),
-                MainButtonP(
-                  themeProvider: theme,
-                  action: _done,
-                  text: 'Confirm Date & Time',
                 ),
               ],
-            ),
+              const SizedBox(height: 15),
+              MainButtonP(
+                themeProvider: theme,
+                text: 'Done',
+                action: _done,
+              ),
+            ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _calendar(ThemeProvider theme) {
+    return TableCalendar(
+      firstDay: DateTime.utc(2000, 1, 1),
+      lastDay: DateTime.utc(2100, 12, 31),
+      focusedDay: focusedDay,
+      currentDay: DateTime.now(),
+      calendarFormat: CalendarFormat.month,
+      availableCalendarFormats: const {
+        CalendarFormat.month: 'Month',
+      },
+      availableGestures:
+          AvailableGestures.horizontalSwipe,
+      startingDayOfWeek: StartingDayOfWeek.monday,
+      rowHeight: 44,
+      headerStyle: HeaderStyle(
+        formatButtonVisible: false,
+        titleCentered: true,
+        titleTextStyle: TextStyle(
+          fontSize: theme.mobileTexts.b1.fontSize,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+      daysOfWeekStyle: DaysOfWeekStyle(
+        weekdayStyle: TextStyle(
+          fontSize: theme.mobileTexts.b4.fontSize,
+          fontWeight: FontWeight.bold,
+          color: Colors.grey.shade700,
+        ),
+        weekendStyle: TextStyle(
+          fontSize: theme.mobileTexts.b4.fontSize,
+          fontWeight: FontWeight.bold,
+          color: Colors.grey.shade700,
+        ),
+      ),
+      enabledDayPredicate: _enabled,
+      selectedDayPredicate:
+          (day) =>
+              picked != null &&
+              isSameDay(_local(day), picked),
+      onDaySelected: (selected, focused) {
+        focusedDay = focused;
+        _pickDay(selected);
+      },
+      onPageChanged: (focused) => focusedDay = focused,
+      calendarBuilders: CalendarBuilders(
+        headerTitleBuilder:
+            (context, month) => MonthJumpTitle(
+              theme: theme,
+              month: month,
+              onPicked:
+                  (picked) =>
+                      setState(() => focusedDay = picked),
+            ),
+        prioritizedBuilder: (context, day, focused) {
+          final info = _info(day);
+          final colors = RoomDayColors.of(_statusOf(info));
+          final isSelected =
+              picked != null &&
+              isSameDay(_local(day), picked);
+          final isToday = isSameDay(
+            _local(day),
+            DateTime.now(),
+          );
+          final enabled = _enabled(day);
+          return Opacity(
+            opacity:
+                day.month != focused.month || !enabled
+                    ? 0.35
+                    : 1,
+            child: Container(
+              margin: const EdgeInsets.all(3),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colors.fill,
+                borderRadius: BorderRadius.circular(6),
+                border: Border.all(
+                  color:
+                      isSelected
+                          ? theme.lightModeColor.prColor300
+                          : isToday
+                          ? Colors.orange
+                          : colors.border,
+                  width: isSelected || isToday ? 2 : 1,
+                ),
+              ),
+              child: Text(
+                '${day.day}',
+                style: TextStyle(
+                  fontSize: theme.mobileTexts.b2.fontSize,
+                  fontWeight: FontWeight.bold,
+                  color: colors.text,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _dayStatus(
+    ThemeProvider theme,
+    ServiceDayInfo info,
+  ) {
+    final colors = RoomDayColors.of(_statusOf(info));
+    final timeFmt = DateFormat('h:mm a');
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.grey.shade300),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 6,
+        children: [
+          Row(
+            spacing: 8,
+            children: [
+              Container(
+                height: 12,
+                width: 12,
+                decoration: BoxDecoration(
+                  color: colors.fill,
+                  borderRadius: BorderRadius.circular(3),
+                  border: Border.all(color: colors.border),
+                ),
+              ),
+              Text(
+                'This day: ${_statusLabel(info)}',
+                style: TextStyle(
+                  fontSize: theme.mobileTexts.b3.fontSize,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          if (info.records.isNotEmpty)
+            for (final r in info.records.take(4))
+              Text(
+                '• ${timeFmt.format(r.start)} – ${r.effectiveEnd != null ? timeFmt.format(r.effectiveEnd!) : 'Open-ended'} (${r.customerName?.isNotEmpty == true ? r.customerName : 'Walk-in'}${r.hasAttendant && r.attendantLabel != null ? ', ${r.attendantLabel}' : ''})',
+                style: TextStyle(
+                  fontSize: theme.mobileTexts.b4.fontSize,
+                  color: Colors.grey.shade800,
+                ),
+              ),
+        ],
       ),
     );
   }

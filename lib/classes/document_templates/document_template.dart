@@ -16,6 +16,10 @@ enum TemplateDocType {
   // Booking payment and refund receipts and the booking summary
   // (Manage Hotel).
   booking,
+
+  // Service record payment and refund receipts and the service record
+  // summary (Manage Services).
+  service,
 }
 
 // A4 page or receipt roll. The names are the format values in Supabase.

@@ -75,8 +75,15 @@ class ServiceAttendantsFunc {
     }
   }
 
+  Future<void> _ensureInitialized() async {
+    if (_box == null || !_box!.isOpen) {
+      await init();
+    }
+  }
+
   Future<int> insertAll(List<ServiceAttendant> items) async {
     try {
+      await _ensureInitialized();
       await box.clear();
       await box.putAll({for (final item in items) item.uuid: item});
       return 1;
@@ -88,6 +95,7 @@ class ServiceAttendantsFunc {
 
   Future<int> put(ServiceAttendant item) async {
     try {
+      await _ensureInitialized();
       await box.put(item.uuid, item);
       return 1;
     } catch (e) {
@@ -98,6 +106,7 @@ class ServiceAttendantsFunc {
 
   Future<int> delete(String uuid) async {
     try {
+      await _ensureInitialized();
       await box.delete(uuid);
       return 1;
     } catch (e) {
@@ -108,6 +117,7 @@ class ServiceAttendantsFunc {
 
   Future<int> clear() async {
     try {
+      await _ensureInitialized();
       await box.clear();
       return 1;
     } catch (e) {

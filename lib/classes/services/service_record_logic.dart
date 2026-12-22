@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/payment_entry/payment_method.dart';
 import 'package:stockall/classes/services/service_constants.dart';
@@ -18,7 +20,15 @@ enum ServiceRecordPayNow { paid, part, unpaid }
 
 enum ServiceRecordState { upcoming, active, ended, cancelled, noShow }
 
-enum ServiceRecordListTab { all, active, upcoming, past, unpaid }
+enum ServiceRecordListTab {
+  all,
+  active,
+  upcoming,
+  ready,
+  overdue,
+  past,
+  unpaid,
+}
 
 enum ServiceLiveStatus { available, inUse, unavailable }
 
@@ -36,6 +46,25 @@ bool isCompletedStatusKey(String? key) {
 
 bool isServiceRecordCompletedStatus(ServiceRecord r) =>
     isCompletedStatusKey(r.serviceStatus);
+
+/// True when a service record has been marked Ready (for pickup/collection)
+/// and has not yet been ended/collected or called off.
+bool isServiceRecordReadyForPickup(ServiceRecord r) {
+  if (r.isCalledOff || r.endedAt != null) return false;
+  final s = r.serviceStatus?.toLowerCase().trim();
+  return s == 'ready' || s == 'ready_for_pickup';
+}
+
+/// True when a record has an expected end/pickup time that has passed and it
+/// has not yet been ended, completed, or called off.
+bool isServiceRecordOverduePickup(ServiceRecord r, {DateTime? now}) {
+  if (r.isCalledOff || r.endedAt != null) return false;
+  if (isServiceRecordCompletedStatus(r)) return false;
+  final expected = r.end;
+  if (expected == null) return false;
+  final current = now ?? DateTime.now();
+  return current.isAfter(expected);
+}
 
 /// How long a booking with no end keeps its time (longer while it is
 /// still running: up to now).
@@ -312,7 +341,7 @@ bool serviceRecordsCompete(ServiceRecord a, ServiceRecord b) {
     return true;
   }
   return a.serviceUuid == b.serviceUuid &&
-      (!a.hasAttendant || !b.hasAttendant);
+      (!a.hasAttendant && !b.hasAttendant);
 }
 
 /// The [records] that take [record]'s time, soonest first.
@@ -650,6 +679,7 @@ List<ServiceRecordOrderEntry> serviceRecordOrderEntries({
 
 class ServiceRecordMoney {
   final double serviceAmount;
+  final double extraServicesTotal;
   final double servicePaid;
   final double itemsTotal;
   final double itemsPaid;
@@ -657,16 +687,18 @@ class ServiceRecordMoney {
 
   const ServiceRecordMoney({
     required this.serviceAmount,
+    this.extraServicesTotal = 0.0,
     required this.servicePaid,
     required this.itemsTotal,
     required this.itemsPaid,
     required this.invoicesOwed,
   });
 
-  double get total => serviceAmount + itemsTotal;
+  double get total => serviceAmount + extraServicesTotal + itemsTotal;
   double get paid => servicePaid + itemsPaid;
   double get serviceOwed =>
-      (serviceAmount - servicePaid).clamp(0.0, double.infinity);
+      ((serviceAmount + extraServicesTotal) - servicePaid)
+          .clamp(0.0, double.infinity);
   double get owed => (serviceOwed + invoicesOwed).clamp(0.0, double.infinity);
   double get overpaid => (paid - total).clamp(0.0, double.infinity);
   bool get isFullyPaid => owed <= 0.01;
@@ -698,6 +730,7 @@ ServiceRecordMoney serviceRecordMoneyOf({
     // A cancelled booking or a no-show is worth what was kept of its
     // payments: nothing more is owed for the service.
     serviceAmount: record.isCalledOff ? record.paid : record.amount,
+    extraServicesTotal: record.isCalledOff ? 0.0 : record.extraServicesTotal,
     servicePaid: record.paid,
     itemsTotal: itemsTotal,
     itemsPaid: itemsPaid,
@@ -777,7 +810,11 @@ List<ServiceRecord> filterServiceRecords({
       final hitName = r.serviceName.toLowerCase().contains(q);
       final hitCust = (r.customerName ?? '').toLowerCase().contains(q);
       final hitComment = (r.comment ?? '').toLowerCase().contains(q);
-      if (!hitName && !hitCust && !hitComment) return false;
+      final hitTag = (r.tagNumber ?? '').toLowerCase().contains(q);
+      final hitIntake = (r.intakeNotes ?? '').toLowerCase().contains(q);
+      if (!hitName && !hitCust && !hitComment && !hitTag && !hitIntake) {
+        return false;
+      }
     }
     final state = serviceRecordStateOf(r, now: current);
     switch (tab) {
@@ -787,20 +824,75 @@ List<ServiceRecord> filterServiceRecords({
         return state == ServiceRecordState.active;
       case ServiceRecordListTab.upcoming:
         return state == ServiceRecordState.upcoming;
+      case ServiceRecordListTab.ready:
+        return isServiceRecordReadyForPickup(r);
+      case ServiceRecordListTab.overdue:
+        return isServiceRecordOverduePickup(r, now: current);
       case ServiceRecordListTab.past:
         return isServiceRecordEnded(r, now: current);
       case ServiceRecordListTab.unpaid:
-        return !r.isCalledOff && (r.amount - r.paid) > 0.01;
+        return !r.isCalledOff &&
+            ((r.amount + r.extraServicesTotal) - r.paid) > 0.01;
     }
   }).toList()..sort((a, b) => b.start.compareTo(a.start));
 }
 
 double roundServiceMoney(double value) => (value * 100).round() / 100;
 
+/// Generates a unique 6-character ALL-CAPS alphanumeric Claim Tag / Ticket #
+/// (excluding ambiguous characters like 0/O and 1/I/L) that always contains
+/// both letters and digits, e.g. "K7M4P9".
+String generateClaimTag({Iterable<String> existingTags = const []}) {
+  const letters = 'ABCDEFGHJKMNPQRSTUVWXYZ';
+  const digits = '23456789';
+  const all = '$letters$digits';
+  final used = {
+    for (final t in existingTags)
+      if (t.trim().isNotEmpty) t.trim().toUpperCase(),
+  };
+  final rng = Random.secure();
+  for (var attempt = 0; attempt < 100; attempt++) {
+    final chars = <String>[
+      letters[rng.nextInt(letters.length)],
+      digits[rng.nextInt(digits.length)],
+      for (var i = 0; i < 4; i++) all[rng.nextInt(all.length)],
+    ]..shuffle(rng);
+    final code = chars.join();
+    if (!used.contains(code)) return code;
+  }
+  return DateTime.now()
+      .millisecondsSinceEpoch
+      .toRadixString(36)
+      .toUpperCase()
+      .padLeft(6, 'A')
+      .substring(0, 6);
+}
+
 //
 // Sync: only the columns a device changed are sent, so an old copy never
 // undoes another device's change.
 //
+
+bool _jsonValuesEqual(Object? a, Object? b) {
+  if (a == b) return true;
+  if (a is List && b is List) {
+    if (a.length != b.length) return false;
+    for (int i = 0; i < a.length; i++) {
+      if (!_jsonValuesEqual(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (a is Map && b is Map) {
+    if (a.length != b.length) return false;
+    for (final key in a.keys) {
+      if (!b.containsKey(key) || !_jsonValuesEqual(a[key], b[key])) {
+        return false;
+      }
+    }
+    return true;
+  }
+  return false;
+}
 
 /// The JSON columns that differ between [from] and [to]. `updated_at` is
 /// left out: it is sent with every change.
@@ -809,7 +901,8 @@ List<String> serviceRecordChangedColumns(ServiceRecord from, ServiceRecord to) {
   final after = to.toJson();
   return [
     for (final key in {...before.keys, ...after.keys})
-      if (key != 'updated_at' && before[key] != after[key]) key,
+      if (key != 'updated_at' && !_jsonValuesEqual(before[key], after[key]))
+        key,
   ];
 }
 

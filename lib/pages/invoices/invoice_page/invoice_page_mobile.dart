@@ -102,7 +102,8 @@ class _InvoicePageMobileState
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
-    TempInvoice? invoice = returnInvoicesProvider()
+    returnReceiptProvider(context, listen: true);
+    TempInvoice? invoice = returnInvoicesProvider(context: context)
         .invoicesMain
         .firstWhere(
           (inv) =>

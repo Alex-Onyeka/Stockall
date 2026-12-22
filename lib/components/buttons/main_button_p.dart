@@ -25,11 +25,17 @@ class MainButtonP extends StatelessWidget {
           borderRadius: BorderRadius.circular(5),
         ),
         child: InkWell(
-          mouseCursor: SystemMouseCursors.click,
-          onTap: () {
-            action!();
-            FocusManager.instance.primaryFocus?.unfocus();
-          },
+          mouseCursor:
+              action != null
+                  ? SystemMouseCursors.click
+                  : SystemMouseCursors.basic,
+          onTap:
+              action == null
+                  ? null
+                  : () {
+                    action!();
+                    FocusManager.instance.primaryFocus?.unfocus();
+                  },
           child: Container(
             padding: EdgeInsets.symmetric(
               vertical:

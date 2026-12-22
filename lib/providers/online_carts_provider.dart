@@ -199,8 +199,16 @@ class OnlineCartsProvider extends ChangeNotifier {
     }
   }
 
+  bool _resyncRequested = false;
+
   Future<void> syncPendingCarts() async {
-    if (_isSyncing || !isFeatureEnabled) return;
+    if (!isFeatureEnabled) return;
+    if (_isSyncing) {
+      _resyncRequested = true;
+      final running = _syncInFlight;
+      if (running != null) await running;
+      return;
+    }
     _isSyncing = true;
     final done = Completer<void>();
     _syncInFlight = done.future;
@@ -238,6 +246,10 @@ class OnlineCartsProvider extends ChangeNotifier {
       _isSyncing = false;
       _syncInFlight = null;
       done.complete();
+      if (_resyncRequested) {
+        _resyncRequested = false;
+        await syncPendingCarts();
+      }
     }
   }
 
@@ -287,16 +299,25 @@ class OnlineCartsProvider extends ChangeNotifier {
               .toList();
 
       final pendingUpserts = _upsertBox!.keys.cast<String>().toSet();
-      final serverIds = fetched.map((c) => c.uuid).toSet();
+      final pendingDeletes = _deleteBox!.keys.cast<String>().toSet();
+      final visibleFetched =
+          fetched
+              .where((c) => !pendingDeletes.contains(c.uuid))
+              .toList();
+      final serverIds = visibleFetched.map((c) => c.uuid).toSet();
 
       // Identify previously-synced local carts that no longer exist on the server
       // (meaning they were checked out or deleted on another device).
       final previouslyKnown = _knownRemoteBox!.keys.cast<String>().toSet();
-      final checkedOutElsewhere = previouslyKnown.difference(serverIds).difference(pendingUpserts);
+      final checkedOutElsewhere =
+          previouslyKnown
+              .difference(serverIds)
+              .difference(pendingUpserts)
+              .difference(pendingDeletes);
 
-      // Rebuild cache from fetched + any still-pending local upserts
+      // Rebuild cache from fetched (excluding pending deletes) + still-pending local upserts
       await _cacheBox!.clear();
-      for (final cart in fetched) {
+      for (final cart in visibleFetched) {
         await _cacheBox!.put(cart.uuid, jsonEncode(cart.toJson()));
         await _knownRemoteBox!.put(cart.uuid, cart.uuid);
       }

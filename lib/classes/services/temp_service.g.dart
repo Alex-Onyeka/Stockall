@@ -51,13 +51,15 @@ class ServiceModelAdapter extends TypeAdapter<ServiceModel> {
       attendantUuids: (fields[46] as List?)?.cast<String>(),
       durationMinutes: fields[47] as int?,
       bufferMinutes: fields[48] == null ? 0 : fields[48] as int?,
+      timingMode: fields[49] as String?,
+      allowConcurrent: fields[50] as bool?,
     );
   }
 
   @override
   void write(BinaryWriter writer, ServiceModel obj) {
     writer
-      ..writeByte(34)
+      ..writeByte(36)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -125,7 +127,11 @@ class ServiceModelAdapter extends TypeAdapter<ServiceModel> {
       ..writeByte(47)
       ..write(obj.durationMinutes)
       ..writeByte(48)
-      ..write(obj.bufferMinutes);
+      ..write(obj.bufferMinutes)
+      ..writeByte(49)
+      ..write(obj.timingMode)
+      ..writeByte(50)
+      ..write(obj.allowConcurrent);
   }
 
   @override

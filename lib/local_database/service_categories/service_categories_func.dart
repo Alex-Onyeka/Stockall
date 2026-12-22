@@ -27,6 +27,9 @@ class CreatedServiceCategoriesFunc {
   bool contains(String uuid) =>
       _box != null && _box!.isOpen && _box!.containsKey(uuid);
 
+  CreatedServiceCategory? get(String uuid) =>
+      (_box == null || !_box!.isOpen) ? null : _box!.get(uuid);
+
   Future<void> put(CreatedServiceCategory item) async {
     if (_box == null || !_box!.isOpen) return;
     await _box!.put(item.category.uuid, item);
@@ -60,6 +63,9 @@ class UpdatedServiceCategoriesFunc {
 
   List<UpdatedServiceCategory> getAll() =>
       (_box == null || !_box!.isOpen) ? [] : _box!.values.toList();
+
+  UpdatedServiceCategory? get(String uuid) =>
+      (_box == null || !_box!.isOpen) ? null : _box!.get(uuid);
 
   Future<void> put(UpdatedServiceCategory item) async {
     if (_box == null || !_box!.isOpen) return;

@@ -141,6 +141,8 @@ class ServiceCategoriesProvider extends ChangeNotifier {
     }
   }
 
+  bool _syncing = false;
+
   Future<int> deleteCategory(ServiceCategoryClass category) async {
     try {
       await ServiceCategoriesFunc().delete(category.uuid);
@@ -155,6 +157,18 @@ class ServiceCategoriesProvider extends ChangeNotifier {
           ),
         );
       }
+      // Strip the deleted category UUID from any services referencing it so
+      // no orphan category IDs remain.
+      final svcProvider = returnServicesProvider();
+      for (final svc in List.of(svcProvider.services)) {
+        if (svc.categories?.contains(category.uuid) == true) {
+          final updatedCats =
+              svc.categories!.where((c) => c != category.uuid).toList();
+          await svcProvider.updateService(
+            svc.copyWith(categories: updatedCats),
+          );
+        }
+      }
       await getCategoriesOffline();
       syncPending();
       return 1;
@@ -165,42 +179,56 @@ class ServiceCategoriesProvider extends ChangeNotifier {
   }
 
   Future<void> syncPending() async {
-    final online = await connectivity.isOnline();
-    if (!online) return;
+    if (_syncing) return;
+    _syncing = true;
+    try {
+      final online = await connectivity.isOnline();
+      if (!online) return;
 
-    for (final c in CreatedServiceCategoriesFunc().getAll()) {
-      try {
-        await supabase
-            .from(tableName)
-            .upsert(c.category.toJson(), onConflict: 'uuid');
-        await CreatedServiceCategoriesFunc().delete(c.category.uuid);
-      } catch (e) {
-        await mainLocalLog('Error syncing created service category: $e');
+      for (final c in CreatedServiceCategoriesFunc().getAll()) {
+        try {
+          await supabase
+              .from(tableName)
+              .upsert(c.category.toJson(), onConflict: 'uuid');
+          final latest = CreatedServiceCategoriesFunc().get(c.category.uuid);
+          if (latest != null &&
+              latest.category.updatedAt == c.category.updatedAt) {
+            await CreatedServiceCategoriesFunc().delete(c.category.uuid);
+          }
+        } catch (e) {
+          await mainLocalLog('Error syncing created service category: $e');
+        }
       }
-    }
 
-    for (final u in UpdatedServiceCategoriesFunc().getAll()) {
-      try {
-        await supabase
-            .from(tableName)
-            .upsert(u.category.toJson(), onConflict: 'uuid');
-        await UpdatedServiceCategoriesFunc().delete(u.category.uuid);
-      } catch (e) {
-        await mainLocalLog('Error syncing updated service category: $e');
+      for (final u in UpdatedServiceCategoriesFunc().getAll()) {
+        try {
+          await supabase
+              .from(tableName)
+              .upsert(u.category.toJson(), onConflict: 'uuid');
+          final latest = UpdatedServiceCategoriesFunc().get(u.category.uuid);
+          if (latest != null &&
+              latest.category.updatedAt == u.category.updatedAt) {
+            await UpdatedServiceCategoriesFunc().delete(u.category.uuid);
+          }
+        } catch (e) {
+          await mainLocalLog('Error syncing updated service category: $e');
+        }
       }
-    }
 
-    for (final d in DeletedServiceCategoriesFunc().getAll()) {
-      try {
-        await supabase
-            .from(tableName)
-            .delete()
-            .eq('uuid', d.categoryUuid)
-            .eq('shop_id', d.shopId);
-        await DeletedServiceCategoriesFunc().delete(d.categoryUuid);
-      } catch (e) {
-        await mainLocalLog('Error syncing deleted service category: $e');
+      for (final d in DeletedServiceCategoriesFunc().getAll()) {
+        try {
+          await supabase
+              .from(tableName)
+              .delete()
+              .eq('uuid', d.categoryUuid)
+              .eq('shop_id', d.shopId);
+          await DeletedServiceCategoriesFunc().delete(d.categoryUuid);
+        } catch (e) {
+          await mainLocalLog('Error syncing deleted service category: $e');
+        }
       }
+    } finally {
+      _syncing = false;
     }
   }
 }

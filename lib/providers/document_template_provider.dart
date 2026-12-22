@@ -35,14 +35,19 @@ class DocumentTemplateProvider extends ChangeNotifier {
       DocumentTemplate.keyOf(id, type, format),
     );
     if (saved != null) return normalizedTemplate(saved);
-    // Booking receipts printed with the Receipt template until now: a
-    // shop with a saved Receipt template and no Booking one keeps it.
-    if (type == TemplateDocType.booking) {
+    // Booking and Service receipts printed with the Receipt template until
+    // they had their own: a shop with a saved Receipt template keeps it
+    // until it saves a Booking or Service one.
+    if (type == TemplateDocType.booking || type == TemplateDocType.service) {
       final receipt = DocumentTemplatesFunc().getTemplate(
         DocumentTemplate.keyOf(id, TemplateDocType.receipt, format),
       );
       if (receipt != null) {
-        return normalizedTemplate(bookingTemplateFromReceipt(receipt));
+        return normalizedTemplate(
+          type == TemplateDocType.booking
+              ? bookingTemplateFromReceipt(receipt)
+              : serviceTemplateFromReceipt(receipt),
+        );
       }
     }
     return legacyDocumentTemplate(

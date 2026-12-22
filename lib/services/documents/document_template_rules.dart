@@ -77,7 +77,8 @@ DocumentTemplate legacyDocumentTemplate({
     TemplateDocType.invoice ||
     TemplateDocType.order ||
     TemplateDocType.docket ||
-    TemplateDocType.booking => bottomText ?? defaultClosingRemark,
+    TemplateDocType.booking ||
+    TemplateDocType.service => bottomText ?? defaultClosingRemark,
     TemplateDocType.purchase || TemplateDocType.expense => bottomText,
     TemplateDocType.report => null,
   };
@@ -122,11 +123,37 @@ DocumentTemplate bookingTemplateFromReceipt(DocumentTemplate receipt) {
   );
 }
 
+// Service record receipts and summaries printed with the Receipt template
+// before they had their own. Until a shop saves a Service template it keeps
+// printing with its saved Receipt template of the same format ([receipt]).
+DocumentTemplate serviceTemplateFromReceipt(DocumentTemplate receipt) {
+  return DocumentTemplate(
+    shopId: receipt.shopId,
+    documentType: TemplateDocType.service.name,
+    format: receipt.format,
+    layout: receipt.layout,
+    showLogo: receipt.showLogo,
+    showName: receipt.showName,
+    logoSize: receipt.logoSize,
+    showAddress: receipt.showAddress,
+    showPhone: receipt.showPhone,
+    showEmail: receipt.showEmail,
+    showFacebook: receipt.showFacebook,
+    showInstagram: receipt.showInstagram,
+    closingRemark: receipt.closingRemark,
+  );
+}
+
 // The document types Edit Templates lists: Booking only when the shop
-// manages a hotel.
-List<TemplateDocType> editableTemplateTypes({required bool manageHotel}) => [
+// manages a hotel, Service only when the shop manages services.
+List<TemplateDocType> editableTemplateTypes({
+  required bool manageHotel,
+  bool manageServices = false,
+}) => [
   for (final type in TemplateDocType.values)
-    if (type != TemplateDocType.booking || manageHotel) type,
+    if ((type != TemplateDocType.booking || manageHotel) &&
+        (type != TemplateDocType.service || manageServices))
+      type,
 ];
 
 // A template made safe to print and store: a layout its format offers,

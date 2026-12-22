@@ -54,7 +54,8 @@ mixin RoomDetailsState<T extends StatefulWidget>
         roomUuid,
       );
       if (room != null) _projectRoomDetails(room);
-      returnRoomServiceRecordsProvider().getRecentRecordsForRoom(roomUuid);
+      returnRoomServiceRecordsProvider()
+          .getRecentRecordsForRoom(roomUuid);
     });
   }
 
@@ -85,7 +86,9 @@ mixin RoomDetailsState<T extends StatefulWidget>
     final statusLabel = switch (statusInfo.status) {
       RoomStatus.available => 'Available',
       RoomStatus.booked =>
-        statusInfo.isOverdue ? 'Due for Check-Out' : 'Booked',
+        statusInfo.isOverdue
+            ? 'Due for Check-Out'
+            : 'Booked',
       RoomStatus.unavailable => 'Unavailable',
     };
     final payload = <String, dynamic>{
@@ -510,22 +513,28 @@ mixin RoomDetailsState<T extends StatefulWidget>
       roomName: room.name,
       booking:
           editing == null
-              ? returnRoomServiceRecordsProvider().guestIn(room.uuid)
+              ? returnRoomServiceRecordsProvider().guestIn(
+                room.uuid,
+              )
               : editing.booking,
       editing: editing?.service,
     );
     if (service == null || !mounted) return;
     _setBusy(true);
-    final error = await returnRoomServiceRecordsProvider().saveService(
-      roomUuid: room.uuid,
-      service: service,
-      editing: editing,
-    );
+    final error = await returnRoomServiceRecordsProvider()
+        .saveService(
+          roomUuid: room.uuid,
+          service: service,
+          editing: editing,
+        );
     _setBusy(false);
     if (error != null) _info(theme, 'Not Saved', error);
   }
 
-  void removeRoomService(ThemeProvider theme, RoomServiceEntry entry) {
+  void removeRoomService(
+    ThemeProvider theme,
+    RoomServiceEntry entry,
+  ) {
     showDialog(
       context: context,
       builder: (confirmContext) {
@@ -537,10 +546,12 @@ mixin RoomDetailsState<T extends StatefulWidget>
           action: () async {
             Navigator.of(confirmContext).pop();
             _setBusy(true);
-            final error = await returnRoomServiceRecordsProvider()
-                .removeService(entry);
+            final error =
+                await returnRoomServiceRecordsProvider()
+                    .removeService(entry);
             _setBusy(false);
-            if (error != null) _info(theme, 'Not Removed', error);
+            if (error != null)
+              _info(theme, 'Not Removed', error);
           },
         );
       },
@@ -683,46 +694,125 @@ mixin RoomDetailsState<T extends StatefulWidget>
     );
   }
 
-  // App bar action: this room's bookings (pushed, filtered to the room).
-  Widget viewBookingsAction(ThemeProvider theme) {
-    if (!authorization(
+  // App bar popup menu: View Bookings, Edit Room, Delete Room.
+  Widget roomDetailsMenu(ThemeProvider theme) {
+    final room = returnRoomsProvider(
+      context: context,
+    ).roomByUuid(roomUuid);
+    final canViewBookings = authorization(
       authorized: Authorizations().viewBookings,
-    )) {
+    );
+    final canUpdate =
+        room != null &&
+        authorization(
+          authorized: Authorizations().updateRooms,
+        );
+    final canDelete =
+        room != null &&
+        authorization(
+          authorized: Authorizations().deleteRooms,
+        );
+
+    if (!canViewBookings && !canUpdate && !canDelete) {
       return const SizedBox.shrink();
-    }
-    final iconOnly =
-        MediaQuery.of(context).size.width < 400;
-    void open() {
-      Navigator.of(context).push(
-        MaterialPageRoute(
-          builder: (_) => BookingsPage(roomUuid: roomUuid),
-        ),
-      );
     }
 
     return Padding(
-      padding: const EdgeInsets.only(right: 10.0),
-      child:
-          iconOnly
-              ? IconButton(
-                tooltip: 'View Bookings',
-                mouseCursor: SystemMouseCursors.click,
-                onPressed: open,
-                icon: const Icon(Icons.event_note_rounded),
-              )
-              : TextButton.icon(
-                onPressed: open,
-                icon: const Icon(
-                  Icons.event_note_rounded,
-                  size: 18,
+      padding: const EdgeInsets.only(right: 6.0),
+      child: PopupMenuButton<String>(
+        key: const ValueKey('roomDetailsMoreMenu'),
+        tooltip: 'More Options',
+        offset: const Offset(-10, 40),
+        color: Colors.white,
+        icon: const Icon(Icons.more_vert_rounded),
+        onSelected: (value) {
+          switch (value) {
+            case 'view_bookings':
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder:
+                      (_) => BookingsPage(roomUuid: roomUuid),
                 ),
-                label: Text(
-                  'View Bookings',
-                  style: TextStyle(
-                    fontSize: theme.mobileTexts.b3.fontSize,
+              );
+              break;
+            case 'edit_room':
+              if (room != null) editRoom(room);
+              break;
+            case 'delete_room':
+              if (room != null) deleteRoom(theme, room);
+              break;
+          }
+        },
+        itemBuilder: (_) => [
+          if (canViewBookings)
+            PopupMenuItem<String>(
+              key: const ValueKey('roomMenuViewBookings'),
+              value: 'view_bookings',
+              child: Row(
+                spacing: 10,
+                children: [
+                  Icon(
+                    Icons.event_note_rounded,
+                    size: 18,
+                    color: theme.lightModeColor.prColor300,
                   ),
-                ),
+                  Text(
+                    'View Bookings',
+                    style: TextStyle(
+                      fontSize: theme.mobileTexts.b3.fontSize,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
+            ),
+          if (canUpdate)
+            PopupMenuItem<String>(
+              key: const ValueKey('roomMenuEditRoom'),
+              value: 'edit_room',
+              child: Row(
+                spacing: 10,
+                children: [
+                  Icon(
+                    Icons.edit_outlined,
+                    size: 18,
+                    color: theme.lightModeColor.prColor300,
+                  ),
+                  Text(
+                    'Edit Room',
+                    style: TextStyle(
+                      fontSize: theme.mobileTexts.b3.fontSize,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (canDelete)
+            PopupMenuItem<String>(
+              key: const ValueKey('roomMenuDeleteRoom'),
+              value: 'delete_room',
+              child: Row(
+                spacing: 10,
+                children: [
+                  Icon(
+                    Icons.delete_outline_rounded,
+                    size: 18,
+                    color: Colors.red.shade600,
+                  ),
+                  Text(
+                    'Delete Room',
+                    style: TextStyle(
+                      fontSize: theme.mobileTexts.b3.fontSize,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.red.shade600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -793,9 +883,8 @@ mixin RoomDetailsState<T extends StatefulWidget>
     RoomClass room,
   ) {
     final now = DateTime.now();
-    final roomBookings = returnBookingRecordsProvider().bookingsForRoom(
-      room.uuid,
-    );
+    final roomBookings = returnBookingRecordsProvider()
+        .bookingsForRoom(room.uuid);
     // The checked-in guest, or a reservation covering now whose guest
     // hasn't been checked in (amber, "Awaiting Check-In").
     final active = currentBookingFor(roomBookings, now);
@@ -809,7 +898,8 @@ mixin RoomDetailsState<T extends StatefulWidget>
             )
             .toList()
           ..sort((a, b) => a.start.compareTo(b.start));
-    final nextNearest = upcomingList.isNotEmpty ? upcomingList.first : null;
+    final nextNearest =
+        upcomingList.isNotEmpty ? upcomingList.first : null;
 
     if (active == null && nextNearest == null) {
       return const SizedBox.shrink();
@@ -824,8 +914,13 @@ mixin RoomDetailsState<T extends StatefulWidget>
             active,
             sectionTitle: 'Active Booking',
             badgeLabel:
-                active.isReserved ? 'Awaiting Check-In' : 'Active',
-            accent: active.isReserved ? Colors.amber : Colors.green,
+                active.isReserved
+                    ? 'Awaiting Check-In'
+                    : 'Active',
+            accent:
+                active.isReserved
+                    ? Colors.amber
+                    : Colors.green,
           ),
         if (nextNearest != null)
           _singleBookingCard(
@@ -833,7 +928,9 @@ mixin RoomDetailsState<T extends StatefulWidget>
             nextNearest,
             sectionTitle: 'Next Booking',
             badgeLabel:
-                nextNearest.isReserved ? 'Reserved' : 'Upcoming',
+                nextNearest.isReserved
+                    ? 'Reserved'
+                    : 'Upcoming',
             accent: Colors.blue,
           ),
       ],
@@ -925,13 +1022,16 @@ mixin RoomDetailsState<T extends StatefulWidget>
                             .push(
                               MaterialPageRoute(
                                 builder:
-                                    (_) => BookingDetailsPage(
-                                      bookingUuid: booking.uuid,
-                                    ),
+                                    (_) =>
+                                        BookingDetailsPage(
+                                          bookingUuid:
+                                              booking.uuid,
+                                        ),
                               ),
                             )
                             .then(
-                              (_) => _restoreAltRoomDetails(),
+                              (_) =>
+                                  _restoreAltRoomDetails(),
                             ),
                 child: IntrinsicHeight(
                   child: Row(
@@ -970,14 +1070,16 @@ mixin RoomDetailsState<T extends StatefulWidget>
                                       shape:
                                           BoxShape.circle,
                                       border: Border.all(
-                                        color: accent.shade200,
+                                        color:
+                                            accent.shade200,
                                       ),
                                     ),
                                     child: Icon(
                                       Icons
                                           .person_outline_rounded,
                                       size: 20,
-                                      color: accent.shade700,
+                                      color:
+                                          accent.shade700,
                                     ),
                                   ),
                                   const SizedBox(width: 12),
@@ -1053,14 +1155,16 @@ mixin RoomDetailsState<T extends StatefulWidget>
                                             ),
                                           ],
                                         ),
-                                        if (checkInText != null) ...[
+                                        if (checkInText !=
+                                            null) ...[
                                           const SizedBox(
                                             height: 3,
                                           ),
                                           Row(
                                             children: [
                                               Icon(
-                                                Icons.login_rounded,
+                                                Icons
+                                                    .login_rounded,
                                                 size: 12,
                                                 color:
                                                     Colors
@@ -1073,20 +1177,16 @@ mixin RoomDetailsState<T extends StatefulWidget>
                                               Expanded(
                                                 child: Text(
                                                   checkInText,
-                                                  maxLines: 1,
+                                                  maxLines:
+                                                      1,
                                                   overflow:
                                                       TextOverflow
                                                           .ellipsis,
                                                   style: TextStyle(
                                                     fontSize:
-                                                        theme
-                                                            .mobileTexts
-                                                            .b4
-                                                            .fontSize,
+                                                        theme.mobileTexts.b4.fontSize,
                                                     color:
-                                                        Colors
-                                                            .grey
-                                                            .shade700,
+                                                        Colors.grey.shade700,
                                                   ),
                                                 ),
                                               ),
@@ -1110,7 +1210,8 @@ mixin RoomDetailsState<T extends StatefulWidget>
                                             20,
                                           ),
                                       border: Border.all(
-                                        color: accent.shade200,
+                                        color:
+                                            accent.shade200,
                                       ),
                                     ),
                                     child: Row(
@@ -1121,7 +1222,9 @@ mixin RoomDetailsState<T extends StatefulWidget>
                                           width: 6,
                                           height: 6,
                                           decoration: BoxDecoration(
-                                            color: accent.shade600,
+                                            color:
+                                                accent
+                                                    .shade600,
                                             shape:
                                                 BoxShape
                                                     .circle,
@@ -1142,9 +1245,13 @@ mixin RoomDetailsState<T extends StatefulWidget>
                                                 FontWeight
                                                     .bold,
                                             color:
-                                                accent == Colors.amber
-                                                    ? Colors.brown.shade800
-                                                    : accent.shade800,
+                                                accent ==
+                                                        Colors.amber
+                                                    ? Colors
+                                                        .brown
+                                                        .shade800
+                                                    : accent
+                                                        .shade800,
                                           ),
                                         ),
                                       ],
@@ -1271,7 +1378,10 @@ mixin RoomDetailsState<T extends StatefulWidget>
         Icons.cleaning_services_outlined,
         Colors.blue.shade800,
       ),
-      _ => (Icons.check_circle_outline, Colors.green.shade700),
+      _ => (
+        Icons.check_circle_outline,
+        Colors.green.shade700,
+      ),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1291,9 +1401,12 @@ mixin RoomDetailsState<T extends StatefulWidget>
                     Icon(icon, size: 18, color: color),
                     Flexible(
                       child: Text(
-                        RoomHousekeepingStatus.label(current),
+                        RoomHousekeepingStatus.label(
+                          current,
+                        ),
                         style: TextStyle(
-                          fontSize: theme.mobileTexts.b3.fontSize,
+                          fontSize:
+                              theme.mobileTexts.b3.fontSize,
                           fontWeight: FontWeight.bold,
                           color: color,
                         ),
@@ -1301,32 +1414,46 @@ mixin RoomDetailsState<T extends StatefulWidget>
                     ),
                   ],
                 ),
-                if (current != RoomHousekeepingStatus.clean && readyAt != null)
+                if (current !=
+                        RoomHousekeepingStatus.clean &&
+                    readyAt != null)
                   _smallText(
                     theme,
                     'Ready automatically at ${_readyAtText(readyAt)}',
                   ),
                 if (authorization(
-                  authorized: Authorizations().updateRoomHousekeeping,
+                  authorized:
+                      Authorizations()
+                          .updateRoomHousekeeping,
                 ))
                   SizedBox(
                     width: double.infinity,
                     child: _outlinedButton(
                       theme,
-                      text: RoomHousekeepingStatus.nextLabel(current),
+                      text:
+                          RoomHousekeepingStatus.nextLabel(
+                            current,
+                          ),
                       icon: switch (current) {
-                        RoomHousekeepingStatus.dirty => Icons.play_arrow,
-                        RoomHousekeepingStatus.cleaning => Icons.check,
-                        _ => Icons.cleaning_services_outlined,
+                        RoomHousekeepingStatus.dirty =>
+                          Icons.play_arrow,
+                        RoomHousekeepingStatus.cleaning =>
+                          Icons.check,
+                        _ =>
+                          Icons.cleaning_services_outlined,
                       },
-                      color: theme.lightModeColor.prColor300,
+                      color:
+                          theme.lightModeColor.prColor300,
                       onTap:
                           () => _run(
                             theme,
-                            () => returnRoomsProvider().setHousekeepingStatus(
-                              room,
-                              RoomHousekeepingStatus.next(current),
-                            ),
+                            () => returnRoomsProvider()
+                                .setHousekeepingStatus(
+                                  room,
+                                  RoomHousekeepingStatus.next(
+                                    current,
+                                  ),
+                                ),
                           ),
                     ),
                   ),
@@ -1341,14 +1468,21 @@ mixin RoomDetailsState<T extends StatefulWidget>
   // Every service done in the room, newest first: its guests' (from their
   // bookings) and those done with nobody in it. A past guest's can't be
   // changed, as on Booking Details.
-  Widget _roomServicesSection(ThemeProvider theme, RoomClass room) {
+  Widget _roomServicesSection(
+    ThemeProvider theme,
+    RoomClass room,
+  ) {
     final provider = returnRoomServiceRecordsProvider();
     final entries = provider.historyForRoom(room.uuid);
     final guest = provider.guestIn(room.uuid);
     final allowed = authorization(
-      authorized: Authorizations().manageBookingRoomServices,
+      authorized:
+          Authorizations().manageBookingRoomServices,
     );
-    final shown = recentRoomServiceEntries(entries, minCount: 5);
+    final shown = recentRoomServiceEntries(
+      entries,
+      minCount: 5,
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1359,12 +1493,18 @@ mixin RoomDetailsState<T extends StatefulWidget>
               allowed && !room.ordersRestricted
                   ? TextButton.icon(
                     onPressed:
-                        isBusy ? null : () => saveRoomService(theme, room),
+                        isBusy
+                            ? null
+                            : () => saveRoomService(
+                              theme,
+                              room,
+                            ),
                     icon: const Icon(Icons.add, size: 18),
                     label: Text(
                       'Add Service',
                       style: TextStyle(
-                        fontSize: theme.mobileTexts.b3.fontSize,
+                        fontSize:
+                            theme.mobileTexts.b3.fontSize,
                       ),
                     ),
                   )
@@ -1373,7 +1513,9 @@ mixin RoomDetailsState<T extends StatefulWidget>
         _smallText(
           theme,
           room.ordersRestricted
-              ? restrictedRoomServiceReason(room.restrictedReason)
+              ? restrictedRoomServiceReason(
+                room.restrictedReason,
+              )
               : guest == null
               ? 'Services done in this room, e.g. cleaning. No guest is in it, so a new one is kept on the room.'
               : 'Services done in this room, e.g. cleaning. A new one goes on the current guest\'s booking (${bookingCustomerText(guest)}), with no charge.',
@@ -1387,17 +1529,30 @@ mixin RoomDetailsState<T extends StatefulWidget>
                     child: Text(
                       'No room service yet.',
                       style: TextStyle(
-                        fontSize: theme.mobileTexts.b3.fontSize,
+                        fontSize:
+                            theme.mobileTexts.b3.fontSize,
                         color: Colors.grey.shade600,
                       ),
                     ),
                   )
                   : Column(
                     children: [
-                      for (var i = 0; i < shown.length; i++) ...[
+                      for (
+                        var i = 0;
+                        i < shown.length;
+                        i++
+                      ) ...[
                         if (i > 0)
-                          Divider(height: 1, color: Colors.grey.shade300),
-                        _roomServiceRow(theme, room, shown[i], allowed),
+                          Divider(
+                            height: 1,
+                            color: Colors.grey.shade300,
+                          ),
+                        _roomServiceRow(
+                          theme,
+                          room,
+                          shown[i],
+                          allowed,
+                        ),
                       ],
                     ],
                   ),
@@ -1440,10 +1595,15 @@ mixin RoomDetailsState<T extends StatefulWidget>
             null;
     return ListTile(
       dense: true,
-      mouseCursor: canChange ? SystemMouseCursors.click : null,
+      mouseCursor:
+          canChange ? SystemMouseCursors.click : null,
       onTap:
           canChange && !isBusy
-              ? () => saveRoomService(theme, room, editing: entry)
+              ? () => saveRoomService(
+                theme,
+                room,
+                editing: entry,
+              )
               : null,
       title: Text(
         service.note ?? 'Room service',
@@ -1456,14 +1616,20 @@ mixin RoomDetailsState<T extends StatefulWidget>
       ),
       subtitle: Text(
         '${formatDateWithTime(service.time)}  |  ${service.subStaffName ?? 'No attendant'}  |  ${entry.guestText}',
-        style: TextStyle(fontSize: theme.mobileTexts.b4.fontSize),
+        style: TextStyle(
+          fontSize: theme.mobileTexts.b4.fontSize,
+        ),
       ),
       trailing:
           canChange
               ? IconButton(
                 tooltip: 'Remove Room Service',
                 mouseCursor: SystemMouseCursors.click,
-                onPressed: isBusy ? null : () => removeRoomService(theme, entry),
+                onPressed:
+                    isBusy
+                        ? null
+                        : () =>
+                            removeRoomService(theme, entry),
                 icon: Icon(
                   Icons.delete_outline_rounded,
                   size: 20,
@@ -1478,8 +1644,12 @@ mixin RoomDetailsState<T extends StatefulWidget>
   String _readyAtText(DateTime at) {
     final now = DateTime.now();
     final isToday =
-        at.year == now.year && at.month == now.month && at.day == now.day;
-    return isToday ? formatTime(at) : formatDateWithTime(at);
+        at.year == now.year &&
+        at.month == now.month &&
+        at.day == now.day;
+    return isToday
+        ? formatTime(at)
+        : formatDateWithTime(at);
   }
 
   Widget _sectionTitle(
@@ -1604,7 +1774,8 @@ mixin RoomDetailsState<T extends StatefulWidget>
                       status: status.status,
                       theme: theme,
                       overdue: status.isOverdue,
-                      awaitingCheckIn: status.awaitingCheckIn,
+                      awaitingCheckIn:
+                          status.awaitingCheckIn,
                     ),
                   ],
                 ),

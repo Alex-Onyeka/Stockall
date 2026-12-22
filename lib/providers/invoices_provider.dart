@@ -199,6 +199,28 @@ class InvoicesProvider extends ChangeNotifier {
     }
   }
 
+  void notifyInvoiceListeners() {
+    notifyListeners();
+  }
+
+  Future<void> _loadReceiptsForLoadedInvoices(
+    Iterable<TempInvoice> newlyFetched,
+  ) async {
+    final uuidsToCheck = <String>{
+      for (final inv in newlyFetched)
+        if (inv.uuid != null && inv.uuid!.isNotEmpty) inv.uuid!,
+      for (final inv in _invoices)
+        if (inv.uuid != null &&
+            inv.uuid!.isNotEmpty &&
+            inv.getInvoiceStatus() != 2)
+          inv.uuid!,
+    };
+    if (uuidsToCheck.isEmpty) return;
+    await returnReceiptProviderSingle().loadReceiptsForInvoices(
+      uuidsToCheck.toList(),
+    );
+  }
+
   // READ Invoices for a shop (defaults to current business day; fetches older ranges on demand)
   Future<List<TempInvoice>> loadInvoices(
     int shopId, {
@@ -230,6 +252,8 @@ class InvoicesProvider extends ChangeNotifier {
             effectiveStart,
             effectiveEnd,
           )) {
+        await _loadReceiptsForLoadedInvoices(const []);
+        notifyListeners();
         return _invoices;
       }
       try {
@@ -306,11 +330,7 @@ class InvoicesProvider extends ChangeNotifier {
         }
 
         await InvoicesFunc().insertAllInvoices(_invoices);
-        final fetchedInvoiceUuids =
-            fetched.map((e) => e.uuid).whereType<String>().toList();
-        await returnReceiptProviderSingle().loadReceiptsForInvoices(
-          fetchedInvoiceUuids,
-        );
+        await _loadReceiptsForLoadedInvoices(fetched);
         notifyListeners();
         await mainLocalLog('Invoices Loaded');
       } catch (e) {
@@ -325,6 +345,9 @@ class InvoicesProvider extends ChangeNotifier {
               .getInvoices()
               .where((i) => i.shopId == shopId)
               .toList();
+      if (isOnline) {
+        await _loadReceiptsForLoadedInvoices(const []);
+      }
       notifyListeners();
       await mainLocalLog('Offline Invoices Gotten');
     }
@@ -1366,6 +1389,8 @@ class InvoicesProvider extends ChangeNotifier {
             if (returnSalesProvider()
                 .currentCart()
                 .isReceiptEdit) {
+              final editCartId =
+                  returnSalesProvider().cartIdCache;
               if (returnSalesProvider()
                       .currentMainCart()
                       .cartQueue
@@ -1394,10 +1419,12 @@ class InvoicesProvider extends ChangeNotifier {
                 );
               }
 
-              await returnSalesProvider().deleteCart(
-                cartId: returnSalesProvider().cartIdCache,
-                context: context,
-              );
+              if (context.mounted) {
+                await returnSalesProvider().deleteCart(
+                  cartId: editCartId,
+                  context: context,
+                );
+              }
               // await selectCart(cartIndex - 1);
               notifyListeners();
               if (context.mounted) {
@@ -1489,13 +1516,13 @@ class InvoicesProvider extends ChangeNotifier {
 
   List<TempInvoice> returnPartiallyPaidInvoices() {
     return returnInvoicesBasedOnPaymentStatus()
-        .where((inv) => inv.getInvoiceStatus() == 2)
+        .where((inv) => inv.getInvoiceStatus() == 1)
         .toList();
   }
 
   List<TempInvoice> returnPaidInvoices() {
     return returnInvoicesBasedOnPaymentStatus()
-        .where((inv) => inv.getInvoiceStatus() == 1)
+        .where((inv) => inv.getInvoiceStatus() == 2)
         .toList();
   }
 

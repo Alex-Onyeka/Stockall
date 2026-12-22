@@ -67,6 +67,8 @@ class _AddServicePageState extends State<AddServicePage> {
       [];
   bool _isLoading = false;
   String _loadingMessage = 'Saving Service...';
+  ServiceTimingMode _timingMode = ServiceTimingMode.quick;
+  bool _allowConcurrent = true;
   bool _isUnitSheetOpen = false;
   bool _isCategorySheetOpen = false;
   late final String _serviceUuid;
@@ -131,6 +133,8 @@ class _AddServicePageState extends State<AddServicePage> {
         _bufferController.text =
             '${existing.bufferMinutes}';
       }
+      _timingMode = existing.timingModeEnum;
+      _allowConcurrent = existing.allowsConcurrentBookings;
       _attendantUuids = [...?existing.attendantUuids];
 
       _selectedStatuses.addAll(existing.allowedStatuses);
@@ -507,7 +511,7 @@ class _AddServicePageState extends State<AddServicePage> {
         .recordsForService(_serviceUuid)
         .where(
           (r) =>
-              removed.contains(r.attendantUuid) &&
+              r.attendantUuidList.any(removed.contains) &&
               !isServiceRecordEnded(r),
         )
         .length;
@@ -594,37 +598,186 @@ class _AddServicePageState extends State<AddServicePage> {
       color: Colors.grey.shade600,
     );
     final minutes = _parseMinutes(_durationController);
+    final primary = theme.lightModeColor.prColor300;
     return [
       const SizedBox(height: 12),
-      _buildSectionTitle('Booking'),
-      if (_timedByQuantity)
-        Text(
-          'Priced per ${_unitNameController.text.trim()}, so the quantity sets how long a booking takes.',
-          style: hintStyle,
-        )
-      else ...[
+      _buildSectionTitle('Service Style & Timing'),
+      const SizedBox(height: 6),
+      Column(
+        spacing: 8,
+        children: [
+          for (final mode in ServiceTimingMode.values)
+            InkWell(
+              key: ValueKey(
+                'serviceTimingMode-${mode.value}',
+              ),
+              mouseCursor: SystemMouseCursors.click,
+              borderRadius: BorderRadius.circular(8),
+              onTap: () {
+                setState(() {
+                  _timingMode = mode;
+                  _allowConcurrent =
+                      mode.defaultAllowConcurrent;
+                  if (mode == ServiceTimingMode.dropOff &&
+                      !_selectedStatuses.any(
+                        (s) =>
+                            s.key ==
+                            ServiceStatusCatalog.ready.key,
+                      )) {
+                    _selectedStatuses.add(
+                      ServiceStatusCatalog.ready,
+                    );
+                  }
+                });
+              },
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color:
+                      _timingMode == mode
+                          ? primary.withValues(alpha: 0.08)
+                          : Colors.white,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color:
+                        _timingMode == mode
+                            ? primary
+                            : Colors.grey.shade300,
+                    width: _timingMode == mode ? 1.4 : 1,
+                  ),
+                ),
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    Icon(
+                      _timingMode == mode
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_off,
+                      size: 18,
+                      color:
+                          _timingMode == mode
+                              ? primary
+                              : Colors.grey.shade500,
+                    ),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment:
+                            CrossAxisAlignment.start,
+                        spacing: 2,
+                        children: [
+                          Text(
+                            mode.label,
+                            style: TextStyle(
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b3
+                                      .fontSize,
+                              fontWeight: FontWeight.bold,
+                              color:
+                                  _timingMode == mode
+                                      ? primary
+                                      : Colors.black87,
+                            ),
+                          ),
+                          Text(
+                            mode.description,
+                            style: hintStyle,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+      const SizedBox(height: 10),
+      Container(
+        padding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 6,
+        ),
+        decoration: BoxDecoration(
+          color: Colors.grey.shade50,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment:
+                    CrossAxisAlignment.start,
+                spacing: 2,
+                children: [
+                  Text(
+                    'Allow Multiple Active Records at Once',
+                    style: TextStyle(
+                      fontSize:
+                          theme.mobileTexts.b3.fontSize,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    _allowConcurrent
+                        ? 'Staff can record many concurrent jobs without clash blocks.'
+                        : 'Enforces one active booking per attendant / service at a time.',
+                    style: hintStyle,
+                  ),
+                ],
+              ),
+            ),
+            Switch(
+              key: const ValueKey(
+                'serviceAllowConcurrentSwitch',
+              ),
+              value: _allowConcurrent,
+              activeColor: primary,
+              onChanged:
+                  (val) => setState(
+                    () => _allowConcurrent = val,
+                  ),
+            ),
+          ],
+        ),
+      ),
+      if (_timingMode == ServiceTimingMode.scheduled) ...[
+        const SizedBox(height: 12),
+        if (_timedByQuantity)
+          Text(
+            'Priced per ${_unitNameController.text.trim()}, so the quantity sets how long a booking takes.',
+            style: hintStyle,
+          )
+        else ...[
+          NumberTextField(
+            theme: theme,
+            title: 'Duration in Minutes (Optional)',
+            hint: 'e.g. 45',
+            controller: _durationController,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            minutes > 0
+                ? 'Bookings will take ${serviceDurationLabel(minutes)}.'
+                : 'Add a duration so bookings fill in their own end time.',
+            style: hintStyle,
+          ),
+        ],
+        const SizedBox(height: 10),
         NumberTextField(
           theme: theme,
-          title: 'Duration in Minutes (Optional)',
-          hint: 'e.g. 45',
-          controller: _durationController,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          minutes > 0
-              ? 'Bookings will take ${serviceDurationLabel(minutes)}.'
-              : 'Add a duration so bookings fill in their own end time.',
-          style: hintStyle,
+          title:
+              'Gap After Each Booking in Minutes (Optional)',
+          hint: 'e.g. 10, to clean up',
+          controller: _bufferController,
         ),
       ],
-      const SizedBox(height: 10),
-      NumberTextField(
-        theme: theme,
-        title:
-            'Gap After Each Booking in Minutes (Optional)',
-        hint: 'e.g. 10, to clean up',
-        controller: _bufferController,
-      ),
       const SizedBox(height: 12),
       MainDropdown(
         valueSet: count > 0,
@@ -639,7 +792,9 @@ class _AddServicePageState extends State<AddServicePage> {
       ),
       const SizedBox(height: 4),
       Text(
-        count > 0
+        _allowConcurrent
+            ? 'Attendants can handle multiple active records simultaneously.'
+            : count > 0
             ? 'It can be booked while at least one of them is free.'
             : 'Without attendants, it takes one booking at a time.',
         style: hintStyle,
@@ -756,7 +911,10 @@ class _AddServicePageState extends State<AddServicePage> {
         );
       },
     );
-    labelController.dispose();
+    Future.delayed(
+      const Duration(milliseconds: 300),
+      labelController.dispose,
+    );
   }
 
   Future<void> _saveService() async {
@@ -891,8 +1049,15 @@ class _AddServicePageState extends State<AddServicePage> {
     });
 
     final now = DateTime.now();
-    final duration = _parseMinutes(_durationController);
-    final buffer = _parseMinutes(_bufferController);
+    final isScheduled =
+        _timingMode == ServiceTimingMode.scheduled;
+    final duration =
+        isScheduled
+            ? _parseMinutes(_durationController)
+            : 0;
+    final buffer =
+        isScheduled ? _parseMinutes(_bufferController) : 0;
+    final trimmedDesc = _descriptionController.text.trim();
     final ServiceModel model =
         isEdit
             ? widget.service!.copyWith(
@@ -902,9 +1067,8 @@ class _AddServicePageState extends State<AddServicePage> {
               attendantUuids: [..._attendantUuids],
               name: name,
               description:
-                  _descriptionController.text.trim().isEmpty
-                      ? null
-                      : _descriptionController.text.trim(),
+                  trimmedDesc.isEmpty ? null : trimmedDesc,
+              clearDescription: trimmedDesc.isEmpty,
               categories: List<String>.from(
                 data.selectedCategories,
               ),
@@ -915,8 +1079,14 @@ class _AddServicePageState extends State<AddServicePage> {
               setCustomPrice: setCustomPrice,
               useMultiplePrices: useMultiplePrices,
               pricesList: finalPrices,
-              enableScheduling: true,
-              requiresScheduling: true,
+              enableScheduling:
+                  _timingMode ==
+                  ServiceTimingMode.scheduled,
+              requiresScheduling:
+                  _timingMode ==
+                  ServiceTimingMode.scheduled,
+              timingMode: _timingMode.value,
+              allowConcurrent: _allowConcurrent,
               status: _catalogStatus.value,
               isActive:
                   _catalogStatus == ServiceStatus.available,
@@ -941,7 +1111,11 @@ class _AddServicePageState extends State<AddServicePage> {
               setCustomPrice: setCustomPrice,
               useMultiplePrices: useMultiplePrices,
               pricesList: finalPrices,
-              enableScheduling: true,
+              enableScheduling:
+                  _timingMode ==
+                  ServiceTimingMode.scheduled,
+              timingMode: _timingMode.value,
+              allowConcurrent: _allowConcurrent,
               status: _catalogStatus.value,
               createdAt: now,
               updatedAt: now,
@@ -1398,14 +1572,7 @@ class _AddServicePageState extends State<AddServicePage> {
           ),
           const SizedBox(height: 12),
         ],
-        MoneyTextfield(
-          theme: theme,
-          title: 'Cost (Optional)',
-          hint:
-              'Cost (Optional, ${currencySymbol(context: context)})',
-          controller: _costController,
-        ),
-        const SizedBox(height: 10),
+
         UseMultipleToggleAddItemPage(
           theme: theme,
           title: 'Manage Multiple Prices',
@@ -1480,6 +1647,15 @@ class _AddServicePageState extends State<AddServicePage> {
             theme: theme,
           ),
         ],
+
+        const SizedBox(height: 20),
+        MoneyTextfield(
+          theme: theme,
+          title: 'Cost (Optional)',
+          hint:
+              'Cost (Optional, ${currencySymbol(context: context)})',
+          controller: _costController,
+        ),
         const SizedBox(height: 10),
         AllowToSetCustomPriceAddItemPage(theme: theme),
         ..._buildBookingFields(theme),

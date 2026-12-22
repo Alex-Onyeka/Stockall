@@ -97,6 +97,13 @@ ReportExportSpec bookingsReportExportSpec({
       inPdf: false,
     ),
     ExportColumn(
+      id: 'customerAdditionalInfo',
+      label: 'Additional Info',
+      value: (r) => r.customerAdditionalInfo ?? '',
+      width: 1.8,
+      inPdf: false,
+    ),
+    ExportColumn(
       id: 'status',
       label: 'Status',
       value: (r) => r.statusLabel,

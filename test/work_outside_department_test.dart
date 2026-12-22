@@ -126,7 +126,7 @@ void main() {
     test('found by search', () {
       final found = groupRolePermissions(
         catalogue: catalogue,
-        query: 'outside',
+        query: 'assigned',
         servicesOn: false,
         departmentsOn: true,
       );
@@ -157,34 +157,59 @@ void main() {
       expect(depts.isWorkingOutsideDepartment(), isFalse);
     });
 
-    test('No Department: no current department, only no-department records',
-        () async {
-      await loginStaff();
-      expect(depts.canWorkOutsideDepartment(), isTrue);
-      expect(depts.currentDepartment()?.uuid, bar.uuid);
-      expect(depts.matchesCurrentDepartment(departmentUuid: bar.uuid), isTrue);
+    test(
+      'All My Departments: sees all assigned departments and no-department records, hides other departments',
+      () async {
+        await loginStaff(assigned: [bar, kitchen]);
+        expect(depts.canWorkOutsideDepartment(), isTrue);
+        expect(depts.currentDepartment()?.uuid, bar.uuid);
+        expect(
+          depts.matchesCurrentDepartment(departmentUuid: bar.uuid),
+          isTrue,
+        );
+        expect(
+          depts.matchesCurrentDepartment(departmentUuid: kitchen.uuid),
+          isFalse,
+        );
 
-      await depts.selectDepartment(noDepartment: true);
-      expect(storedId(), DepartmentProvider.noDepartmentId);
-      expect(depts.isWorkingOutsideDepartment(), isTrue);
-      // New records are stamped with this: no department.
-      expect(depts.currentDepartment(), isNull);
-      expect(depts.matchesCurrentDepartment(departmentUuid: bar.uuid), isFalse);
-      expect(
-        depts.matchesCurrentDepartment(departmentUuids: [kitchen.uuid]),
-        isFalse,
-      );
-      expect(depts.matchesCurrentDepartment(), isTrue);
-      expect(
-        depts.matchesCurrentDepartment(
-          departmentUuid: bar.uuid,
-          includeUnassignedWhenDeptSelected: true,
-        ),
-        isFalse,
-      );
-      // The stored choice is kept (no fallback to the first department).
-      expect(storedId(), DepartmentProvider.noDepartmentId);
-    });
+        await depts.selectDepartment(noDepartment: true);
+        expect(storedId(), DepartmentProvider.noDepartmentId);
+        expect(depts.isWorkingOutsideDepartment(), isTrue);
+        // New records are stamped with no department.
+        expect(depts.currentDepartment(), isNull);
+        // Records in assigned departments (bar, kitchen) ARE visible.
+        expect(
+          depts.matchesCurrentDepartment(departmentUuid: bar.uuid),
+          isTrue,
+        );
+        expect(
+          depts.matchesCurrentDepartment(departmentUuids: [kitchen.uuid]),
+          isTrue,
+        );
+        // Records in no department ARE visible.
+        expect(depts.matchesCurrentDepartment(), isTrue);
+        // Records in OTHER departments (reception, laundry) are HIDDEN.
+        expect(
+          depts.matchesCurrentDepartment(departmentUuid: laundry.uuid),
+          isFalse,
+        );
+        expect(
+          depts.matchesCurrentDepartment(
+            departmentUuids: [reception.uuid, laundry.uuid],
+          ),
+          isFalse,
+        );
+        // Multi-department record overlapping an assigned department IS visible.
+        expect(
+          depts.matchesCurrentDepartment(
+            departmentUuids: [laundry.uuid, bar.uuid],
+          ),
+          isTrue,
+        );
+        // The stored choice is kept (no fallback to the first department).
+        expect(storedId(), DepartmentProvider.noDepartmentId);
+      },
+    );
 
     test('back to a department from No Department', () async {
       await loginStaff();

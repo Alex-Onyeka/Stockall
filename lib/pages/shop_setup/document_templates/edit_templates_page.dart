@@ -40,9 +40,11 @@ class _EditTemplatesPageState extends State<EditTemplatesPage> {
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
     final templates = returnDocumentTemplateProvider(context: context);
-    // Booking is listed only while Manage Hotel is on.
-    final manageHotel =
-        returnShopProvider(context: context).userShop()?.manageHotel == true;
+    // Booking is listed only while Manage Hotel is on; Services only while
+    // Manage Services is on.
+    final shop = returnShopProvider(context: context).userShop();
+    final manageHotel = shop?.manageHotel == true;
+    final manageServices = shop?.manageServices == true;
     final isMobile = MediaQuery.of(context).size.width < mobileScreen;
 
     final body = Scaffold(
@@ -76,6 +78,7 @@ class _EditTemplatesPageState extends State<EditTemplatesPage> {
           const SizedBox(height: 14),
           for (final type in editableTemplateTypes(
             manageHotel: manageHotel,
+            manageServices: manageServices,
           )) ...[
             _TemplateTypeCard(
               type: type,

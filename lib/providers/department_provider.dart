@@ -60,19 +60,24 @@ class DepartmentProvider with ChangeNotifier {
   }
 
   /// Departments are on, the user lacks `viewAllDepartments` and has
-  /// `workOutsideDepartment`: the switcher offers "No Department".
+  /// `View All Assigned Departments` (or legacy `Work Outside Department`):
+  /// the switcher offers "All My Departments".
   bool canWorkOutsideDepartment() {
     return returnShopProvider().userShop()?.manageDepartments ==
             true &&
         !canUserViewAllDepartments() &&
-        authorization(
-          authorized: Authorizations().workOutsideDepartment,
-        );
+        (authorization(
+              authorized:
+                  Authorizations().workOutsideDepartment,
+            ) ||
+            authorization(
+              authorized: 'Work Outside Department',
+            ));
   }
 
-  /// The user chose "No Department" (see [outsideDepartmentMode]).
-  /// They work like staff in no department: they see and create
-  /// records in no department only.
+  /// The user chose "All My Departments" (see [outsideDepartmentMode]).
+  /// They see records from all of their assigned departments plus records
+  /// not in any department.
   bool isWorkingOutsideDepartment() {
     if (!canWorkOutsideDepartment()) return false;
     return outsideDepartmentMode(
@@ -111,8 +116,11 @@ class DepartmentProvider with ChangeNotifier {
     return departmentRecordVisible(
       manageDepartments: manageDepartments,
       canViewAll: canUserViewAllDepartments(),
-      isUnassignedUser:
-          isUnassignedStaff() || isWorkingOutsideDepartment(),
+      isUnassignedUser: isUnassignedStaff(),
+      isViewingAssignedDepartments:
+          isWorkingOutsideDepartment(),
+      assignedDepartmentUuids:
+          currentUser().departmentUuids,
       currentDeptUuid: currentDepartment()?.uuid,
       departmentUuid: departmentUuid,
       departmentUuids: departmentUuids,
@@ -125,14 +133,19 @@ class DepartmentProvider with ChangeNotifier {
   /// 1. Departments off: visible.
   /// 2. Unassigned user (no department, no permission): only
   ///    records in no department.
-  /// 3. No current department: visible to "view all" users only.
-  /// 4. Otherwise the record must be in the current department
+  /// 3. Viewing all assigned departments ("All My Departments"):
+  ///    visible if the record is in no department OR in any of
+  ///    [assignedDepartmentUuids].
+  /// 4. No current department: visible to "view all" users only.
+  /// 5. Otherwise the record must be in the current department
   ///    ([includeUnassignedWhenDeptSelected] also lets records in
   ///    no department through, e.g. shared products).
   static bool departmentRecordVisible({
     required bool manageDepartments,
     required bool canViewAll,
     required bool isUnassignedUser,
+    bool isViewingAssignedDepartments = false,
+    Iterable<String>? assignedDepartmentUuids,
     required String? currentDeptUuid,
     String? departmentUuid,
     List<String>? departmentUuids,
@@ -145,6 +158,21 @@ class DepartmentProvider with ChangeNotifier {
     final hasSingle =
         departmentUuid != null && departmentUuid.trim().isNotEmpty;
     if (isUnassignedUser) return !hasMulti && !hasSingle;
+    if (isViewingAssignedDepartments) {
+      if (!hasMulti && !hasSingle) return true;
+      final allowed =
+          (assignedDepartmentUuids ?? const <String>[])
+              .where((d) => d.trim().isNotEmpty)
+              .toSet();
+      if (allowed.isEmpty) return false;
+      final multiHit =
+          departmentUuids?.any((d) => allowed.contains(d)) ??
+          false;
+      final singleHit =
+          departmentUuid != null &&
+          allowed.contains(departmentUuid);
+      return multiHit || singleHit;
+    }
     if (currentDeptUuid == null) return canViewAll;
     if (hasMulti || hasSingle) {
       return (departmentUuids?.contains(currentDeptUuid) ??

@@ -312,16 +312,29 @@ class TempInvoice extends HiveObject {
   }
 
   double getBalance() {
+    if (uuid == null || uuid!.isEmpty) {
+      return getTotalMainRevenueInvoice();
+    }
     double tempValue = 0;
     List<TempMainReceipt> receiptsTemp =
         returnReceiptProviderSingle().receipts
             .where((rec) => rec.invoiceUuid == uuid)
             .toList();
     for (var val in receiptsTemp) {
+      final legacySum =
+          val.bank + val.cashAlt + (val.customerAccount ?? 0);
+      final entriesSum =
+          (val.paymentEntries != null &&
+                  val.paymentEntries!.isNotEmpty)
+              ? val.paymentEntries!.fold<double>(
+                0.0,
+                (sum, e) => sum + e.amount,
+              )
+              : 0.0;
       tempValue +=
-          (val.bank +
-              val.cashAlt +
-              (val.customerAccount ?? 0));
+          (legacySum <= 0 && entriesSum > 0)
+              ? entriesSum
+              : legacySum;
     }
     return getTotalMainRevenueInvoice() - tempValue;
   }

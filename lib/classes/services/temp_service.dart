@@ -118,6 +118,16 @@ class ServiceModel extends HiveObject {
   @HiveField(48, defaultValue: 0)
   int? bufferMinutes;
 
+  // ServiceTimingMode.value: 'quick' | 'scheduled' | 'drop_off'.
+  // Null on legacy services: inferred from durationMinutes / enableScheduling.
+  @HiveField(49)
+  String? timingMode;
+
+  // Whether multiple active records can run at the same time (e.g. laundry,
+  // tailoring, walk-in). Null: defaults from timingModeEnum.
+  @HiveField(50)
+  bool? allowConcurrent;
+
   ServiceModel({
     required this.uuid,
     required this.shopId,
@@ -153,6 +163,8 @@ class ServiceModel extends HiveObject {
     this.attendantUuids,
     this.durationMinutes,
     this.bufferMinutes,
+    this.timingMode,
+    this.allowConcurrent,
   }) : status = status ??
             (isActive == false
                 ? ServiceStatus.unavailable.value
@@ -167,6 +179,17 @@ class ServiceModel extends HiveObject {
                 .toLegacyPricingType();
 
   List<String> get effectiveDepartmentUuids => departmentUuids ?? const [];
+
+  ServiceTimingMode get timingModeEnum => ServiceTimingMode.fromString(
+    timingMode,
+    fallback:
+        ((durationMinutes ?? 0) > 0 || enableScheduling)
+            ? ServiceTimingMode.scheduled
+            : ServiceTimingMode.quick,
+  );
+
+  bool get allowsConcurrentBookings =>
+      allowConcurrent ?? timingModeEnum.defaultAllowConcurrent;
 
   double get effectivePrice {
     if (useMultiplePrices && pricesList != null && pricesList!.isNotEmpty) {
@@ -371,6 +394,11 @@ class ServiceModel extends HiveObject {
           const [],
       durationMinutes: (json['duration_minutes'] as num?)?.toInt(),
       bufferMinutes: (json['buffer_minutes'] as num?)?.toInt(),
+      timingMode: json['timing_mode']?.toString(),
+      allowConcurrent:
+          json['allow_concurrent'] is bool
+              ? json['allow_concurrent'] as bool
+              : null,
     );
   }
 
@@ -405,6 +433,8 @@ class ServiceModel extends HiveObject {
       'attendant_uuids': attendantUuids ?? [],
       'duration_minutes': durationMinutes,
       'buffer_minutes': bufferMinutes,
+      if (timingMode != null) 'timing_mode': timingMode,
+      if (allowConcurrent != null) 'allow_concurrent': allowConcurrent,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };
@@ -415,6 +445,7 @@ class ServiceModel extends HiveObject {
     int? shopId,
     String? name,
     String? description,
+    bool clearDescription = false,
     String? serviceCode,
     String? image,
     double? cost,
@@ -447,12 +478,15 @@ class ServiceModel extends HiveObject {
     int? durationMinutes,
     bool clearDuration = false,
     int? bufferMinutes,
+    String? timingMode,
+    bool? allowConcurrent,
   }) {
     return ServiceModel(
       uuid: uuid ?? this.uuid,
       shopId: shopId ?? this.shopId,
       name: name ?? this.name,
-      description: description ?? this.description,
+      description:
+          clearDescription ? null : (description ?? this.description),
       serviceCode: serviceCode ?? this.serviceCode,
       image: image ?? this.image,
       cost: cost ?? this.cost,
@@ -487,6 +521,8 @@ class ServiceModel extends HiveObject {
       durationMinutes:
           clearDuration ? null : (durationMinutes ?? this.durationMinutes),
       bufferMinutes: bufferMinutes ?? this.bufferMinutes,
+      timingMode: timingMode ?? this.timingMode,
+      allowConcurrent: allowConcurrent ?? this.allowConcurrent,
     );
   }
 

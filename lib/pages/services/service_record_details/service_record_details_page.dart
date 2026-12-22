@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:stockall/classes/business_session/business_session.dart';
 import 'package:stockall/classes/checkout_response.dart';
 import 'package:stockall/classes/payment_entry/payment_entry.dart';
+import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/services/service_constants.dart';
 import 'package:stockall/classes/services/service_record.dart';
 import 'package:stockall/classes/services/service_record_logic.dart';
@@ -10,6 +11,7 @@ import 'package:stockall/classes/services/temp_service.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
+import 'package:stockall/components/alert_dialogues/printer_settings_dialog.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -18,7 +20,10 @@ import 'package:stockall/constants/functions.dart';
 import 'package:stockall/constants/service_record_print_and_download.dart';
 import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/main.dart';
+import 'package:stockall/pages/bookings/components/booking_payment_selector.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
+import 'package:stockall/pages/services/components/extra_service_picker_dialog.dart';
+import 'package:stockall/pages/services/components/intake_items_list_field.dart';
 import 'package:stockall/pages/services/components/service_record_badge.dart';
 import 'package:stockall/pages/services/record_service/record_service_page.dart';
 import 'package:stockall/pages/services/service_record_details/components/service_record_order_dialog.dart';
@@ -41,7 +46,8 @@ class ServiceRecordDetailsPage extends StatefulWidget {
       _ServiceRecordDetailsPageState();
 }
 
-class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
+class _ServiceRecordDetailsPageState
+    extends State<ServiceRecordDetailsPage> {
   bool isBusy = false;
 
   @override
@@ -50,15 +56,26 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
     // Another device may have taken payments: check the amount paid.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
-        returnServiceRecordsProvider().refreshPayments(widget.recordUuid);
+        returnServiceRecordsProvider().refreshPayments(
+          widget.recordUuid,
+        );
       }
     });
   }
 
-  void _info(ThemeProvider theme, String title, String message) {
+  void _info(
+    ThemeProvider theme,
+    String title,
+    String message,
+  ) {
     showDialog(
       context: context,
-      builder: (_) => InfoAlert(theme: theme, title: title, message: message),
+      builder:
+          (_) => InfoAlert(
+            theme: theme,
+            title: title,
+            message: message,
+          ),
     );
   }
 
@@ -89,7 +106,8 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
   ) async {
     if (nextStatus.key == record.serviceStatus) return;
     // Cancelling asks for the reason and the refund.
-    if (nextStatus.key == ServiceStatusCatalog.cancelled.key) {
+    if (nextStatus.key ==
+        ServiceStatusCatalog.cancelled.key) {
       return _cancelRecord(theme, record);
     }
     final ok = await _confirm(
@@ -101,14 +119,16 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
     );
     if (!ok || !mounted) return;
     setState(() => isBusy = true);
-    final res = await returnServiceRecordsProvider().updateServiceStatus(
-      record,
-      nextStatus.key,
-    );
+    final res = await returnServiceRecordsProvider()
+        .updateServiceStatus(record, nextStatus.key);
     if (!mounted) return;
     setState(() => isBusy = false);
     if (!res.isOk) {
-      _info(theme, 'Failed', res.error ?? 'Could not update status.');
+      _info(
+        theme,
+        'Failed',
+        res.error ?? 'Could not update status.',
+      );
     }
   }
 
@@ -126,20 +146,32 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
     );
     if (!ok || !mounted) return;
     final hasCompleted =
-        service?.saleStatuses.any((s) => s.key == 'completed') == true;
+        service?.saleStatuses.any(
+          (s) => s.key == 'completed',
+        ) ==
+        true;
     setState(() => isBusy = true);
-    final res = await returnServiceRecordsProvider().endServiceRecord(
-      record,
-      completedStatusKey: hasCompleted ? 'completed' : null,
-    );
+    final res = await returnServiceRecordsProvider()
+        .endServiceRecord(
+          record,
+          completedStatusKey:
+              hasCompleted ? 'completed' : null,
+        );
     if (!mounted) return;
     setState(() => isBusy = false);
     if (!res.isOk) {
-      _info(theme, 'Failed', res.error ?? 'Could not end service.');
+      _info(
+        theme,
+        'Failed',
+        res.error ?? 'Could not end service.',
+      );
     }
   }
 
-  Future<void> _addItems(ThemeProvider theme, ServiceRecord record) async {
+  Future<void> _addItems(
+    ThemeProvider theme,
+    ServiceRecord record,
+  ) async {
     if (record.isCalledOff) {
       _info(
         theme,
@@ -150,7 +182,10 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
       );
       return;
     }
-    await showServiceRecordOrderDialog(context: context, record: record);
+    await showServiceRecordOrderDialog(
+      context: context,
+      record: record,
+    );
     if (mounted) setState(() {});
   }
 
@@ -171,13 +206,23 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
     final amountController = TextEditingController(
       text: money.owed.toStringAsFixed(2),
     );
-    String method = PaymentMethods.cash;
+    var paymentChoice = const BookingPaymentChoice();
+    final accountBalance = _accountBalanceForCustomer(
+      record,
+    );
 
     await showDialog(
       context: context,
       builder: (dialogCtx) {
         return StatefulBuilder(
           builder: (ctx, setDialogState) {
+            final enteredAmt =
+                double.tryParse(
+                  amountController.text
+                      .replaceAll(',', '')
+                      .trim(),
+                ) ??
+                0;
             return DialogTemplate(
               theme: theme,
               title: 'Add Payment',
@@ -185,36 +230,55 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                   'Balance due: ${formatMoneyMid(amount: money.owed, context: context)}',
               actionButtonText: 'Continue',
               cancelText: 'Cancel',
-              cancelAction: () => Navigator.of(dialogCtx).pop(),
+              cancelAction:
+                  () => Navigator.of(dialogCtx).pop(),
               action: () async {
                 final amt =
                     double.tryParse(
-                      amountController.text.replaceAll(',', '').trim(),
+                      amountController.text
+                          .replaceAll(',', '')
+                          .trim(),
                     ) ??
                     0;
                 if (amt <= 0.01) return;
+                final entries = paymentChoice.entriesFor(
+                  amt,
+                );
+                final payErr = validateBookingPayment(
+                  amount: amt,
+                  balance: money.owed,
+                  entries: entries,
+                  accountBalance: accountBalance,
+                );
+                if (payErr != null) {
+                  _info(theme, 'Check Payment', payErr);
+                  return;
+                }
                 Navigator.of(dialogCtx).pop();
                 final confirmed = await _confirm(
                   theme,
                   title: 'Confirm Payment?',
                   message:
-                      'Record a $method payment of ${formatMoneyMid(amount: amt, context: context)} for "${record.serviceName}"?',
+                      'Record a ${paymentChoice.summary} payment of ${formatMoneyMid(amount: amt, context: context)} for "${record.serviceName}"?',
                   actionText: 'Record Payment',
                 );
                 if (!confirmed || !mounted) return;
                 setState(() => isBusy = true);
-                final res = await returnServiceRecordsProvider()
-                    .addPaymentWithOrders(
-                      record: record,
-                      entries: [PaymentEntry(method: method, amount: amt)],
-                    );
+                final res =
+                    await returnServiceRecordsProvider()
+                        .addPaymentWithOrders(
+                          record: record,
+                          entries: entries,
+                          selectedBank: paymentChoice.bank,
+                        );
                 if (!mounted) return;
                 setState(() => isBusy = false);
                 if (!res.isOk) {
                   _info(
                     theme,
                     'Payment Failed',
-                    res.error ?? 'Could not record payment.',
+                    res.error ??
+                        'Could not record payment.',
                   );
                 }
               },
@@ -224,33 +288,24 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                 children: [
                   TextField(
                     controller: amountController,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
+                    onChanged: (_) => setDialogState(() {}),
+                    keyboardType:
+                        const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
                     decoration: const InputDecoration(
                       labelText: 'Amount',
                       border: OutlineInputBorder(),
                     ),
                   ),
-                  DropdownButtonFormField<String>(
-                    value: method,
-                    decoration: const InputDecoration(
-                      labelText: 'Payment Method',
-                      border: OutlineInputBorder(),
-                    ),
-                    items: const [
-                      DropdownMenuItem(
-                        value: PaymentMethods.cash,
-                        child: Text('Cash'),
-                      ),
-                      DropdownMenuItem(
-                        value: PaymentMethods.bank,
-                        child: Text('Bank / Transfer'),
-                      ),
-                    ],
-                    onChanged: (v) {
-                      if (v != null) setDialogState(() => method = v);
-                    },
+                  BookingPaymentSelector(
+                    amount: enteredAmt,
+                    accountBalance: accountBalance,
+                    initial: paymentChoice,
+                    onChanged:
+                        (c) => setDialogState(
+                          () => paymentChoice = c,
+                        ),
                   ),
                 ],
               ),
@@ -259,20 +314,228 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
         );
       },
     );
-    amountController.dispose();
+    Future.delayed(
+      const Duration(milliseconds: 300),
+      amountController.dispose,
+    );
   }
 
-  Future<void> _cancelRecord(ThemeProvider theme, ServiceRecord record) async {
+  double? _accountBalanceForCustomer(ServiceRecord record) {
+    if (record.customerUuid == null ||
+        record.customerUuid!.isEmpty) {
+      return null;
+    }
+    if (returnShopProvider()
+            .userShop()
+            ?.manageCustomerAccount !=
+        true) {
+      return null;
+    }
+    final cust =
+        returnCustomers(context, listen: false)
+            .customersMain()
+            .where((c) => c.uuid == record.customerUuid)
+            .firstOrNull;
+    return cust?.balance;
+  }
+
+  Future<void> _payBalanceAndComplete(
+    ThemeProvider theme,
+    ServiceRecord record,
+    ServiceRecordMoney money,
+    ServiceModel? service,
+  ) async {
+    if (money.owed <= 0.01) return;
+    if (!await _openForReceipts() || !mounted) return;
+    var paymentChoice = const BookingPaymentChoice();
+    final accountBalance = _accountBalanceForCustomer(
+      record,
+    );
+    final balanceStr = formatMoneyMid(
+      amount: money.owed,
+      context: context,
+    );
+
+    await showDialog(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            return DialogTemplate(
+              theme: theme,
+              title: 'Pay Balance & Complete',
+              message:
+                  'Collect the remaining balance ($balanceStr) and mark "${record.serviceName}" as completed.',
+              actionButtonText: 'Pay & Complete',
+              cancelText: 'Cancel',
+              cancelAction:
+                  () => Navigator.of(dialogCtx).pop(),
+              action: () async {
+                final entries = paymentChoice.entriesFor(
+                  money.owed,
+                );
+                final payErr = validateBookingPayment(
+                  amount: money.owed,
+                  balance: money.owed,
+                  entries: entries,
+                  accountBalance: accountBalance,
+                );
+                if (payErr != null) {
+                  _info(theme, 'Check Payment', payErr);
+                  return;
+                }
+                Navigator.of(dialogCtx).pop();
+                final confirmed = await _confirm(
+                  theme,
+                  title: 'Confirm Pay & Complete?',
+                  message:
+                      'Record a ${paymentChoice.summary} payment of $balanceStr and end/complete "${record.serviceName}"?',
+                  actionText: 'Proceed',
+                );
+                if (!confirmed || !mounted) return;
+                setState(() => isBusy = true);
+                final payRes =
+                    await returnServiceRecordsProvider()
+                        .addPaymentWithOrders(
+                          record: record,
+                          entries: entries,
+                          selectedBank: paymentChoice.bank,
+                        );
+                if (!mounted) return;
+                if (!payRes.isOk) {
+                  setState(() => isBusy = false);
+                  _info(
+                    theme,
+                    'Payment Failed',
+                    payRes.error ??
+                        'Could not record payment.',
+                  );
+                  return;
+                }
+                final latest =
+                    returnServiceRecordsProvider()
+                        .recordByUuid(record.uuid) ??
+                    record;
+                final completedKey =
+                    service?.saleStatuses
+                        .where(
+                          (s) =>
+                              isCompletedStatusKey(s.key),
+                        )
+                        .firstOrNull
+                        ?.key;
+                final endRes =
+                    await returnServiceRecordsProvider()
+                        .endServiceRecord(
+                          latest,
+                          completedStatusKey: completedKey,
+                        );
+                if (!mounted) return;
+                setState(() => isBusy = false);
+                if (!endRes.isOk) {
+                  _info(
+                    theme,
+                    'Could Not Complete',
+                    endRes.error ??
+                        'Payment was recorded, but the service could not be ended.',
+                  );
+                }
+              },
+              widget: BookingPaymentSelector(
+                amount: money.owed,
+                accountBalance: accountBalance,
+                initial: paymentChoice,
+                onChanged:
+                    (c) => setDialogState(
+                      () => paymentChoice = c,
+                    ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  Future<void> _addExtraService(
+    ThemeProvider theme,
+    ServiceRecord record,
+  ) async {
+    final picked = await showExtraServicePickerDialog(
+      context: context,
+      theme: theme,
+      excludeServiceUuid: record.serviceUuid,
+      defaultStart: record.start,
+      defaultAttendantUuid: record.attendantUuid,
+      defaultAttendantUserId: record.attendantUserId,
+      defaultAttendantName: record.attendantLabel,
+    );
+    if (picked == null || !mounted) return;
+    setState(() => isBusy = true);
+    final updated = [...record.extraServices, picked];
+    final res = await returnServiceRecordsProvider()
+        .updateExtraServices(record, updated);
+    if (!mounted) return;
+    setState(() => isBusy = false);
+    if (!res.isOk) {
+      _info(
+        theme,
+        'Not Saved',
+        res.error ?? 'Could not add service.',
+      );
+    }
+  }
+
+  Future<void> _removeExtraService(
+    ThemeProvider theme,
+    ServiceRecord record,
+    int index,
+  ) async {
+    final extras = List<ServiceRecordExtraService>.from(
+      record.extraServices,
+    );
+    if (index < 0 || index >= extras.length) return;
+    final item = extras[index];
+    final ok = await _confirm(
+      theme,
+      title: 'Remove Service?',
+      message:
+          'Remove "${item.serviceName}" from this visit?',
+      actionText: 'Remove',
+    );
+    if (!ok || !mounted) return;
+    extras.removeAt(index);
+    setState(() => isBusy = true);
+    final res = await returnServiceRecordsProvider()
+        .updateExtraServices(record, extras);
+    if (!mounted) return;
+    setState(() => isBusy = false);
+    if (!res.isOk) {
+      _info(
+        theme,
+        'Not Removed',
+        res.error ?? 'Could not remove service.',
+      );
+    }
+  }
+
+  Future<void> _cancelRecord(
+    ThemeProvider theme,
+    ServiceRecord record,
+  ) async {
     final reasonController = TextEditingController();
     // Without the permission, what was paid stays on the booking for someone
     // else to refund.
     final canRefund =
         record.paid > 0.01 &&
-        authorization(authorized: Authorizations().refundServiceRecord);
+        authorization(
+          authorized: Authorizations().refundServiceRecord,
+        );
     final refundController = TextEditingController(
-      text: canRefund ? record.paid.toStringAsFixed(2) : '0',
+      text:
+          canRefund ? record.paid.toStringAsFixed(2) : '0',
     );
-    String refundMethod = PaymentMethods.cash;
+    var refundChoice = const BookingPaymentChoice();
 
     await showDialog(
       context: context,
@@ -286,7 +549,8 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                   'This will cancel "${record.serviceName}" and free up the time slot.',
               actionButtonText: 'Continue',
               cancelText: 'Keep',
-              cancelAction: () => Navigator.of(dialogCtx).pop(),
+              cancelAction:
+                  () => Navigator.of(dialogCtx).pop(),
               action: () async {
                 final refundAmt =
                     canRefund
@@ -302,34 +566,45 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                     reasonController.text.trim().isEmpty
                         ? null
                         : reasonController.text.trim();
+                final refundEntries =
+                    refundAmt > 0.01
+                        ? refundChoice.entriesFor(refundAmt)
+                        : const <PaymentEntry>[];
+                if (refundAmt > 0.01) {
+                  final err = validateBookingPayment(
+                    amount: refundAmt,
+                    balance: record.paid,
+                    entries: refundEntries,
+                  );
+                  if (err != null) {
+                    _info(theme, 'Check Refund', err);
+                    return;
+                  }
+                }
                 Navigator.of(dialogCtx).pop();
                 final confirmed = await _confirm(
                   theme,
                   title: 'Confirm Cancellation?',
                   message:
                       refundAmt > 0.01
-                          ? 'Cancel "${record.serviceName}" and issue a $refundMethod refund of ${formatMoneyMid(amount: refundAmt, context: context)}?'
+                          ? 'Cancel "${record.serviceName}" and issue a ${refundChoice.summary} refund of ${formatMoneyMid(amount: refundAmt, context: context)}?'
                           : 'Are you sure you want to cancel "${record.serviceName}"?',
                   actionText: 'Cancel Record',
                 );
                 if (!confirmed || !mounted) return;
-                if (refundAmt > 0.01 && !await _openForReceipts()) return;
+                if (refundAmt > 0.01 &&
+                    !await _openForReceipts())
+                  return;
                 if (!mounted) return;
                 setState(() => isBusy = true);
-                final res = await returnServiceRecordsProvider()
-                    .cancelServiceRecord(
-                      record: record,
-                      reason: reason,
-                      refundPayments:
-                          refundAmt > 0.01
-                              ? [
-                                PaymentEntry(
-                                  method: refundMethod,
-                                  amount: refundAmt,
-                                ),
-                              ]
-                              : const [],
-                    );
+                final res =
+                    await returnServiceRecordsProvider()
+                        .cancelServiceRecord(
+                          record: record,
+                          reason: reason,
+                          refundPayments: refundEntries,
+                          selectedBank: refundChoice.bank,
+                        );
                 if (!mounted) return;
                 setState(() => isBusy = false);
                 if (!res.isOk) {
@@ -355,41 +630,40 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                     Text(
                       '${formatMoneyMid(amount: record.paid, context: context)} was paid and stays on the booking. You need the Refund Service Record permission to refund it.',
                       style: TextStyle(
-                        fontSize: theme.mobileTexts.b4.fontSize,
+                        fontSize:
+                            theme.mobileTexts.b4.fontSize,
                         color: Colors.grey.shade700,
                       ),
                     ),
                   if (canRefund) ...[
                     TextField(
                       controller: refundController,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
+                      onChanged:
+                          (_) => setDialogState(() {}),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
                       decoration: InputDecoration(
                         labelText:
                             'Refund Amount (Max ${formatMoneyMid(amount: record.paid, context: context)})',
                         border: const OutlineInputBorder(),
                       ),
                     ),
-                    DropdownButtonFormField<String>(
-                      value: refundMethod,
-                      decoration: const InputDecoration(
-                        labelText: 'Refund Method',
-                        border: OutlineInputBorder(),
-                      ),
-                      items: const [
-                        DropdownMenuItem(
-                          value: PaymentMethods.cash,
-                          child: Text('Cash'),
-                        ),
-                        DropdownMenuItem(
-                          value: PaymentMethods.bank,
-                          child: Text('Bank / Transfer'),
-                        ),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) setDialogState(() => refundMethod = v);
-                      },
+                    BookingPaymentSelector(
+                      title: 'Refund Method',
+                      amount: (double.tryParse(
+                                refundController.text
+                                    .replaceAll(',', '')
+                                    .trim(),
+                              ) ??
+                              0)
+                          .clamp(0.0, record.paid),
+                      initial: refundChoice,
+                      onChanged:
+                          (c) => setDialogState(
+                            () => refundChoice = c,
+                          ),
                     ),
                   ],
                 ],
@@ -399,105 +673,151 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
         );
       },
     );
-    reasonController.dispose();
-    refundController.dispose();
+    Future.delayed(const Duration(milliseconds: 300), () {
+      reasonController.dispose();
+      refundController.dispose();
+    });
   }
 
-  // Pays back money still held on a cancelled booking.
-  Future<void> _refundHeld(ThemeProvider theme, ServiceRecord record) async {
+  // Pays back money still held on a cancelled booking or overpaid record.
+  Future<void> _refundHeld(
+    ThemeProvider theme,
+    ServiceRecord record, {
+    double? maxAmount,
+    bool isOverpayment = false,
+  }) async {
     if (!await _openForReceipts() || !mounted) return;
+    final cap = maxAmount ?? record.paid;
     final amountController = TextEditingController(
-      text: record.paid.toStringAsFixed(2),
+      text: cap.toStringAsFixed(2),
     );
-    String method = PaymentMethods.cash;
+    var refundChoice = const BookingPaymentChoice();
     await showDialog(
       context: context,
       builder:
           (dialogCtx) => StatefulBuilder(
-            builder:
-                (ctx, setDialogState) => DialogTemplate(
-                  theme: theme,
-                  title: 'Refund Payment',
-                  message:
-                      'Held on this ${record.isNoShow ? 'no-show' : 'cancelled booking'}: ${formatMoneyMid(amount: record.paid, context: context)}',
-                  actionButtonText: 'Refund',
-                  cancelText: 'Close',
-                  cancelAction: () => Navigator.of(dialogCtx).pop(),
-                  action: () async {
-                    final amount =
-                        double.tryParse(
-                          amountController.text.replaceAll(',', '').trim(),
-                        ) ??
-                        0;
-                    Navigator.of(dialogCtx).pop();
-                    setState(() => isBusy = true);
-                    final res = await returnServiceRecordsProvider()
-                        .refundServiceRecord(
-                          record: record,
-                          payments: [
-                            PaymentEntry(method: method, amount: amount),
-                          ],
-                        );
-                    if (!mounted) return;
-                    setState(() => isBusy = false);
-                    if (!res.isOk) {
-                      _info(
-                        theme,
-                        'Not Refunded',
-                        res.error ?? 'The refund could not be saved.',
-                      );
-                    }
-                  },
-                  widget: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    spacing: 10,
-                    children: [
-                      TextField(
-                        controller: amountController,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        decoration: const InputDecoration(
-                          labelText: 'Refund Amount',
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      DropdownButtonFormField<String>(
-                        initialValue: method,
-                        decoration: const InputDecoration(
-                          labelText: 'Refund Method',
-                          border: OutlineInputBorder(),
-                        ),
-                        items: const [
-                          DropdownMenuItem(
-                            value: PaymentMethods.cash,
-                            child: Text('Cash'),
+            builder: (ctx, setDialogState) {
+              final enteredAmt =
+                  double.tryParse(
+                    amountController.text
+                        .replaceAll(',', '')
+                        .trim(),
+                  ) ??
+                  0;
+              return DialogTemplate(
+                theme: theme,
+                title:
+                    isOverpayment
+                        ? 'Refund Overpayment'
+                        : 'Refund Payment',
+                message:
+                    isOverpayment
+                        ? 'Overpaid on this service record: ${formatMoneyMid(amount: cap, context: context)}'
+                        : 'Held on this ${record.isNoShow ? 'no-show' : 'cancelled booking'}: ${formatMoneyMid(amount: cap, context: context)}',
+                actionButtonText: 'Refund',
+                cancelText: 'Close',
+                cancelAction:
+                    () => Navigator.of(dialogCtx).pop(),
+                action: () async {
+                  final amount =
+                      double.tryParse(
+                        amountController.text
+                            .replaceAll(',', '')
+                            .trim(),
+                      ) ??
+                      0;
+                  if (amount <= 0.01) return;
+                  final entries = refundChoice.entriesFor(
+                    amount,
+                  );
+                  final err = validateBookingPayment(
+                    amount: amount,
+                    balance: cap,
+                    entries: entries,
+                  );
+                  if (err != null) {
+                    _info(theme, 'Check Refund', err);
+                    return;
+                  }
+                  Navigator.of(dialogCtx).pop();
+                  setState(() => isBusy = true);
+                  final res =
+                      await returnServiceRecordsProvider()
+                          .refundServiceRecord(
+                            record: record,
+                            payments: entries,
+                            selectedBank: refundChoice.bank,
+                            reason:
+                                isOverpayment
+                                    ? 'Overpayment refund'
+                                    : null,
+                          );
+                  if (!mounted) return;
+                  setState(() => isBusy = false);
+                  if (!res.isOk) {
+                    _info(
+                      theme,
+                      'Not Refunded',
+                      res.error ??
+                          'The refund could not be saved.',
+                    );
+                  }
+                },
+                widget: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 10,
+                  children: [
+                    TextField(
+                      controller: amountController,
+                      onChanged:
+                          (_) => setDialogState(() {}),
+                      keyboardType:
+                          const TextInputType.numberWithOptions(
+                            decimal: true,
                           ),
-                          DropdownMenuItem(
-                            value: PaymentMethods.bank,
-                            child: Text('Bank / Transfer'),
-                          ),
-                        ],
-                        onChanged: (v) {
-                          if (v != null) setDialogState(() => method = v);
-                        },
+                      decoration: const InputDecoration(
+                        labelText: 'Refund Amount',
+                        border: OutlineInputBorder(),
                       ),
-                    ],
-                  ),
+                    ),
+                    BookingPaymentSelector(
+                      title: 'Refund Method',
+                      amount: enteredAmt,
+                      initial: refundChoice,
+                      onChanged:
+                          (c) => setDialogState(
+                            () => refundChoice = c,
+                          ),
+                    ),
+                  ],
                 ),
+              );
+            },
           ),
     );
-    amountController.dispose();
+    Future.delayed(
+      const Duration(milliseconds: 300),
+      amountController.dispose,
+    );
   }
 
-  Future<void> _deleteRecord(ThemeProvider theme, ServiceRecord record) async {
+  Future<void> _deleteRecord(
+    ThemeProvider theme,
+    ServiceRecord record,
+  ) async {
     final provider = returnServiceRecordsProvider();
-    final payments = provider.paymentReceiptsForRecord(record.uuid).length;
-    final items = provider.ordersForRecord(record.uuid).length;
+    final payments =
+        provider
+            .paymentReceiptsForRecord(record.uuid)
+            .length;
+    final items =
+        provider.ordersForRecord(record.uuid).length;
     // What the booking leaves behind in Sales.
     final kept = [
-      if (payments > 0) '$payments payment or refund receipt(s)',
-      if (items > 0) '$items added item sale(s) or invoice(s)',
+      if (payments > 0)
+        '$payments payment or refund receipt(s)',
+      if (items > 0)
+        '$items added item sale(s) or invoice(s)',
     ].join(' and ');
     final ok = await _confirm(
       theme,
@@ -510,7 +830,8 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
     );
     if (!ok || !mounted) return;
     setState(() => isBusy = true);
-    await returnServiceRecordsProvider().deleteServiceRecord(record);
+    await returnServiceRecordsProvider()
+        .deleteServiceRecord(record);
     if (!mounted) return;
     setState(() => isBusy = false);
     Navigator.of(context).pop();
@@ -519,7 +840,10 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
   // Payments and refunds are receipts: the business must be open for them.
   Future<bool> _openForReceipts() {
     final department =
-        returnShopProvider().userShop()?.manageDepartments == true
+        returnShopProvider()
+                    .userShop()
+                    ?.manageDepartments ==
+                true
             ? currentDepartment()
             : null;
     return ensureBusinessOpenForRecord(
@@ -534,7 +858,10 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
   // go ahead anyway.
   Future<void> _runOrForce(
     ThemeProvider theme, {
-    required Future<ServiceRecordResult> Function(bool force) action,
+    required Future<ServiceRecordResult> Function(
+      bool force,
+    )
+    action,
     required String anywayText,
     required String failedTitle,
   }) async {
@@ -558,11 +885,18 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
       setState(() => isBusy = false);
     }
     if (!res.isOk) {
-      _info(theme, failedTitle, res.error ?? 'Please try again.');
+      _info(
+        theme,
+        failedTitle,
+        res.error ?? 'Please try again.',
+      );
     }
   }
 
-  Future<void> _startService(ThemeProvider theme, ServiceRecord record) async {
+  Future<void> _startService(
+    ThemeProvider theme,
+    ServiceRecord record,
+  ) async {
     final early = DateTime.now().isBefore(record.start);
     final ok = await _confirm(
       theme,
@@ -577,10 +911,8 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
     await _runOrForce(
       theme,
       action:
-          (force) => returnServiceRecordsProvider().startServiceRecord(
-            record,
-            force: force,
-          ),
+          (force) => returnServiceRecordsProvider()
+              .startServiceRecord(record, force: force),
       anywayText: 'Start Anyway',
       failedTitle: 'Not Started',
     );
@@ -594,7 +926,10 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
           ? 'Undo No-Show'
           : 'Reopen Record';
 
-  Future<void> _reopen(ThemeProvider theme, ServiceRecord record) async {
+  Future<void> _reopen(
+    ThemeProvider theme,
+    ServiceRecord record,
+  ) async {
     final refunded = returnServiceRecordsProvider()
         .paymentReceiptsForRecord(record.uuid)
         .any((r) => r.isServiceRecordRefund);
@@ -609,10 +944,8 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
     await _runOrForce(
       theme,
       action:
-          (force) => returnServiceRecordsProvider().reopenServiceRecord(
-            record,
-            force: force,
-          ),
+          (force) => returnServiceRecordsProvider()
+              .reopenServiceRecord(record, force: force),
       anywayText: 'Reopen Anyway',
       failedTitle: 'Not Reopened',
     );
@@ -625,7 +958,10 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
     required bool canRefund,
   }) async {
     final hasDeposit = record.paid > 0.01;
-    final deposit = formatMoneyMid(amount: record.paid, context: context);
+    final deposit = formatMoneyMid(
+      amount: record.paid,
+      context: context,
+    );
     var refund = false;
     var method = PaymentMethods.cash;
     final ok = await showDialog<bool>(
@@ -642,8 +978,13 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                           : 'This frees the time of "${record.serviceName}".',
                   actionButtonText: 'Mark as No-Show',
                   cancelText: 'Close',
-                  cancelAction: () => Navigator.of(dialogCtx).pop(false),
-                  action: () => Navigator.of(dialogCtx).pop(true),
+                  cancelAction:
+                      () => Navigator.of(
+                        dialogCtx,
+                      ).pop(false),
+                  action:
+                      () =>
+                          Navigator.of(dialogCtx).pop(true),
                   widget: Column(
                     mainAxisSize: MainAxisSize.min,
                     spacing: 10,
@@ -657,15 +998,20 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                               label: const Text('Keep'),
                               selected: !refund,
                               onSelected:
-                                  (_) => setDialogState(() => refund = false),
+                                  (_) => setDialogState(
+                                    () => refund = false,
+                                  ),
                             ),
                             ChoiceChip(
                               label: const Text('Refund'),
                               selected: refund,
                               onSelected:
                                   canRefund
-                                      ? (_) =>
-                                          setDialogState(() => refund = true)
+                                      ? (
+                                        _,
+                                      ) => setDialogState(
+                                        () => refund = true,
+                                      )
                                       : null,
                             ),
                           ],
@@ -674,7 +1020,11 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                         Text(
                           'You need the Refund Service Record permission to refund it.',
                           style: TextStyle(
-                            fontSize: theme.mobileTexts.b4.fontSize,
+                            fontSize:
+                                theme
+                                    .mobileTexts
+                                    .b4
+                                    .fontSize,
                             color: Colors.grey.shade600,
                           ),
                         ),
@@ -692,11 +1042,16 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                             ),
                             DropdownMenuItem(
                               value: PaymentMethods.bank,
-                              child: Text('Bank / Transfer'),
+                              child: Text(
+                                'Bank / Transfer',
+                              ),
                             ),
                           ],
                           onChanged: (v) {
-                            if (v != null) setDialogState(() => method = v);
+                            if (v != null)
+                              setDialogState(
+                                () => method = v,
+                              );
                           },
                         ),
                     ],
@@ -708,25 +1063,40 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
     if (refund && !await _openForReceipts()) return;
     if (!mounted) return;
     setState(() => isBusy = true);
-    final res = await returnServiceRecordsProvider().markNoShow(
-      record: record,
-      refundPayments: [
-        if (refund) PaymentEntry(method: method, amount: record.paid),
-      ],
-    );
+    final res = await returnServiceRecordsProvider()
+        .markNoShow(
+          record: record,
+          refundPayments: [
+            if (refund)
+              PaymentEntry(
+                method: method,
+                amount: record.paid,
+              ),
+          ],
+        );
     if (!mounted) return;
     setState(() => isBusy = false);
     if (!res.isOk) {
-      _info(theme, 'Not Saved', res.error ?? 'Please try again.');
+      _info(
+        theme,
+        'Not Saved',
+        res.error ?? 'Please try again.',
+      );
     }
   }
 
-  void _openEdit(ServiceModel service, ServiceRecord record) {
+  void _openEdit(
+    ServiceModel service,
+    ServiceRecord record,
+  ) {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder:
-            (_) => RecordServicePage(service: service, editingRecord: record),
+            (_) => RecordServicePage(
+              service: service,
+              editingRecord: record,
+            ),
       ),
     );
   }
@@ -749,7 +1119,9 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
             : 'This service';
     final hasAttendants =
         service != null &&
-        returnServiceAttendantsProvider().attendantsOf(service).isNotEmpty;
+        returnServiceAttendantsProvider()
+            .attendantsOf(service)
+            .isNotEmpty;
     return Container(
       key: const ValueKey('serviceClashBanner'),
       padding: const EdgeInsets.all(12),
@@ -787,7 +1159,9 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
             OutlinedButton(
               onPressed: () => _openEdit(service, record),
               child: Text(
-                hasAttendants ? 'Change Attendant or Time' : 'Reschedule',
+                hasAttendants
+                    ? 'Change Attendant or Time'
+                    : 'Reschedule',
               ),
             ),
         ],
@@ -798,17 +1172,26 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
   @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
-    final provider = returnServiceRecordsProvider(context: context);
+    final provider = returnServiceRecordsProvider(
+      context: context,
+    );
     returnReceiptProvider(context);
     returnInvoicesProvider(context: context);
-    final servicesProvider = returnServicesProvider(context: context);
+    final servicesProvider = returnServicesProvider(
+      context: context,
+    );
 
     final record = provider.recordByUuid(widget.recordUuid);
     if (record == null) {
       return Scaffold(
         backgroundColor: Colors.white,
-        appBar: appBar(context: context, title: 'Service Record'),
-        body: const Center(child: Text('Service record not found.')),
+        appBar: appBar(
+          context: context,
+          title: 'Service Record',
+        ),
+        body: const Center(
+          child: Text('Service record not found.'),
+        ),
       );
     }
 
@@ -821,19 +1204,25 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
     final clashes = provider.clashesOf(record);
     final money = provider.moneyOf(record);
     final orders = provider.ordersForRecord(record.uuid);
-    final paymentReceipts = provider.paymentReceiptsForRecord(record.uuid);
+    final paymentReceipts = provider
+        .paymentReceiptsForRecord(record.uuid);
     final fmt = DateFormat('EEE, d MMM yyyy · h:mm a');
     final canUpdateRecord = authorization(
       authorized: Authorizations().updateServiceRecord,
     );
     final statuses = [
       for (final status
-          in service?.saleStatuses ?? const <ServiceStatusDefinition>[])
-        if (canUpdateRecord || status.key != ServiceStatusCatalog.cancelled.key)
+          in service?.saleStatuses ??
+              const <ServiceStatusDefinition>[])
+        if (canUpdateRecord ||
+            status.key !=
+                ServiceStatusCatalog.cancelled.key)
           status,
     ];
     final canPay =
-        canUpdateRecord && !record.isCalledOff && money.owed > 0.01;
+        canUpdateRecord &&
+        !record.isCalledOff &&
+        money.owed > 0.01;
     final canRefund = authorization(
       authorized: Authorizations().refundServiceRecord,
     );
@@ -842,34 +1231,57 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
     );
     final canUpdateStatus =
         canUpdateRecord ||
-        authorization(authorized: Authorizations().updateServiceStatus);
+        authorization(
+          authorized: Authorizations().updateServiceStatus,
+        );
     final isOpen =
         !record.isCalledOff &&
         record.endedAt == null &&
         !isServiceRecordCompletedStatus(record);
     final canEnd =
-        canUpdateRecord && isOpen && serviceRecordEndError(record) == null;
+        canUpdateRecord &&
+        isOpen &&
+        serviceRecordEndError(record) == null;
     final canStart =
         canUpdateRecord &&
         isOpen &&
         record.startedAt == null &&
         state != ServiceRecordState.ended;
     final menu = [
-      if (canUpdateRecord && serviceRecordNoShowError(record) == null)
-        const PopupMenuItem(value: 'no_show', child: Text('Mark as No-Show')),
+      if (canUpdateRecord &&
+          serviceRecordNoShowError(record) == null)
+        const PopupMenuItem(
+          value: 'no_show',
+          child: Text('Mark as No-Show'),
+        ),
       if (canUpdateRecord && !isOpen)
-        PopupMenuItem(value: 'reopen', child: Text(_reopenLabel(record))),
+        PopupMenuItem(
+          value: 'reopen',
+          child: Text(_reopenLabel(record)),
+        ),
       if (canUpdateRecord && !record.isCalledOff)
-        const PopupMenuItem(value: 'cancel', child: Text('Cancel Record')),
-      if (canRefund && record.isCalledOff && record.paid > 0.01)
-        const PopupMenuItem(value: 'refund', child: Text('Refund Payment')),
+        const PopupMenuItem(
+          value: 'cancel',
+          child: Text('Cancel Record'),
+        ),
+      if (canRefund &&
+          record.isCalledOff &&
+          record.paid > 0.01)
+        const PopupMenuItem(
+          value: 'refund',
+          child: Text('Refund Payment'),
+        ),
       if (canDelete)
         const PopupMenuItem(
           value: 'delete',
-          child: Text('Delete Record', style: TextStyle(color: Colors.red)),
+          child: Text(
+            'Delete Record',
+            style: TextStyle(color: Colors.red),
+          ),
         ),
     ];
-    final isDesktop = MediaQuery.of(context).size.width > mobileScreen;
+    final isDesktop =
+        MediaQuery.of(context).size.width > mobileScreen;
     final primary = theme.lightModeColor.prColor300;
 
     final bodyContent = SingleChildScrollView(
@@ -896,10 +1308,14 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.grey.shade200),
+              border: Border.all(
+                color: Colors.grey.shade200,
+              ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.04),
+                  color: Colors.black.withValues(
+                    alpha: 0.04,
+                  ),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),
@@ -907,7 +1323,8 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
             ),
             child: IntrinsicHeight(
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment:
+                    CrossAxisAlignment.stretch,
                 children: [
                   Container(
                     width: 4,
@@ -923,19 +1340,29 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                     child: Padding(
                       padding: const EdgeInsets.all(14),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment:
+                            CrossAxisAlignment.start,
                         spacing: 10,
                         children: [
                           Row(
                             children: [
                               Container(
-                                padding: const EdgeInsets.all(10),
+                                padding:
+                                    const EdgeInsets.all(
+                                      10,
+                                    ),
                                 decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(10),
-                                  color: primary.withValues(alpha: 0.1),
+                                  borderRadius:
+                                      BorderRadius.circular(
+                                        10,
+                                      ),
+                                  color: primary.withValues(
+                                    alpha: 0.1,
+                                  ),
                                 ),
                                 child: Icon(
-                                  Icons.design_services_rounded,
+                                  Icons
+                                      .design_services_rounded,
                                   size: 22,
                                   color: primary,
                                 ),
@@ -943,77 +1370,200 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment
+                                          .start,
                                   children: [
                                     Text(
                                       record.serviceName,
                                       style: TextStyle(
-                                        fontSize: theme.mobileTexts.h4.fontSize,
-                                        fontWeight: FontWeight.bold,
+                                        fontSize:
+                                            theme
+                                                .mobileTexts
+                                                .h4
+                                                .fontSize,
+                                        fontWeight:
+                                            FontWeight.bold,
                                       ),
                                     ),
-                                    const SizedBox(height: 2),
+                                    const SizedBox(
+                                      height: 2,
+                                    ),
                                     Text(
-                                      record.customerName?.isNotEmpty == true
-                                          ? record.customerName!
+                                      record
+                                                  .customerName
+                                                  ?.isNotEmpty ==
+                                              true
+                                          ? record
+                                              .customerName!
                                           : 'Walk-in Customer',
                                       style: TextStyle(
-                                        fontSize: theme.mobileTexts.b3.fontSize,
-                                        color: Colors.grey.shade700,
+                                        fontSize:
+                                            theme
+                                                .mobileTexts
+                                                .b3
+                                                .fontSize,
+                                        color:
+                                            Colors
+                                                .grey
+                                                .shade700,
                                       ),
                                     ),
+                                    if (record
+                                            .customerAdditionalInfo
+                                            ?.trim()
+                                            .isNotEmpty ==
+                                        true)
+                                      Padding(
+                                        padding:
+                                            const EdgeInsets.only(
+                                              top: 2,
+                                            ),
+                                        child: Text(
+                                          'Info: ${record.customerAdditionalInfo!.trim()}',
+                                          style: TextStyle(
+                                            fontSize:
+                                                theme
+                                                    .mobileTexts
+                                                    .b4
+                                                    .fontSize,
+                                            color:
+                                                Colors
+                                                    .grey
+                                                    .shade600,
+                                          ),
+                                        ),
+                                      ),
                                   ],
                                 ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 4,
-                                ),
+                                padding:
+                                    const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
+                                    ),
                                 decoration: BoxDecoration(
-                                  color: badge.color.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(20),
+                                  color: badge.color
+                                      .withValues(
+                                        alpha: 0.12,
+                                      ),
+                                  borderRadius:
+                                      BorderRadius.circular(
+                                        20,
+                                      ),
                                   border: Border.all(
-                                    color: badge.color.withValues(alpha: 0.35),
+                                    color: badge.color
+                                        .withValues(
+                                          alpha: 0.35,
+                                        ),
                                   ),
                                 ),
                                 child: Text(
                                   badge.label,
                                   style: TextStyle(
                                     color: badge.color,
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: theme.mobileTexts.b4.fontSize,
+                                    fontWeight:
+                                        FontWeight.bold,
+                                    fontSize:
+                                        theme
+                                            .mobileTexts
+                                            .b4
+                                            .fontSize,
                                   ),
                                 ),
                               ),
                             ],
                           ),
-                          Divider(height: 1, color: Colors.grey.shade100),
-                          _InfoLine(
-                            icon: Icons.login_rounded,
-                            label: 'Start',
-                            value: fmt.format(record.start),
+                          Divider(
+                            height: 1,
+                            color: Colors.grey.shade100,
                           ),
-                          _InfoLine(
-                            icon: Icons.logout_rounded,
-                            label:
+                          ...(() {
+                            final mode =
+                                service?.timingModeEnum ??
+                                ServiceTimingMode.quick;
+                            final startLabel =
+                                switch (mode) {
+                                  ServiceTimingMode.quick =>
+                                    'Date & Time',
+                                  ServiceTimingMode
+                                      .dropOff =>
+                                    'Drop-off Date',
+                                  ServiceTimingMode
+                                      .scheduled =>
+                                    'Start',
+                                };
+                            final showEndLine =
+                                mode !=
+                                    ServiceTimingMode
+                                        .quick ||
+                                record.endedAt != null ||
+                                record.end != null;
+                            final endLabel = switch (mode) {
+                              ServiceTimingMode.quick =>
+                                record.endedAt != null
+                                    ? 'Completed'
+                                    : 'End',
+                              ServiceTimingMode.dropOff =>
+                                record.endedAt != null
+                                    ? 'Picked Up'
+                                    : record.end != null
+                                    ? 'Pickup'
+                                    : 'Pickup Date',
+                              ServiceTimingMode.scheduled =>
                                 record.endedAt != null
                                     ? 'Ended'
                                     : record.end != null
                                     ? 'Scheduled End'
                                     : 'End',
-                            value:
+                            };
+                            final endValue =
                                 record.endedAt != null
-                                    ? fmt.format(record.endedAt!)
+                                    ? fmt.format(
+                                      record.endedAt!,
+                                    )
                                     : record.end != null
-                                    ? fmt.format(record.end!)
-                                    : 'Open-ended (manual end)',
-                          ),
+                                    ? fmt.format(
+                                      record.end!,
+                                    )
+                                    : (mode ==
+                                            ServiceTimingMode
+                                                .dropOff
+                                        ? 'Not Set'
+                                        : 'Open-ended (manual end)');
+                            return [
+                              _InfoLine(
+                                icon:
+                                    mode ==
+                                            ServiceTimingMode
+                                                .quick
+                                        ? Icons
+                                            .calendar_today_outlined
+                                        : Icons
+                                            .login_rounded,
+                                label: startLabel,
+                                value: fmt.format(
+                                  record.start,
+                                ),
+                              ),
+                              if (showEndLine)
+                                _InfoLine(
+                                  icon:
+                                      Icons.logout_rounded,
+                                  label: endLabel,
+                                  value: endValue,
+                                ),
+                            ];
+                          })(),
                           if (record.startedAt != null)
                             _InfoLine(
-                              icon: Icons.play_circle_outline,
+                              icon:
+                                  Icons.play_circle_outline,
                               label: 'Started',
-                              value: fmt.format(record.startedAt!),
+                              value: fmt.format(
+                                record.startedAt!,
+                              ),
                             ),
                           if (record.attendantLabel != null)
                             _InfoLine(
@@ -1021,18 +1571,49 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                               label: 'Attendant',
                               value: record.attendantLabel!,
                             ),
-                          if (record.comment?.isNotEmpty == true)
+                          if (record.tagNumber
+                                  ?.trim()
+                                  .isNotEmpty ==
+                              true)
+                            _InfoLine(
+                              icon:
+                                  Icons
+                                      .confirmation_number_outlined,
+                              label: 'Claim Tag #',
+                              value:
+                                  record.tagNumber!.trim(),
+                            ),
+                          if (record.intakeNotes
+                                  ?.trim()
+                                  .isNotEmpty ==
+                              true)
+                            _InfoLine(
+                              icon:
+                                  Icons
+                                      .inventory_2_outlined,
+                              label: 'Intake Details',
+                              value:
+                                  IntakeItemsListField.formatInline(
+                                    record.intakeNotes!,
+                                  ),
+                            ),
+                          if (record.comment?.isNotEmpty ==
+                              true)
                             _InfoLine(
                               icon: Icons.notes_rounded,
                               label: 'Note',
                               value: record.comment!,
                             ),
-                          if (record.cancelReason?.isNotEmpty == true)
+                          if (record
+                                  .cancelReason
+                                  ?.isNotEmpty ==
+                              true)
                             _InfoLine(
                               icon: Icons.cancel_outlined,
                               label: 'Cancel Reason',
                               value: record.cancelReason!,
-                              valueColor: Colors.red.shade700,
+                              valueColor:
+                                  Colors.red.shade700,
                             ),
                         ],
                       ),
@@ -1052,29 +1633,77 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                 if (canStart)
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.green.shade700,
+                      backgroundColor:
+                          Colors.green.shade700,
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(
+                          8,
+                        ),
                       ),
                     ),
-                    onPressed: () => _startService(theme, record),
-                    icon: const Icon(Icons.play_circle_outline, size: 18),
+                    onPressed:
+                        () => _startService(theme, record),
+                    icon: const Icon(
+                      Icons.play_circle_outline,
+                      size: 18,
+                    ),
                     label: const Text('Start Service'),
+                  ),
+                if (canEnd && canPay)
+                  ElevatedButton.icon(
+                    key: const ValueKey(
+                      'payBalanceAndCompleteBtn',
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.teal.shade700,
+                      foregroundColor: Colors.white,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          8,
+                        ),
+                      ),
+                    ),
+                    onPressed:
+                        () => _payBalanceAndComplete(
+                          theme,
+                          record,
+                          money,
+                          service,
+                        ),
+                    icon: const Icon(
+                      Icons.check_circle_outline,
+                      size: 18,
+                    ),
+                    label: const Text(
+                      'Pay Balance & Complete',
+                    ),
                   ),
                 if (canEnd)
                   ElevatedButton.icon(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.orange.shade700,
+                      backgroundColor:
+                          Colors.orange.shade700,
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(
+                          8,
+                        ),
                       ),
                     ),
-                    onPressed: () => _endService(theme, record, service),
-                    icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                    onPressed:
+                        () => _endService(
+                          theme,
+                          record,
+                          service,
+                        ),
+                    icon: const Icon(
+                      Icons.stop_circle_outlined,
+                      size: 18,
+                    ),
                     label: const Text('End Service'),
                   ),
                 if (!record.isCalledOff && canUpdateRecord)
@@ -1084,12 +1713,24 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(
+                          8,
+                        ),
                       ),
                     ),
-                    onPressed: () => _addItems(theme, record),
-                    icon: const Icon(Icons.add_shopping_cart, size: 18),
-                    label: const Text('Add Items'),
+                    onPressed:
+                        () => _addItems(theme, record),
+                    icon: const Icon(
+                      Icons.add_shopping_cart,
+                      size: 18,
+                    ),
+                    label: Text(
+                      style: TextStyle(
+                        fontSize:
+                            theme.mobileTexts.b4.fontSize,
+                      ),
+                      'Add Items',
+                    ),
                   ),
                 if (canPay)
                   OutlinedButton.icon(
@@ -1097,18 +1738,30 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                       foregroundColor: primary,
                       side: BorderSide(color: primary),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(
+                          8,
+                        ),
                       ),
                     ),
-                    onPressed: () => _addPayment(theme, record, money),
-                    icon: const Icon(Icons.payments_outlined, size: 18),
+                    onPressed:
+                        () => _addPayment(
+                          theme,
+                          record,
+                          money,
+                        ),
+                    icon: const Icon(
+                      Icons.payments_outlined,
+                      size: 18,
+                    ),
                     label: const Text('Add Payment'),
                   ),
               ],
             ),
 
           // Customizable Service Status Card (with Confirmation on every change!)
-          if (statuses.isNotEmpty && !record.isCalledOff && canUpdateStatus)
+          if (statuses.isNotEmpty &&
+              !record.isCalledOff &&
+              canUpdateStatus)
             _SectionCard(
               icon: Icons.track_changes_rounded,
               title: 'Service Status',
@@ -1117,19 +1770,34 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                 runSpacing: 8,
                 children:
                     statuses.map((s) {
-                      final isSelected = record.serviceStatus == s.key;
+                      final isSelected =
+                          record.serviceStatus == s.key;
                       return ChoiceChip(
-                        visualDensity: VisualDensity.compact,
+                        visualDensity:
+                            VisualDensity.compact,
                         label: Text(s.label),
                         selected: isSelected,
-                        selectedColor: s.color.withValues(alpha: 0.16),
-                        labelStyle: TextStyle(
-                          color: isSelected ? s.color : Colors.grey.shade700,
-                          fontWeight:
-                              isSelected ? FontWeight.bold : FontWeight.normal,
-                          fontSize: theme.mobileTexts.b4.fontSize,
+                        selectedColor: s.color.withValues(
+                          alpha: 0.16,
                         ),
-                        onSelected: (_) => _changeStatus(theme, record, s),
+                        labelStyle: TextStyle(
+                          color:
+                              isSelected
+                                  ? s.color
+                                  : Colors.grey.shade700,
+                          fontWeight:
+                              isSelected
+                                  ? FontWeight.bold
+                                  : FontWeight.normal,
+                          fontSize:
+                              theme.mobileTexts.b4.fontSize,
+                        ),
+                        onSelected:
+                            (_) => _changeStatus(
+                              theme,
+                              record,
+                              s,
+                            ),
                       );
                     }).toList(),
               ),
@@ -1180,7 +1848,10 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                     ),
                   ],
                 ),
-                Divider(height: 1, color: Colors.grey.shade200),
+                Divider(
+                  height: 1,
+                  color: Colors.grey.shade200,
+                ),
                 _MoneyRow(
                   label: 'Service Charge',
                   value: formatMoneyMid(
@@ -1188,6 +1859,14 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                     context: context,
                   ),
                 ),
+                if (money.extraServicesTotal > 0)
+                  _MoneyRow(
+                    label: 'Additional Services',
+                    value: formatMoneyMid(
+                      amount: money.extraServicesTotal,
+                      context: context,
+                    ),
+                  ),
                 if (money.itemsTotal > 0)
                   _MoneyRow(
                     label: 'Added Items',
@@ -1196,8 +1875,218 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                       context: context,
                     ),
                   ),
+                if (money.overpaid > 0.01) ...[
+                  Divider(
+                    height: 1,
+                    color: Colors.grey.shade200,
+                  ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'Overpaid: ${formatMoneyMid(amount: money.overpaid, context: context)}',
+                          style: TextStyle(
+                            fontSize:
+                                theme
+                                    .mobileTexts
+                                    .b3
+                                    .fontSize,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.orange.shade800,
+                          ),
+                        ),
+                      ),
+                      if (canRefund)
+                        TextButton.icon(
+                          onPressed:
+                              () => _refundHeld(
+                                theme,
+                                record,
+                                maxAmount: money.overpaid,
+                                isOverpayment: true,
+                              ),
+                          icon: const Icon(
+                            Icons.undo_rounded,
+                            size: 16,
+                          ),
+                          label: const Text(
+                            'Refund Overpayment',
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
               ],
             ),
+          ),
+
+          // Additional Services Section
+          _SectionCard(
+            icon: Icons.design_services_outlined,
+            title:
+                'Additional Services (${record.extraServices.length})',
+            trailing:
+                !record.isCalledOff && canUpdateRecord
+                    ? TextButton.icon(
+                      onPressed:
+                          () => _addExtraService(
+                            theme,
+                            record,
+                          ),
+                      icon: const Icon(Icons.add, size: 16),
+                      label: Text(
+                        style: TextStyle(
+                          fontSize:
+                              theme.mobileTexts.b4.fontSize,
+                        ),
+                        'Add Service',
+                      ),
+                    )
+                    : null,
+            child:
+                record.extraServices.isEmpty
+                    ? Text(
+                      'No additional services bundled in this visit.',
+                      style: TextStyle(
+                        fontSize:
+                            theme.mobileTexts.b4.fontSize,
+                        color: Colors.grey.shade600,
+                      ),
+                    )
+                    : Column(
+                      spacing: 6,
+                      children: [
+                        for (
+                          var i = 0;
+                          i < record.extraServices.length;
+                          i++
+                        )
+                          Container(
+                            decoration: BoxDecoration(
+                              color: Colors.grey.shade50,
+                              borderRadius:
+                                  BorderRadius.circular(8),
+                              border: Border.all(
+                                color: Colors.grey.shade200,
+                              ),
+                            ),
+                            child: ListTile(
+                              dense: true,
+                              title: Text(
+                                record
+                                    .extraServices[i]
+                                    .serviceName,
+                                style: TextStyle(
+                                  fontSize:
+                                      theme
+                                          .mobileTexts
+                                          .b3
+                                          .fontSize,
+                                  fontWeight:
+                                      FontWeight.w600,
+                                ),
+                              ),
+                              subtitle: Text(
+                                [
+                                  'Qty: ${record.extraServices[i].quantity == record.extraServices[i].quantity.roundToDouble() ? record.extraServices[i].quantity.toInt() : record.extraServices[i].quantity}${record.extraServices[i].unitName != null ? ' ${record.extraServices[i].unitName}' : ''}',
+                                  if (record
+                                          .extraServices[i]
+                                          .attendantName
+                                          ?.trim()
+                                          .isNotEmpty ==
+                                      true)
+                                    record
+                                        .extraServices[i]
+                                        .attendantName!
+                                        .trim(),
+                                  if (record
+                                          .extraServices[i]
+                                          .start !=
+                                      null)
+                                    formatDateWithTime(
+                                      record
+                                          .extraServices[i]
+                                          .start!,
+                                    ),
+                                  if (record
+                                          .extraServices[i]
+                                          .tagNumber
+                                          ?.trim()
+                                          .isNotEmpty ==
+                                      true)
+                                    'Tag: ${record.extraServices[i].tagNumber!.trim()}',
+                                  if (record
+                                          .extraServices[i]
+                                          .note
+                                          ?.trim()
+                                          .isNotEmpty ==
+                                      true)
+                                    record
+                                        .extraServices[i]
+                                        .note!
+                                        .trim(),
+                                ].join(' · '),
+                                style: TextStyle(
+                                  fontSize:
+                                      theme
+                                          .mobileTexts
+                                          .b4
+                                          .fontSize,
+                                  color:
+                                      Colors.grey.shade600,
+                                ),
+                              ),
+                              trailing: Row(
+                                mainAxisSize:
+                                    MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    formatMoneyMid(
+                                      amount:
+                                          record
+                                              .extraServices[i]
+                                              .amount,
+                                      context: context,
+                                    ),
+                                    style: TextStyle(
+                                      fontSize:
+                                          theme
+                                              .mobileTexts
+                                              .b3
+                                              .fontSize,
+                                      fontWeight:
+                                          FontWeight.bold,
+                                    ),
+                                  ),
+                                  if (!record.isCalledOff &&
+                                      canUpdateRecord)
+                                    IconButton(
+                                      tooltip: 'Remove',
+                                      visualDensity:
+                                          VisualDensity
+                                              .compact,
+                                      onPressed:
+                                          () =>
+                                              _removeExtraService(
+                                                theme,
+                                                record,
+                                                i,
+                                              ),
+                                      icon: Icon(
+                                        Icons.close,
+                                        size: 16,
+                                        color:
+                                            Colors
+                                                .grey
+                                                .shade600,
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
           ),
 
           // Added Items Section
@@ -1207,9 +2096,16 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
             trailing:
                 !record.isCalledOff && canUpdateRecord
                     ? TextButton.icon(
-                      onPressed: () => _addItems(theme, record),
+                      onPressed:
+                          () => _addItems(theme, record),
                       icon: const Icon(Icons.add, size: 16),
-                      label: const Text('Add Items'),
+                      label: Text(
+                        style: TextStyle(
+                          fontSize:
+                              theme.mobileTexts.b4.fontSize,
+                        ),
+                        'Add Items',
+                      ),
                     )
                     : null,
             child:
@@ -1217,7 +2113,8 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                     ? Text(
                       'No items added to this service record yet.',
                       style: TextStyle(
-                        fontSize: theme.mobileTexts.b4.fontSize,
+                        fontSize:
+                            theme.mobileTexts.b4.fontSize,
                         color: Colors.grey.shade600,
                       ),
                     )
@@ -1226,7 +2123,9 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                       children:
                           orders.map((entry) {
                             final kindLabel =
-                                entry.kind == ServiceRecordOrderKind.sale
+                                entry.kind ==
+                                        ServiceRecordOrderKind
+                                            .sale
                                     ? 'Paid'
                                     : entry.isPaid
                                     ? 'Bill Paid'
@@ -1234,13 +2133,19 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                             final kindColor =
                                 entry.isPaid
                                     ? Colors.green.shade700
-                                    : Colors.orange.shade800;
+                                    : Colors
+                                        .orange
+                                        .shade800;
                             return Container(
                               decoration: BoxDecoration(
                                 color: Colors.grey.shade50,
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius:
+                                    BorderRadius.circular(
+                                      8,
+                                    ),
                                 border: Border.all(
-                                  color: Colors.grey.shade200,
+                                  color:
+                                      Colors.grey.shade200,
                                 ),
                               ),
                               child: ListTile(
@@ -1248,14 +2153,23 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                                 title: Text(
                                   entry.summary,
                                   style: TextStyle(
-                                    fontSize: theme.mobileTexts.b3.fontSize,
-                                    fontWeight: FontWeight.w600,
+                                    fontSize:
+                                        theme
+                                            .mobileTexts
+                                            .b3
+                                            .fontSize,
+                                    fontWeight:
+                                        FontWeight.w600,
                                   ),
                                 ),
                                 subtitle: Text(
                                   '${DateFormat('d MMM, h:mm a').format(entry.createdAt)} · $kindLabel',
                                   style: TextStyle(
-                                    fontSize: theme.mobileTexts.b4.fontSize,
+                                    fontSize:
+                                        theme
+                                            .mobileTexts
+                                            .b4
+                                            .fontSize,
                                     color: kindColor,
                                   ),
                                 ),
@@ -1265,25 +2179,37 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                                     context: context,
                                   ),
                                   style: TextStyle(
-                                    fontSize: theme.mobileTexts.b3.fontSize,
-                                    fontWeight: FontWeight.bold,
+                                    fontSize:
+                                        theme
+                                            .mobileTexts
+                                            .b3
+                                            .fontSize,
+                                    fontWeight:
+                                        FontWeight.bold,
                                   ),
                                 ),
                                 onTap: () {
-                                  if (entry.receipt != null ||
-                                      entry.invoice != null) {
+                                  if (entry.receipt !=
+                                          null ||
+                                      entry.invoice !=
+                                          null) {
                                     Navigator.push(
                                       context,
                                       MaterialPageRoute(
                                         builder:
-                                            (_) => ReceiptPage(
+                                            (
+                                              _,
+                                            ) => ReceiptPage(
                                               response:
-                                                  entry.invoice != null
+                                                  entry.invoice !=
+                                                          null
                                                       ? CheckoutResponse(
-                                                        invoice: entry.invoice,
+                                                        invoice:
+                                                            entry.invoice,
                                                       )
                                                       : CheckoutResponse(
-                                                        receipt: entry.receipt,
+                                                        receipt:
+                                                            entry.receipt,
                                                       ),
                                               isMain: false,
                                             ),
@@ -1300,13 +2226,15 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
           // Payments & Refunds Section
           _SectionCard(
             icon: Icons.payments_outlined,
-            title: 'Payments & Refunds (${paymentReceipts.length})',
+            title:
+                'Payments & Refunds (${paymentReceipts.length})',
             child:
                 paymentReceipts.isEmpty
                     ? Text(
                       'No direct payments recorded yet.',
                       style: TextStyle(
-                        fontSize: theme.mobileTexts.b4.fontSize,
+                        fontSize:
+                            theme.mobileTexts.b4.fontSize,
                         color: Colors.grey.shade600,
                       ),
                     )
@@ -1314,13 +2242,18 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                       spacing: 6,
                       children:
                           paymentReceipts.map((r) {
-                            final isRefund = r.isServiceRecordRefund;
+                            final isRefund =
+                                r.isServiceRecordRefund;
                             return Container(
                               decoration: BoxDecoration(
                                 color: Colors.grey.shade50,
-                                borderRadius: BorderRadius.circular(8),
+                                borderRadius:
+                                    BorderRadius.circular(
+                                      8,
+                                    ),
                                 border: Border.all(
-                                  color: Colors.grey.shade200,
+                                  color:
+                                      Colors.grey.shade200,
                                 ),
                               ),
                               child: ListTile(
@@ -1328,38 +2261,62 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
                                 leading: Icon(
                                   isRefund
                                       ? Icons.undo
-                                      : Icons.check_circle_outline,
+                                      : Icons
+                                          .check_circle_outline,
                                   size: 20,
                                   color:
                                       isRefund
-                                          ? Colors.red.shade600
-                                          : Colors.green.shade700,
+                                          ? Colors
+                                              .red
+                                              .shade600
+                                          : Colors
+                                              .green
+                                              .shade700,
                                 ),
                                 title: Text(
                                   isRefund
                                       ? 'Refund (${r.paymentMethod})'
                                       : 'Payment (${r.paymentMethod})',
                                   style: TextStyle(
-                                    fontSize: theme.mobileTexts.b3.fontSize,
-                                    fontWeight: FontWeight.w600,
+                                    fontSize:
+                                        theme
+                                            .mobileTexts
+                                            .b3
+                                            .fontSize,
+                                    fontWeight:
+                                        FontWeight.w600,
                                   ),
                                 ),
                                 subtitle: Text(
-                                  DateFormat('d MMM yyyy, h:mm a')
-                                      .format(r.createdAt),
+                                  DateFormat(
+                                    'd MMM yyyy, h:mm a',
+                                  ).format(r.createdAt),
                                   style: TextStyle(
-                                    fontSize: theme.mobileTexts.b4.fontSize,
+                                    fontSize:
+                                        theme
+                                            .mobileTexts
+                                            .b4
+                                            .fontSize,
                                   ),
                                 ),
                                 trailing: Text(
                                   '${isRefund ? '-' : ''}${formatMoneyMid(amount: r.getTotalRevenue().abs(), context: context)}',
                                   style: TextStyle(
-                                    fontSize: theme.mobileTexts.b3.fontSize,
-                                    fontWeight: FontWeight.bold,
+                                    fontSize:
+                                        theme
+                                            .mobileTexts
+                                            .b3
+                                            .fontSize,
+                                    fontWeight:
+                                        FontWeight.bold,
                                     color:
                                         isRefund
-                                            ? Colors.red.shade700
-                                            : Colors.green.shade700,
+                                            ? Colors
+                                                .red
+                                                .shade700
+                                            : Colors
+                                                .green
+                                                .shade700,
                                   ),
                                 ),
                               ),
@@ -1371,7 +2328,8 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
           if (canPay)
             MainButtonP(
               themeProvider: theme,
-              action: () => _addPayment(theme, record, money),
+              action:
+                  () => _addPayment(theme, record, money),
               text:
                   'Pay Balance (${formatMoneyMid(amount: money.owed, context: context)})',
             ),
@@ -1387,53 +2345,145 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
         widget: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            IconButton(
-              tooltip: 'Print Record',
-              onPressed: () {
-                printServiceRecord(
-                  context: context,
-                  theme: theme,
-                  record: record,
-                  money: money,
-                  orders: orders,
-                  payments: paymentReceipts,
-                );
-              },
-              icon: const Icon(Icons.print_outlined, size: 20),
-            ),
-            IconButton(
-              tooltip: 'Download PDF',
-              onPressed: () {
-                downloadServiceRecordPdf(
-                  context: context,
-                  theme: theme,
-                  record: record,
-                  money: money,
-                  orders: orders,
-                  payments: paymentReceipts,
-                );
-              },
-              icon: const Icon(Icons.download_outlined, size: 20),
-            ),
-            if (service != null && !record.isCalledOff && canUpdateRecord)
+            if (service != null &&
+                !record.isCalledOff &&
+                canUpdateRecord)
               IconButton(
                 tooltip: 'Edit Record',
                 onPressed: () => _openEdit(service, record),
                 icon: const Icon(Icons.edit_outlined),
               ),
-            if (menu.isNotEmpty)
-              PopupMenuButton<String>(
-                onSelected: (val) {
-                  if (val == 'no_show') {
-                    _markNoShow(theme, record, canRefund: canRefund);
-                  }
-                  if (val == 'reopen') _reopen(theme, record);
-                  if (val == 'cancel') _cancelRecord(theme, record);
-                  if (val == 'refund') _refundHeld(theme, record);
-                  if (val == 'delete') _deleteRecord(theme, record);
-                },
-                itemBuilder: (_) => menu,
-              ),
+            PopupMenuButton<String>(
+              tooltip: 'More Options',
+              offset: const Offset(-10, 40),
+              color: Colors.white,
+              onSelected: (val) async {
+                if (val == 'settings') {
+                  await showPrinterSettingsDialog(context);
+                  return;
+                }
+                if (val == 'print') {
+                  await printServiceRecord(
+                    context: context,
+                    theme: theme,
+                    record: record,
+                    money: money,
+                    orders: orders,
+                    payments: paymentReceipts,
+                  );
+                  return;
+                }
+                if (val == 'download') {
+                  await downloadServiceRecordPdf(
+                    context: context,
+                    theme: theme,
+                    record: record,
+                    money: money,
+                    orders: orders,
+                    payments: paymentReceipts,
+                  );
+                  return;
+                }
+                if (val == 'no_show') {
+                  _markNoShow(
+                    theme,
+                    record,
+                    canRefund: canRefund,
+                  );
+                }
+                if (val == 'reopen') _reopen(theme, record);
+                if (val == 'cancel')
+                  _cancelRecord(theme, record);
+                if (val == 'refund')
+                  _refundHeld(theme, record);
+                if (val == 'delete')
+                  _deleteRecord(theme, record);
+              },
+              itemBuilder:
+                  (_) => [
+                    PopupMenuItem<String>(
+                      value: 'print',
+                      child: Row(
+                        spacing: 10,
+                        children: [
+                          Icon(
+                            Icons.print_outlined,
+                            size: 18,
+                            color:
+                                theme
+                                    .lightModeColor
+                                    .prColor300,
+                          ),
+                          Text(
+                            'Print',
+                            style: TextStyle(
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b3
+                                      .fontSize,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem<String>(
+                      value: 'download',
+                      child: Row(
+                        spacing: 10,
+                        children: [
+                          Icon(
+                            Icons.download_outlined,
+                            size: 18,
+                            color:
+                                theme
+                                    .lightModeColor
+                                    .prColor300,
+                          ),
+                          Text(
+                            'Download PDF',
+                            style: TextStyle(
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b3
+                                      .fontSize,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    PopupMenuItem<String>(
+                      value: 'settings',
+                      child: Row(
+                        spacing: 10,
+                        children: [
+                          Icon(
+                            Icons.settings_outlined,
+                            size: 18,
+                            color: Colors.grey.shade700,
+                          ),
+                          Text(
+                            'Printer Settings',
+                            style: TextStyle(
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b3
+                                      .fontSize,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (menu.isNotEmpty)
+                      const PopupMenuDivider(),
+                    ...menu,
+                  ],
+            ),
           ],
         ),
       ),
@@ -1443,7 +2493,9 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
           if (isBusy)
             Container(
               color: Colors.black26,
-              child: const Center(child: CircularProgressIndicator()),
+              child: const Center(
+                child: CircularProgressIndicator(),
+              ),
             ),
         ],
       ),
@@ -1454,8 +2506,13 @@ class _ServiceRecordDetailsPageState extends State<ServiceRecordDetailsPage> {
         backgroundColor: Colors.grey.shade100,
         body: Center(
           child: Container(
-            constraints: const BoxConstraints(maxWidth: 780),
-            margin: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
+            constraints: const BoxConstraints(
+              maxWidth: 780,
+            ),
+            margin: const EdgeInsets.symmetric(
+              vertical: 28,
+              horizontal: 20,
+            ),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: Colors.white,
@@ -1506,7 +2563,11 @@ class _SectionCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, size: 17, color: theme.lightModeColor.prColor300),
+              Icon(
+                icon,
+                size: 17,
+                color: theme.lightModeColor.prColor300,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
@@ -1585,11 +2646,16 @@ class _KpiTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      padding: const EdgeInsets.symmetric(
+        horizontal: 10,
+        vertical: 8,
+      ),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.2)),
+        border: Border.all(
+          color: color.withValues(alpha: 0.2),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1623,7 +2689,10 @@ class _MoneyRow extends StatelessWidget {
   final String label;
   final String value;
 
-  const _MoneyRow({required this.label, required this.value});
+  const _MoneyRow({
+    required this.label,
+    required this.value,
+  });
 
   @override
   Widget build(BuildContext context) {

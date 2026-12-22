@@ -7,6 +7,12 @@ import 'package:stockall/classes/services/service_record_logic.dart';
   ServiceRecord record, {
   DateTime? now,
 }) {
+  if (isServiceRecordReadyForPickup(record)) {
+    return (label: 'Ready for Pickup', color: Colors.teal.shade700);
+  }
+  if (isServiceRecordOverduePickup(record, now: now)) {
+    return (label: 'Overdue', color: Colors.red.shade700);
+  }
   final color =
       isServiceRecordRunningOver(record, now: now)
           ? Colors.orange.shade800

@@ -2,203 +2,308 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/services/service_category_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
+import 'package:stockall/components/alert_dialogues/info_alert.dart';
+import 'package:stockall/components/buttons/floating_action_butto.dart';
 import 'package:stockall/components/buttons/main_button_p.dart';
+import 'package:stockall/components/major/desktop_center_container.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
-import 'package:stockall/constants/app_bar.dart';
+import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/constants/calculations.dart';
+import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/main.dart';
-import 'package:stockall/providers/theme_provider.dart';
 
-/// Manage Service Categories (mirrors RoomCategoriesPage).
+/// Manage Service Categories (mirrors ExpenseCategoriesPage).
 class ServiceCategoriesPage extends StatefulWidget {
   const ServiceCategoriesPage({super.key});
 
   @override
-  State<ServiceCategoriesPage> createState() => _ServiceCategoriesPageState();
+  State<ServiceCategoriesPage> createState() =>
+      _ServiceCategoriesPageState();
 }
 
-class _ServiceCategoriesPageState extends State<ServiceCategoriesPage> {
-  Future<void> _showCategoryDialog(
-    ThemeProvider theme, {
-    ServiceCategoryClass? editing,
+class _ServiceCategoriesPageState
+    extends State<ServiceCategoriesPage> {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        returnServiceCategoriesProvider().fetchCategories();
+      }
+    });
+  }
+
+  Future<void> _showCategoryDialog({
+    ServiceCategoryClass? existing,
   }) async {
-    final controller = TextEditingController(text: editing?.name ?? '');
     await showDialog(
       context: context,
+      builder: (_) => _ServiceCategoryDialog(existing: existing),
+    );
+  }
+
+  void _confirmDelete(ServiceCategoryClass category) {
+    final theme = returnTheme(context, listen: false);
+    showDialog(
+      context: context,
       builder: (dialogCtx) {
-        return DialogTemplate(
+        return ConfirmationAlert(
           theme: theme,
-          title:
-              editing == null
-                  ? 'Add Service Category'
-                  : 'Edit Service Category',
+          title: 'Delete Category?',
           message:
-              editing == null
-                  ? 'Create a category to organize your services.'
-                  : 'Rename this service category.',
-          actionButtonText: editing == null ? 'Create' : 'Save',
-          cancelText: 'Cancel',
-          cancelAction: () => Navigator.of(dialogCtx).pop(),
+              'Delete "${category.name}"? Existing services under this category will remain intact.',
           action: () async {
-            final name = controller.text.trim();
-            if (name.isEmpty) return;
             Navigator.of(dialogCtx).pop();
-            final provider = returnServiceCategoriesProvider();
-            if (editing == null) {
-              final dept = returnDepartmentProvider().currentDepartment();
-              await provider.createCategory(
-                ServiceCategoryClass(
-                  uuid: uuidGen(),
-                  shopId: shopId(),
-                  name: name,
-                  departmentId: dept?.uuid,
-                  departmentName: dept?.name,
-                  createdAt: DateTime.now(),
-                  updatedAt: DateTime.now(),
-                ),
-              );
-            } else {
-              editing.name = name;
-              await provider.updateCategory(editing);
-            }
+            await returnServiceCategoriesProvider()
+                .deleteCategory(category);
           },
-          widget: TextField(
-            controller: controller,
-            autofocus: true,
-            textCapitalization: TextCapitalization.words,
-            decoration: const InputDecoration(
-              labelText: 'Category Name',
-              hintText: 'e.g. Hair Care, Repairs, Spa',
-              border: OutlineInputBorder(),
-            ),
-          ),
         );
       },
     );
-    controller.dispose();
-  }
-
-  Future<void> _deleteCategory(
-    ThemeProvider theme,
-    ServiceCategoryClass cat,
-  ) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder:
-          (ctx) => ConfirmationAlert(
-            theme: theme,
-            title: 'Delete Service Category?',
-            message:
-                'Are you sure you want to delete "${cat.name}"? Services in this category will remain intact.',
-            actionButtonText: 'Delete',
-            action: () => Navigator.of(ctx).pop(true),
-          ),
-    );
-    if (ok == true && mounted) {
-      await returnServiceCategoriesProvider().deleteCategory(cat);
-    }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
     final categories =
-        returnServiceCategoriesProvider(context: context).categories();
+        returnServiceCategoriesProvider(
+          context: context,
+        ).categories();
+    final isMobile =
+        MediaQuery.of(context).size.width < mobileScreen;
 
-    return Scaffold(
-      backgroundColor: Colors.white,
-      appBar: appBar(
-        context: context,
-        title: 'Service Categories',
-        widget: IconButton(
-          tooltip: 'Add Category',
-          onPressed: () => _showCategoryDialog(theme),
-          icon: const Icon(Icons.add),
+    final body = Scaffold(
+      appBar: AppBar(
+        centerTitle: true,
+        title: Text(
+          'Service Categories',
+          style: TextStyle(
+            fontSize: theme.mobileTexts.h4.fontSize,
+            fontWeight: FontWeight.bold,
+          ),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Add Category',
+            onPressed: () => _showCategoryDialog(),
+            icon: const Icon(Icons.add_circle_outline),
+          ),
+        ],
       ),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 680),
-          child: Column(
-            children: [
-              Expanded(
-                child:
-                    categories.isEmpty
-                        ? EmptyWidgetDisplayOnly(
-                          title: 'No Service Categories',
-                          subText:
-                              'Create categories to group and filter your services.',
-                          icon: Icons.category_outlined,
-                          theme: theme,
-                          height: 35,
-                        )
-                        : ListView.separated(
-                          padding: const EdgeInsets.all(16),
-                          itemCount: categories.length,
-                          separatorBuilder:
-                              (_, __) => const SizedBox(height: 8),
-                          itemBuilder: (ctx, i) {
-                            final cat = categories[i];
-                            return Container(
-                              decoration: BoxDecoration(
-                                color: Colors.grey.shade50,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                  color: Colors.grey.shade200,
-                                ),
-                              ),
-                              child: ListTile(
-                                leading: Icon(
-                                  Icons.label_outline_rounded,
-                                  color: theme.lightModeColor.prColor300,
-                                ),
-                                title: Text(
-                                  cat.name,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    IconButton(
-                                      tooltip: 'Edit',
-                                      onPressed:
-                                          () => _showCategoryDialog(
-                                            theme,
-                                            editing: cat,
-                                          ),
-                                      icon: const Icon(
-                                        Icons.edit_outlined,
-                                        size: 20,
-                                      ),
-                                    ),
-                                    IconButton(
-                                      tooltip: 'Delete',
-                                      onPressed:
-                                          () => _deleteCategory(theme, cat),
-                                      icon: const Icon(
-                                        Icons.delete_outline,
-                                        size: 20,
-                                        color: Colors.red,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: MainButtonP(
-                  themeProvider: theme,
-                  text: 'Add Service Category',
-                  action: () => _showCategoryDialog(theme),
+      floatingActionButton: FloatingActionButtonMain(
+        action: () => _showCategoryDialog(),
+        color: theme.lightModeColor.secColor100,
+        text: 'Add Category',
+        theme: theme,
+      ),
+      body:
+          categories.isEmpty
+              ? Center(
+                child: EmptyWidgetDisplayOnly(
+                  icon: Icons.category_outlined,
+                  title: 'No Custom Categories Yet',
+                  subText:
+                      'Create custom categories like Hair Care, Repairs, or Spa.',
+                  height: 35,
+                  theme: theme,
                 ),
+              )
+              : ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: categories.length,
+                separatorBuilder:
+                    (_, __) => const SizedBox(height: 10),
+                itemBuilder: (context, index) {
+                  final cat = categories[index];
+                  return Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(
+                        6,
+                      ),
+                      border: Border.all(
+                        color: Colors.grey.shade200,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          Icons.label_outline,
+                          color:
+                              theme
+                                  .lightModeColor
+                                  .prColor250,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            cat.name,
+                            style: TextStyle(
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b2
+                                      .fontSize,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Edit',
+                          onPressed:
+                              () => _showCategoryDialog(
+                                existing: cat,
+                              ),
+                          icon: const Icon(
+                            Icons.edit_outlined,
+                            size: 20,
+                          ),
+                        ),
+                        IconButton(
+                          tooltip: 'Delete',
+                          onPressed:
+                              () => _confirmDelete(cat),
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            size: 20,
+                            color: Colors.redAccent,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
               ),
-            ],
+    );
+
+    if (isMobile) return body;
+    return DesktopCenterContainer(mainWidget: body);
+  }
+}
+
+class _ServiceCategoryDialog extends StatefulWidget {
+  final ServiceCategoryClass? existing;
+
+  const _ServiceCategoryDialog({this.existing});
+
+  @override
+  State<_ServiceCategoryDialog> createState() =>
+      _ServiceCategoryDialogState();
+}
+
+class _ServiceCategoryDialogState
+    extends State<_ServiceCategoryDialog> {
+  late final TextEditingController _controller =
+      TextEditingController(
+        text: widget.existing?.name ?? '',
+      );
+  bool _isSaving = false;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_isSaving) return;
+    final theme = returnTheme(context, listen: false);
+    final name = _controller.text.trim();
+    if (name.isEmpty) {
+      showDialog(
+        context: context,
+        builder:
+            (_) => InfoAlert(
+              theme: theme,
+              title: 'Category Name Empty',
+              message:
+                  'Category Name Cannot be empty. Please enter Category name and try again.',
+            ),
+      );
+      return;
+    }
+    final provider = returnServiceCategoriesProvider();
+    final duplicate = provider.categories().any(
+      (c) =>
+          c.uuid != widget.existing?.uuid &&
+          c.name.trim().toLowerCase() == name.toLowerCase(),
+    );
+    if (duplicate) {
+      showDialog(
+        context: context,
+        builder:
+            (_) => InfoAlert(
+              theme: theme,
+              title: 'Duplicate Category',
+              message:
+                  'A service category with this name already exists.',
+            ),
+      );
+      return;
+    }
+    setState(() => _isSaving = true);
+    if (widget.existing == null) {
+      final dept =
+          returnDepartmentProvider().currentDepartment();
+      await provider.createCategory(
+        ServiceCategoryClass(
+          uuid: uuidGen(),
+          shopId: shopId(),
+          name: name,
+          departmentId: dept?.uuid,
+          departmentName: dept?.name,
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        ),
+      );
+    } else {
+      widget.existing!.name = name;
+      widget.existing!.updatedAt = DateTime.now();
+      await provider.updateCategory(widget.existing!);
+    }
+    if (!mounted) return;
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = returnTheme(context);
+    final isNew = widget.existing == null;
+    return DialogTemplate(
+      theme: theme,
+      title: isNew ? 'Create Category' : 'Edit Category',
+      message: 'Enter Category Name',
+      actionButtonText: isNew ? 'Create' : 'Save',
+      action: _save,
+      widget: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 500),
+        child: SizedBox(
+          height: 120,
+          width: 500,
+          child: Center(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: 30.0,
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                mainAxisSize: MainAxisSize.min,
+                spacing: 10,
+                children: [
+                  GeneralTextField(
+                    title: 'Category Name *',
+                    hint: 'e.g. Hair Care, Repairs, Spa',
+                    controller: _controller,
+                    lines: 1,
+                    theme: theme,
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
       ),
@@ -227,6 +332,21 @@ Future<List<String>?> showServiceCategoriesPicker({
           Future<void> quickAdd() async {
             final name = newCatController.text.trim();
             if (name.isEmpty) return;
+            final duplicate = categories.any(
+              (c) => c.name.trim().toLowerCase() == name.toLowerCase(),
+            );
+            if (duplicate) {
+              showDialog(
+                context: ctx,
+                builder:
+                    (_) => InfoAlert(
+                      theme: theme,
+                      title: 'Category Exists',
+                      message: 'A category named "$name" already exists.',
+                    ),
+              );
+              return;
+            }
             final dept = returnDepartmentProvider().currentDepartment();
             final cat = ServiceCategoryClass(
               uuid: uuidGen(),
@@ -357,6 +477,9 @@ Future<List<String>?> showServiceCategoriesPicker({
       );
     },
   );
-  newCatController.dispose();
+  Future.delayed(
+    const Duration(milliseconds: 300),
+    newCatController.dispose,
+  );
   return result;
 }

@@ -176,6 +176,9 @@ DocLayout bookingDetailsLayout({
     if (booking.customerIdNumber != null &&
         booking.customerIdNumber!.trim().isNotEmpty)
       DocField('Customer ID', booking.customerIdNumber!.trim()),
+    if (booking.customerAdditionalInfo != null &&
+        booking.customerAdditionalInfo!.trim().isNotEmpty)
+      DocField('Additional Info', booking.customerAdditionalInfo!.trim()),
     DocField('Status', statusText),
     DocField('Booking Type', BookingType.label(booking.bookingType)),
     DocField('Created', formatDateWithTime(booking.createdAt)),
@@ -527,6 +530,12 @@ Future<Uint8List> buildBookingDetailsRollPdf({
               if (booking.customerIdNumber != null &&
                   booking.customerIdNumber!.trim().isNotEmpty)
                 infoRow('Customer ID:', booking.customerIdNumber!.trim()),
+              if (booking.customerAdditionalInfo != null &&
+                  booking.customerAdditionalInfo!.trim().isNotEmpty)
+                infoRow(
+                  'Additional Info:',
+                  booking.customerAdditionalInfo!.trim(),
+                ),
               infoRow('Type:', BookingType.label(booking.bookingType)),
               infoRow('Created:', formatDateWithTime(booking.createdAt)),
               infoRow(
@@ -683,6 +692,9 @@ List<RollLine> bookingDetailsRollLines({
     if (booking.customerIdNumber != null &&
         booking.customerIdNumber!.trim().isNotEmpty)
       RollPair('Customer ID:', booking.customerIdNumber!.trim()),
+    if (booking.customerAdditionalInfo != null &&
+        booking.customerAdditionalInfo!.trim().isNotEmpty)
+      RollPair('Additional Info:', booking.customerAdditionalInfo!.trim()),
     RollPair('Type:', BookingType.label(booking.bookingType)),
     RollPair('Created:', formatDateWithTime(booking.createdAt)),
     RollPair(

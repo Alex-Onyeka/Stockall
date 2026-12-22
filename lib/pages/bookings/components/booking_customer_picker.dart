@@ -13,12 +13,14 @@ class BookingCustomer {
   final String name;
   final String? phone;
   final String? idNumber;
+  final String? additionalInfo;
 
   const BookingCustomer({
     this.uuid,
     required this.name,
     this.phone,
     this.idNumber,
+    this.additionalInfo,
   });
 
   bool get isSaved => uuid != null;
@@ -99,6 +101,8 @@ Future<BookingCustomer?> showBookingCustomerPicker({
                                         name: temp.name,
                                         phone: temp.phone,
                                         idNumber: temp.idNumber,
+                                        additionalInfo:
+                                            temp.additionalInfo,
                                       ),
                             ),
                       ),
@@ -205,7 +209,9 @@ class BookingCustomerField extends StatelessWidget {
                       if (current != null &&
                           (!current.isSaved ||
                               (current.phone?.trim().isNotEmpty ?? false) ||
-                              (current.idNumber?.trim().isNotEmpty ?? false)))
+                              (current.idNumber?.trim().isNotEmpty ?? false) ||
+                              (current.additionalInfo?.trim().isNotEmpty ??
+                                  false)))
                         Text(
                           [
                             if (!current.isSaved) 'Temporary customer',
@@ -213,6 +219,9 @@ class BookingCustomerField extends StatelessWidget {
                               current.phone!.trim(),
                             if (current.idNumber?.trim().isNotEmpty ?? false)
                               'ID: ${current.idNumber!.trim()}',
+                            if (current.additionalInfo?.trim().isNotEmpty ??
+                                false)
+                              current.additionalInfo!.trim(),
                           ].join(' • '),
                           style: TextStyle(
                             fontSize: theme.mobileTexts.b4.fontSize,

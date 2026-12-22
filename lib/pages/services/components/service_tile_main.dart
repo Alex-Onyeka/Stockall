@@ -266,30 +266,57 @@ class ServiceTileMain extends StatelessWidget {
                                       ),
                                     ),
                                     const SizedBox(width: 8),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 3,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: chipBg,
-                                        borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(
-                                          color: accentColor.withValues(
-                                            alpha: 0.35,
+                                    if (availability.ongoingCount > 0)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: Colors.orange.shade50,
+                                          borderRadius:
+                                              BorderRadius.circular(20),
+                                          border: Border.all(
+                                            color: Colors.orange.shade300,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '${availability.ongoingCount} ongoing',
+                                          style: TextStyle(
+                                            fontSize:
+                                                theme.mobileTexts.b4.fontSize,
+                                            fontWeight: FontWeight.w600,
+                                            color: Colors.orange.shade800,
+                                          ),
+                                        ),
+                                      )
+                                    else
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: chipBg,
+                                          borderRadius: BorderRadius.circular(
+                                            20,
+                                          ),
+                                          border: Border.all(
+                                            color: accentColor.withValues(
+                                              alpha: 0.35,
+                                            ),
+                                          ),
+                                        ),
+                                        child: Text(
+                                          statusLabel,
+                                          style: TextStyle(
+                                            fontSize:
+                                                theme.mobileTexts.b4.fontSize,
+                                            fontWeight: FontWeight.w600,
+                                            color: chipText,
                                           ),
                                         ),
                                       ),
-                                      child: Text(
-                                        statusLabel,
-                                        style: TextStyle(
-                                          fontSize:
-                                              theme.mobileTexts.b4.fontSize,
-                                          fontWeight: FontWeight.w600,
-                                          color: chipText,
-                                        ),
-                                      ),
-                                    ),
                                     if (!selectMode) ...[
                                       const SizedBox(width: 4),
                                       Icon(

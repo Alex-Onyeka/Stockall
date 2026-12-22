@@ -22,7 +22,7 @@ class _StoreKeeperDepartmentSwitchWidgetState
       return cutLongText(dept.name, 22);
     } else if (returnDepartmentProvider()
         .isWorkingOutsideDepartment()) {
-      return 'No Department';
+      return 'All My Departments';
     } else {
       return 'Department Not Set';
     }

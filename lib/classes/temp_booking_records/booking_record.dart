@@ -255,6 +255,9 @@ class BookingRecord extends HiveObject {
   @HiveField(42)
   double? lateCheckOutCustomAmount;
 
+  @HiveField(43)
+  String? customerAdditionalInfo;
+
   BookingRecord({
     required this.uuid,
     required this.shopId,
@@ -299,6 +302,7 @@ class BookingRecord extends HiveObject {
     this.extraHoursCustomAmount,
     this.lateCheckOutBillingMode,
     this.lateCheckOutCustomAmount,
+    this.customerAdditionalInfo,
   });
 
   double get paid => amountPaid ?? 0;
@@ -387,6 +391,7 @@ class BookingRecord extends HiveObject {
       billingMode: (json['billing_mode'] as num?)?.toInt(),
       customerPhone: json['customer_phone'] as String?,
       customerIdNumber: json['customer_id_number'] as String?,
+      customerAdditionalInfo: json['customer_additional_info'] as String?,
       extraHoursCustomAmount:
           (json['extra_hours_custom_amount'] as num?)?.toDouble(),
       lateCheckOutBillingMode:
@@ -448,6 +453,9 @@ class BookingRecord extends HiveObject {
         'customer_phone': customerPhone!.trim(),
       if (customerIdNumber != null && customerIdNumber!.trim().isNotEmpty)
         'customer_id_number': customerIdNumber!.trim(),
+      if (customerAdditionalInfo != null &&
+          customerAdditionalInfo!.trim().isNotEmpty)
+        'customer_additional_info': customerAdditionalInfo!.trim(),
       if (extraHoursCustomAmount != null)
         'extra_hours_custom_amount': extraHoursCustomAmount,
       if (lateCheckOutBillingMode != null &&
@@ -494,6 +502,7 @@ class BookingRecord extends HiveObject {
     int? billingMode,
     String? customerPhone,
     String? customerIdNumber,
+    String? customerAdditionalInfo,
     double? extraHoursCustomAmount,
     int? lateCheckOutBillingMode,
     double? lateCheckOutCustomAmount,
@@ -543,6 +552,10 @@ class BookingRecord extends HiveObject {
           clearCustomer ? null : (customerPhone ?? this.customerPhone),
       customerIdNumber:
           clearCustomer ? null : (customerIdNumber ?? this.customerIdNumber),
+      customerAdditionalInfo:
+          clearCustomer
+              ? null
+              : (customerAdditionalInfo ?? this.customerAdditionalInfo),
       extraHoursCustomAmount:
           extraHoursCustomAmount ?? this.extraHoursCustomAmount,
       lateCheckOutBillingMode:

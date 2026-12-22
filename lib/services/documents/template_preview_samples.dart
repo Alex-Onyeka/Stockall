@@ -113,9 +113,64 @@ SalesDocument sampleBookingReceiptDocument(
   );
 }
 
+// A sample service payment receipt, built for the Services template preview.
+SalesDocument sampleServiceReceiptDocument(
+  DocShop shop,
+  DocFormat fmt, {
+  String? remark,
+}) {
+  return SalesDocument(
+    type: DocType.receipt,
+    receiptKind: DocReceiptKind.servicePayment,
+    title: receiptDocumentTitle,
+    titleLine: 'Payment for Service #7A2C1B',
+    number: _sampleNumber,
+    date: _sampleDate,
+    shop: shop,
+    info: const [
+      DocField('Receipt No', _sampleNumber),
+      DocField('Date', '4 Dec 2026, 02:35 PM'),
+      DocField('Staff', 'Tunde Bello'),
+      DocField('Service No', '7A2C1B'),
+      DocField('Service', 'Full Spa Treatment'),
+      DocField('Customer', 'Chioma Obi'),
+    ],
+    lines: const [
+      DocLine(
+        name: 'Full Spa Treatment',
+        quantity: 1,
+        unit: 'Service',
+        unitPrice: 35000,
+        amount: 35000,
+        isService: true,
+      ),
+    ],
+    totals: const DocTotals(
+      subtotal: 35000,
+      itemDiscounts: 0,
+      discount: 0,
+      discountLabel: 'Discount',
+      vatRate: null,
+      vat: 0,
+      total: 35000,
+      receiptBalance: 0,
+    ),
+    payments: [
+      DocPayment(
+        method: 'Cash',
+        amount: 35000,
+        date: _sampleDate,
+        staff: 'Tunde Bello',
+      ),
+    ],
+    footerText: remark,
+  );
+}
+
 // A sample receipt, invoice, order, purchase or expense with the shop's
 // header and the template's remark. A booking is a booking payment
-// receipt (sampleBookingReceiptDocument).
+// receipt (sampleBookingReceiptDocument); a service is a service payment
+// receipt (sampleServiceReceiptDocument).
 SalesDocument sampleSalesDocument(
   TemplateDocType type,
   DocShop shop, {
@@ -124,6 +179,13 @@ SalesDocument sampleSalesDocument(
 }) {
   if (type == TemplateDocType.booking) {
     return sampleBookingReceiptDocument(
+      shop,
+      fmt ?? DocFormat(currency: ''),
+      remark: remark,
+    );
+  }
+  if (type == TemplateDocType.service) {
+    return sampleServiceReceiptDocument(
       shop,
       fmt ?? DocFormat(currency: ''),
       remark: remark,
@@ -285,10 +347,18 @@ Future<Uint8List> sampleRollPdf(
   String? remark,
 }) {
   final narrow = paper == PosPaper.mm58;
-  // A booking receipt's roll is the real booking roll PDF.
+  // Booking and service receipt rolls use the real roll PDF builder.
   if (type == TemplateDocType.booking) {
     return buildBookingRollPdf(
       sampleBookingReceiptDocument(shop, fmt, remark: remark),
+      fmt,
+      printerType: narrow ? 1 : 2,
+      fonts: fonts,
+    );
+  }
+  if (type == TemplateDocType.service) {
+    return buildBookingRollPdf(
+      sampleServiceReceiptDocument(shop, fmt, remark: remark),
       fmt,
       printerType: narrow ? 1 : 2,
       fonts: fonts,

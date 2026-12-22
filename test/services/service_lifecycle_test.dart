@@ -186,17 +186,21 @@ void main() {
       expect(_clash(bola, withMe), isFalse);
     });
 
-    test('the whole service when it has no attendant', () {
+    test('an unassigned booking only competes with other unassigned bookings on the same service', () {
       final none = _booking(ten, end: eleven);
+      final none2 = _booking(ten, end: eleven, uuid: 'b2');
       final ada = _booking(ten, end: eleven, uuid: 'b', attendant: 'ada');
+      final myself = _booking(ten, end: eleven, uuid: 'm', myself: 'user-1');
       final nails = _booking(
         ten,
         end: eleven,
         uuid: 'c',
         service: 'svc-nails',
       );
-      expect(_clash(ada, none), isTrue);
-      expect(_clash(none, ada), isTrue);
+      expect(_clash(none2, none), isTrue);
+      expect(_clash(ada, none), isFalse);
+      expect(_clash(none, ada), isFalse);
+      expect(_clash(myself, none), isFalse);
       expect(_clash(nails, none), isFalse);
     });
   });

@@ -350,11 +350,13 @@ class TemporaryCustomerInput {
   final String name;
   final String? phone;
   final String? idNumber;
+  final String? additionalInfo;
 
   const TemporaryCustomerInput({
     required this.name,
     this.phone,
     this.idNumber,
+    this.additionalInfo,
   });
 }
 
@@ -381,12 +383,14 @@ class _CreateTemporaryCustomerWidgetState
   final nameController = TextEditingController();
   final phoneController = TextEditingController();
   final idNumberController = TextEditingController();
+  final additionalInfoController = TextEditingController();
 
   @override
   void dispose() {
     nameController.dispose();
     phoneController.dispose();
     idNumberController.dispose();
+    additionalInfoController.dispose();
     super.dispose();
   }
 
@@ -436,12 +440,22 @@ class _CreateTemporaryCustomerWidgetState
                             idNumberController.text.trim().isEmpty
                                 ? null
                                 : idNumberController.text.trim();
+                        final cleanAdditionalInfo =
+                            additionalInfoController.text
+                                    .trim()
+                                    .isEmpty
+                                ? null
+                                : additionalInfoController
+                                    .text
+                                    .trim();
                         if (widget.onSelectedDetails != null) {
                           widget.onSelectedDetails!(
                             TemporaryCustomerInput(
                               name: cleanName,
                               phone: cleanPhone,
                               idNumber: cleanId,
+                              additionalInfo:
+                                  cleanAdditionalInfo,
                             ),
                           );
                         } else if (widget.onSelected != null) {
@@ -505,6 +519,16 @@ class _CreateTemporaryCustomerWidgetState
                               hint: 'e.g. NIN, Passport, Driver\'s License',
                               controller: idNumberController,
                               lines: 1,
+                              theme: theme,
+                            ),
+                            GeneralTextField(
+                              title:
+                                  'Additional Info (Optional)',
+                              hint:
+                                  'Enter any extra information',
+                              controller:
+                                  additionalInfoController,
+                              lines: 2,
                               theme: theme,
                             ),
                           ],

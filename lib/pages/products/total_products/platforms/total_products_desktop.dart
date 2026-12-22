@@ -36,6 +36,8 @@ import 'package:stockall/pages/products/total_products/platforms/components/sele
 import 'package:stockall/local_database/services_view_prefs/services_view_prefs.dart';
 import 'package:stockall/pages/products/total_products/platforms/components/total_services_view.dart';
 import 'package:stockall/pages/services/add_service/add_service_page.dart';
+import 'package:stockall/pages/services/service_categories/service_categories_page.dart';
+import 'package:stockall/pages/services/service_records/service_records_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 class TotalProductsDesktop extends StatefulWidget {
@@ -670,6 +672,74 @@ class _TotalProductsDesktopState
                                                   //   color:
                                                   //       Colors.grey.shade700,
                                                   // ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        if (isServicesSelected)
+                                          PopupMenuItem(
+                                            onTap: () {
+                                              Navigator.push(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder:
+                                                      (_) =>
+                                                          const ServiceCategoriesPage(),
+                                                ),
+                                              );
+                                            },
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal:
+                                                        10.0,
+                                                  ),
+                                              child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment
+                                                        .spaceBetween,
+                                                children: [
+                                                  Text(
+                                                    style: TextStyle(
+                                                      fontSize:
+                                                          theme.mobileTexts.b3.fontSize,
+                                                    ),
+                                                    'Manage Categories',
+                                                  ),
+                                                ],
+                                              ),
+                                            ),
+                                          ),
+                                        if (isServicesSelected)
+                                          PopupMenuItem(
+                                            onTap: () {
+                                              Navigator.push(
+                                                context,
+                                                MaterialPageRoute(
+                                                  builder:
+                                                      (_) =>
+                                                          const ServiceRecordsPage(),
+                                                ),
+                                              );
+                                            },
+                                            child: Padding(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal:
+                                                        10.0,
+                                                  ),
+                                              child: Row(
+                                                mainAxisAlignment:
+                                                    MainAxisAlignment
+                                                        .spaceBetween,
+                                                children: [
+                                                  Text(
+                                                    style: TextStyle(
+                                                      fontSize:
+                                                          theme.mobileTexts.b3.fontSize,
+                                                    ),
+                                                    'View Service Records',
+                                                  ),
                                                 ],
                                               ),
                                             ),

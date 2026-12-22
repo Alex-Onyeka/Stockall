@@ -142,6 +142,7 @@ class BookingsReportRow {
   final String customerName;
   final String? customerPhone;
   final String? customerIdNumber;
+  final String? customerAdditionalInfo;
   final BookingsReportStatusFilter status;
   final String statusLabel;
   final String bookingTypeLabel;
@@ -168,6 +169,7 @@ class BookingsReportRow {
     required this.customerName,
     this.customerPhone,
     this.customerIdNumber,
+    this.customerAdditionalInfo,
     required this.status,
     required this.statusLabel,
     required this.bookingTypeLabel,
@@ -331,6 +333,10 @@ class BookingsReportBuilder {
               (b.customerIdNumber?.trim().isNotEmpty ?? false)
                   ? b.customerIdNumber!.trim()
                   : null,
+          customerAdditionalInfo:
+              (b.customerAdditionalInfo?.trim().isNotEmpty ?? false)
+                  ? b.customerAdditionalInfo!.trim()
+                  : null,
           status: status,
           statusLabel: status.label,
           bookingTypeLabel: BookingType.label(b.bookingType),
@@ -375,6 +381,7 @@ class BookingsReportBuilder {
                 r.customerName.toLowerCase().contains(q) ||
                 (r.customerPhone?.toLowerCase().contains(q) ?? false) ||
                 (r.customerIdNumber?.toLowerCase().contains(q) ?? false) ||
+                (r.customerAdditionalInfo?.toLowerCase().contains(q) ?? false) ||
                 r.staffName.toLowerCase().contains(q);
             if (!match) return false;
           }

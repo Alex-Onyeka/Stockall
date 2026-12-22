@@ -101,7 +101,7 @@ class ServiceRecordsProvider extends ChangeNotifier {
   }
 
   List<ServiceRecord> recordsForService(String serviceUuid) {
-    return recordsMain.where((r) => r.serviceUuid == serviceUuid).toList();
+    return records().where((r) => r.serviceUuid == serviceUuid).toList();
   }
 
   ServiceRecord? recordByUuid(String uuid) {
@@ -124,10 +124,20 @@ class ServiceRecordsProvider extends ChangeNotifier {
     );
   }
 
+  bool _allowsConcurrent(ServiceRecord record) {
+    final svc =
+        returnServicesProvider().services
+            .where((s) => s.uuid == record.serviceUuid)
+            .firstOrNull;
+    return svc?.allowsConcurrentBookings ?? false;
+  }
+
   /// Open bookings that take the same time as [record]. Two devices can
   /// make them while one is offline.
-  List<ServiceRecord> clashesOf(ServiceRecord record) =>
-      openServiceClashes(record, recordsMain);
+  List<ServiceRecord> clashesOf(ServiceRecord record) {
+    if (_allowsConcurrent(record)) return const [];
+    return openServiceClashes(record, recordsMain);
+  }
 
   List<ServiceRecordOrderEntry> ordersForRecord(String serviceRecordUuid) {
     return serviceRecordOrderEntries(
@@ -502,9 +512,11 @@ class ServiceRecordsProvider extends ChangeNotifier {
     }
 
     await _refreshAround(record);
-    final conflicts = serviceRecordClashes(record, recordsMain, now: now);
-    if (conflicts.isNotEmpty) {
-      return ServiceRecordResult.clash(record, conflicts);
+    if (!_allowsConcurrent(record)) {
+      final conflicts = serviceRecordClashes(record, recordsMain, now: now);
+      if (conflicts.isNotEmpty) {
+        return ServiceRecordResult.clash(record, conflicts);
+      }
     }
 
     // The session it was booked in. Payments get the one open when paid.
@@ -698,9 +710,11 @@ class ServiceRecordsProvider extends ChangeNotifier {
 
     if (previous == null || serviceRecordTimeChanged(previous, next)) {
       await _refreshAround(next);
-      final conflicts = serviceRecordClashes(next, recordsMain, now: now);
-      if (conflicts.isNotEmpty) {
-        return ServiceRecordResult.clash(next, conflicts);
+      if (!_allowsConcurrent(next)) {
+        final conflicts = serviceRecordClashes(next, recordsMain, now: now);
+        if (conflicts.isNotEmpty) {
+          return ServiceRecordResult.clash(next, conflicts);
+        }
       }
     }
 
@@ -740,14 +754,31 @@ class ServiceRecordsProvider extends ChangeNotifier {
       ];
       final encoded = ServiceRecord.encodeAttendantUuids(nextUuids);
       final uniqueUuids = encoded?.split(',') ?? const <String>[];
+      String? selfAttendantName;
+      if (record.attendantUserId != null &&
+          record.attendantUserId!.trim().isNotEmpty) {
+        final uid = record.attendantUserId!.trim();
+        final matchedUser =
+            returnUserProviderSingle().usersMain
+                .where((u) => u.userId == uid)
+                .firstOrNull;
+        if (matchedUser != null) {
+          selfAttendantName =
+              '${matchedUser.name} ${matchedUser.lastName ?? ''}'.trim();
+        } else if (returnUserProviderSingle().currentUserMain?.userId == uid) {
+          selfAttendantName =
+              returnUserProviderSingle().currentUserMain?.name ?? 'Myself';
+        } else {
+          selfAttendantName = 'Staff';
+        }
+      }
       final names = <String>[
         for (final u in uniqueUuids)
           u == to.uuid
               ? to.name
               : (attendantsProvider.attendantByUuid(u)?.name ?? 'Staff'),
-        if (record.attendantUserId != null &&
-            record.attendantUserId!.trim().isNotEmpty)
-          returnUserProviderSingle().currentUserMain?.name ?? 'Myself',
+        if (selfAttendantName != null && selfAttendantName.isNotEmpty)
+          selfAttendantName,
       ];
       final next = record.copyWith(
         clearAttendant: true,
@@ -755,7 +786,8 @@ class ServiceRecordsProvider extends ChangeNotifier {
         attendantUserId: record.attendantUserId,
         attendantName: names.join(', '),
       );
-      if (serviceRecordClashes(next, recordsMain, now: now).isNotEmpty) {
+      if (!_allowsConcurrent(next) &&
+          serviceRecordClashes(next, recordsMain, now: now).isNotEmpty) {
         continue;
       }
       await _saveUpdate(next, sync: false);
@@ -789,7 +821,9 @@ class ServiceRecordsProvider extends ChangeNotifier {
     final updated = startedServiceRecord(record, now).copyWith(
       serviceStatus: hasInProgress ? ServiceStatus.inProgress.value : null,
     );
-    if (!force && serviceRecordTimeChanged(record, updated)) {
+    if (!force &&
+        !_allowsConcurrent(updated) &&
+        serviceRecordTimeChanged(record, updated)) {
       final clashes = serviceRecordClashes(updated, recordsMain, now: now);
       if (clashes.isNotEmpty) return ServiceRecordResult.clash(updated, clashes);
     }
@@ -819,7 +853,7 @@ class ServiceRecordsProvider extends ChangeNotifier {
       ),
       now: now,
     );
-    if (!force) {
+    if (!force && !_allowsConcurrent(updated)) {
       final clashes = serviceRecordClashes(updated, recordsMain, now: now);
       if (clashes.isNotEmpty) return ServiceRecordResult.clash(updated, clashes);
     }
@@ -867,7 +901,8 @@ class ServiceRecordsProvider extends ChangeNotifier {
 
     final updated = withServiceStatus(record, statusKey, now);
     // Started early or opened again: its time may be taken.
-    if (serviceRecordTimeChanged(record, updated)) {
+    if (!_allowsConcurrent(updated) &&
+        serviceRecordTimeChanged(record, updated)) {
       final clashes = serviceRecordClashes(updated, recordsMain, now: now);
       if (clashes.isNotEmpty) return ServiceRecordResult.clash(updated, clashes);
     }
@@ -876,6 +911,24 @@ class ServiceRecordsProvider extends ChangeNotifier {
       updated,
       'updated',
       'Service Status: ${_statusLabel(record, statusKey)}',
+    );
+    return ServiceRecordResult.ok(record: updated);
+  }
+
+  /// Replaces the bundled additional services on [record].
+  Future<ServiceRecordResult> updateExtraServices(
+    ServiceRecord record,
+    List<ServiceRecordExtraService> extras,
+  ) async {
+    final updated = record.copyWith(
+      extraServicesRaw: extras.map((e) => e.toJson()).toList(),
+      updatedAt: DateTime.now(),
+    );
+    await _saveUpdate(updated);
+    await _log(
+      updated,
+      'updated',
+      'Updated Additional Services (${extras.length})',
     );
     return ServiceRecordResult.ok(record: updated);
   }
@@ -988,22 +1041,30 @@ class ServiceRecordsProvider extends ChangeNotifier {
       );
 
   // Why [payments] can't be paid back on [record], or null.
-  String? _refundError(ServiceRecord record, List<PaymentEntry> payments) {
+  String? _refundError(
+    ServiceRecord record,
+    List<PaymentEntry> payments, {
+    double? maxRefund,
+    String overLimitMessage = 'The refund is more than what was paid.',
+  }) {
     final total = roundServiceMoney(PaymentBreakdown(payments).total);
-    if (total - record.paid > 0.01) {
-      return 'The refund is more than what was paid.';
+    final limit = maxRefund ?? record.paid;
+    if (total - limit > 0.01) {
+      return overLimitMessage;
     }
     return null;
   }
 
-  /// Pays back money still held on a cancelled booking or a no-show.
+  /// Pays back money still held on a cancelled booking, a no-show, or an
+  /// overpaid active/completed service record.
   Future<ServiceRecordResult> refundServiceRecord({
     required ServiceRecord record,
     required List<PaymentEntry> payments,
     PaymentMethod? selectedBank,
     String? reason,
   }) async {
-    if (!record.isCalledOff) {
+    final overpaid = moneyOf(record).overpaid;
+    if (!record.isCalledOff && overpaid <= 0.01) {
       return ServiceRecordResult.error(
         'Cancel the booking first, then refund it.',
       );
@@ -1011,7 +1072,15 @@ class ServiceRecordsProvider extends ChangeNotifier {
     if (roundServiceMoney(PaymentBreakdown(payments).total) <= 0.01) {
       return ServiceRecordResult.error('Enter a refund amount greater than 0.');
     }
-    final refundError = _refundError(record, payments);
+    final refundError = _refundError(
+      record,
+      payments,
+      maxRefund: record.isCalledOff ? record.paid : overpaid,
+      overLimitMessage:
+          record.isCalledOff
+              ? 'The refund is more than what was paid.'
+              : 'The refund is more than the overpaid amount.',
+    );
     if (refundError != null) return ServiceRecordResult.error(refundError);
     final receipt = await _saveRefund(
       record: record,
@@ -1032,6 +1101,47 @@ class ServiceRecordsProvider extends ChangeNotifier {
     returnData().syncData();
     syncPending();
     return ServiceRecordResult.ok(record: updated, receipt: receipt);
+  }
+
+  /// Scales [entries] proportionally so their rounded sum equals [targetAmount]
+  /// exactly (absorbing any 0.01 rounding residual into the largest entry).
+  List<PaymentEntry> _scalePaymentEntries({
+    required List<PaymentEntry> entries,
+    required double targetAmount,
+    required double totalAmount,
+  }) {
+    final target = roundServiceMoney(targetAmount);
+    if (target <= 0 || entries.isEmpty) return const [];
+    final ratio = totalAmount > 0 ? target / totalAmount : 1.0;
+    final scaled = <PaymentEntry>[
+      for (final e in entries)
+        if (roundServiceMoney(e.amount * ratio) > 0)
+          PaymentEntry(
+            method: e.method,
+            amount: roundServiceMoney(e.amount * ratio),
+          ),
+    ];
+    if (scaled.isEmpty) {
+      return [PaymentEntry(method: entries.first.method, amount: target)];
+    }
+    final sum = roundServiceMoney(
+      scaled.fold<double>(0, (acc, e) => acc + e.amount),
+    );
+    final diff = roundServiceMoney(target - sum);
+    if (diff.abs() >= 0.005) {
+      int maxIdx = 0;
+      for (int i = 1; i < scaled.length; i++) {
+        if (scaled[i].amount > scaled[maxIdx].amount) maxIdx = i;
+      }
+      final adjusted = roundServiceMoney(scaled[maxIdx].amount + diff);
+      if (adjusted > 0) {
+        scaled[maxIdx] = PaymentEntry(
+          method: scaled[maxIdx].method,
+          amount: adjusted,
+        );
+      }
+    }
+    return scaled;
   }
 
   /// Records a payment against a service record and its unpaid added-item invoices.
@@ -1074,17 +1184,11 @@ class ServiceRecordsProvider extends ChangeNotifier {
               .firstOrNull;
       if (inv == null) continue;
       final payAmt = roundServiceMoney(entry.value);
-      final ratio = total > 0 ? payAmt / total : 1.0;
-      final scaledEntries =
-          entries
-              .map(
-                (e) => PaymentEntry(
-                  method: e.method,
-                  amount: roundServiceMoney(e.amount * ratio),
-                ),
-              )
-              .where((e) => e.amount > 0)
-              .toList();
+      final scaledEntries = _scalePaymentEntries(
+        entries: entries,
+        targetAmount: payAmt,
+        totalAmount: total,
+      );
       final scaled = PaymentBreakdown(scaledEntries);
       final paid = await returnInvoicesProvider().makeInvoicePayment(
         invoice: inv,
@@ -1110,20 +1214,14 @@ class ServiceRecordsProvider extends ChangeNotifier {
     var updated = record;
     if (allocation.servicePayment > 0.01) {
       final payAmt = roundServiceMoney(allocation.servicePayment);
-      final ratio = total > 0 ? payAmt / total : 1.0;
-      final scaledEntries =
-          entries
-              .map(
-                (e) => PaymentEntry(
-                  method: e.method,
-                  amount: roundServiceMoney(e.amount * ratio),
-                ),
-              )
-              .where((e) => e.amount > 0)
-              .toList();
+      final scaledEntries = _scalePaymentEntries(
+        entries: entries,
+        targetAmount: payAmt,
+        totalAmount: total,
+      );
       serviceReceipt = await _savePayment(
         record: record,
-        payments: scaledEntries.isEmpty ? entries : scaledEntries,
+        payments: scaledEntries,
         selectedBank: selectedBank,
       );
       if (serviceReceipt == null) {

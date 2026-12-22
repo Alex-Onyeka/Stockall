@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:stockall/classes/services/service_constants.dart';
+import 'package:stockall/classes/services/service_record.dart';
 import 'package:stockall/classes/services/service_record_logic.dart';
 import 'package:stockall/classes/services/temp_service.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
@@ -17,9 +17,10 @@ import 'package:stockall/pages/products/product_details/platforms/components/bot
 import 'package:stockall/pages/products/product_details/platforms/components/edit_button.dart';
 import 'package:stockall/pages/services/add_service/add_service_page.dart';
 import 'package:stockall/pages/services/components/service_date_time_picker.dart';
-import 'package:stockall/pages/services/components/service_record_badge.dart';
 import 'package:stockall/pages/services/record_service/record_service_page.dart';
 import 'package:stockall/pages/services/service_record_details/service_record_details_page.dart';
+import 'package:stockall/pages/services/service_records/service_records_page.dart';
+import 'package:stockall/pages/services/sold_services/sold_services_view.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 class ServiceDetailsPage extends StatefulWidget {
@@ -30,10 +31,12 @@ class ServiceDetailsPage extends StatefulWidget {
   });
 
   @override
-  State<ServiceDetailsPage> createState() => _ServiceDetailsPageState();
+  State<ServiceDetailsPage> createState() =>
+      _ServiceDetailsPageState();
 }
 
-class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
+class _ServiceDetailsPageState
+    extends State<ServiceDetailsPage> {
   bool _isLoading = false;
   String _loadingMessage = 'Deleting Service...';
 
@@ -53,7 +56,10 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
     }
   }
 
-  String _formatPricingValue(BuildContext context, ServiceModel service) {
+  String _formatPricingValue(
+    BuildContext context,
+    ServiceModel service,
+  ) {
     final config = service.pricingConfig;
     final price = service.effectivePrice;
     switch (config.method) {
@@ -66,7 +72,10 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
         return '${formatMoneyBig(amount: price, context: context)} per ${_unitName(service)}';
       case ServicePricingMethod.custom:
         return price > 0
-            ? formatMoneyBig(amount: price, context: context)
+            ? formatMoneyBig(
+              amount: price,
+              context: context,
+            )
             : 'Entered at Sale';
     }
   }
@@ -86,14 +95,18 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
             title: title,
             message: message,
             actionButtonText: actionButtonText,
-            action: () => Navigator.of(confirmContext).pop(true),
+            action:
+                () =>
+                    Navigator.of(confirmContext).pop(true),
           ),
     );
     return ok == true;
   }
 
   // "Booked", "Booked and Paid", "Booked, Paid and Done".
-  String _labelList(List<ServiceStatusDefinition> statuses) {
+  String _labelList(
+    List<ServiceStatusDefinition> statuses,
+  ) {
     final labels = statuses.map((s) => s.label).toList();
     if (labels.length <= 1) return labels.join();
     return '${labels.sublist(0, labels.length - 1).join(', ')} and ${labels.last}';
@@ -127,7 +140,8 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                   '${warning}Are you sure you want to make "${service.name}" unavailable? New records cannot be booked while unavailable.',
               actionButtonText: 'Proceed',
               cancelText: 'Cancel',
-              cancelAction: () => Navigator.of(dialogCtx).pop(false),
+              cancelAction:
+                  () => Navigator.of(dialogCtx).pop(false),
               action: () {
                 pickedReason = reasonController.text.trim();
                 Navigator.of(dialogCtx).pop(true);
@@ -141,31 +155,225 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
               ),
             ),
       );
-      reasonController.dispose();
-      if (ok != true || !mounted) return;
-      await returnServicesProvider().updateServiceCatalogStatus(
-        serviceUuid: service.uuid,
-        shopId: shopI,
-        status: ServiceStatus.unavailable,
-        unavailableReason: pickedReason,
+      Future.delayed(
+        const Duration(milliseconds: 300),
+        reasonController.dispose,
       );
+      if (ok != true || !mounted) return;
+      await returnServicesProvider()
+          .updateServiceCatalogStatus(
+            serviceUuid: service.uuid,
+            shopId: shopI,
+            status: ServiceStatus.unavailable,
+            unavailableReason: pickedReason,
+          );
       return;
     }
 
     final ok = await _confirm(
       title: 'Make Service Available?',
-      message: 'Are you sure you want to make "${service.name}" available?',
+      message:
+          'Are you sure you want to make "${service.name}" available?',
     );
     if (!ok || !mounted) return;
-    await returnServicesProvider().updateServiceCatalogStatus(
-      serviceUuid: service.uuid,
-      shopId: shopI,
-      status: ServiceStatus.available,
+    await returnServicesProvider()
+        .updateServiceCatalogStatus(
+          serviceUuid: service.uuid,
+          shopId: shopI,
+          status: ServiceStatus.available,
+        );
+  }
+
+  void _viewServiceRecords(ServiceModel service) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder:
+            (_) => ServiceRecordsPage(
+              serviceUuid: service.uuid,
+            ),
+      ),
     );
   }
 
-  void _bookService(ThemeProvider theme, ServiceModel service) {
-    if (!authorization(authorized: Authorizations().createServiceRecord)) {
+  void _editService(ServiceModel service) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder:
+            (context) => AddServicePage(service: service),
+      ),
+    );
+  }
+
+  void _deleteService(
+    ThemeProvider theme,
+    ServiceModel service,
+    int shopI,
+  ) {
+    final openBookings =
+        returnServiceRecordsProvider()
+            .recordsForService(service.uuid)
+            .where((r) => !isServiceRecordEnded(r))
+            .length;
+    final safeContext = context;
+    showDialog(
+      context: safeContext,
+      builder: (confirmDialog) {
+        return ConfirmationAlert(
+          theme: theme,
+          title: 'Delete Service?',
+          message:
+              openBookings == 0
+                  ? 'Are you sure you want to delete "${service.name}"?'
+                  : '"${service.name}" has $openBookings open ${openBookings == 1 ? 'booking' : 'bookings'}. They stay, but can no longer be edited or moved once the service is deleted. Delete it anyway?',
+          action: () async {
+            Navigator.of(confirmDialog).pop();
+            setState(() {
+              _loadingMessage = 'Deleting Service...';
+              _isLoading = true;
+            });
+            await returnServicesProvider().deleteService(
+              service.uuid,
+              shopI,
+            );
+            if (!mounted) return;
+            setState(() {
+              _isLoading = false;
+            });
+            if (safeContext.mounted) {
+              Navigator.of(safeContext).pop();
+            }
+          },
+        );
+      },
+    );
+  }
+
+  Widget _serviceDetailsMenu(
+    ThemeProvider theme,
+    ServiceModel service,
+    int shopI,
+  ) {
+    final canUpdate = authorization(
+      authorized: Authorizations().updateServices,
+    );
+    final canDelete = authorization(
+      authorized: Authorizations().deleteServices,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(right: 6.0),
+      child: PopupMenuButton<String>(
+        key: const ValueKey('serviceDetailsMoreMenu'),
+        tooltip: 'More Options',
+        offset: const Offset(-10, 40),
+        color: Colors.white,
+        icon: const Icon(Icons.more_vert_rounded),
+        onSelected: (value) {
+          switch (value) {
+            case 'view_records':
+              _viewServiceRecords(service);
+              break;
+            case 'edit_service':
+              _editService(service);
+              break;
+            case 'delete_service':
+              _deleteService(theme, service, shopI);
+              break;
+          }
+        },
+        itemBuilder:
+            (_) => [
+              PopupMenuItem<String>(
+                key: const ValueKey(
+                  'serviceMenuViewRecords',
+                ),
+                value: 'view_records',
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    Icon(
+                      Icons.event_note_rounded,
+                      size: 18,
+                      color:
+                          theme.lightModeColor.prColor300,
+                    ),
+                    Text(
+                      'View Service Records',
+                      style: TextStyle(
+                        fontSize:
+                            theme.mobileTexts.b3.fontSize,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (canUpdate)
+                PopupMenuItem<String>(
+                  key: const ValueKey(
+                    'serviceMenuEditService',
+                  ),
+                  value: 'edit_service',
+                  child: Row(
+                    spacing: 10,
+                    children: [
+                      Icon(
+                        Icons.edit_outlined,
+                        size: 18,
+                        color:
+                            theme.lightModeColor.prColor300,
+                      ),
+                      Text(
+                        'Edit Service',
+                        style: TextStyle(
+                          fontSize:
+                              theme.mobileTexts.b3.fontSize,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (canDelete)
+                PopupMenuItem<String>(
+                  key: const ValueKey(
+                    'serviceMenuDeleteService',
+                  ),
+                  value: 'delete_service',
+                  child: Row(
+                    spacing: 10,
+                    children: [
+                      Icon(
+                        Icons.delete_outline_rounded,
+                        size: 18,
+                        color: Colors.red.shade600,
+                      ),
+                      Text(
+                        'Delete Service',
+                        style: TextStyle(
+                          fontSize:
+                              theme.mobileTexts.b3.fontSize,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.red.shade600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+      ),
+    );
+  }
+
+  void _bookService(
+    ThemeProvider theme,
+    ServiceModel service,
+  ) {
+    if (!authorization(
+      authorized: Authorizations().createServiceRecord,
+    )) {
       showDialog(
         context: context,
         builder:
@@ -178,7 +386,8 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
       );
       return;
     }
-    if (service.serviceStatusEnum == ServiceStatus.unavailable ||
+    if (service.serviceStatusEnum ==
+            ServiceStatus.unavailable ||
         !service.isActive) {
       showDialog(
         context: context,
@@ -215,7 +424,9 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
     await _saveSaleStatuses(
       service,
       shopI,
-      service.saleStatuses.where((x) => x.key != status.key).toList(),
+      service.saleStatuses
+          .where((x) => x.key != status.key)
+          .toList(),
     );
   }
 
@@ -258,12 +469,17 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
     }
   }
 
-  void _showAddStatusDialog(ServiceModel service, int shopI) {
+  void _showAddStatusDialog(
+    ServiceModel service,
+    int shopI,
+  ) {
     final theme = returnTheme(context, listen: false);
     final current = service.saleStatuses;
     final options =
         ServiceStatusCatalog.transactionDefaults
-            .where((d) => !current.any((s) => s.key == d.key))
+            .where(
+              (d) => !current.any((s) => s.key == d.key),
+            )
             .toList();
     if (options.isEmpty) {
       showDialog(
@@ -328,9 +544,11 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                               isPicked
                                   ? FontWeight.w600
                                   : FontWeight.normal,
-                          fontSize: theme.mobileTexts.b3.fontSize,
+                          fontSize:
+                              theme.mobileTexts.b3.fontSize,
                         ),
-                        mouseCursor: SystemMouseCursors.click,
+                        mouseCursor:
+                            SystemMouseCursors.click,
                         onSelected: (checked) {
                           setDialogState(() {
                             if (checked) {
@@ -367,7 +585,8 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
         spacing: 8,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisAlignment:
+                MainAxisAlignment.spaceBetween,
             children: [
               Text(
                 'Sale Statuses',
@@ -382,7 +601,11 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                   child: InkWell(
                     mouseCursor: SystemMouseCursors.click,
                     key: const ValueKey('addSaleStatus'),
-                    onTap: () => _showAddStatusDialog(service, shopI),
+                    onTap:
+                        () => _showAddStatusDialog(
+                          service,
+                          shopI,
+                        ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         vertical: 6.0,
@@ -395,7 +618,11 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                           Text(
                             'Add Status',
                             style: TextStyle(
-                              fontSize: theme.mobileTexts.b3.fontSize,
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b3
+                                      .fontSize,
                             ),
                           ),
                         ],
@@ -432,12 +659,16 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
               child: Row(
                 spacing: 8,
                 children: [
-                  CircleAvatar(backgroundColor: s.color, radius: 4),
+                  CircleAvatar(
+                    backgroundColor: s.color,
+                    radius: 4,
+                  ),
                   Expanded(
                     child: Text(
                       s.label,
                       style: TextStyle(
-                        fontSize: theme.mobileTexts.b3.fontSize,
+                        fontSize:
+                            theme.mobileTexts.b3.fontSize,
                         fontWeight: FontWeight.w600,
                         color: s.color,
                       ),
@@ -450,24 +681,39 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: theme.lightModeColor.prColor300
+                        color: theme
+                            .lightModeColor
+                            .prColor300
                             .withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(
+                          20,
+                        ),
                       ),
                       child: Text(
                         'Starting status',
                         style: TextStyle(
-                          fontSize: theme.mobileTexts.b4.fontSize,
+                          fontSize:
+                              theme.mobileTexts.b4.fontSize,
                           fontWeight: FontWeight.w600,
-                          color: theme.lightModeColor.prColor300,
+                          color:
+                              theme
+                                  .lightModeColor
+                                  .prColor300,
                         ),
                       ),
                     ),
                   if (canUpdate)
                     InkWell(
-                      key: ValueKey('removeSaleStatus-${s.key}'),
+                      key: ValueKey(
+                        'removeSaleStatus-${s.key}',
+                      ),
                       mouseCursor: SystemMouseCursors.click,
-                      onTap: () => _removeSaleStatus(service, shopI, s),
+                      onTap:
+                          () => _removeSaleStatus(
+                            service,
+                            shopI,
+                            s,
+                          ),
                       child: Padding(
                         padding: const EdgeInsets.all(4.0),
                         child: Icon(
@@ -486,11 +732,16 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
     );
   }
 
-  String _formatCategories(BuildContext context, ServiceModel service) {
+  String _formatCategories(
+    BuildContext context,
+    ServiceModel service,
+  ) {
     final catUuids = service.categories ?? [];
     if (catUuids.isNotEmpty) {
       final allCats =
-          returnServiceCategoriesProvider(context: context).categories();
+          returnServiceCategoriesProvider(
+            context: context,
+          ).categories();
       if (catUuids.length == 1) {
         return allCats
                 .where((c) => c.uuid == catUuids.first)
@@ -503,7 +754,10 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
     return 'Not Set';
   }
 
-  String _formatAttendants(BuildContext context, ServiceModel service) {
+  String _formatAttendants(
+    BuildContext context,
+    ServiceModel service,
+  ) {
     final attendants = returnServiceAttendantsProvider(
       context: context,
     ).attendantsOf(service);
@@ -514,12 +768,14 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
     };
   }
 
-  String _formatDepartments(BuildContext context, ServiceModel service) {
+  String _formatDepartments(
+    BuildContext context,
+    ServiceModel service,
+  ) {
     final deptUuids = service.effectiveDepartmentUuids;
     if (deptUuids.isEmpty) return 'Not Set';
     if (deptUuids.length == 1) {
-      return returnDepartmentProvider()
-              .departments
+      return returnDepartmentProvider().departments
               .where((d) => d.uuid == deptUuids.first)
               .firstOrNull
               ?.name ??
@@ -528,13 +784,165 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
     return '(${deptUuids.length}) Department(s)';
   }
 
+  Widget _buildActiveAndUpcomingSection(
+    BuildContext context,
+    ThemeProvider theme,
+    ServiceModel service,
+    List<ServiceRecord> serviceRecords,
+  ) {
+    final now = DateTime.now();
+    final recordsProvider = returnServiceRecordsProvider(
+      context: context,
+    );
+
+    final activeRecords =
+        serviceRecords
+            .where(
+              (r) =>
+                  serviceRecordStateOf(r, now: now) ==
+                  ServiceRecordState.active,
+            )
+            .toList()
+          ..sort((a, b) => a.start.compareTo(b.start));
+
+    final allUpcoming =
+        serviceRecords
+            .where(
+              (r) =>
+                  serviceRecordStateOf(r, now: now) ==
+                  ServiceRecordState.upcoming,
+            )
+            .toList()
+          ..sort((a, b) => a.start.compareTo(b.start));
+    final upcomingRecords = allUpcoming.take(2).toList();
+
+    if (activeRecords.isEmpty && upcomingRecords.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    Widget sectionHeader({
+      required String title,
+      required Color dotColor,
+      int? moreCount,
+    }) {
+      return Row(
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(
+              color: dotColor,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 7),
+          Expanded(
+            child: Text(
+              title,
+              style: TextStyle(
+                fontSize: theme.mobileTexts.b3.fontSize,
+                fontWeight: FontWeight.bold,
+                color: Colors.black87,
+              ),
+            ),
+          ),
+          if (moreCount != null && moreCount > 0)
+            InkWell(
+              mouseCursor: SystemMouseCursors.click,
+              borderRadius: BorderRadius.circular(5),
+              onTap: () => _viewServiceRecords(service),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 6,
+                  vertical: 2,
+                ),
+                child: Text(
+                  'View All ($moreCount)',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b4.fontSize,
+                    fontWeight: FontWeight.w600,
+                    color: theme.lightModeColor.prColor300,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      );
+    }
+
+    Widget buildTile(ServiceRecord rec) {
+      return ServiceRecordTile(
+        key: ValueKey('serviceDetailsRecord-${rec.uuid}'),
+        record: rec,
+        money: recordsProvider.moneyOf(rec),
+        hasClash: recordsProvider.clashesOf(rec).isNotEmpty,
+        theme: theme,
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder:
+                  (_) => ServiceRecordDetailsPage(
+                    recordUuid: rec.uuid,
+                  ),
+            ),
+          );
+        },
+      );
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (activeRecords.isNotEmpty) ...[
+            sectionHeader(
+              title:
+                  activeRecords.length == 1
+                      ? 'Active Service Record'
+                      : 'Active Service Records (${activeRecords.length})',
+              dotColor: Colors.green.shade600,
+            ),
+            const SizedBox(height: 8),
+            for (final rec in activeRecords) ...[
+              buildTile(rec),
+              const SizedBox(height: 8),
+            ],
+          ],
+          if (upcomingRecords.isNotEmpty) ...[
+            if (activeRecords.isNotEmpty)
+              const SizedBox(height: 6),
+            sectionHeader(
+              title:
+                  upcomingRecords.length == 1
+                      ? 'Upcoming Service Record'
+                      : 'Upcoming Service Records',
+              dotColor: Colors.blue.shade600,
+              moreCount:
+                  allUpcoming.length > 2
+                      ? allUpcoming.length
+                      : null,
+            ),
+            const SizedBox(height: 8),
+            for (final rec in upcomingRecords) ...[
+              buildTile(rec),
+              const SizedBox(height: 8),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildPricingCard(
     BuildContext context,
     ThemeProvider theme,
     ServiceModel service,
   ) {
     final isUnitBased =
-        service.pricingConfig.method == ServicePricingMethod.unitBased;
+        service.pricingConfig.method ==
+        ServicePricingMethod.unitBased;
 
     return Container(
       width: double.infinity,
@@ -549,17 +957,20 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
         spacing: 10,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            mainAxisAlignment:
+                MainAxisAlignment.spaceBetween,
             children: [
               Flexible(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment:
+                      CrossAxisAlignment.start,
                   spacing: 4,
                   children: [
                     Text(
                       _pricingMethodLabel(service),
                       style: TextStyle(
-                        fontSize: theme.mobileTexts.b4.fontSize,
+                        fontSize:
+                            theme.mobileTexts.b4.fontSize,
                         color: Colors.grey.shade600,
                         fontWeight: FontWeight.w600,
                       ),
@@ -568,16 +979,19 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                       Text(
                         'Unit: ${_unitName(service)}',
                         style: TextStyle(
-                          fontSize: theme.mobileTexts.b4.fontSize,
+                          fontSize:
+                              theme.mobileTexts.b4.fontSize,
                           color: Colors.grey.shade600,
                         ),
                       ),
                     Text(
                       _formatPricingValue(context, service),
                       style: TextStyle(
-                        fontSize: theme.mobileTexts.h4.fontSize,
+                        fontSize:
+                            theme.mobileTexts.h4.fontSize,
                         fontWeight: FontWeight.bold,
-                        color: theme.lightModeColor.prColor300,
+                        color:
+                            theme.lightModeColor.prColor300,
                       ),
                     ),
                   ],
@@ -592,7 +1006,8 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                         ? 'Cost per ${_unitName(service)}'
                         : 'Service Cost',
                     style: TextStyle(
-                      fontSize: theme.mobileTexts.b4.fontSize,
+                      fontSize:
+                          theme.mobileTexts.b4.fontSize,
                       color: Colors.grey.shade600,
                       fontWeight: FontWeight.w600,
                     ),
@@ -603,7 +1018,8 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                       context: context,
                     ),
                     style: TextStyle(
-                      fontSize: theme.mobileTexts.b2.fontSize,
+                      fontSize:
+                          theme.mobileTexts.b2.fontSize,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -632,20 +1048,31 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
     int shopI,
   ) {
     final statusDef = service.serviceStatusDefinition;
-    final isAvailable = service.serviceStatusEnum == ServiceStatus.available;
-    final recordsProvider = returnServiceRecordsProvider(context: context);
-    final serviceRecords = recordsProvider.recordsForService(service.uuid);
+    final isAvailable =
+        service.serviceStatusEnum ==
+        ServiceStatus.available;
+    final recordsProvider = returnServiceRecordsProvider(
+      context: context,
+    );
+    final serviceRecords = recordsProvider
+        .recordsForService(service.uuid);
     // The badge also changes with the attendants.
     returnServiceAttendantsProvider(context: context);
-    final availability = recordsProvider.availabilityOf(service);
-    final badgeLabel = isAvailable ? availability.label : statusDef.label;
+    final availability = recordsProvider.availabilityOf(
+      service,
+    );
+    final badgeLabel =
+        isAvailable ? availability.label : statusDef.label;
     final badgeColor =
         !isAvailable
             ? statusDef.color
             : switch (availability.status) {
-              ServiceLiveStatus.available => statusDef.color,
-              ServiceLiveStatus.inUse => Colors.orange.shade700,
-              ServiceLiveStatus.unavailable => Colors.grey.shade600,
+              ServiceLiveStatus.available =>
+                statusDef.color,
+              ServiceLiveStatus.inUse =>
+                Colors.orange.shade700,
+              ServiceLiveStatus.unavailable =>
+                Colors.grey.shade600,
             };
     final canUpdate = authorization(
       authorized: Authorizations().updateServices,
@@ -653,8 +1080,6 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
     final canDelete = authorization(
       authorized: Authorizations().deleteServices,
     );
-    final openBookings =
-        serviceRecords.where((r) => !isServiceRecordEnded(r)).length;
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 15.0),
@@ -663,14 +1088,16 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
           Expanded(
             child: SingleChildScrollView(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.center,
+                crossAxisAlignment:
+                    CrossAxisAlignment.center,
                 children: [
                   const SizedBox(height: 10),
                   Text(
                     service.name,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: theme.mobileTexts.h4.fontSize,
+                      fontSize:
+                          theme.mobileTexts.h4.fontSize,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -678,39 +1105,90 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                   Text(
                     'Date Created: ${formatDateTime(service.createdAt)}',
                     style: TextStyle(
-                      fontSize: theme.mobileTexts.b2.fontSize,
-                      color: theme.lightModeColor.secColor200,
+                      fontSize:
+                          theme.mobileTexts.b2.fontSize,
+                      color:
+                          theme.lightModeColor.secColor200,
                     ),
                   ),
                   const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: badgeColor.withValues(alpha: 0.12),
-                      border: Border.all(
-                        color: badgeColor.withValues(alpha: 0.5),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment:
+                        WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: badgeColor.withValues(
+                            alpha: 0.12,
+                          ),
+                          border: Border.all(
+                            color: badgeColor.withValues(
+                              alpha: 0.5,
+                            ),
+                          ),
+                          borderRadius:
+                              BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          badgeLabel,
+                          style: TextStyle(
+                            fontSize:
+                                theme
+                                    .mobileTexts
+                                    .b3
+                                    .fontSize,
+                            fontWeight: FontWeight.bold,
+                            color: badgeColor,
+                          ),
+                        ),
                       ),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      badgeLabel,
-                      style: TextStyle(
-                        fontSize: theme.mobileTexts.b3.fontSize,
-                        fontWeight: FontWeight.bold,
-                        color: badgeColor,
-                      ),
-                    ),
+                      if (availability.ongoingCount > 0)
+                        Container(
+                          padding:
+                              const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 5,
+                              ),
+                          decoration: BoxDecoration(
+                            color: Colors.orange.shade50,
+                            border: Border.all(
+                              color: Colors.orange.shade300,
+                            ),
+                            borderRadius:
+                                BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            '${availability.ongoingCount} ongoing',
+                            style: TextStyle(
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b3
+                                      .fontSize,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.orange.shade800,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                   if (!isAvailable &&
-                      (service.unavailableReason?.isNotEmpty ?? false)) ...[
+                      (service
+                              .unavailableReason
+                              ?.isNotEmpty ??
+                          false)) ...[
                     const SizedBox(height: 6),
                     Text(
                       'Reason: ${service.unavailableReason}',
                       style: TextStyle(
-                        fontSize: theme.mobileTexts.b4.fontSize,
+                        fontSize:
+                            theme.mobileTexts.b4.fontSize,
                         color: Colors.grey.shade600,
                         fontStyle: FontStyle.italic,
                       ),
@@ -723,56 +1201,131 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                       Expanded(
                         child: MainButtonP(
                           themeProvider: theme,
-                          action: () => _bookService(theme, service),
-                          text: 'Record / Book Service',
+                          action:
+                              () => _bookService(
+                                theme,
+                                service,
+                              ),
+                          text: 'Record Service',
                         ),
                       ),
-                      OutlinedButton.icon(
-                        onPressed: () {
-                          showServiceCalendarDialog(
-                            context: context,
-                            service: service,
-                            onOpenRecord: (rec) {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder:
-                                      (_) => ServiceRecordDetailsPage(
-                                        recordUuid: rec.uuid,
-                                      ),
-                                ),
+                      Material(
+                        color: Colors.transparent,
+                        child: Ink(
+                          decoration: BoxDecoration(
+                            borderRadius:
+                                BorderRadius.circular(5),
+                            border: Border.all(
+                              color:
+                                  theme
+                                      .lightModeColor
+                                      .prColor250,
+                              width: 0.6,
+                            ),
+                            color: Colors.white,
+                          ),
+                          child: InkWell(
+                            onTap: () {
+                              showServiceCalendarDialog(
+                                context: context,
+                                service: service,
+                                onOpenRecord: (rec) {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder:
+                                          (_) =>
+                                              ServiceRecordDetailsPage(
+                                                recordUuid:
+                                                    rec.uuid,
+                                              ),
+                                    ),
+                                  );
+                                },
                               );
                             },
-                          );
-                        },
-                        icon: const Icon(Icons.calendar_month, size: 18),
-                        label: const Text('Calendar'),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 14,
+                            mouseCursor:
+                                SystemMouseCursors.click,
+                            child: Container(
+                              padding: EdgeInsets.fromLTRB(
+                                10,
+                                10,
+                                10,
+                                10,
+                              ),
+                              child: Row(
+                                spacing: 5,
+                                children: [
+                                  Icon(
+                                    Icons.calendar_month,
+                                    size: 16,
+                                    color:
+                                        theme
+                                            .lightModeColor
+                                            .prColor250,
+                                  ),
+                                  Text(
+                                    style: TextStyle(
+                                      fontSize:
+                                          theme
+                                              .mobileTexts
+                                              .b3
+                                              .fontSize,
+                                      fontWeight:
+                                          FontWeight.bold,
+                                      color:
+                                          theme
+                                              .lightModeColor
+                                              .prColor250,
+                                    ),
+                                    'Calendar',
+                                  ),
+                                ],
+                              ),
+                            ),
                           ),
                         ),
                       ),
                     ],
                   ),
+                  _buildActiveAndUpcomingSection(
+                    context,
+                    theme,
+                    service,
+                    serviceRecords,
+                  ),
                   const SizedBox(height: 18),
-                  _buildPricingCard(context, theme, service),
+                  _buildPricingCard(
+                    context,
+                    theme,
+                    service,
+                  ),
                   const SizedBox(height: 16),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 10.0),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10.0,
+                    ),
                     child: Column(
                       children: [
                         if (canUpdate)
                           Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 5.0),
+                            padding:
+                                const EdgeInsets.symmetric(
+                                  vertical: 5.0,
+                                ),
                             child: Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              mainAxisAlignment:
+                                  MainAxisAlignment
+                                      .spaceBetween,
                               children: [
                                 Text(
                                   'Service Available?',
                                   style: TextStyle(
-                                    fontSize: theme.mobileTexts.b2.fontSize,
+                                    fontSize:
+                                        theme
+                                            .mobileTexts
+                                            .b2
+                                            .fontSize,
                                   ),
                                 ),
                                 MyToggleButton(
@@ -783,41 +1336,68 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                                   isSmall: true,
                                   boolValue: isAvailable,
                                   toggle:
-                                      () => _toggleAvailability(
-                                        service,
-                                        shopI,
-                                        isAvailable,
-                                      ),
+                                      () =>
+                                          _toggleAvailability(
+                                            service,
+                                            shopI,
+                                            isAvailable,
+                                          ),
                                 ),
                               ],
                             ),
                           ),
                         if (service.description != null &&
-                            service.description!.trim().isNotEmpty)
+                            service.description!
+                                .trim()
+                                .isNotEmpty)
                           BottomInfoSection(
                             theme: theme,
                             text: 'Description',
-                            mainText: cutLongText(service.description!, 28),
+                            mainText: cutLongText(
+                              service.description!,
+                              28,
+                            ),
                           ),
                         BottomInfoSection(
                           theme: theme,
                           text: 'Can Set Custom Price?',
                           mainText:
-                              service.setCustomPrice ? 'True' : 'False',
+                              service.setCustomPrice
+                                  ? 'True'
+                                  : 'False',
                         ),
                         BottomInfoSection(
                           theme: theme,
                           text: 'Multiple Prices',
-                          mainText: service.useMultiplePrices
-                              ? '${service.pricesList?.length ?? 0} Price(s)'
-                              : 'Disabled',
+                          mainText:
+                              service.useMultiplePrices
+                                  ? '${service.pricesList?.length ?? 0} Price(s)'
+                                  : 'Disabled',
+                        ),
+                        BottomInfoSection(
+                          theme: theme,
+                          text: 'Service Style',
+                          mainText:
+                              service.timingModeEnum.label,
+                        ),
+                        BottomInfoSection(
+                          theme: theme,
+                          text: 'Multiple Active Records',
+                          mainText:
+                              service.allowsConcurrentBookings
+                                  ? 'Allowed'
+                                  : 'One at a Time',
                         ),
                         BottomInfoSection(
                           theme: theme,
                           text: 'Categories',
-                          mainText: _formatCategories(context, service),
+                          mainText: _formatCategories(
+                            context,
+                            service,
+                          ),
                         ),
-                        if ((service.durationMinutes ?? 0) > 0)
+                        if ((service.durationMinutes ?? 0) >
+                            0)
                           BottomInfoSection(
                             theme: theme,
                             text: 'Duration',
@@ -825,7 +1405,8 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                               service.durationMinutes!,
                             ),
                           ),
-                        if ((service.bufferMinutes ?? 0) > 0)
+                        if ((service.bufferMinutes ?? 0) >
+                            0)
                           BottomInfoSection(
                             theme: theme,
                             text: 'Gap After Each Booking',
@@ -836,39 +1417,59 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                         BottomInfoSection(
                           theme: theme,
                           text: 'Attendants',
-                          mainText: _formatAttendants(context, service),
+                          mainText: _formatAttendants(
+                            context,
+                            service,
+                          ),
                         ),
                         Visibility(
-                          visible: shop(context)?.manageDepartments == true,
+                          visible:
+                              shop(
+                                context,
+                              )?.manageDepartments ==
+                              true,
                           child: BottomInfoSection(
                             theme: theme,
                             text: 'Department(s)',
-                            mainText: _formatDepartments(context, service),
+                            mainText: _formatDepartments(
+                              context,
+                              service,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
                   if (service.useMultiplePrices &&
-                      (service.pricesList?.isNotEmpty ?? false)) ...[
+                      (service.pricesList?.isNotEmpty ??
+                          false)) ...[
                     const SizedBox(height: 16),
                     Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10.0),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10.0,
+                      ),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                        crossAxisAlignment:
+                            CrossAxisAlignment.start,
                         spacing: 6,
                         children: [
                           Text(
                             'Selling Prices',
                             style: TextStyle(
-                              fontSize: theme.mobileTexts.b3.fontSize,
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b3
+                                      .fontSize,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                           ...service.pricesList!.map((p) {
-                            final name = (p.name?.isNotEmpty ?? false)
-                                ? p.name!
-                                : 'Price';
+                            final name =
+                                (p.name?.isNotEmpty ??
+                                        false)
+                                    ? p.name!
+                                    : 'Price';
                             return Row(
                               spacing: 8,
                               children: [
@@ -876,7 +1477,11 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                                   child: Text(
                                     name,
                                     style: TextStyle(
-                                      fontSize: theme.mobileTexts.b3.fontSize,
+                                      fontSize:
+                                          theme
+                                              .mobileTexts
+                                              .b3
+                                              .fontSize,
                                     ),
                                   ),
                                 ),
@@ -884,24 +1489,43 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                                   Text(
                                     'Primary',
                                     style: TextStyle(
-                                      fontSize: theme.mobileTexts.b4.fontSize,
-                                      fontWeight: FontWeight.w600,
-                                      color: theme.lightModeColor.prColor300,
+                                      fontSize:
+                                          theme
+                                              .mobileTexts
+                                              .b4
+                                              .fontSize,
+                                      fontWeight:
+                                          FontWeight.w600,
+                                      color:
+                                          theme
+                                              .lightModeColor
+                                              .prColor300,
                                     ),
                                   ),
                                 Text(
-                                  service.pricingConfig.method ==
-                                          ServicePricingMethod.unitBased
+                                  service
+                                              .pricingConfig
+                                              .method ==
+                                          ServicePricingMethod
+                                              .unitBased
                                       ? '${formatMoneyBig(amount: p.priceValue, context: context)} per ${_unitName(service)}'
                                       : formatMoneyBig(
-                                          amount: p.priceValue,
-                                          context: context,
-                                        ),
+                                        amount:
+                                            p.priceValue,
+                                        context: context,
+                                      ),
                                   style: TextStyle(
-                                    fontSize: theme.mobileTexts.b3.fontSize,
-                                    fontWeight: p.isPrimary
-                                        ? FontWeight.bold
-                                        : FontWeight.w500,
+                                    fontSize:
+                                        theme
+                                            .mobileTexts
+                                            .b3
+                                            .fontSize,
+                                    fontWeight:
+                                        p.isPrimary
+                                            ? FontWeight
+                                                .bold
+                                            : FontWeight
+                                                .w500,
                                   ),
                                 ),
                               ],
@@ -919,68 +1543,6 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                     shopI,
                     canUpdate,
                   ),
-                  if (serviceRecords.isNotEmpty) ...[
-                    const SizedBox(height: 18),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        spacing: 8,
-                        children: [
-                          Text(
-                            'Recent Service Records (${serviceRecords.length})',
-                            style: TextStyle(
-                              fontSize: theme.mobileTexts.b3.fontSize,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          ...serviceRecords.take(5).map((rec) {
-                            final badge = serviceRecordBadge(rec);
-                            return Card(
-                              elevation: 0,
-                              color: Colors.grey.shade50,
-                              margin: EdgeInsets.zero,
-                              child: ListTile(
-                                dense: true,
-                                title: Text(
-                                  rec.customerName?.isNotEmpty == true
-                                      ? rec.customerName!
-                                      : 'Walk-in Customer',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                subtitle: Text(
-                                  '${DateFormat('d MMM, h:mm a').format(rec.start)} · ${badge.label}',
-                                  style: TextStyle(color: badge.color),
-                                ),
-                                trailing: Text(
-                                  formatMoneyMid(
-                                    amount: rec.amount,
-                                    context: context,
-                                  ),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                onTap: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder:
-                                          (_) => ServiceRecordDetailsPage(
-                                            recordUuid: rec.uuid,
-                                          ),
-                                    ),
-                                  );
-                                },
-                              ),
-                            );
-                          }),
-                        ],
-                      ),
-                    ),
-                  ],
                   const SizedBox(height: 20),
                 ],
               ),
@@ -997,16 +1559,10 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                     child: EditButton(
                       text: 'Edit',
                       icon: Icons.edit_outlined,
-                      color: theme.lightModeColor.prColor300,
+                      color:
+                          theme.lightModeColor.prColor300,
                       theme: theme,
-                      action: () {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => AddServicePage(service: service),
-                          ),
-                        );
-                      },
+                      action: () => _editService(service),
                     ),
                   ),
                 if (canDelete)
@@ -1016,40 +1572,12 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                       icon: Icons.delete_outline,
                       color: Colors.red,
                       theme: theme,
-                      action: () {
-                        final safeContext = context;
-                        showDialog(
-                          context: safeContext,
-                          builder: (confirmDialog) {
-                            return ConfirmationAlert(
-                              theme: theme,
-                              title: 'Delete Service?',
-                              message:
-                                  openBookings == 0
-                                      ? 'Are you sure you want to delete "${service.name}"?'
-                                      : '"${service.name}" has $openBookings open ${openBookings == 1 ? 'booking' : 'bookings'}. They stay, but can no longer be edited or moved once the service is deleted. Delete it anyway?',
-                              action: () async {
-                                Navigator.of(confirmDialog).pop();
-                                setState(() {
-                                  _loadingMessage = 'Deleting Service...';
-                                  _isLoading = true;
-                                });
-                                await returnServicesProvider().deleteService(
-                                  service.uuid,
-                                  shopI,
-                                );
-                                if (!mounted) return;
-                                setState(() {
-                                  _isLoading = false;
-                                });
-                                if (safeContext.mounted) {
-                                  Navigator.of(safeContext).pop();
-                                }
-                              },
-                            );
-                          },
-                        );
-                      },
+                      action:
+                          () => _deleteService(
+                            theme,
+                            service,
+                            shopI,
+                          ),
                     ),
                   ),
               ],
@@ -1063,34 +1591,56 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
   @override
   Widget build(BuildContext context) {
     final theme = returnTheme(context);
-    final shopI = returnShopProvider().userShop()?.shopId ?? 0;
-    final service = returnServicesProvider(context: context)
-        .services
-        .where((s) => s.uuid == widget.serviceUuid)
-        .firstOrNull;
+    final shopI =
+        returnShopProvider().userShop()?.shopId ?? 0;
+    final service =
+        returnServicesProvider(context: context).services
+            .where((s) => s.uuid == widget.serviceUuid)
+            .firstOrNull;
 
     if (service == null) {
       return Scaffold(
-        appBar: appBar(context: context, title: 'Service Details'),
-        body: returnCompProvider(context, listen: false)
-            .showLoader(message: 'Loading...'),
+        appBar: appBar(
+          context: context,
+          title: 'Service Details',
+        ),
+        body: returnCompProvider(
+          context,
+          listen: false,
+        ).showLoader(message: 'Loading...'),
       );
     }
 
-    final isDesktop = screenWidth(context) >= tabletScreenSmall;
+    final isDesktop =
+        screenWidth(context) >= tabletScreenSmall;
 
     if (!isDesktop) {
       return Stack(
         children: [
           Scaffold(
-            appBar: appBar(context: context, title: 'Service Details'),
+            appBar: appBar(
+              context: context,
+              title: 'Service Details',
+              widget: _serviceDetailsMenu(
+                theme,
+                service,
+                shopI,
+              ),
+            ),
             body: SafeArea(
-              child: _buildBody(context, theme, service, shopI),
+              child: _buildBody(
+                context,
+                theme,
+                service,
+                shopI,
+              ),
             ),
           ),
           if (_isLoading)
-            returnCompProvider(context, listen: false)
-                .showLoader(message: _loadingMessage),
+            returnCompProvider(
+              context,
+              listen: false,
+            ).showLoader(message: _loadingMessage),
         ],
       );
     }
@@ -1100,16 +1650,21 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
         spacing: 15,
         children: [
           Container(
-            width: screenWidth(context) < tabletScreenSmall
-                ? 50
-                : (screenWidth(context) > tabletScreenSmall &&
-                        screenWidth(context) < tabletScreen + 100)
+            width:
+                screenWidth(context) < tabletScreenSmall
+                    ? 50
+                    : (screenWidth(context) >
+                            tabletScreenSmall &&
+                        screenWidth(context) <
+                            tabletScreen + 100)
                     ? 100
                     : 230,
           ),
           Expanded(
             child: Container(
-              margin: const EdgeInsets.symmetric(vertical: 15),
+              margin: const EdgeInsets.symmetric(
+                vertical: 15,
+              ),
               padding: const EdgeInsets.all(15),
               decoration: BoxDecoration(
                 color: Colors.white,
@@ -1127,21 +1682,36 @@ class _ServiceDetailsPageState extends State<ServiceDetailsPage> {
                     appBar: appBar(
                       context: context,
                       title: 'Service Details',
+                      widget: _serviceDetailsMenu(
+                        theme,
+                        service,
+                        shopI,
+                      ),
                     ),
-                    body: _buildBody(context, theme, service, shopI),
+                    body: _buildBody(
+                      context,
+                      theme,
+                      service,
+                      shopI,
+                    ),
                   ),
                   if (_isLoading)
-                    returnCompProvider(context, listen: false)
-                        .showLoader(message: _loadingMessage),
+                    returnCompProvider(
+                      context,
+                      listen: false,
+                    ).showLoader(message: _loadingMessage),
                 ],
               ),
             ),
           ),
           Container(
-            width: screenWidth(context) < tabletScreenSmall
-                ? 50
-                : (screenWidth(context) > tabletScreenSmall &&
-                        screenWidth(context) < tabletScreen + 100)
+            width:
+                screenWidth(context) < tabletScreenSmall
+                    ? 50
+                    : (screenWidth(context) >
+                            tabletScreenSmall &&
+                        screenWidth(context) <
+                            tabletScreen + 100)
                     ? 100
                     : 230,
           ),

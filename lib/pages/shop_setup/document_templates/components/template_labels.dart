@@ -12,6 +12,7 @@ String templateDocTypeLabel(TemplateDocType type) => switch (type) {
   TemplateDocType.docket => 'Dockets',
   TemplateDocType.report => 'Reports',
   TemplateDocType.booking => 'Booking',
+  TemplateDocType.service => 'Services',
 };
 
 String templateDocTypeDescription(TemplateDocType type) => switch (type) {
@@ -23,6 +24,7 @@ String templateDocTypeDescription(TemplateDocType type) => switch (type) {
   TemplateDocType.docket => 'Order dockets from the Sales page',
   TemplateDocType.report => 'Every report, customer and staff record',
   TemplateDocType.booking => 'Booking receipts and booking summaries',
+  TemplateDocType.service => 'Service receipts and service record summaries',
 };
 
 IconData templateDocTypeIcon(TemplateDocType type) => switch (type) {
@@ -34,6 +36,7 @@ IconData templateDocTypeIcon(TemplateDocType type) => switch (type) {
   TemplateDocType.docket => Icons.confirmation_number_outlined,
   TemplateDocType.report => Icons.bar_chart_outlined,
   TemplateDocType.booking => Icons.hotel_outlined,
+  TemplateDocType.service => Icons.room_service_outlined,
 };
 
 String templateFormatLabel(TemplateFormat format) =>

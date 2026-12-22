@@ -793,6 +793,8 @@ class _BookingsReportViewState extends State<BookingsReportView> {
             if ((r.customerPhone ?? '').isNotEmpty) r.customerPhone!,
             if ((r.customerIdNumber ?? '').isNotEmpty)
               'ID: ${r.customerIdNumber}',
+            if ((r.customerAdditionalInfo ?? '').isNotEmpty)
+              r.customerAdditionalInfo!,
           ];
           if (meta.isEmpty) {
             return Text(

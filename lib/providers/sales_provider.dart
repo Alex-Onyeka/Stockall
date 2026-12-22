@@ -130,8 +130,13 @@ class SalesProvider extends ChangeNotifier {
         }
         if (cartIdCache.isEmpty ||
             !checkIfCartExists(cartIdCache)) {
-          cartIdCache =
-              mainCartQueue.first.cartQueue.first.id!;
+          final activeMain = currentMainCart();
+          if (activeMain.cartQueue.isNotEmpty) {
+            cartIdCache = activeMain.cartQueue.first.id!;
+          } else {
+            cartIdCache =
+                mainCartQueue.first.cartQueue.first.id!;
+          }
         }
         notifyListeners();
         return cartIdCache;
@@ -231,6 +236,7 @@ class SalesProvider extends ChangeNotifier {
     int kind = BookingCartKind.items,
   }) async {
     if (isBookingCartActive) endBookingCart();
+    if (isServiceRecordCartActive) endServiceRecordCart();
     var mainCart = bookingMainCartFor(bookingUuid, kind: kind);
     if (mainCart == null || mainCart.cartQueue.isEmpty) {
       if (mainCart != null) bookingMainCarts.remove(mainCart);
@@ -382,6 +388,7 @@ class SalesProvider extends ChangeNotifier {
     String? customerName,
   }) async {
     if (isBookingCartActive) endBookingCart();
+    if (isServiceRecordCartActive) endServiceRecordCart();
     if (isServiceRecordCartActive) endServiceRecordCart();
     var mainCart = serviceRecordMainCartFor(serviceRecordUuid);
     if (mainCart == null || mainCart.cartQueue.isEmpty) {
@@ -970,6 +977,9 @@ class SalesProvider extends ChangeNotifier {
     await CartFunc().deleteMainCart(cartId);
 
     for (final subCartId in subCartIds) {
+      await OnlineCartsProvider().enqueueDeleteCart(
+        subCartId,
+      );
       await returnMultiDisplayProvider().closeWindow(
         cartId: subCartId,
       );
@@ -1124,26 +1134,18 @@ class SalesProvider extends ChangeNotifier {
 
   Future<void> selectCart(String cartId) async {
     cartIdCache = cartId;
+    final shop = returnShopProvider().userShop();
     var cartClass = AltCartClass(
       manageCustomerReward:
-          returnShopProvider()
-              .userShop()!
-              .manageCustomerReward ??
-          false,
-      cashBack:
-          returnShopProvider()
-              .userShop()!
-              .customerPercentageReward,
+          shop?.manageCustomerReward ?? false,
+      cashBack: shop?.customerPercentageReward,
       cartId: currentCart().id!,
       cartItems:
           currentCart().getCartItemsAll().reversed.toList(),
       fixedDiscount: currentCart().fixedDiscount,
       percentDiscount: currentCart().discount,
-      vat:
-          returnShopProvider().userShop()?.applyVAT == true
-              ? vat
-              : 0,
-      currency: returnShopProvider().userShop()!.currency,
+      vat: shop?.applyVAT == true ? vat : 0,
+      currency: shop?.currency ?? '',
     );
     // if (cartQueue.length > 1) {
     await returnMultiDisplayProvider().selectWindow(
@@ -1498,28 +1500,20 @@ class SalesProvider extends ChangeNotifier {
       }
     }
     CartFunc().updateMainCart(currentMainCart());
+    final fixedShop = returnShopProvider().userShop();
     returnMultiDisplayProvider().updateWindow(
       cartClass: AltCartClass(
         manageCustomerReward:
-            returnShopProvider()
-                .userShop()!
-                .manageCustomerReward ??
-            false,
-        cashBack:
-            returnShopProvider()
-                .userShop()!
-                .customerPercentageReward,
+            fixedShop?.manageCustomerReward ?? false,
+        cashBack: fixedShop?.customerPercentageReward,
         cartId: currentCart().id!,
-        currency: returnShopProvider().userShop()!.currency,
+        currency: fixedShop?.currency ?? '',
         cartItems:
             currentCart()
                 .getCartItemsAll()
                 .reversed
                 .toList(),
-        vat:
-            returnShopProvider().userShop()?.applyVAT == true
-                ? vat
-                : 0,
+        vat: fixedShop?.applyVAT == true ? vat : 0,
         fixedDiscount: currentCart().fixedDiscount,
         percentDiscount: currentCart().discount,
       ),
@@ -1544,28 +1538,20 @@ class SalesProvider extends ChangeNotifier {
       }
     }
     CartFunc().updateMainCart(currentMainCart());
+    final pctShop = returnShopProvider().userShop();
     returnMultiDisplayProvider().updateWindow(
       cartClass: AltCartClass(
         manageCustomerReward:
-            returnShopProvider()
-                .userShop()!
-                .manageCustomerReward ??
-            false,
-        cashBack:
-            returnShopProvider()
-                .userShop()!
-                .customerPercentageReward,
+            pctShop?.manageCustomerReward ?? false,
+        cashBack: pctShop?.customerPercentageReward,
         cartId: currentCart().id!,
-        currency: returnShopProvider().userShop()!.currency,
+        currency: pctShop?.currency ?? '',
         cartItems:
             currentCart()
                 .getCartItemsAll()
                 .reversed
                 .toList(),
-        vat:
-            returnShopProvider().userShop()?.applyVAT == true
-                ? vat
-                : 0,
+        vat: pctShop?.applyVAT == true ? vat : 0,
         fixedDiscount: currentCart().fixedDiscount,
         percentDiscount: currentCart().discount,
       ),
@@ -2914,11 +2900,8 @@ class SalesProvider extends ChangeNotifier {
                 'Error Step 4: ${e.toString()}',
               );
               if (!isReceiptEdit) {
-                await returnReceiptProvider(
-                  // ignore: use_build_context_synchronously
-                  context,
-                  listen: false,
-                ).deleteReceipt(
+                await returnReceiptProviderSingle()
+                    .deleteReceipt(
                   receipt,
                   productSaleRecords
                       .map((rec) => rec.productName)
@@ -2932,11 +2915,8 @@ class SalesProvider extends ChangeNotifier {
               'Error Step 3: ${e.toString()}',
             );
             if (!isReceiptEdit) {
-              await returnReceiptProvider(
-                // ignore: use_build_context_synchronously
-                context,
-                listen: false,
-              ).deleteReceiptWithoutUpdatingInventory(
+              await returnReceiptProviderSingle()
+                  .deleteReceiptWithoutUpdatingInventory(
                 receipt: receipt,
               );
             }
@@ -2947,11 +2927,8 @@ class SalesProvider extends ChangeNotifier {
             'Error Step 2: ${e.toString()}',
           );
           if (!isReceiptEdit) {
-            await returnReceiptProvider(
-              // ignore: use_build_context_synchronously
-              context,
-              listen: false,
-            ).deleteReceipt(receipt, []);
+            await returnReceiptProviderSingle()
+                .deleteReceipt(receipt, []);
           }
           return null;
         }
@@ -4363,7 +4340,12 @@ class SalesProvider extends ChangeNotifier {
           (cart) => cart.id == savedCartId,
         );
         await CartFunc().updateMainCart(currentMainCart());
-        await returnMultiDisplayProvider().closeWindow(cartId: savedCartId);
+        await OnlineCartsProvider().enqueueDeleteCart(
+          savedCartId,
+        );
+        await returnMultiDisplayProvider().closeWindow(
+          cartId: savedCartId,
+        );
         notifyListeners();
       }
     } else {
@@ -4406,26 +4388,18 @@ class SalesProvider extends ChangeNotifier {
     currentCart().receiptUuidEdit = null;
     currentCart().invoiceUuidEdit = null;
     currentCart().orderUuidEdit = null;
+    final clearShop = returnShopProvider().userShop();
     await returnMultiDisplayProvider().updateWindow(
       cartClass: AltCartClass(
         manageCustomerReward:
-            returnShopProvider()
-                .userShop()!
-                .manageCustomerReward ??
-            false,
-        cashBack:
-            returnShopProvider()
-                .userShop()!
-                .customerPercentageReward,
+            clearShop?.manageCustomerReward ?? false,
+        cashBack: clearShop?.customerPercentageReward,
         cartId: currentCart().id!,
-        currency: returnShopProvider().userShop()!.currency,
+        currency: clearShop?.currency ?? '',
         cartItems: [],
         fixedDiscount: currentCart().fixedDiscount,
         percentDiscount: currentCart().discount,
-        vat:
-            returnShopProvider().userShop()?.applyVAT == true
-                ? vat
-                : 0,
+        vat: clearShop?.applyVAT == true ? vat : 0,
       ),
     );
     await CartFunc().updateMainCart(currentMainCart());
@@ -4446,15 +4420,29 @@ class SalesProvider extends ChangeNotifier {
 
     OnlineCartsProvider.suppressSync = true;
     try {
-      final queue = currentMainCart().cartQueue;
-      final existingIdx = queue.indexWhere((c) => c.id == restored.id);
-      if (existingIdx != -1) {
-        queue[existingIdx] = restored;
+      // Check all terminals so the same online cart is never opened twice
+      // across different mainCartQueue terminals (avoiding double-counted stock).
+      TempMainCart? targetMainCart;
+      int existingIdx = -1;
+      for (final mc in mainCartQueue) {
+        final idx = mc.cartQueue.indexWhere(
+          (c) => c.id == restored.id,
+        );
+        if (idx != -1) {
+          targetMainCart = mc;
+          existingIdx = idx;
+          break;
+        }
+      }
+      if (targetMainCart != null && existingIdx != -1) {
+        targetMainCart.cartQueue[existingIdx] = restored;
+        mainCartIdCache = targetMainCart.mainCartId!;
       } else {
-        queue.add(restored);
+        targetMainCart = currentMainCart();
+        targetMainCart.cartQueue.add(restored);
       }
       cartIdCache = restored.id!;
-      await CartFunc().updateMainCart(currentMainCart());
+      await CartFunc().updateMainCart(targetMainCart);
       notifyListeners();
     } finally {
       OnlineCartsProvider.suppressSync = false;
@@ -5879,21 +5867,26 @@ class SalesProvider extends ChangeNotifier {
                 orElse: () => newItem.getItem(),
               );
           final isExp = liveProd?.isExpired() == true;
-          showDialog(
-            context: context,
-            builder:
-                (_) => InfoAlert(
-                  title: isExp ? "Item Expired" : "Quantity Limit Reached",
-                  message:
-                      isExp
-                          ? "${liveProd?.name ?? 'This item'} is already expired and cannot be sold."
-                          : "Only ${liveProd?.getActualQuantity() ?? 0} available in stock.",
-                  theme: returnTheme(
-                    context,
-                    listen: false,
+          if (context.mounted) {
+            showDialog(
+              context: context,
+              builder:
+                  (_) => InfoAlert(
+                    title:
+                        isExp
+                            ? "Item Expired"
+                            : "Quantity Limit Reached",
+                    message:
+                        isExp
+                            ? "${liveProd?.name ?? 'This item'} is already expired and cannot be sold."
+                            : "Only ${liveProd?.getActualQuantity() ?? 0} available in stock.",
+                    theme: returnTheme(
+                      context,
+                      listen: false,
+                    ),
                   ),
-                ),
-          );
+            );
+          }
           return isExp ? "Item Expired" : "Quantity Limit Exceeded";
         }
 
@@ -5940,21 +5933,26 @@ class SalesProvider extends ChangeNotifier {
                 orElse: () => newItem.getItem(),
               );
           final isExp = liveProd?.isExpired() == true;
-          showDialog(
-            context: context,
-            builder:
-                (_) => InfoAlert(
-                  title: isExp ? "Item Expired" : "Quantity Limit Reached",
-                  message:
-                      isExp
-                          ? "${liveProd?.name ?? 'This item'} is already expired and cannot be sold."
-                          : "Only ${liveProd?.getActualQuantity() ?? 0} available in stock.",
-                  theme: returnTheme(
-                    context,
-                    listen: false,
+          if (context.mounted) {
+            showDialog(
+              context: context,
+              builder:
+                  (_) => InfoAlert(
+                    title:
+                        isExp
+                            ? "Item Expired"
+                            : "Quantity Limit Reached",
+                    message:
+                        isExp
+                            ? "${liveProd?.name ?? 'This item'} is already expired and cannot be sold."
+                            : "Only ${liveProd?.getActualQuantity() ?? 0} available in stock.",
+                    theme: returnTheme(
+                      context,
+                      listen: false,
+                    ),
                   ),
-                ),
-          );
+            );
+          }
           return isExp ? "Item Expired" : "Quantity Limit Exceeded";
         }
 
@@ -5997,20 +5995,14 @@ class SalesProvider extends ChangeNotifier {
           return '';
         }
         currentCart().cartItems.add(newItem);
+        final addShop = returnShopProvider().userShop();
         await returnMultiDisplayProvider().updateWindow(
           cartClass: AltCartClass(
             manageCustomerReward:
-                returnShopProvider()
-                    .userShop()!
-                    .manageCustomerReward ??
-                false,
-            cashBack:
-                returnShopProvider()
-                    .userShop()!
-                    .customerPercentageReward,
+                addShop?.manageCustomerReward ?? false,
+            cashBack: addShop?.customerPercentageReward,
             cartId: currentCart().id!,
-            currency:
-                returnShopProvider().userShop()!.currency,
+            currency: addShop?.currency ?? '',
             cartItems:
                 currentCart()
                     .getCartItemsAll()
@@ -6018,11 +6010,7 @@ class SalesProvider extends ChangeNotifier {
                     .toList(),
             fixedDiscount: currentCart().fixedDiscount,
             percentDiscount: currentCart().discount,
-            vat:
-                returnShopProvider().userShop()?.applyVAT ==
-                        true
-                    ? vat
-                    : 0,
+            vat: addShop?.applyVAT == true ? vat : 0,
           ),
         );
         addAnyDiscount();
@@ -6039,18 +6027,26 @@ class SalesProvider extends ChangeNotifier {
               orElse: () => newItem.getItem(),
             );
         final isExp = liveProd?.isExpired() == true;
-        showDialog(
-          context: context,
-          builder:
-              (_) => InfoAlert(
-                title: isExp ? "Item Expired" : "Quantity Limit Reached",
-                message:
-                    isExp
-                        ? "${liveProd?.name ?? 'This item'} is already expired and cannot be sold."
-                        : "Only ${liveProd?.getActualQuantity() ?? 0} available in stock.",
-                theme: returnTheme(context, listen: false),
-              ),
-        );
+        if (context.mounted) {
+          showDialog(
+            context: context,
+            builder:
+                (_) => InfoAlert(
+                  title:
+                      isExp
+                          ? "Item Expired"
+                          : "Quantity Limit Reached",
+                  message:
+                      isExp
+                          ? "${liveProd?.name ?? 'This item'} is already expired and cannot be sold."
+                          : "Only ${liveProd?.getActualQuantity() ?? 0} available in stock.",
+                  theme: returnTheme(
+                    context,
+                    listen: false,
+                  ),
+                ),
+          );
+        }
         return isExp ? "Item Expired" : "Quantity Limit Exceeded";
       }
     }
@@ -6098,8 +6094,8 @@ class SalesProvider extends ChangeNotifier {
       newCartItem: cartItem,
       quantityToAdd: quantityToAdd,
     )) {
-      if (returnShopProvider().userShop()!.trackCart ==
-              true &&
+      final editShop = returnShopProvider().userShop();
+      if (editShop?.trackCart == true &&
           oldStockQty > quantityToAdd + 1e-9) {
         final double voidedStockQty = oldStockQty - quantityToAdd;
         final double voidedInOriginalUnit =
@@ -6137,17 +6133,10 @@ class SalesProvider extends ChangeNotifier {
       await returnMultiDisplayProvider().updateWindow(
         cartClass: AltCartClass(
           manageCustomerReward:
-              returnShopProvider()
-                  .userShop()!
-                  .manageCustomerReward ??
-              false,
-          cashBack:
-              returnShopProvider()
-                  .userShop()!
-                  .customerPercentageReward,
+              editShop?.manageCustomerReward ?? false,
+          cashBack: editShop?.customerPercentageReward,
           cartId: currentCart().id!,
-          currency:
-              returnShopProvider().userShop()!.currency,
+          currency: editShop?.currency ?? '',
           cartItems:
               currentCart()
                   .getCartItemsAll()
@@ -6155,10 +6144,7 @@ class SalesProvider extends ChangeNotifier {
                   .toList(),
           fixedDiscount: currentCart().fixedDiscount,
           percentDiscount: currentCart().discount,
-          vat:
-              returnShopProvider().userShop()!.applyVAT!
-                  ? vat
-                  : 0,
+          vat: editShop?.applyVAT == true ? vat : 0,
         ),
       );
 
@@ -6709,6 +6695,7 @@ class SalesProvider extends ChangeNotifier {
                 .id!,
           );
         }
+        if (!context.mounted) return;
         Navigator.push(
           context,
           MaterialPageRoute(
@@ -6732,6 +6719,7 @@ class SalesProvider extends ChangeNotifier {
           title: 'Cancel Edit?',
           action: () async {
             if (currentCart().isReceiptEdit) {
+              final editCartId = cartIdCache;
               if (currentMainCart().cartQueue.length == 1) {
                 await addNewCart(
                   context,
@@ -6756,14 +6744,17 @@ class SalesProvider extends ChangeNotifier {
                 );
               }
 
-              await deleteCart(
-                cartId: cartIdCache,
-                context: context,
-              );
-              // await selectCart(cartIndex - 1);
+              if (context.mounted) {
+                await deleteCart(
+                  cartId: editCartId,
+                  context: context,
+                );
+              }
               notifyListeners();
-              Navigator.of(context).pop();
-              Navigator.of(context).pop();
+              if (context.mounted) {
+                Navigator.of(context).pop();
+                Navigator.of(context).pop();
+              }
             } else {
               Navigator.of(context).pop();
             }

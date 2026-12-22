@@ -267,12 +267,13 @@ class RoomsProvider extends ChangeNotifier {
     RoomClass room, {
     required bool isAvailable,
     String? reason,
+    bool sync = true,
   }) {
     final updated = room.copyWith(isAvailable: isAvailable);
     final trimmed = reason?.trim();
     updated.unavailableReason =
         isAvailable || trimmed == null || trimmed.isEmpty ? null : trimmed;
-    return updateRoom(updated);
+    return updateRoom(updated, sync: sync);
   }
 
   Future<int> setRoomOrderRestriction(
@@ -320,6 +321,72 @@ class RoomsProvider extends ChangeNotifier {
     );
   }
 
+  /// Bulk housekeeping status update from Total Rooms multi-selection.
+  Future<int> setHousekeepingStatusBulk(
+    List<RoomClass> rooms,
+    int status,
+  ) async {
+    if (!authorization(
+      authorized: Authorizations().updateRoomHousekeeping,
+    )) {
+      return 0;
+    }
+    var result = 1;
+    final minutes = returnShopProvider().userShop()?.roomCleaningMinutes;
+    for (final room in rooms) {
+      final stored = roomByUuid(room.uuid);
+      if (stored == null) continue;
+      final DateTime? readyAt =
+          status == RoomHousekeepingStatus.dirty &&
+                  minutes != null &&
+                  minutes > 0
+              ? DateTime.now().add(Duration(minutes: minutes))
+              : status == RoomHousekeepingStatus.cleaning
+              ? stored.housekeepingReadyAt
+              : null;
+      if (await _saveHousekeeping(
+            stored,
+            status,
+            readyAt: readyAt,
+            sync: false,
+          ) !=
+          1) {
+        result = 0;
+      }
+    }
+    syncData();
+    toggleIsSelectRooms(false);
+    return result;
+  }
+
+  /// Bulk availability toggle from Total Rooms multi-selection.
+  Future<int> setAvailabilityBulk(
+    List<RoomClass> rooms, {
+    required bool isAvailable,
+    String? reason,
+  }) async {
+    if (!authorization(authorized: Authorizations().updateRooms)) {
+      return 0;
+    }
+    var result = 1;
+    for (final room in rooms) {
+      final stored = roomByUuid(room.uuid);
+      if (stored == null) continue;
+      if (await setRoomAvailability(
+            stored,
+            isAvailable: isAvailable,
+            reason: reason,
+            sync: false,
+          ) !=
+          1) {
+        result = 0;
+      }
+    }
+    syncData();
+    toggleIsSelectRooms(false);
+    return result;
+  }
+
   // The guest left the room (check out, moved, or an active stay
   // cancelled). With auto-ready on, it is ready by itself after the
   // shop's cleaning time. Anyone who may do those may cause this.
@@ -341,6 +408,7 @@ class RoomsProvider extends ChangeNotifier {
     RoomClass room,
     int status, {
     required DateTime? readyAt,
+    bool sync = true,
   }) async {
     try {
       final updated =
@@ -358,7 +426,7 @@ class RoomsProvider extends ChangeNotifier {
         );
       }
       await getRoomsOffline();
-      syncData();
+      if (sync) syncData();
       return 1;
     } catch (e) {
       await mainLocalLog('Error Updating Housekeeping: $e');

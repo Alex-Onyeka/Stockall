@@ -31,8 +31,15 @@ class DeletedServiceAttendantsFunc {
     return box.values.toList();
   }
 
+  Future<void> _ensureInitialized() async {
+    if (_box == null || !_box!.isOpen) {
+      await init();
+    }
+  }
+
   Future<int> put(DeletedServiceAttendant item) async {
     try {
+      await _ensureInitialized();
       await box.put(item.attendantUuid, item);
       return 1;
     } catch (e) {
@@ -43,6 +50,7 @@ class DeletedServiceAttendantsFunc {
 
   Future<int> delete(String uuid) async {
     try {
+      await _ensureInitialized();
       await box.delete(uuid);
       return 1;
     } catch (e) {
@@ -53,6 +61,7 @@ class DeletedServiceAttendantsFunc {
 
   Future<int> clear() async {
     try {
+      await _ensureInitialized();
       await box.clear();
       return 1;
     } catch (e) {

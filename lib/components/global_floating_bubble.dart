@@ -106,7 +106,7 @@ class _GlobalFloatingBubbleState
       );
     } else if (returnDepartmentProvider()
         .isWorkingOutsideDepartment()) {
-      return 'No Dept.';
+      return 'My Depts.';
     } else {
       return 'Set Dept.';
     }

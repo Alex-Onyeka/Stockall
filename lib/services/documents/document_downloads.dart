@@ -56,10 +56,13 @@ DocumentTemplate currentTemplate(
 ) => returnDocumentTemplateProvider().templateFor(type, format);
 
 // The template a receipt prints with: Booking for a booking payment or
-// refund, Receipt for every other receipt.
+// refund, Service for a service record payment or refund, Receipt for
+// every other receipt.
 TemplateDocType receiptTemplateType(TempMainReceipt receipt) =>
     receipt.isBookingReceipt
         ? TemplateDocType.booking
+        : receipt.isServiceRecordReceipt
+        ? TemplateDocType.service
         : TemplateDocType.receipt;
 
 DocFormat docFormatFor(TempShopClass shop) =>

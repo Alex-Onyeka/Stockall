@@ -282,20 +282,24 @@ AttendantOption? soonestAttendant(List<AttendantOption> options) {
   return best;
 }
 
-/// A service's badge: "Available", "In Use", "2 of 3 free", "Fully Booked"
-/// or "Unavailable".
+/// A service's badge: "Available" or "Unavailable", plus how many records
+/// are currently ongoing for this service (informational).
 class ServiceAvailability {
   final ServiceLiveStatus status;
   final String label;
+  final int ongoingCount;
 
-  const ServiceAvailability(this.status, this.label);
+  const ServiceAvailability(
+    this.status,
+    this.label, {
+    this.ongoingCount = 0,
+  });
 }
 
-/// [service]'s badge at [at]. [attendants] are those that can do it, active
-/// or not; a service left with only deleted ones has none. When [myUserId]
-/// is given, "Myself" is counted alongside active attendants so the service
-/// only shows "Fully Booked" when every staff member including "Myself" is
-/// booked.
+/// [service]'s status at [at]: purely "Available" or "Unavailable" based on
+/// whether the service is turned on/off, along with [ongoingCount] for any
+/// active sessions right now. Individual attendant availability (Free / Busy)
+/// is handled per-attendant inside the attendant picker.
 ServiceAvailability serviceAvailabilityAt({
   required ServiceModel service,
   required Iterable<ServiceAttendant> attendants,
@@ -311,62 +315,18 @@ ServiceAvailability serviceAvailabilityAt({
       'Unavailable',
     );
   }
-  if (attendants.isEmpty) {
-    final status = serviceLiveStatusAt(
-      service: service,
-      records: records,
-      at: moment,
-    );
-    return ServiceAvailability(
-      status,
-      status == ServiceLiveStatus.inUse ? 'In Use' : 'Available',
-    );
-  }
-  final active = attendants.where((a) => a.isActive).toList();
-  if (active.isEmpty) {
-    return const ServiceAvailability(
-      ServiceLiveStatus.unavailable,
-      'Unavailable',
-    );
-  }
-  final now =
-      records.where((r) {
-        if (isServiceRecordActiveAt(r, moment)) return true;
-        final hold = serviceRecordHold(r, now: moment);
-        return hold != null &&
-            !moment.isBefore(hold.start) &&
-            (hold.end == null || moment.isBefore(hold.end!));
-      }).toList();
-  final slot = ServiceSlot(serviceUuid: service.uuid, start: moment);
-  var free =
-      active
+  final ongoing =
+      records
           .where(
-            (a) =>
-                !now.any(
-                  (r) => serviceRecordsCompete(
-                    slot.bookingFor(attendantUuid: a.uuid),
-                    r,
-                  ),
-                ),
+            (r) =>
+                r.serviceUuid == service.uuid &&
+                isServiceRecordActiveAt(r, moment),
           )
           .length;
-  final includeMyself = myUserId != null && myUserId.trim().isNotEmpty;
-  if (includeMyself &&
-      !now.any(
-        (r) => serviceRecordsCompete(
-          slot.bookingFor(userId: myUserId),
-          r,
-        ),
-      )) {
-    free++;
-  }
-  final total = active.length + (includeMyself ? 1 : 0);
-  if (free == 0) {
-    return const ServiceAvailability(ServiceLiveStatus.inUse, 'Fully Booked');
-  }
   return ServiceAvailability(
     ServiceLiveStatus.available,
-    total == 1 ? 'Available' : '$free of $total free',
+    'Available',
+    ongoingCount: ongoing,
   );
 }
 

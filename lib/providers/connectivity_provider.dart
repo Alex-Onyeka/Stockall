@@ -14,7 +14,8 @@ class ConnectivityProvider extends ChangeNotifier {
   }
 
   final Connectivity _connectivity = Connectivity();
-  StreamSubscription<List<ConnectivityResult>>? _subscription;
+  StreamSubscription<List<ConnectivityResult>>?
+  _subscription;
   Timer? _fallbackPollTimer;
   Future<bool>? _inFlightCheck;
   DateTime? _lastCheckedAt;
@@ -38,7 +39,8 @@ class ConnectivityProvider extends ChangeNotifier {
       final result = await InternetAddress.lookup(
         'google.com',
       ).timeout(const Duration(seconds: 2));
-      return result.isNotEmpty && result.first.rawAddress.isNotEmpty;
+      return result.isNotEmpty &&
+          result.first.rawAddress.isNotEmpty;
     } catch (_) {
       return false;
     }
@@ -48,7 +50,8 @@ class ConnectivityProvider extends ChangeNotifier {
     _lastCheckedAt = DateTime.now();
     if (isConnected == value) return;
     isConnected = value;
-    mainLocalLog('Connection is Now $value');
+    // mainLocalLog('Connection is Now $value');
+    print('Connection is Now $value');
     notifyListeners();
   }
 
@@ -87,7 +90,7 @@ class ConnectivityProvider extends ChangeNotifier {
           final isNowConnected = value.isNotEmpty;
           if (isNowConnected) {
             _updateConnection(true);
-            await mainLocalLog('Connected: $isConnected');
+            // await mainLocalLog('Connected: $isConnected');
           } else {
             // Verify with actual reachability before marking offline, since
             // connectivity_plus on Windows can spuriously emit [none].
@@ -117,7 +120,8 @@ class ConnectivityProvider extends ChangeNotifier {
     unawaited(isOnlineAction());
   }
 
-  Stream<List<ConnectivityResult>> get connectivityStream => _connectivity
+  Stream<List<ConnectivityResult>>
+  get connectivityStream => _connectivity
       .onConnectivityChanged
       .map(
         (results) =>
@@ -125,7 +129,8 @@ class ConnectivityProvider extends ChangeNotifier {
                 .where(
                   (result) =>
                       result != ConnectivityResult.none &&
-                      result != ConnectivityResult.bluetooth &&
+                      result !=
+                          ConnectivityResult.bluetooth &&
                       result != ConnectivityResult.other,
                 )
                 .toList(),
@@ -152,8 +157,10 @@ class ConnectivityProvider extends ChangeNotifier {
     final completer = Completer<bool>();
     _inFlightCheck = completer.future;
     try {
-      final results = await _connectivity.checkConnectivity();
-      await mainLocalLog('Connectivity results: $results');
+      final results =
+          await _connectivity.checkConnectivity();
+      // await mainLocalLog('Connectivity results: $results');
+      print('Connectivity results: $results');
       var anything = _hasValidConnection(results);
       if (!anything) {
         // connectivity_plus on Windows can spuriously return [none] even when

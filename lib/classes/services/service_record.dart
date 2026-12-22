@@ -11,6 +11,118 @@ class ServiceRecordDiscountType {
   static bool isFixed(int? type) => type == fixed;
 }
 
+/// An additional service bundled onto a single ServiceRecord visit/bill
+/// (e.g. Beard Trim added to a Haircut, or Ironing added to Laundry).
+class ServiceRecordExtraService {
+  final String uuid;
+  final String serviceUuid;
+  final String serviceName;
+  final double quantity;
+  final String? unitName;
+  final double unitPrice;
+  final double cost;
+  final String? rateName;
+  final double? discount;
+  final int? discountType;
+  final double amount;
+  final DateTime? start;
+  final DateTime? end;
+  final String? attendantUuid;
+  final String? attendantUserId;
+  final String? attendantName;
+  final String? serviceStatus;
+  final String? tagNumber;
+  final String? intakeNotes;
+  final String? note;
+
+  const ServiceRecordExtraService({
+    required this.uuid,
+    required this.serviceUuid,
+    required this.serviceName,
+    this.quantity = 1.0,
+    this.unitName,
+    required this.unitPrice,
+    this.cost = 0.0,
+    this.rateName,
+    this.discount,
+    this.discountType,
+    required this.amount,
+    this.start,
+    this.end,
+    this.attendantUuid,
+    this.attendantUserId,
+    this.attendantName,
+    this.serviceStatus,
+    this.tagNumber,
+    this.intakeNotes,
+    this.note,
+  });
+
+  factory ServiceRecordExtraService.fromJson(Map<String, dynamic> json) {
+    DateTime? parseDate(String key) {
+      final raw = json[key];
+      if (raw == null) return null;
+      return DateTime.tryParse(raw.toString())?.toLocal();
+    }
+
+    final qty = (json['quantity'] as num?)?.toDouble() ?? 1.0;
+    final unitPrice = (json['unit_price'] as num?)?.toDouble() ?? 0.0;
+    final amount =
+        (json['amount'] as num?)?.toDouble() ?? (qty * unitPrice);
+    return ServiceRecordExtraService(
+      uuid: json['uuid']?.toString() ?? '',
+      serviceUuid: json['service_uuid']?.toString() ?? '',
+      serviceName: json['service_name']?.toString() ?? '',
+      quantity: qty,
+      unitName: json['unit_name']?.toString(),
+      unitPrice: unitPrice,
+      cost: (json['cost'] as num?)?.toDouble() ?? 0.0,
+      rateName: json['rate_name']?.toString(),
+      discount: (json['discount'] as num?)?.toDouble(),
+      discountType: (json['discount_type'] as num?)?.toInt(),
+      amount: amount,
+      start: parseDate('start'),
+      end: parseDate('end'),
+      attendantUuid: json['attendant_uuid']?.toString(),
+      attendantUserId: json['attendant_user_id']?.toString(),
+      attendantName: json['attendant_name']?.toString(),
+      serviceStatus: json['service_status']?.toString(),
+      tagNumber: json['tag_number']?.toString(),
+      intakeNotes: json['intake_notes']?.toString(),
+      note: json['note']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    'uuid': uuid,
+    'service_uuid': serviceUuid,
+    'service_name': serviceName,
+    'quantity': quantity,
+    if (unitName != null && unitName!.trim().isNotEmpty) 'unit_name': unitName,
+    'unit_price': unitPrice,
+    if (cost > 0) 'cost': cost,
+    if (rateName != null && rateName!.trim().isNotEmpty) 'rate_name': rateName,
+    if (discount != null && discount! > 0) 'discount': discount,
+    if (discountType != null) 'discount_type': discountType,
+    'amount': amount,
+    if (start != null) 'start': start!.toUtc().toIso8601String(),
+    if (end != null) 'end': end!.toUtc().toIso8601String(),
+    if (attendantUuid != null && attendantUuid!.trim().isNotEmpty)
+      'attendant_uuid': attendantUuid,
+    if (attendantUserId != null && attendantUserId!.trim().isNotEmpty)
+      'attendant_user_id': attendantUserId,
+    if (attendantName != null && attendantName!.trim().isNotEmpty)
+      'attendant_name': attendantName,
+    if (serviceStatus != null && serviceStatus!.trim().isNotEmpty)
+      'service_status': serviceStatus,
+    if (tagNumber != null && tagNumber!.trim().isNotEmpty)
+      'tag_number': tagNumber!.trim(),
+    if (intakeNotes != null && intakeNotes!.trim().isNotEmpty)
+      'intake_notes': intakeNotes!.trim(),
+    if (note != null && note!.trim().isNotEmpty) 'note': note!.trim(),
+  };
+}
+
 // A booked / recorded service instance, modeled like a room BookingRecord.
 // Payments and refunds are receipts linked by serviceRecordUuid with
 // salesTypeIndex 6 (payment) and 7 (refund). Added items are linked via
@@ -159,6 +271,21 @@ class ServiceRecord extends HiveObject {
   @HiveField(39)
   int? bufferMinutes;
 
+  @HiveField(40)
+  String? customerAdditionalInfo;
+
+  // Claim Ticket / Tag # for drop-off services (e.g. "#042").
+  @HiveField(41)
+  String? tagNumber;
+
+  // Item / garment intake details for drop-off services (e.g. "3 shirts, 2 trousers").
+  @HiveField(42)
+  String? intakeNotes;
+
+  // Additional services bundled into this single visit/bill.
+  @HiveField(43)
+  List<dynamic>? extraServicesRaw;
+
   ServiceRecord({
     required this.uuid,
     required this.shopId,
@@ -199,9 +326,30 @@ class ServiceRecord extends HiveObject {
     this.startedAt,
     this.noShowAt,
     this.bufferMinutes,
+    this.customerAdditionalInfo,
+    this.tagNumber,
+    this.intakeNotes,
+    this.extraServicesRaw,
   });
 
   double get paid => amountPaid ?? 0;
+
+  List<ServiceRecordExtraService> get extraServices {
+    if (extraServicesRaw == null || extraServicesRaw!.isEmpty) {
+      return const [];
+    }
+    return extraServicesRaw!
+        .whereType<Map>()
+        .map(
+          (m) => ServiceRecordExtraService.fromJson(
+            Map<String, dynamic>.from(m),
+          ),
+        )
+        .toList();
+  }
+
+  double get extraServicesTotal =>
+      extraServices.fold<double>(0.0, (sum, e) => sum + e.amount);
 
   bool get isNoShow => noShowAt != null && !isCancelled;
 
@@ -319,6 +467,13 @@ class ServiceRecord extends HiveObject {
       startedAt: date('started_at'),
       noShowAt: date('no_show_at'),
       bufferMinutes: (json['buffer_minutes'] as num?)?.toInt(),
+      customerAdditionalInfo: json['customer_additional_info']?.toString(),
+      tagNumber: json['tag_number']?.toString(),
+      intakeNotes: json['intake_notes']?.toString(),
+      extraServicesRaw:
+          json['extra_services'] is List
+              ? List<dynamic>.from(json['extra_services'] as List)
+              : null,
     );
   }
 
@@ -361,6 +516,15 @@ class ServiceRecord extends HiveObject {
       'started_at': startedAt?.toUtc().toIso8601String(),
       'no_show_at': noShowAt?.toUtc().toIso8601String(),
       'buffer_minutes': bufferMinutes,
+      'customer_additional_info':
+          customerAdditionalInfo?.trim().isNotEmpty == true
+              ? customerAdditionalInfo!.trim()
+              : null,
+      'tag_number':
+          tagNumber?.trim().isNotEmpty == true ? tagNumber!.trim() : null,
+      'intake_notes':
+          intakeNotes?.trim().isNotEmpty == true ? intakeNotes!.trim() : null,
+      'extra_services': extraServices.map((e) => e.toJson()).toList(),
       'created_at': createdAt.toUtc().toIso8601String(),
       'updated_at': updatedAt?.toUtc().toIso8601String(),
     };
@@ -412,6 +576,12 @@ class ServiceRecord extends HiveObject {
     DateTime? noShowAt,
     bool clearNoShowAt = false,
     int? bufferMinutes,
+    String? customerAdditionalInfo,
+    String? tagNumber,
+    bool clearTagNumber = false,
+    String? intakeNotes,
+    bool clearIntakeNotes = false,
+    List<dynamic>? extraServicesRaw,
   }) {
     return ServiceRecord(
       uuid: uuid,
@@ -460,6 +630,13 @@ class ServiceRecord extends HiveObject {
       startedAt: clearStartedAt ? null : (startedAt ?? this.startedAt),
       noShowAt: clearNoShowAt ? null : (noShowAt ?? this.noShowAt),
       bufferMinutes: bufferMinutes ?? this.bufferMinutes,
+      customerAdditionalInfo:
+          clearCustomer
+              ? null
+              : (customerAdditionalInfo ?? this.customerAdditionalInfo),
+      tagNumber: clearTagNumber ? null : (tagNumber ?? this.tagNumber),
+      intakeNotes: clearIntakeNotes ? null : (intakeNotes ?? this.intakeNotes),
+      extraServicesRaw: extraServicesRaw ?? this.extraServicesRaw,
     );
   }
 }

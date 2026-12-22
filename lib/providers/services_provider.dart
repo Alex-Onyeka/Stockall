@@ -221,6 +221,11 @@ class ServicesProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void clearServices() {
+    _services = [];
+    clearServiceFilters();
+  }
+
   List<ServiceModel> get filteredServices {
     // Services behave like products: filtered by department only,
     // never hidden based on who created them.

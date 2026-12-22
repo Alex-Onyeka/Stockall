@@ -857,9 +857,46 @@ class _ServiceTableReportPageState
                                                   ),
                                                 ),
                                                 DataCell(
-                                                  Text(
-                                                    row.customerLabel,
-                                                  ),
+                                                  row.customerAdditionalInfo ==
+                                                          null
+                                                      ? Text(
+                                                        row.customerLabel,
+                                                      )
+                                                      : Column(
+                                                        mainAxisAlignment:
+                                                            MainAxisAlignment
+                                                                .center,
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .start,
+                                                        children: [
+                                                          Text(
+                                                            row.customerLabel,
+                                                            maxLines: 1,
+                                                            overflow:
+                                                                TextOverflow
+                                                                    .ellipsis,
+                                                          ),
+                                                          Text(
+                                                            row.customerAdditionalInfo!,
+                                                            maxLines: 1,
+                                                            overflow:
+                                                                TextOverflow
+                                                                    .ellipsis,
+                                                            style: TextStyle(
+                                                              fontSize:
+                                                                  theme
+                                                                      .mobileTexts
+                                                                      .b5
+                                                                      .fontSize,
+                                                              color:
+                                                                  Colors
+                                                                      .grey
+                                                                      .shade600,
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
                                                 ),
                                                 DataCell(
                                                   Text(

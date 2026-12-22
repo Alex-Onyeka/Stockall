@@ -3,9 +3,11 @@ import 'package:stockall/classes/temp_rooms/room_class.dart';
 import 'package:stockall/classes/temp_rooms/room_list_filter.dart';
 import 'package:stockall/classes/temp_rooms/room_status.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
+import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/buttons/floating_action_butto.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
+import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/components/text_fields/general_textfield_only.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
@@ -253,7 +255,11 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
                   child: menuRow('Bookings'),
                 ),
               if (authorization(authorized: Authorizations().deleteRooms) ||
-                  authorization(authorized: Authorizations().createRooms))
+                  authorization(authorized: Authorizations().createRooms) ||
+                  authorization(authorized: Authorizations().updateRooms) ||
+                  authorization(
+                    authorized: Authorizations().updateRoomHousekeeping,
+                  ))
                 PopupMenuItem(
                   onTap: () {
                     returnRoomsProvider().toggleIsSelectRooms(
@@ -381,19 +387,35 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
-              if (authorization(authorized: Authorizations().deleteRooms))
-                ProductSelectionActionButton(
-                  title: 'Delete',
-                  icon: Icons.delete_outline_rounded,
-                  color: Colors.red.shade600,
-                  action: () => _confirmDelete(theme),
-                ),
               if (authorization(authorized: Authorizations().createRooms))
                 ProductSelectionActionButton(
                   title: 'Duplicate',
                   icon: Icons.control_point_duplicate_rounded,
                   color: Colors.grey,
                   action: () => _confirmDuplicate(theme),
+                ),
+              if (authorization(authorized: Authorizations().updateRooms))
+                ProductSelectionActionButton(
+                  title: 'Edit Availability',
+                  icon: Icons.event_available_outlined,
+                  color: theme.lightModeColor.prColor300,
+                  action: () => _confirmEditAvailability(theme),
+                ),
+              if (authorization(
+                authorized: Authorizations().updateRoomHousekeeping,
+              ))
+                ProductSelectionActionButton(
+                  title: 'Edit Housekeeping',
+                  icon: Icons.cleaning_services_outlined,
+                  color: theme.lightModeColor.prColor300,
+                  action: () => _confirmEditHousekeeping(theme),
+                ),
+              if (authorization(authorized: Authorizations().deleteRooms))
+                ProductSelectionActionButton(
+                  title: 'Delete',
+                  icon: Icons.delete_outline_rounded,
+                  color: Colors.red.shade600,
+                  action: () => _confirmDelete(theme),
                 ),
               ProductSelectionActionButton(
                 title: 'Cancel',
@@ -519,7 +541,11 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
             },
             longPress: () {
               if (!authorization(authorized: Authorizations().deleteRooms) &&
-                  !authorization(authorized: Authorizations().createRooms)) {
+                  !authorization(authorized: Authorizations().createRooms) &&
+                  !authorization(authorized: Authorizations().updateRooms) &&
+                  !authorization(
+                    authorized: Authorizations().updateRoomHousekeeping,
+                  )) {
                 return;
               }
               if (!roomsProvider.isSelectRooms) {
@@ -534,18 +560,38 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
     );
   }
 
+  void _showNoneSelected(ThemeProvider theme) {
+    showDialog(
+      context: context,
+      builder:
+          (_) => InfoAlert(
+            theme: theme,
+            title: 'No Rooms Selected',
+            message: 'Select at least one room first.',
+          ),
+    );
+  }
+
   void _confirmDelete(ThemeProvider theme) {
+    final selected = returnRoomsProvider().selectedRooms();
+    if (selected.isEmpty) {
+      _showNoneSelected(theme);
+      return;
+    }
     confirmDeleteRooms(
       context: context,
       theme: theme,
-      rooms: returnRoomsProvider().selectedRooms(),
+      rooms: selected,
       fromSelection: true,
       setBusy: _setBusy,
     );
   }
 
   void _confirmDuplicate(ThemeProvider theme) {
-    if (returnRoomsProvider().selectedRoomUuids.isEmpty) return;
+    if (returnRoomsProvider().selectedRoomUuids.isEmpty) {
+      _showNoneSelected(theme);
+      return;
+    }
     showDialog(
       context: context,
       builder: (confirmContext) {
@@ -565,6 +611,256 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
         );
       },
     );
+  }
+
+  Future<void> _confirmEditAvailability(ThemeProvider theme) async {
+    final rooms = returnRoomsProvider().selectedRooms();
+    if (rooms.isEmpty) {
+      _showNoneSelected(theme);
+      return;
+    }
+    final noteController = TextEditingController();
+    bool pickedAvailable = true;
+    String? pickedNote;
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            final primary = theme.lightModeColor.prColor300;
+            const options = [
+              (true, 'Available', Icons.check_circle_outline_rounded),
+              (false, 'Unavailable', Icons.block_outlined),
+            ];
+            return DialogTemplate(
+              theme: theme,
+              title: 'Edit Availability',
+              message:
+                  'Set availability for ${rooms.length} selected ${rooms.length == 1 ? 'room' : 'rooms'}.',
+              actionButtonText: 'Save',
+              cancelText: 'Cancel',
+              cancelAction: () => Navigator.of(dialogCtx).pop(false),
+              action: () {
+                pickedNote = noteController.text.trim();
+                Navigator.of(dialogCtx).pop(true);
+              },
+              widget: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  for (final opt in options)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap:
+                          () => setDialogState(
+                            () => pickedAvailable = opt.$1,
+                          ),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color:
+                              pickedAvailable == opt.$1
+                                  ? primary.withValues(alpha: 0.08)
+                                  : Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color:
+                                pickedAvailable == opt.$1
+                                    ? primary
+                                    : Colors.grey.shade300,
+                            width: pickedAvailable == opt.$1 ? 1.4 : 1,
+                          ),
+                        ),
+                        child: Row(
+                          spacing: 10,
+                          children: [
+                            Icon(
+                              pickedAvailable == opt.$1
+                                  ? Icons.radio_button_checked
+                                  : Icons.radio_button_off,
+                              size: 18,
+                              color:
+                                  pickedAvailable == opt.$1
+                                      ? primary
+                                      : Colors.grey.shade500,
+                            ),
+                            Icon(
+                              opt.$3,
+                              size: 18,
+                              color:
+                                  pickedAvailable == opt.$1
+                                      ? primary
+                                      : Colors.grey.shade700,
+                            ),
+                            Text(
+                              opt.$2,
+                              style: TextStyle(
+                                fontSize: theme.mobileTexts.b3.fontSize,
+                                fontWeight:
+                                    pickedAvailable == opt.$1
+                                        ? FontWeight.bold
+                                        : FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 4),
+                  GeneralTextField(
+                    title: 'Note (Optional)',
+                    hint: 'Reason (applies when Unavailable)',
+                    controller: noteController,
+                    lines: 2,
+                    theme: theme,
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+    Future.delayed(
+      const Duration(milliseconds: 300),
+      noteController.dispose,
+    );
+    if (ok != true || !mounted) return;
+    _setBusy(true);
+    final res = await returnRoomsProvider().setAvailabilityBulk(
+      rooms,
+      isAvailable: pickedAvailable,
+      reason: pickedAvailable ? null : pickedNote,
+    );
+    _setBusy(false);
+    if (res == 0) _showError(theme, 'updating');
+  }
+
+  Future<void> _confirmEditHousekeeping(ThemeProvider theme) async {
+    final rooms = returnRoomsProvider().selectedRooms();
+    if (rooms.isEmpty) {
+      _showNoneSelected(theme);
+      return;
+    }
+    int pickedStatus = RoomHousekeepingStatus.clean;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setDialogState) {
+            final primary = theme.lightModeColor.prColor300;
+            const options = [
+              (
+                RoomHousekeepingStatus.clean,
+                'Ready',
+                Icons.check_circle_outline_rounded,
+              ),
+              (
+                RoomHousekeepingStatus.dirty,
+                'Needs Cleaning',
+                Icons.cleaning_services_outlined,
+              ),
+              (
+                RoomHousekeepingStatus.cleaning,
+                'Cleaning',
+                Icons.autorenew_rounded,
+              ),
+            ];
+            return DialogTemplate(
+              theme: theme,
+              title: 'Edit Housekeeping',
+              message:
+                  'Set housekeeping status for ${rooms.length} selected ${rooms.length == 1 ? 'room' : 'rooms'}.',
+              actionButtonText: 'Save',
+              cancelText: 'Cancel',
+              cancelAction: () => Navigator.of(dialogCtx).pop(false),
+              action: () => Navigator.of(dialogCtx).pop(true),
+              widget: Column(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 8,
+                children: [
+                  for (final opt in options)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onTap:
+                          () => setDialogState(
+                            () => pickedStatus = opt.$1,
+                          ),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
+                        decoration: BoxDecoration(
+                          color:
+                              pickedStatus == opt.$1
+                                  ? primary.withValues(alpha: 0.08)
+                                  : Colors.white,
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color:
+                                pickedStatus == opt.$1
+                                    ? primary
+                                    : Colors.grey.shade300,
+                            width: pickedStatus == opt.$1 ? 1.4 : 1,
+                          ),
+                        ),
+                        child: Row(
+                          spacing: 10,
+                          children: [
+                            Icon(
+                              pickedStatus == opt.$1
+                                  ? Icons.radio_button_checked
+                                  : Icons.radio_button_off,
+                              size: 18,
+                              color:
+                                  pickedStatus == opt.$1
+                                      ? primary
+                                      : Colors.grey.shade500,
+                            ),
+                            Icon(
+                              opt.$3,
+                              size: 18,
+                              color:
+                                  pickedStatus == opt.$1
+                                      ? primary
+                                      : Colors.grey.shade700,
+                            ),
+                            Text(
+                              opt.$2,
+                              style: TextStyle(
+                                fontSize: theme.mobileTexts.b3.fontSize,
+                                fontWeight:
+                                    pickedStatus == opt.$1
+                                        ? FontWeight.bold
+                                        : FontWeight.w500,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+    if (ok != true || !mounted) return;
+    _setBusy(true);
+    final res = await returnRoomsProvider().setHousekeepingStatusBulk(
+      rooms,
+      pickedStatus,
+    );
+    _setBusy(false);
+    if (res == 0) _showError(theme, 'updating housekeeping for');
   }
 
   void _showError(ThemeProvider theme, String action) {

@@ -1192,6 +1192,7 @@ class BookingRecordsProvider extends ChangeNotifier {
     required String customerName,
     String? customerPhone,
     String? customerIdNumber,
+    String? customerAdditionalInfo,
   }) async {
     final booking = bookingByUuid(bookingUuid);
     if (booking == null) {
@@ -1212,11 +1213,16 @@ class BookingRecordsProvider extends ChangeNotifier {
         (customerIdNumber?.trim().isEmpty ?? true)
             ? null
             : customerIdNumber!.trim();
+    final cleanAdditionalInfo =
+        (customerAdditionalInfo?.trim().isEmpty ?? true)
+            ? null
+            : customerAdditionalInfo!.trim();
     final updated = booking.copyWith(
       customerUuid: customerUuid,
       customerName: name,
       customerPhone: cleanPhone,
       customerIdNumber: cleanId,
+      customerAdditionalInfo: cleanAdditionalInfo,
     );
     if (await updateBooking(updated) != 1) {
       return BookingResult.error(

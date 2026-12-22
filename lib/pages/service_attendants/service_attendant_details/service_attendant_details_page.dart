@@ -236,7 +236,7 @@ class _ServiceAttendantDetailsPageState
 
     final services = provider.servicesOf(attendant.uuid);
     final bookings =
-        records.where((r) => r.attendantUuid == attendant.uuid).toList()
+        records.where((r) => r.hasAttendantUuid(attendant.uuid)).toList()
           ..sort((a, b) => b.start.compareTo(a.start));
     final today = serviceDayStart(DateTime.now());
     final tomorrow = serviceDayEnd(today);

@@ -943,6 +943,8 @@ class OrdersProvider extends ChangeNotifier {
             if (returnSalesProvider()
                 .currentCart()
                 .isReceiptEdit) {
+              final editCartId =
+                  returnSalesProvider().cartIdCache;
               if (returnSalesProvider()
                       .currentMainCart()
                       .cartQueue
@@ -971,10 +973,12 @@ class OrdersProvider extends ChangeNotifier {
                 );
               }
 
-              await returnSalesProvider().deleteCart(
-                cartId: returnSalesProvider().cartIdCache,
-                context: context,
-              );
+              if (context.mounted) {
+                await returnSalesProvider().deleteCart(
+                  cartId: editCartId,
+                  context: context,
+                );
+              }
               // await selectCart(cartIndex - 1);
               notifyListeners();
               if (context.mounted) {
@@ -1416,35 +1420,41 @@ class OrdersProvider extends ChangeNotifier {
         );
         notifyListeners();
         returnOrdersActionProvider().clearAll();
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) {
-              return ReceiptPage(
-                response: CheckoutResponse(receipt: res),
-                isMain: false,
-              );
-            },
-          ),
-        ).then((_) {
-          Navigator.of(context).pop();
-        });
+        if (context.mounted) {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (context) {
+                return ReceiptPage(
+                  response: CheckoutResponse(receipt: res),
+                  isMain: false,
+                );
+              },
+            ),
+          ).then((_) {
+            if (context.mounted) {
+              Navigator.of(context).pop();
+            }
+          });
+        }
       } else {
         await mainLocalLog(
           'Failed to Create Receipt From Order',
         );
-        showDialog(
-          // ignore: use_build_context_synchronously
-          context: context,
-          builder: (errorContext) {
-            return InfoAlert(
-              theme: returnTheme(context, listen: false),
-              message:
-                  'An Error Occoured While Performing This Operation. Please Try again Later.',
-              title: 'An Error Occoured',
-            );
-          },
-        );
+        if (context.mounted) {
+          showDialog(
+            // ignore: use_build_context_synchronously
+            context: context,
+            builder: (errorContext) {
+              return InfoAlert(
+                theme: returnTheme(context, listen: false),
+                message:
+                    'An Error Occoured While Performing This Operation. Please Try again Later.',
+                title: 'An Error Occoured',
+              );
+            },
+          );
+        }
       }
     } catch (e) {
       await mainLocalLog(

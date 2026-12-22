@@ -802,7 +802,10 @@ class DataProvider extends ChangeNotifier {
     await UpdatedDraftsFunc().clearUpdatedDrafts();
     await DeletedDraftsFunc().clearDeletedDrafts();
 
-    // Service Records & Service Categories queues + cached records
+    // Services, Service Records & Service Categories queues + cached records
+    await ServicesFunc().clearAll();
+    returnServicesProvider().clearServices();
+
     await CreatedServiceRecordsFunc().clear();
     await UpdatedServiceRecordsFunc().clear();
     await DeletedServiceRecordsFunc().clear();

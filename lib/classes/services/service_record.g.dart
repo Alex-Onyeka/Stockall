@@ -56,13 +56,17 @@ class ServiceRecordAdapter extends TypeAdapter<ServiceRecord> {
       startedAt: fields[37] as DateTime?,
       noShowAt: fields[38] as DateTime?,
       bufferMinutes: fields[39] as int?,
+      customerAdditionalInfo: fields[40] as String?,
+      tagNumber: fields[41] as String?,
+      intakeNotes: fields[42] as String?,
+      extraServicesRaw: (fields[43] as List?)?.cast<dynamic>(),
     );
   }
 
   @override
   void write(BinaryWriter writer, ServiceRecord obj) {
     writer
-      ..writeByte(39)
+      ..writeByte(43)
       ..writeByte(0)
       ..write(obj.uuid)
       ..writeByte(1)
@@ -140,7 +144,15 @@ class ServiceRecordAdapter extends TypeAdapter<ServiceRecord> {
       ..writeByte(38)
       ..write(obj.noShowAt)
       ..writeByte(39)
-      ..write(obj.bufferMinutes);
+      ..write(obj.bufferMinutes)
+      ..writeByte(40)
+      ..write(obj.customerAdditionalInfo)
+      ..writeByte(41)
+      ..write(obj.tagNumber)
+      ..writeByte(42)
+      ..write(obj.intakeNotes)
+      ..writeByte(43)
+      ..write(obj.extraServicesRaw);
   }
 
   @override

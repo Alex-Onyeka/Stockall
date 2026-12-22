@@ -80,6 +80,11 @@ class ServiceReportRow {
           ? record.customerName!.trim()
           : 'Walk-in Customer';
 
+  String? get customerAdditionalInfo =>
+      record.customerAdditionalInfo?.trim().isNotEmpty == true
+          ? record.customerAdditionalInfo!.trim()
+          : null;
+
   String get staffLabel =>
       record.staffName?.trim().isNotEmpty == true
           ? record.staffName!.trim()
@@ -301,6 +306,7 @@ class ServicesReportBuilder {
         final hit =
             r.record.serviceName.toLowerCase().contains(q) ||
             r.customerLabel.toLowerCase().contains(q) ||
+            (r.customerAdditionalInfo?.toLowerCase().contains(q) ?? false) ||
             r.categoryNames.toLowerCase().contains(q) ||
             r.staffLabel.toLowerCase().contains(q) ||
             (r.record.attendantLabel?.toLowerCase().contains(q) ?? false);
@@ -388,7 +394,7 @@ class ServicesReportBuilder {
       }
       // The money of a cancelled booking or a no-show is what was kept of
       // it (serviceRecordMoneyOf).
-      svcRev += r.money.serviceAmount;
+      svcRev += r.money.serviceAmount + r.money.extraServicesTotal;
       itemsRev += r.money.itemsTotal;
       totalRev += r.money.total;
       paid += r.money.paid;
@@ -495,6 +501,13 @@ class ServicesReportBuilder {
         width: 1.8,
       ),
       ExportColumn(
+        id: 'customer_additional_info',
+        label: 'Additional Info',
+        value: (r) => r.customerAdditionalInfo ?? '',
+        width: 1.8,
+        inPdf: false,
+      ),
+      ExportColumn(
         id: 'attendant',
         label: 'Attendant',
         value: (r) => r.attendantLabel,
@@ -517,7 +530,7 @@ class ServicesReportBuilder {
         id: 'service_amt',
         label: 'Service',
         format: ExportFormat.money,
-        value: (r) => r.money.serviceAmount,
+        value: (r) => r.money.serviceAmount + r.money.extraServicesTotal,
         width: 1.4,
       ),
       ExportColumn(

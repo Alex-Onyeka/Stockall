@@ -1,5 +1,75 @@
 import 'package:flutter/material.dart';
 
+/// How a service is timed and recorded:
+/// - [quick]: Walk-in / instant services (Haircut, Car Wash) — single date/time,
+///   optional "Mark as Completed Now", no end-time clutter.
+/// - [scheduled]: Appointment / time-slot services (Consultation, Massage, Studio) —
+///   Start & End times, duration/buffer, calendar availability & clash checks.
+/// - [dropOff]: Turnaround services (Laundry, Dry Cleaning, Tailoring, Repairs) —
+///   Drop-off & Expected Pickup dates, Claim Tag # & Intake Notes, concurrent by default.
+enum ServiceTimingMode {
+  quick,
+  scheduled,
+  dropOff;
+
+  String get value {
+    switch (this) {
+      case ServiceTimingMode.quick:
+        return 'quick';
+      case ServiceTimingMode.scheduled:
+        return 'scheduled';
+      case ServiceTimingMode.dropOff:
+        return 'drop_off';
+    }
+  }
+
+  String get label {
+    switch (this) {
+      case ServiceTimingMode.quick:
+        return 'Quick / Walk-in';
+      case ServiceTimingMode.scheduled:
+        return 'Scheduled / Appointment';
+      case ServiceTimingMode.dropOff:
+        return 'Drop-off / Turnaround';
+    }
+  }
+
+  String get description {
+    switch (this) {
+      case ServiceTimingMode.quick:
+        return 'Single date/time (e.g. Haircut, Car Wash). No end-time needed.';
+      case ServiceTimingMode.scheduled:
+        return 'Start & end time slots with duration & clash checks (e.g. Consultation, Spa).';
+      case ServiceTimingMode.dropOff:
+        return 'Drop-off & pickup dates with claim tag & intake notes (e.g. Laundry, Repair).';
+    }
+  }
+
+  bool get defaultAllowConcurrent =>
+      this != ServiceTimingMode.scheduled;
+
+  static ServiceTimingMode fromString(
+    String? raw, {
+    ServiceTimingMode fallback = ServiceTimingMode.quick,
+  }) {
+    switch (raw?.trim().toLowerCase()) {
+      case 'scheduled':
+      case 'appointment':
+        return ServiceTimingMode.scheduled;
+      case 'drop_off':
+      case 'dropoff':
+      case 'turnaround':
+        return ServiceTimingMode.dropOff;
+      case 'quick':
+      case 'walk_in':
+      case 'walkin':
+        return ServiceTimingMode.quick;
+      default:
+        return fallback;
+    }
+  }
+}
+
 /// Structured pricing methods for generic services.
 enum ServicePricingMethod {
   fixed,

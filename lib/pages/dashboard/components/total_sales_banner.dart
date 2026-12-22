@@ -44,7 +44,7 @@ class _DashboardTotalSalesBannerState
       );
     } else if (returnDepartmentProvider()
         .isWorkingOutsideDepartment()) {
-      return 'No Department';
+      return 'All My Departments';
     } else {
       return 'Department Not Set';
     }
@@ -841,12 +841,14 @@ void setDepartment({required BuildContext context}) {
                             return Column(
                               spacing: 5,
                               children: [
-                                // "Work Outside Department" staff
-                                // can also work in no department.
+                                // "View Assigned Departments" staff can
+                                // view all their assigned departments +
+                                // records in no department.
                                 if (returnDepartmentProvider()
                                     .canWorkOutsideDepartment())
                                   buildDeptOption(
-                                    label: 'No Department',
+                                    label:
+                                        'All My Departments',
                                     isSelected:
                                         selectedDept ==
                                         DepartmentProvider

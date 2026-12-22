@@ -20,6 +20,8 @@ import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/components/booking_customer_picker.dart';
 import 'package:stockall/pages/bookings/components/booking_discount_section.dart';
 import 'package:stockall/pages/bookings/components/booking_payment_selector.dart';
+import 'package:stockall/pages/services/components/extra_service_picker_dialog.dart';
+import 'package:stockall/pages/services/components/intake_items_list_field.dart';
 import 'package:stockall/pages/services/components/service_attendant_picker.dart';
 import 'package:stockall/pages/services/components/service_date_time_picker.dart';
 import 'package:stockall/pages/services/service_record_details/service_record_details_page.dart';
@@ -81,6 +83,8 @@ class _RecordServicePageState
   final fixedDiscountController = TextEditingController();
   final partPaymentController = TextEditingController();
   final commentController = TextEditingController();
+  final tagNumberController = TextEditingController();
+  late List<TextEditingController> intakeItemControllers;
 
   DateTime? start;
 
@@ -89,8 +93,23 @@ class _RecordServicePageState
   DateTime? _pickedEnd;
   bool _endPicked = false;
 
+  // For Quick / Walk-in services: mark already done when recording at counter.
+  bool _markCompletedNow = false;
+
+  // Additional services bundled into the same visit/bill.
+  final List<ServiceRecordExtraService> _extraServices = [];
+
+  ServiceTimingMode get _mode => service.timingModeEnum;
+  bool get _allowConcurrent =>
+      service.allowsConcurrentBookings;
+
+  double get _extraServicesTotal =>
+      _extraServices.fold(0.0, (sum, e) => sum + e.amount);
+
   DateTime? _endFrom(DateTime from) {
+    if (_mode == ServiceTimingMode.quick) return null;
     if (_endPicked) return _pickedEnd;
+    if (_mode == ServiceTimingMode.dropOff) return null;
     final length = plannedServiceDuration(
       service,
       quantity: _quantity,
@@ -111,7 +130,7 @@ class _RecordServicePageState
   bool _attendantPicked = false;
   List<_Attendant> _pickedAttendants = [];
 
-  ServiceRecordPayNow payNow = ServiceRecordPayNow.unpaid;
+  ServiceRecordPayNow payNow = ServiceRecordPayNow.paid;
   BookingPaymentChoice paymentChoice =
       const BookingPaymentChoice();
   bool isSaving = false;
@@ -151,6 +170,11 @@ class _RecordServicePageState
         }
       }
       commentController.text = edit.comment ?? '';
+      tagNumberController.text = edit.tagNumber ?? '';
+      intakeItemControllers = IntakeItemsListField.decode(
+        edit.intakeNotes,
+      );
+      _extraServices.addAll(edit.extraServices);
       selectedStatusKey = edit.serviceStatus;
       if (edit.ratePriceUuid != null &&
           service.pricesList != null) {
@@ -164,11 +188,17 @@ class _RecordServicePageState
         customer = BookingCustomer(
           uuid: edit.customerUuid,
           name: edit.customerName!,
+          additionalInfo: edit.customerAdditionalInfo,
         );
       }
       _attendantPicked = true;
       _pickedAttendants = _attendantsFromRecord(edit);
     } else {
+      intakeItemControllers = [TextEditingController()];
+      if (service.timingModeEnum ==
+          ServiceTimingMode.dropOff) {
+        tagNumberController.text = _generateUniqueTag();
+      }
       selectedStatusKey = service.startingStatus?.key;
       if (service.useMultiplePrices &&
           service.pricesList != null &&
@@ -190,7 +220,19 @@ class _RecordServicePageState
     fixedDiscountController.dispose();
     partPaymentController.dispose();
     commentController.dispose();
+    tagNumberController.dispose();
+    for (final c in intakeItemControllers) {
+      c.dispose();
+    }
     super.dispose();
+  }
+
+  String _generateUniqueTag() {
+    final existing =
+        returnServiceRecordsProvider().recordsMain
+            .map((r) => r.tagNumber)
+            .whereType<String>();
+    return generateClaimTag(existingTags: existing);
   }
 
   double _parseNum(String text) =>
@@ -271,30 +313,41 @@ class _RecordServicePageState
     return cust?.balance;
   }
 
-  // Attendants who can do this service, active or not. With none, the
-  // service takes one booking at a time, as before.
-  bool get _hasAttendants =>
-      returnServiceAttendantsProvider()
-          .attendantsOf(service)
-          .isNotEmpty;
-
   String? get _myUserId =>
       AuthService().currentUser ??
       returnUserProviderSingle().currentUserMain?.userId;
 
-  _Attendant _attendantFromOption(AttendantOption option) => (
-    uuid: option.attendantUuid,
-    userId: option.userId,
-    name:
-        option.userId != null
-            ? returnUserProviderSingle()
-                    .currentUserMain
-                    ?.name ??
-                'Myself'
-            : option.name,
-  );
+  _Attendant? get _myselfAttendant {
+    final uid = _myUserId;
+    if (uid == null || uid.trim().isEmpty) return null;
+    final user = returnUserProviderSingle().currentUserMain;
+    final fullName =
+        user == null
+            ? 'Myself'
+            : '${user.name} ${user.lastName ?? ''}'.trim();
+    return (
+      uuid: null,
+      userId: uid,
+      name: fullName.isEmpty ? 'Myself' : fullName,
+    );
+  }
 
-  List<_Attendant> _attendantsFromRecord(ServiceRecord edit) {
+  _Attendant _attendantFromOption(AttendantOption option) =>
+      (
+        uuid: option.attendantUuid,
+        userId: option.userId,
+        name:
+            option.userId != null
+                ? returnUserProviderSingle()
+                        .currentUserMain
+                        ?.name ??
+                    'Myself'
+                : option.name,
+      );
+
+  List<_Attendant> _attendantsFromRecord(
+    ServiceRecord edit,
+  ) {
     final result = <_Attendant>[];
     final uuids = edit.attendantUuidList;
     final attendantsProvider =
@@ -307,9 +360,12 @@ class _RecordServicePageState
             .toList();
     for (var i = 0; i < uuids.length; i++) {
       final u = uuids[i];
-      final known = attendantsProvider.attendantByUuid(u)?.name;
+      final known =
+          attendantsProvider.attendantByUuid(u)?.name;
       final fallback =
-          i < savedNames.length ? savedNames[i] : edit.attendantName;
+          i < savedNames.length
+              ? savedNames[i]
+              : edit.attendantName;
       result.add((
         uuid: u,
         userId: null,
@@ -352,27 +408,36 @@ class _RecordServicePageState
       bufferMinutes: _bufferMinutes,
       ignoreUuid: widget.editingRecord?.uuid,
     );
-    final options =
-        _hasAttendants
-            ? attendantOptions(
-              slot: slot,
-              attendants: returnServiceAttendantsProvider()
-                  .attendantsOf(service),
-              records: records,
-              myUserId: _myUserId,
-              now: now,
-            )
-            : const <AttendantOption>[];
+    final options = attendantOptions(
+      slot: slot,
+      attendants: returnServiceAttendantsProvider()
+          .attendantsOf(service),
+      records: records,
+      myUserId: _myUserId,
+      now: now,
+    );
     final auto =
         _attendantPicked
             ? null
             : autoPickAttendant(options);
+    // For concurrent / quick / drop-off services, don't force "Myself"
+    // onto the record when the cashier is just logging a customer's job.
+    final fallbackMyself =
+        !isEditing &&
+                !_allowConcurrent &&
+                _myselfAttendant != null
+            ? [_myselfAttendant!]
+            : const <_Attendant>[];
     final attendants =
         _attendantPicked
-            ? _pickedAttendants
-            : auto == null
-            ? const <_Attendant>[]
-            : [_attendantFromOption(auto)];
+            ? (_pickedAttendants.isNotEmpty
+                ? _pickedAttendants
+                : fallbackMyself)
+            : (auto != null &&
+                    (!_allowConcurrent ||
+                        auto.attendantUuid != null)
+                ? [_attendantFromOption(auto)]
+                : fallbackMyself);
     final selected = <AttendantOption>[];
     final others = <String>[];
     for (final a in attendants) {
@@ -386,7 +451,8 @@ class _RecordServicePageState
               .firstOrNull;
       if (match != null) {
         selected.add(match);
-      } else if (a.name != null && a.name!.trim().isNotEmpty) {
+      } else if (a.name != null &&
+          a.name!.trim().isNotEmpty) {
         others.add(a.name!.trim());
       }
     }
@@ -416,7 +482,9 @@ class _RecordServicePageState
         if (!o.isFree) o.name,
     ];
     final runningOption =
-        selected.where((o) => o.stillRunning != null).firstOrNull;
+        selected
+            .where((o) => o.stillRunning != null)
+            .firstOrNull;
     final stillRunning =
         runningOption?.stillRunning ??
         (options.isEmpty && !isSet
@@ -437,20 +505,25 @@ class _RecordServicePageState
       options: options,
       selected: selected,
       others: others,
-      // A new booking of a service with attendants needs at least one.
+      // Concurrent services (Quick / Drop-off) never block on clashes or require an attendant.
       needsAttendant:
-          options.isNotEmpty && !isSet && !isEditing,
-      conflicts: serviceRecordClashes(
-        slot.bookingFor(
-          attendantUuids: uuids,
-          userId: userId,
-        ),
-        records,
-        now: now,
-      ),
-      busyNames: busyNames,
-      stillRunning: stillRunning,
-      stillRunningWho: stillRunningWho,
+          !_allowConcurrent && !isSet && !isEditing,
+      conflicts:
+          _allowConcurrent
+              ? const <ServiceRecord>[]
+              : serviceRecordClashes(
+                slot.bookingFor(
+                  attendantUuids: uuids,
+                  userId: userId,
+                ),
+                records,
+                now: now,
+              ),
+      busyNames:
+          _allowConcurrent ? const <String>[] : busyNames,
+      stillRunning: _allowConcurrent ? null : stillRunning,
+      stillRunningWho:
+          _allowConcurrent ? null : stillRunningWho,
       nextFree: nextFreeStart(
         slot: slot,
         records: records,
@@ -482,6 +555,12 @@ class _RecordServicePageState
         next.removeAt(idx);
       } else {
         next.add(_attendantFromOption(option));
+      }
+      if (next.isEmpty &&
+          !isEditing &&
+          !_allowConcurrent &&
+          _myselfAttendant != null) {
+        next.add(_myselfAttendant!);
       }
       _attendantPicked = true;
       _pickedAttendants = next;
@@ -516,10 +595,7 @@ class _RecordServicePageState
     final wanted = ServiceSlot(
       serviceUuid: service.uuid,
       start: DateTime.now(),
-    ).bookingFor(
-      attendantUuids: uuids,
-      userId: userId,
-    );
+    ).bookingFor(attendantUuids: uuids, userId: userId);
     return records
         .where((r) => serviceRecordsCompete(wanted, r))
         .toList();
@@ -584,7 +660,7 @@ class _RecordServicePageState
     final picked = await showServiceDateTimePicker(
       context: context,
       service: service,
-      title: 'Select Start Date & Time',
+      title: 'Start',
       initial: start ?? DateTime.now(),
       ignoreRecordUuid: widget.editingRecord?.uuid,
       records: _pickerRecords,
@@ -609,7 +685,7 @@ class _RecordServicePageState
     final picked = await showServiceDateTimePicker(
       context: context,
       service: service,
-      title: 'Select End Date & Time (Optional)',
+      title: 'End',
       initial:
           end ?? baseStart.add(const Duration(hours: 1)),
       notBefore: baseStart,
@@ -675,7 +751,8 @@ class _RecordServicePageState
         edited == null ||
         edited.start != effectiveStart ||
         edited.end != end ||
-        edited.attendantUuid != choice.encodedAttendantUuid ||
+        edited.attendantUuid !=
+            choice.encodedAttendantUuid ||
         edited.attendantUserId != choice.attendantUserId;
     if (timeChanged && choice.conflicts.isNotEmpty) {
       final who =
@@ -691,12 +768,15 @@ class _RecordServicePageState
     }
 
     final pricing = _pricing;
+    final grandTotal = roundServiceMoney(
+      pricing.amount + _extraServicesTotal,
+    );
     List<PaymentEntry> payments = const [];
     if (!isEditing &&
         payNow != ServiceRecordPayNow.unpaid) {
       final targetAmount =
           payNow == ServiceRecordPayNow.paid
-              ? pricing.amount
+              ? grandTotal
               : roundServiceMoney(
                 _parseNum(partPaymentController.text),
               );
@@ -708,11 +788,11 @@ class _RecordServicePageState
         );
         return;
       }
-      if (targetAmount - pricing.amount > 0.01) {
+      if (targetAmount - grandTotal > 0.01) {
         _info(
           theme,
           'Check Payment',
-          'Payment cannot exceed the total (${formatMoneyMid(amount: pricing.amount, context: context)}).',
+          'Payment cannot exceed the total (${formatMoneyMid(amount: grandTotal, context: context)}).',
         );
         return;
       }
@@ -752,7 +832,7 @@ class _RecordServicePageState
     }
 
     final totalStr = formatMoneyMid(
-      amount: pricing.amount,
+      amount: grandTotal,
       context: context,
     );
     final moved =
@@ -791,6 +871,7 @@ class _RecordServicePageState
       final updated = widget.editingRecord!.copyWith(
         customerUuid: customer?.uuid,
         customerName: customer?.name,
+        customerAdditionalInfo: customer?.additionalInfo,
         clearCustomer: customer == null,
         start: effectiveStart,
         end: end,
@@ -816,6 +897,22 @@ class _RecordServicePageState
                 ? null
                 : commentController.text.trim(),
         clearComment: commentController.text.trim().isEmpty,
+        tagNumber:
+            tagNumberController.text.trim().isEmpty
+                ? null
+                : tagNumberController.text.trim(),
+        clearTagNumber:
+            tagNumberController.text.trim().isEmpty,
+        intakeNotes: IntakeItemsListField.encode(
+          intakeItemControllers,
+        ),
+        clearIntakeNotes:
+            IntakeItemsListField.encode(
+              intakeItemControllers,
+            ) ==
+            null,
+        extraServicesRaw:
+            _extraServices.map((e) => e.toJson()).toList(),
         clearAttendant: true,
         attendantUuid: choice.encodedAttendantUuid,
         attendantUserId: choice.attendantUserId,
@@ -845,6 +942,17 @@ class _RecordServicePageState
     final dept =
         returnDepartmentProvider().currentDepartment();
 
+    final completedStatusKey =
+        _markCompletedNow
+            ? (service.saleStatuses
+                    .where(
+                      (s) => isCompletedStatusKey(s.key),
+                    )
+                    .firstOrNull
+                    ?.key ??
+                selectedStatusKey)
+            : selectedStatusKey;
+
     final record = ServiceRecord(
       uuid: uuidGen(),
       shopId: shopId(),
@@ -852,8 +960,15 @@ class _RecordServicePageState
       serviceName: service.name,
       customerUuid: customer?.uuid,
       customerName: customer?.name,
+      customerAdditionalInfo: customer?.additionalInfo,
       start: effectiveStart,
       end: end,
+      endedAt:
+          _markCompletedNow
+              ? (effectiveStart.isAfter(DateTime.now())
+                  ? DateTime.now()
+                  : effectiveStart)
+              : null,
       quantity: _quantity,
       unitName:
           service.pricingMethodEnum ==
@@ -869,7 +984,20 @@ class _RecordServicePageState
       discountType: discountType,
       amount: pricing.amount,
       amountPaid: 0,
-      serviceStatus: selectedStatusKey,
+      serviceStatus: completedStatusKey,
+      tagNumber:
+          tagNumberController.text.trim().isEmpty
+              ? null
+              : tagNumberController.text.trim(),
+      intakeNotes: IntakeItemsListField.encode(
+        intakeItemControllers,
+      ),
+      extraServicesRaw:
+          _extraServices.isEmpty
+              ? null
+              : _extraServices
+                  .map((e) => e.toJson())
+                  .toList(),
       comment:
           commentController.text.trim().isEmpty
               ? null
@@ -1001,78 +1129,71 @@ class _RecordServicePageState
     required VoidCallback onTap,
     VoidCallback? onClear,
   }) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(10),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 10,
-        ),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-            color:
-                isSet
-                    ? theme.lightModeColor.prColor300
-                    : Colors.grey.shade300,
-          ),
-          color: Colors.white,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 5,
-          children: [
-            Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 5,
+      children: [
+        _label(theme, title),
+        InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          borderRadius: BorderRadius.circular(5),
+          onTap: onTap,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 12,
+            ),
+            decoration: BoxDecoration(
+              border: Border.all(
+                color:
+                    isSet
+                        ? theme.lightModeColor.prColor300
+                        : Colors.grey,
+                width: isSet ? 1.3 : 1,
+              ),
+              borderRadius: BorderRadius.circular(5),
+            ),
+            child: Row(
+              spacing: 6,
               children: [
                 Icon(
                   icon,
-                  size: 15,
-                  color: theme.lightModeColor.prColor300,
+                  size: 18,
+                  color: Colors.grey.shade700,
                 ),
-                const SizedBox(width: 5),
                 Expanded(
                   child: Text(
-                    title,
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize:
-                          theme.mobileTexts.b4.fontSize -
-                          0.5,
-                      color: Colors.grey.shade600,
-                      fontWeight: FontWeight.w600,
+                          theme.mobileTexts.b3.fontSize,
+                      fontWeight:
+                          isSet ? FontWeight.bold : null,
+                      color:
+                          isSet
+                              ? null
+                              : Colors.grey.shade500,
                     ),
                   ),
                 ),
                 if (onClear != null)
                   InkWell(
+                    mouseCursor: SystemMouseCursors.click,
                     onTap: onClear,
                     child: Icon(
-                      Icons.close,
-                      size: 15,
+                      Icons.clear,
+                      size: 16,
                       color: Colors.grey.shade600,
                     ),
                   ),
               ],
             ),
-            Text(
-              text,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: theme.mobileTexts.b4.fontSize,
-                fontWeight:
-                    isSet
-                        ? FontWeight.bold
-                        : FontWeight.w500,
-                color:
-                    isSet
-                        ? Colors.black87
-                        : Colors.grey.shade600,
-              ),
-            ),
-          ],
+          ),
         ),
-      ),
+      ],
     );
   }
 
@@ -1103,9 +1224,12 @@ class _RecordServicePageState
                   ServiceStatusCatalog.cancelled.key,
             )
             .toList();
+    final grandTotal = roundServiceMoney(
+      pricing.amount + _extraServicesTotal,
+    );
     final payAmount =
         payNow == ServiceRecordPayNow.paid
-            ? pricing.amount
+            ? grandTotal
             : payNow == ServiceRecordPayNow.part
             ? _parseNum(partPaymentController.text)
             : 0.0;
@@ -1176,55 +1300,200 @@ class _RecordServicePageState
         ),
         const SizedBox(height: 16),
 
-        // Side-by-side Start & End picker boxes (mirrors BookRoomPage)
-        Row(
-          spacing: 10,
-          children: [
-            Expanded(
-              child: _pickerBox(
-                theme,
-                title: 'Start',
-                text:
-                    start == null
-                        ? 'Now (Default)'
-                        : formatDateWithTime(start!),
-                isSet: start != null,
-                icon: Icons.login_rounded,
-                onTap: _pickStart,
-              ),
-            ),
-            Expanded(
-              child: _pickerBox(
-                theme,
-                title: 'End (Optional)',
-                text:
-                    end == null
-                        ? 'Open-ended'
-                        : formatDateWithTime(end!),
-                isSet: end != null,
-                icon: Icons.logout_rounded,
-                onTap: _pickEnd,
-                onClear:
-                    end != null
-                        ? () => setState(() {
-                          _pickedEnd = null;
-                          _endPicked = true;
-                        })
-                        : null,
+        // Mode-aware Date / Time pickers
+        if (_mode == ServiceTimingMode.quick) ...[
+          _pickerBox(
+            theme,
+            title: 'Date & Time',
+            text:
+                start == null
+                    ? 'Now (Default)'
+                    : formatDateWithTime(start!),
+            isSet: start != null,
+            icon: Icons.calendar_today_outlined,
+            onTap: _pickStart,
+          ),
+          if (!isEditing) ...[
+            const SizedBox(height: 10),
+            InkWell(
+              key: const ValueKey('markCompletedNowToggle'),
+              mouseCursor: SystemMouseCursors.click,
+              borderRadius: BorderRadius.circular(8),
+              onTap:
+                  () => setState(
+                    () =>
+                        _markCompletedNow =
+                            !_markCompletedNow,
+                  ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade50,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: Colors.grey.shade200,
+                  ),
+                ),
+                child: Row(
+                  mainAxisAlignment:
+                      MainAxisAlignment.spaceBetween,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment:
+                            CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Mark as Completed Now',
+                            style: TextStyle(
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b3
+                                      .fontSize,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.grey.shade800,
+                            ),
+                          ),
+                          Text(
+                            'Check if the service is already done at checkout.',
+                            style: TextStyle(
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b4
+                                      .fontSize,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Checkbox(
+                      value: _markCompletedNow,
+                      activeColor:
+                          theme.lightModeColor.prColor300,
+                      materialTapTargetSize:
+                          MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                      onChanged:
+                          (v) => setState(
+                            () =>
+                                _markCompletedNow =
+                                    v ?? false,
+                          ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
-        ),
-        if (end == null) ...[
-          const SizedBox(height: 6),
-          Text(
-            (service.durationMinutes ?? 0) > 0
-                ? 'With no end time, selected staff stay occupied until you manually end this service.'
-                : 'With no end time, selected staff stay occupied until you manually end this service. Add a duration to the service to fill in the end automatically.',
-            style: TextStyle(
-              fontSize: theme.mobileTexts.b4.fontSize,
-              color: Colors.grey.shade600,
+        ] else ...[
+          Row(
+            spacing: 10,
+            children: [
+              Expanded(
+                child: _pickerBox(
+                  theme,
+                  title:
+                      _mode == ServiceTimingMode.dropOff
+                          ? 'Drop-off Date'
+                          : 'Start',
+                  text:
+                      start == null
+                          ? 'Now (Default)'
+                          : formatDateWithTime(start!),
+                  isSet: start != null,
+                  icon: Icons.login_rounded,
+                  onTap: _pickStart,
+                ),
+              ),
+              Expanded(
+                child: _pickerBox(
+                  theme,
+                  title:
+                      _mode == ServiceTimingMode.dropOff
+                          ? 'Pickup Date (Optional)'
+                          : 'End (Optional)',
+                  text:
+                      end == null
+                          ? (_mode ==
+                                  ServiceTimingMode.dropOff
+                              ? 'Not Set'
+                              : 'Open-ended')
+                          : formatDateWithTime(end!),
+                  isSet: end != null,
+                  icon: Icons.logout_rounded,
+                  onTap: _pickEnd,
+                  onClear:
+                      end != null
+                          ? () => setState(() {
+                            _pickedEnd = null;
+                            _endPicked = true;
+                          })
+                          : null,
+                ),
+              ),
+            ],
+          ),
+          if (end == null &&
+              _mode == ServiceTimingMode.scheduled &&
+              !_allowConcurrent) ...[
+            const SizedBox(height: 6),
+            Text(
+              (service.durationMinutes ?? 0) > 0
+                  ? 'With no end time, selected staff stay occupied until you manually end this service.'
+                  : 'With no end time, selected staff stay occupied until you manually end this service. Add a duration to the service to fill in the end automatically.',
+              style: TextStyle(
+                fontSize: theme.mobileTexts.b4.fontSize,
+                color: Colors.grey.shade600,
+              ),
             ),
+          ],
+        ],
+
+        // Drop-off Claim Tag (auto-generated 6-char unique) & Continuous Intake Items List
+        if (_mode == ServiceTimingMode.dropOff) ...[
+          const SizedBox(height: 16),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            spacing: 8,
+            children: [
+              Expanded(
+                child: GeneralTextField(
+                  theme: theme,
+                  title: 'Claim Tag / Ticket #',
+                  hint: 'Auto-generated 6-char code',
+                  lines: 1,
+                  controller: tagNumberController,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: IconButton(
+                  tooltip: 'Generate New Tag #',
+                  mouseCursor: SystemMouseCursors.click,
+                  onPressed:
+                      () => setState(() {
+                        tagNumberController.text =
+                            _generateUniqueTag();
+                      }),
+                  icon: Icon(
+                    Icons.refresh_rounded,
+                    color: theme.lightModeColor.prColor300,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          IntakeItemsListField(
+            theme: theme,
+            controllers: intakeItemControllers,
+            onChanged: () => setState(() {}),
           ),
         ],
 
@@ -1259,7 +1528,8 @@ class _RecordServicePageState
               theme,
               color: Colors.red,
               text:
-                  soonest != null && soonest.nextFree != null
+                  soonest != null &&
+                          soonest.nextFree != null
                       ? 'Nobody is free at this time. ${soonest.name} is free from ${serviceTimeLabel(soonest.nextFree!, from: startsAt)}.'
                       : 'Nobody is free at this time. End an active service or choose another time.',
               moveTo: soonest?.nextFree,
@@ -1414,11 +1684,20 @@ class _RecordServicePageState
                       '-${formatMoneyMid(amount: pricing.discountAmount, context: context)}',
                   valueColor: Colors.green.shade700,
                 ),
+              if (_extraServices.isNotEmpty)
+                _BreakdownRow(
+                  label:
+                      'Additional Services (${_extraServices.length})',
+                  value: formatMoneyMid(
+                    amount: _extraServicesTotal,
+                    context: context,
+                  ),
+                ),
               const Divider(),
               _BreakdownRow(
                 label: 'Total Amount',
                 value: formatMoneyBig(
-                  amount: pricing.amount,
+                  amount: grandTotal,
                   context: context,
                 ),
                 bold: true,
@@ -1470,6 +1749,214 @@ class _RecordServicePageState
                     .toList(),
           ),
         ],
+
+        // Additional Services bundled into this visit/bill
+        const SizedBox(height: 18),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+          decoration: BoxDecoration(
+            color: Colors.grey.shade100,
+            borderRadius: BorderRadius.circular(5),
+            border: Border.all(color: Colors.grey.shade400),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment:
+                    MainAxisAlignment.spaceBetween,
+                children: [
+                  Row(
+                    spacing: 4,
+                    children: [
+                      Icon(
+                        Icons.design_services_outlined,
+                        size: 16,
+                        color:
+                            theme.lightModeColor.prColor300,
+                      ),
+                      _label(
+                        theme,
+                        'Additional Services (Optional)',
+                      ),
+                    ],
+                  ),
+                  TextButton.icon(
+                    key: const ValueKey(
+                      'addExtraServiceButton',
+                    ),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 20,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize:
+                          MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    onPressed: () async {
+                      final picked =
+                          await showExtraServicePickerDialog(
+                            context: context,
+                            theme: theme,
+                            excludeServiceUuid:
+                                service.uuid,
+                            defaultStart: startsAt,
+                            defaultAttendantUuid:
+                                choice.encodedAttendantUuid,
+                            defaultAttendantUserId:
+                                choice.attendantUserId,
+                            defaultAttendantName:
+                                choice.attendantName,
+                          );
+                      if (picked != null && mounted) {
+                        setState(
+                          () => _extraServices.add(picked),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.add, size: 16),
+                    label: Text(
+                      'Add Service',
+                      style: TextStyle(
+                        fontSize:
+                            theme.mobileTexts.b4.fontSize,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (_extraServices.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    'Add other Services to this Service Record.',
+                    style: TextStyle(
+                      fontSize:
+                          theme.mobileTexts.b4.fontSize,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                )
+              else ...[
+                const SizedBox(height: 8),
+                Column(
+                  spacing: 6,
+                  children: [
+                    for (
+                      var i = 0;
+                      i < _extraServices.length;
+                      i++
+                    )
+                      Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius:
+                              BorderRadius.circular(5),
+                          border: Border.all(
+                            color: Colors.grey.shade300,
+                          ),
+                        ),
+                        child: ListTile(
+                          dense: true,
+                          title: Text(
+                            _extraServices[i].serviceName,
+                            style: TextStyle(
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b3
+                                      .fontSize,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          subtitle: Text(
+                            [
+                              if (_extraServices[i]
+                                      .unitName !=
+                                  null)
+                                'Qty: ${_extraServices[i].quantity == _extraServices[i].quantity.roundToDouble() ? _extraServices[i].quantity.toInt() : _extraServices[i].quantity} ${_extraServices[i].unitName}',
+                              if (_extraServices[i]
+                                      .attendantName
+                                      ?.trim()
+                                      .isNotEmpty ==
+                                  true)
+                                _extraServices[i]
+                                    .attendantName!
+                                    .trim(),
+                              if (_extraServices[i].start !=
+                                  null)
+                                formatDateWithTime(
+                                  _extraServices[i].start!,
+                                ),
+                              if (_extraServices[i]
+                                      .tagNumber
+                                      ?.trim()
+                                      .isNotEmpty ==
+                                  true)
+                                'Tag: ${_extraServices[i].tagNumber!.trim()}',
+                            ].join(' · '),
+                            style: TextStyle(
+                              fontSize:
+                                  theme
+                                      .mobileTexts
+                                      .b4
+                                      .fontSize,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                formatMoneyMid(
+                                  amount:
+                                      _extraServices[i]
+                                          .amount,
+                                  context: context,
+                                ),
+                                style: TextStyle(
+                                  fontSize:
+                                      theme
+                                          .mobileTexts
+                                          .b3
+                                          .fontSize,
+                                  fontWeight:
+                                      FontWeight.bold,
+                                  color:
+                                      theme
+                                          .lightModeColor
+                                          .prColor300,
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Remove',
+                                visualDensity:
+                                    VisualDensity.compact,
+                                onPressed:
+                                    () => setState(
+                                      () => _extraServices
+                                          .removeAt(i),
+                                    ),
+                                icon: Icon(
+                                  Icons.close,
+                                  size: 16,
+                                  color:
+                                      Colors.grey.shade600,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
 
         // Customer Field (EXACT pattern from BookRoomPage!)
         const SizedBox(height: 20),
@@ -1548,18 +2035,33 @@ class _RecordServicePageState
         ],
 
         const SizedBox(height: 24),
-        MainButtonP(
-          themeProvider: theme,
-          text:
-              isSaving
-                  ? 'Saving...'
-                  : isEditing
-                  ? 'Save Changes'
-                  : 'Create Service Record',
-          action:
-              isSaving || conflicts.isNotEmpty
-                  ? () {}
-                  : () => _save(theme),
+        Builder(
+          builder: (_) {
+            final edited = widget.editingRecord;
+            final timeChanged =
+                edited == null ||
+                edited.start != startsAt ||
+                edited.end != end ||
+                edited.attendantUuid !=
+                    choice.encodedAttendantUuid ||
+                edited.attendantUserId !=
+                    choice.attendantUserId;
+            final blockedByConflict =
+                timeChanged && conflicts.isNotEmpty;
+            return MainButtonP(
+              themeProvider: theme,
+              text:
+                  isSaving
+                      ? 'Saving...'
+                      : isEditing
+                      ? 'Save Changes'
+                      : 'Create Service Record',
+              action:
+                  isSaving || blockedByConflict
+                      ? () {}
+                      : () => _save(theme),
+            );
+          },
         ),
         const SizedBox(height: 16),
       ],

@@ -173,6 +173,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
             name: _prefill!.customerName!,
             phone: _prefill!.customerPhone,
             idNumber: _prefill!.customerIdNumber,
+            additionalInfo: _prefill!.customerAdditionalInfo,
           );
   BookingPayNow payNow = BookingPayNow.paid;
   bool checkInNow = true;
@@ -304,6 +305,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
           customerName: customer?.name,
           customerPhone: customer?.phone,
           customerIdNumber: customer?.idNumber,
+          customerAdditionalInfo: customer?.additionalInfo,
           start: start!,
           end: end!,
           bookingType: bookingType,

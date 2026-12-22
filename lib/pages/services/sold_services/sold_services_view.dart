@@ -225,6 +225,8 @@ class _SoldServicesViewState extends State<SoldServicesView> {
                 (ServiceRecordListTab.all, 'All'),
                 (ServiceRecordListTab.active, 'Active'),
                 (ServiceRecordListTab.upcoming, 'Scheduled'),
+                (ServiceRecordListTab.ready, 'Ready for Pickup'),
+                (ServiceRecordListTab.overdue, 'Overdue'),
                 (ServiceRecordListTab.past, 'Past'),
                 (ServiceRecordListTab.unpaid, 'Unpaid'),
               ])
@@ -273,7 +275,7 @@ class _SoldServicesViewState extends State<SoldServicesView> {
                             for (final rec in shownRecords)
                               SizedBox(
                                 width: width,
-                                child: _ServiceRecordTile(
+                                child: ServiceRecordTile(
                                   key: ValueKey('serviceRecord-${rec.uuid}'),
                                   record: rec,
                                   money: recordsProvider.moneyOf(rec),
@@ -562,7 +564,7 @@ class _SoldServicesViewState extends State<SoldServicesView> {
   }
 }
 
-class _ServiceRecordTile extends StatelessWidget {
+class ServiceRecordTile extends StatelessWidget {
   final ServiceRecord record;
   final ServiceRecordMoney money;
   // Another booking takes the same time.
@@ -570,7 +572,7 @@ class _ServiceRecordTile extends StatelessWidget {
   final ThemeProvider theme;
   final VoidCallback onTap;
 
-  const _ServiceRecordTile({
+  const ServiceRecordTile({
     super.key,
     required this.record,
     required this.money,
@@ -579,164 +581,442 @@ class _ServiceRecordTile extends StatelessWidget {
     required this.onTap,
   });
 
+  Widget _pill({
+    required String label,
+    required Color color,
+    IconData? icon,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: 8,
+        vertical: 3,
+      ),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: color.withValues(alpha: 0.30),
+          width: 0.8,
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 4,
+        children: [
+          if (icon != null)
+            Icon(icon, size: 11, color: color),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: theme.mobileTexts.b4.fontSize,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final (label: stateLabel, color: stateColor) = serviceRecordBadge(record);
+    final (label: stateLabel, color: stateColor) =
+        serviceRecordBadge(record);
     final customStatus =
         record.serviceStatus != null
-            ? serviceStatusDefinition(record.serviceStatus!, record.serviceUuid)
+            ? serviceStatusDefinition(
+              record.serviceStatus!,
+              record.serviceUuid,
+            )
             : null;
     final dateFmt = DateFormat('d MMM, h:mm a');
+    final primary = theme.lightModeColor.prColor300;
+    final customerName =
+        record.customerName?.isNotEmpty == true
+            ? record.customerName!
+            : 'Walk-in Customer';
+    final scheduleText =
+        record.effectiveEnd != null
+            ? '${dateFmt.format(record.start)} – ${dateFmt.format(record.effectiveEnd!)}'
+            : '${dateFmt.format(record.start)} · Open-ended';
 
-    return Card(
-      elevation: 0,
-      color: Colors.grey.shade50,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(10),
-        side: BorderSide(color: Colors.grey.shade200),
+    final bool isPaid = money.isFullyPaid;
+    final bool isPartPaid = !isPaid && money.paid > 0.01;
+    final String paymentLabel =
+        isPaid
+            ? 'Paid'
+            : isPartPaid
+            ? 'Part Paid'
+            : 'Unpaid';
+    final Color paymentColor =
+        isPaid
+            ? Colors.green.shade700
+            : isPartPaid
+            ? Colors.orange.shade700
+            : Colors.red.shade600;
+    final String balanceText =
+        isPaid
+            ? 'Paid in full'
+            : 'Due: ${formatMoneyMid(amount: money.owed, context: context)}';
+
+    return Container(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(12),
+        color: Colors.white,
+        border: Border.all(color: Colors.grey.shade200),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 6,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      record.serviceName,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: theme.mobileTexts.b2.fontSize,
-                        fontWeight: FontWeight.bold,
-                      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          mouseCursor: SystemMouseCursors.click,
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment:
+                  CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  width: 4,
+                  decoration: BoxDecoration(
+                    color: stateColor,
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(12),
+                      bottomLeft: Radius.circular(12),
                     ),
                   ),
-                  Text(
-                    formatMoneyMid(amount: money.total, context: context),
-                    style: TextStyle(
-                      fontSize: theme.mobileTexts.b2.fontSize,
-                      fontWeight: FontWeight.bold,
-                      color: theme.lightModeColor.prColor300,
-                    ),
-                  ),
-                ],
-              ),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      record.customerName?.isNotEmpty == true
-                          ? record.customerName!
-                          : 'Walk-in Customer',
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: theme.mobileTexts.b3.fontSize,
-                        color: Colors.grey.shade700,
-                      ),
-                    ),
-                  ),
-                  Text(
-                    money.isFullyPaid
-                        ? 'Paid'
-                        : 'Due: ${formatMoneyMid(amount: money.owed, context: context)}',
-                    style: TextStyle(
-                      fontSize: theme.mobileTexts.b4.fontSize,
-                      fontWeight: FontWeight.w600,
-                      color:
-                          money.isFullyPaid
-                              ? Colors.green.shade700
-                              : Colors.red.shade700,
-                    ),
-                  ),
-                ],
-              ),
-              if (record.attendantLabel != null || hasClash)
-                Row(
-                  spacing: 8,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        record.attendantLabel == null
-                            ? ''
-                            : 'Attendant: ${record.attendantLabel}',
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: theme.mobileTexts.b4.fontSize,
-                          color: Colors.grey.shade700,
-                        ),
-                      ),
-                    ),
-                    if (hasClash)
-                      Text(
-                        'Booked Twice',
-                        style: TextStyle(
-                          fontSize: theme.mobileTexts.b4.fontSize,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.red.shade700,
-                        ),
-                      ),
-                  ],
                 ),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      record.effectiveEnd != null
-                          ? '${dateFmt.format(record.start)} – ${dateFmt.format(record.effectiveEnd!)}'
-                          : '${dateFmt.format(record.start)} · Open-ended',
-                      style: TextStyle(
-                        fontSize: theme.mobileTexts.b4.fontSize,
-                        color: Colors.grey.shade600,
-                      ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      12,
+                      11,
+                      12,
+                      11,
                     ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 2,
-                    ),
-                    decoration: BoxDecoration(
-                      color: stateColor.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      stateLabel,
-                      style: TextStyle(
-                        fontSize: theme.mobileTexts.b4.fontSize,
-                        fontWeight: FontWeight.w600,
-                        color: stateColor,
-                      ),
-                    ),
-                  ),
-                  if (customStatus != null) ...[
-                    const SizedBox(width: 6),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 2,
-                      ),
-                      decoration: BoxDecoration(
-                        color: customStatus.color.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        customStatus.label,
-                        style: TextStyle(
-                          fontSize: theme.mobileTexts.b4.fontSize,
-                          fontWeight: FontWeight.w600,
-                          color: customStatus.color,
+                    child: Column(
+                      crossAxisAlignment:
+                          CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Row(
+                          crossAxisAlignment:
+                              CrossAxisAlignment.center,
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                borderRadius:
+                                    BorderRadius.circular(
+                                      10,
+                                    ),
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end:
+                                      Alignment.bottomRight,
+                                  colors: [
+                                    stateColor.withValues(
+                                      alpha: 0.15,
+                                    ),
+                                    stateColor.withValues(
+                                      alpha: 0.05,
+                                    ),
+                                  ],
+                                ),
+                                border: Border.all(
+                                  color: stateColor
+                                      .withValues(
+                                        alpha: 0.22,
+                                      ),
+                                ),
+                              ),
+                              child: Icon(
+                                Icons
+                                    .design_services_rounded,
+                                size: 20,
+                                color: stateColor,
+                              ),
+                            ),
+                            const SizedBox(width: 11),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment:
+                                    CrossAxisAlignment
+                                        .start,
+                                children: [
+                                  Text(
+                                    record.serviceName,
+                                    maxLines: 1,
+                                    overflow:
+                                        TextOverflow
+                                            .ellipsis,
+                                    style: TextStyle(
+                                      fontSize:
+                                          theme
+                                              .mobileTexts
+                                              .b2
+                                              .fontSize,
+                                      fontWeight:
+                                          FontWeight.bold,
+                                      color: Colors.black87,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 3),
+                                  Row(
+                                    children: [
+                                      Icon(
+                                        Icons
+                                            .person_outline_rounded,
+                                        size: 13,
+                                        color:
+                                            Colors
+                                                .grey
+                                                .shade600,
+                                      ),
+                                      const SizedBox(
+                                        width: 4,
+                                      ),
+                                      Expanded(
+                                        child: Text(
+                                          customerName,
+                                          maxLines: 1,
+                                          overflow:
+                                              TextOverflow
+                                                  .ellipsis,
+                                          style: TextStyle(
+                                            fontSize:
+                                                theme
+                                                    .mobileTexts
+                                                    .b4
+                                                    .fontSize,
+                                            fontWeight:
+                                                FontWeight
+                                                    .w600,
+                                            color:
+                                                Colors
+                                                    .grey
+                                                    .shade700,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            _pill(
+                              label: stateLabel,
+                              color: stateColor,
+                            ),
+                            const SizedBox(width: 2),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 20,
+                              color: Colors.grey.shade400,
+                            ),
+                          ],
                         ),
-                      ),
+                        const SizedBox(height: 8),
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.schedule_rounded,
+                              size: 13,
+                              color:
+                                  theme
+                                      .lightModeColor
+                                      .secColor200,
+                            ),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                scheduleText,
+                                maxLines: 1,
+                                overflow:
+                                    TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize:
+                                      theme
+                                          .mobileTexts
+                                          .b4
+                                          .fontSize,
+                                  fontWeight:
+                                      FontWeight.w500,
+                                  color:
+                                      theme
+                                          .lightModeColor
+                                          .secColor200,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (record.attendantLabel != null ||
+                            (record.tagNumber?.trim().isNotEmpty ??
+                                false) ||
+                            record.extraServices.isNotEmpty ||
+                            customStatus != null ||
+                            hasClash) ...[
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            crossAxisAlignment:
+                                WrapCrossAlignment.center,
+                            children: [
+                              if (record.tagNumber
+                                      ?.trim()
+                                      .isNotEmpty ==
+                                  true)
+                                _pill(
+                                  label:
+                                      'Tag: ${record.tagNumber!.trim()}',
+                                  color: Colors.indigo.shade700,
+                                  icon:
+                                      Icons
+                                          .confirmation_number_outlined,
+                                ),
+                              if (record.extraServices.isNotEmpty)
+                                _pill(
+                                  label:
+                                      '+${record.extraServices.length} more',
+                                  color: primary,
+                                  icon: Icons.layers_outlined,
+                                ),
+                              if (record.attendantLabel !=
+                                  null)
+                                Row(
+                                  mainAxisSize:
+                                      MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.badge_outlined,
+                                      size: 13,
+                                      color:
+                                          Colors
+                                              .grey
+                                              .shade600,
+                                    ),
+                                    const SizedBox(
+                                      width: 4,
+                                    ),
+                                    Text(
+                                      record
+                                          .attendantLabel!,
+                                      style: TextStyle(
+                                        fontSize:
+                                            theme
+                                                .mobileTexts
+                                                .b4
+                                                .fontSize,
+                                        color:
+                                            Colors
+                                                .grey
+                                                .shade700,
+                                        fontWeight:
+                                            FontWeight.w500,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              if (customStatus != null)
+                                _pill(
+                                  label: customStatus.label,
+                                  color: customStatus.color,
+                                ),
+                              if (hasClash)
+                                _pill(
+                                  label: 'Booked Twice',
+                                  color:
+                                      Colors.red.shade700,
+                                  icon:
+                                      Icons
+                                          .warning_amber_rounded,
+                                ),
+                            ],
+                          ),
+                        ],
+                        const SizedBox(height: 9),
+                        Divider(
+                          height: 1,
+                          thickness: 0.7,
+                          color: Colors.grey.shade200,
+                        ),
+                        const SizedBox(height: 8),
+                        Row(
+                          mainAxisAlignment:
+                              MainAxisAlignment
+                                  .spaceBetween,
+                          children: [
+                            Expanded(
+                              child: Text.rich(
+                                TextSpan(
+                                  children: [
+                                    TextSpan(
+                                      text: formatMoneyMid(
+                                        amount: money.total,
+                                        context: context,
+                                      ),
+                                      style: TextStyle(
+                                        fontSize:
+                                            theme
+                                                .mobileTexts
+                                                .b3
+                                                .fontSize,
+                                        fontWeight:
+                                            FontWeight.bold,
+                                        color: primary,
+                                      ),
+                                    ),
+                                    TextSpan(
+                                      text:
+                                          '  •  $balanceText',
+                                      style: TextStyle(
+                                        fontSize:
+                                            theme
+                                                .mobileTexts
+                                                .b4
+                                                .fontSize,
+                                        fontWeight:
+                                            FontWeight.w500,
+                                        color:
+                                            Colors
+                                                .grey
+                                                .shade700,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                maxLines: 1,
+                                overflow:
+                                    TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (!record.isCalledOff) ...[
+                              const SizedBox(width: 8),
+                              _pill(
+                                label: paymentLabel,
+                                color: paymentColor,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ],
                     ),
-                  ],
-                ],
-              ),
-            ],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

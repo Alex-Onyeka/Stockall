@@ -431,7 +431,7 @@ class ReceiptsProvider extends ChangeNotifier {
         );
         final batchSet = batch.toSet();
 
-        final existingUuids =
+        final existingUuidSet =
             _receipts
                 .where(
                   (rec) =>
@@ -441,8 +441,8 @@ class ReceiptsProvider extends ChangeNotifier {
                 .map((rec) => rec.uuid)
                 .whereType<String>()
                 .where((u) => u.isNotEmpty)
-                .toSet()
-                .toList();
+                .toSet();
+        final existingUuids = existingUuidSet.toList();
 
         var query =
             batch.length == 1
@@ -455,7 +455,7 @@ class ReceiptsProvider extends ChangeNotifier {
                     .select()
                     .inFilter('invoice_uuid', batch);
 
-        if (existingUuids.isNotEmpty) {
+        if (existingUuids.isNotEmpty && existingUuids.length <= 50) {
           query = query.not('uuid', 'in', existingUuids);
         }
 
@@ -466,6 +466,7 @@ class ReceiptsProvider extends ChangeNotifier {
                 .where(
                   (rec) =>
                       rec.uuid != null &&
+                      !existingUuidSet.contains(rec.uuid) &&
                       !deletedReceiptUuids.contains(rec.uuid),
                 )
                 .toList();
@@ -485,6 +486,7 @@ class ReceiptsProvider extends ChangeNotifier {
         'Loaded ${newlyFetched.length} missing receipt(s) for invoice(s)',
       );
       notifyListeners();
+      returnInvoicesProvider().notifyInvoiceListeners();
     } catch (e) {
       await mainLocalLog(
         'Error Fetching Receipts For Invoices: ${e.toString()}',

@@ -172,10 +172,10 @@ void main() {
       expect(busy.first.isFree, isTrue);
     });
 
-    test('a booking from before the attendants blocks the whole service', () {
+    test('a booking without attendants does not mark specific attendants busy', () {
       final old = _booked(_at(10), _at(11));
-      expect(_options(_slot(10), [old]).any((o) => o.isFree), isFalse);
-      // Another service's doesn't.
+      expect(_options(_slot(10), [old], me: 'me').every((o) => o.isFree), isTrue);
+      // Another service's doesn't either.
       final nails = _booked(_at(10), _at(11), service: 'nails');
       expect(_options(_slot(10), [nails]).every((o) => o.isFree), isTrue);
     });
@@ -302,22 +302,21 @@ void main() {
       updatedAt: _day,
     );
 
-    String label(
+    ServiceAvailability badge(
       List<ServiceRecord> records, {
       List<ServiceAttendant>? attendants,
       ServiceModel? of,
       String? myUserId,
       DateTime? at,
-    }) =>
-        serviceAvailabilityAt(
-          service: of ?? service(),
-          attendants: attendants ?? [_ada, _bola],
-          records: records,
-          myUserId: myUserId,
-          at: at ?? _at(10, 30),
-        ).label;
+    }) => serviceAvailabilityAt(
+      service: of ?? service(),
+      attendants: attendants ?? [_ada, _bola],
+      records: records,
+      myUserId: myUserId,
+      at: at ?? _at(10, 30),
+    );
 
-    test('counts who is free now', () {
+    test('stays Available with ongoingCount for active bookings on this service', () {
       final ada = _booked(_at(10), _at(11), attendant: 'att-ada');
       final bola = _booked(
         _at(10),
@@ -325,47 +324,34 @@ void main() {
         attendant: 'att-bola',
         service: 'nails',
       );
-      expect(label(const []), '2 of 2 free');
-      expect(label([ada]), '1 of 2 free');
-      expect(label([ada, bola]), 'Fully Booked');
-      expect(label(const [], attendants: [_ada]), 'Available');
+      final open = _booked(_at(9), null, userId: 'me');
+
+      final empty = badge(const []);
+      expect(empty.label, 'Available');
+      expect(empty.ongoingCount, 0);
+
+      final one = badge([ada, bola]);
+      expect(one.label, 'Available');
+      expect(one.ongoingCount, 1);
+
+      final two = badge([ada, open, bola]);
+      expect(two.label, 'Available');
+      expect(two.ongoingCount, 2);
     });
 
-    test('includes "Myself" so it is only Fully Booked when Myself is also booked', () {
-      final john = _booked(_at(9), null, attendant: 'att-ada');
-      final myself = _booked(_at(10), _at(11), userId: 'me');
-      // 1 staff + Myself: booking only staff still leaves Myself free.
-      expect(label(const [], attendants: [_ada], myUserId: 'me'), '2 of 2 free');
-      expect(label([john], attendants: [_ada], myUserId: 'me'), '1 of 2 free');
-      // Open-ended booking stays occupied hours later too.
-      expect(
-        label([john], attendants: [_ada], myUserId: 'me', at: _at(16)),
-        '1 of 2 free',
-      );
-      // Only Fully Booked when both staff AND Myself are booked.
-      expect(
-        label([john, myself], attendants: [_ada], myUserId: 'me'),
-        'Fully Booked',
-      );
-    });
-
-    test('with only inactive attendants it is unavailable', () {
-      expect(
-        label(const [], attendants: [_person('Chi', isActive: false)]),
-        'Unavailable',
-      );
-    });
-
-    test('without attendants it is as before', () {
-      expect(label(const [], attendants: const []), 'Available');
-      expect(
-        label([_booked(_at(10), _at(11))], attendants: const []),
-        'In Use',
-      );
+    test('stays Available even when no attendants are configured', () {
+      final res = badge([_booked(_at(10), _at(11))], attendants: const []);
+      expect(res.label, 'Available');
+      expect(res.ongoingCount, 1);
     });
 
     test('a service switched off stays unavailable', () {
-      expect(label(const [], of: service(status: 'unavailable')), 'Unavailable');
+      final res = badge(
+        [_booked(_at(10), _at(11))],
+        of: service(status: 'unavailable'),
+      );
+      expect(res.label, 'Unavailable');
+      expect(res.ongoingCount, 0);
     });
   });
 
