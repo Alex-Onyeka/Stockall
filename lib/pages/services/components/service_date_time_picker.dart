@@ -60,21 +60,24 @@ class _ServiceDateTimeDialog extends StatefulWidget {
   });
 
   @override
-  State<_ServiceDateTimeDialog> createState() => _ServiceDateTimeDialogState();
+  State<_ServiceDateTimeDialog> createState() =>
+      _ServiceDateTimeDialogState();
 }
 
-class _ServiceDateTimeDialogState extends State<_ServiceDateTimeDialog> {
+class _ServiceDateTimeDialogState
+    extends State<_ServiceDateTimeDialog> {
   late DateTime? picked = widget.initial;
-  late DateTime focusedDay = widget.initial ?? widget.notBefore ?? DateTime.now();
+  late DateTime focusedDay =
+      widget.initial ?? widget.notBefore ?? DateTime.now();
   String? error;
 
-  DateTime _local(DateTime day) => DateTime(day.year, day.month, day.day);
+  DateTime _local(DateTime day) =>
+      DateTime(day.year, day.month, day.day);
 
   List<ServiceRecord> _records() =>
       (widget.records ??
-              returnServiceRecordsProvider().recordsForService(
-                widget.service.uuid,
-              ))
+              returnServiceRecordsProvider()
+                  .recordsForService(widget.service.uuid))
           .where((r) => r.uuid != widget.ignoreRecordUuid)
           .toList();
 
@@ -106,8 +109,11 @@ class _ServiceDateTimeDialogState extends State<_ServiceDateTimeDialog> {
       base.hour,
       base.minute,
     );
-    if (widget.notBefore != null && !candidate.isAfter(widget.notBefore!)) {
-      candidate = widget.notBefore!.add(const Duration(hours: 1));
+    if (widget.notBefore != null &&
+        !candidate.isAfter(widget.notBefore!)) {
+      candidate = widget.notBefore!.add(
+        const Duration(hours: 1),
+      );
     }
     setState(() {
       picked = candidate;
@@ -158,8 +164,12 @@ class _ServiceDateTimeDialogState extends State<_ServiceDateTimeDialog> {
       setState(() => error = 'Pick a day first.');
       return;
     }
-    if (widget.notBefore != null && !moment.isAfter(widget.notBefore!)) {
-      setState(() => error = 'Must be after the start date & time.');
+    if (widget.notBefore != null &&
+        !moment.isAfter(widget.notBefore!)) {
+      setState(
+        () =>
+            error = 'Must be after the start date & time.',
+      );
       return;
     }
     Navigator.of(context).pop(moment);
@@ -375,8 +385,7 @@ class _ServiceDateTimeDialogState extends State<_ServiceDateTimeDialog> {
       availableCalendarFormats: const {
         CalendarFormat.month: 'Month',
       },
-      availableGestures:
-          AvailableGestures.horizontalSwipe,
+      availableGestures: AvailableGestures.horizontalSwipe,
       startingDayOfWeek: StartingDayOfWeek.monday,
       rowHeight: 44,
       headerStyle: HeaderStyle(
@@ -530,8 +539,7 @@ class _DayCell extends StatelessWidget {
     required this.fill,
     required this.borderColor,
     this.textColor = Colors.black87,
-    this.borderWidth = 1,
-  });
+  }) : borderWidth = 1;
 
   @override
   Widget build(BuildContext context) {
@@ -541,7 +549,10 @@ class _DayCell extends StatelessWidget {
       decoration: BoxDecoration(
         color: fill,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: borderColor, width: borderWidth),
+        border: Border.all(
+          color: borderColor,
+          width: borderWidth,
+        ),
       ),
       child: Text(
         '${day.day}',
@@ -555,6 +566,7 @@ class _DayCell extends StatelessWidget {
   }
 }
 
+// ignore: unused_element
 class _LegendDot extends StatelessWidget {
   final Color color;
   final Color border;
@@ -603,7 +615,8 @@ Future<void> showServiceCalendarDialog({
   );
 }
 
-class _ServiceCalendarOverviewDialog extends StatefulWidget {
+class _ServiceCalendarOverviewDialog
+    extends StatefulWidget {
   final ServiceModel service;
   final void Function(ServiceRecord record)? onOpenRecord;
 
@@ -638,7 +651,9 @@ class _ServiceCalendarOverviewDialogState
 
     return Dialog(
       backgroundColor: Colors.white,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 460),
         child: Padding(
@@ -654,14 +669,19 @@ class _ServiceCalendarOverviewDialogState
                       child: Text(
                         '${widget.service.name} Calendar',
                         style: TextStyle(
-                          fontSize: theme.mobileTexts.h4.fontSize,
+                          fontSize:
+                              theme.mobileTexts.h4.fontSize,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                     ),
                     IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.close, size: 20),
+                      onPressed:
+                          () => Navigator.of(context).pop(),
+                      icon: const Icon(
+                        Icons.close,
+                        size: 20,
+                      ),
                     ),
                   ],
                 ),
@@ -669,13 +689,16 @@ class _ServiceCalendarOverviewDialogState
                   firstDay: DateTime(2020, 1, 1),
                   lastDay: DateTime(2035, 12, 31),
                   focusedDay: focusedDay,
-                  selectedDayPredicate: (d) => isSameDay(d, selectedDay),
+                  selectedDayPredicate:
+                      (d) => isSameDay(d, selectedDay),
                   onDaySelected:
                       (sel, foc) => setState(() {
                         selectedDay = sel;
                         focusedDay = foc;
                       }),
-                  onPageChanged: (foc) => setState(() => focusedDay = foc),
+                  onPageChanged:
+                      (foc) =>
+                          setState(() => focusedDay = foc),
                   headerStyle: const HeaderStyle(
                     formatButtonVisible: false,
                     titleCentered: true,
@@ -686,8 +709,11 @@ class _ServiceCalendarOverviewDialogState
                           month: day,
                           theme: theme,
                           onPicked:
-                              (pickedMonth) =>
-                                  setState(() => focusedDay = pickedMonth),
+                              (pickedMonth) => setState(
+                                () =>
+                                    focusedDay =
+                                        pickedMonth,
+                              ),
                         ),
                     defaultBuilder: (ctx, day, foc) {
                       final info = serviceDayInfo(
@@ -712,9 +738,15 @@ class _ServiceCalendarOverviewDialogState
                     selectedBuilder:
                         (ctx, day, foc) => _DayCell(
                           day: day,
-                          fill: theme.lightModeColor.prColor300,
+                          fill:
+                              theme
+                                  .lightModeColor
+                                  .prColor300,
                           textColor: Colors.white,
-                          borderColor: theme.lightModeColor.prColor300,
+                          borderColor:
+                              theme
+                                  .lightModeColor
+                                  .prColor300,
                         ),
                   ),
                 ),
@@ -731,7 +763,8 @@ class _ServiceCalendarOverviewDialogState
                   Text(
                     'No service records on this day.',
                     style: TextStyle(
-                      fontSize: theme.mobileTexts.b3.fontSize,
+                      fontSize:
+                          theme.mobileTexts.b3.fontSize,
                       color: Colors.grey.shade600,
                     ),
                   )
@@ -739,24 +772,33 @@ class _ServiceCalendarOverviewDialogState
                   ...dayInfo.records.map((r) {
                     final endTxt =
                         r.effectiveEnd != null
-                            ? timeFmt.format(r.effectiveEnd!)
+                            ? timeFmt.format(
+                              r.effectiveEnd!,
+                            )
                             : 'Open-ended';
                     return Card(
                       elevation: 0,
                       color: Colors.grey.shade50,
-                      margin: const EdgeInsets.only(bottom: 6),
+                      margin: const EdgeInsets.only(
+                        bottom: 6,
+                      ),
                       child: ListTile(
                         dense: true,
                         title: Text(
                           r.customerName?.isNotEmpty == true
                               ? r.customerName!
                               : 'Walk-in Customer',
-                          style: const TextStyle(fontWeight: FontWeight.bold),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                         subtitle: Text(
                           '${timeFmt.format(r.start)} – $endTxt${r.attendantLabel == null ? '' : ' · ${r.attendantLabel}'}',
                         ),
-                        trailing: const Icon(Icons.chevron_right, size: 18),
+                        trailing: const Icon(
+                          Icons.chevron_right,
+                          size: 18,
+                        ),
                         onTap: () {
                           Navigator.of(context).pop();
                           widget.onOpenRecord?.call(r);

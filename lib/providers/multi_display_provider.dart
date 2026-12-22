@@ -18,11 +18,13 @@ class MultiDisplayProvider extends ChangeNotifier {
   Display? altDisplay;
 
   Future<bool> isAllowed() async {
-    // if (returnShopProvider().isDesktop() &&
-    //     authorization(authorized: Authorizations().makeSale)) {
-    //   final screen = await getAltDisplay();
-    //   return screen != null;
-    // }
+    if (returnShopProvider().isDesktop() &&
+        authorization(
+          authorized: Authorizations().makeSale,
+        )) {
+      final screen = await getAltDisplay();
+      return screen != null;
+    }
     return false;
   }
 
