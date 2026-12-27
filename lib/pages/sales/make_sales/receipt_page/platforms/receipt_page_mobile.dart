@@ -16,6 +16,7 @@ import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/components/receipt_booking_block.dart';
 import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
+import 'package:stockall/pages/sales/make_sales/receipt_page/components/admin_receipt_edit_dialog.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/components/deleted_receipt_items_section.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/components/edit_invoice_part_payment_dialog.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/components/receipt_template_header.dart';
@@ -137,51 +138,12 @@ class _ReceiptPageMobileState
                     ),
                     Align(
                       alignment: Alignment(0.95, -0.95),
-                      child: Material(
-                        color: Colors.transparent,
-                        child: InkWell(
-                          mouseCursor:
-                              SystemMouseCursors.click,
-                          borderRadius:
-                              BorderRadius.circular(6),
-                          onTap: () {
-                            showPrinterSettingsDialog(
-                              context,
-                            );
-                          },
-                          child: Padding(
-                            padding:
-                                const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 4,
-                                ),
-                            child: Row(
-                              mainAxisSize:
-                                  MainAxisSize.min,
-                              spacing: 4,
-                              children: [
-                                Text(
-                                  'Settings',
-                                  style: TextStyle(
-                                    fontSize:
-                                        theme
-                                            .mobileTexts
-                                            .b3
-                                            .fontSize,
-                                    color: Colors.white,
-                                    fontWeight:
-                                        FontWeight.bold,
-                                  ),
-                                ),
-                                Icon(
-                                  Icons.settings_outlined,
-                                  color: Colors.amber,
-                                  size: 18,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
+                      child: ReceiptSettingsPopupMenu(
+                        theme: theme,
+                        receipt: widget.response.receipt,
+                        onReceiptUpdated: () {
+                          if (mounted) setState(() {});
+                        },
                       ),
                     ),
                     Positioned(

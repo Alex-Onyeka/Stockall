@@ -169,9 +169,9 @@ extension BookingListTabLabel on BookingListTab {
       case BookingListTab.active:
         return 'Active';
       case BookingListTab.upcoming:
-        return 'Upcoming';
+        return 'Reservations';
       case BookingListTab.past:
-        return 'Past';
+        return 'Checked-Out';
       case BookingListTab.unpaid:
         return 'Unpaid';
     }
@@ -196,12 +196,9 @@ bool bookingInTab(
     case BookingListTab.all:
       return true;
     case BookingListTab.active:
-      return booking.isCheckedIn &&
-          !booking.start.isAfter(now) &&
-          booking.end.isAfter(now);
+      return booking.isCheckedIn && booking.end.isAfter(now);
     case BookingListTab.upcoming:
-      return (booking.isReserved && booking.end.isAfter(now)) ||
-          (booking.isCheckedIn && booking.start.isAfter(now));
+      return booking.isReserved && booking.end.isAfter(now);
     case BookingListTab.past:
       return !booking.holdsRoom || !booking.end.isAfter(now);
     case BookingListTab.unpaid:
@@ -327,6 +324,37 @@ int _allTabGroup(
 // first). Other tabs: newest check-in first.
 //
 // [balanceOf]: what a booking owes, for Unpaid (see bookingInTab).
+bool _matchesBookingSearch(BookingRecord b, String query) {
+  if (query.isEmpty) return true;
+  if (b.roomName.toLowerCase().contains(query)) return true;
+  if ((b.customerName ?? '').toLowerCase().contains(query)) return true;
+  if ((b.staffName ?? '').toLowerCase().contains(query)) return true;
+
+  final phone = (b.customerPhone ?? '').toLowerCase();
+  if (phone.isNotEmpty) {
+    if (phone.contains(query)) return true;
+    final cleanPhone = phone.replaceAll(RegExp(r'[\s\-()]'), '');
+    final cleanQuery = query.replaceAll(RegExp(r'[\s\-()]'), '');
+    if (cleanQuery.isNotEmpty && cleanPhone.contains(cleanQuery)) return true;
+  }
+
+  // Match against the booking's actual room cost (b.amount only — no orders
+  // or extra services).
+  final numericQuery = query.replaceAll(RegExp(r'[,\s₦\$£€₵]'), '');
+  if (numericQuery.isNotEmpty &&
+      RegExp(r'^\d+(\.\d*)?$').hasMatch(numericQuery)) {
+    final wholeStr =
+        b.amount.truncateToDouble() == b.amount
+            ? b.amount.toInt().toString()
+            : b.amount.toString();
+    final fixedStr = b.amount.toStringAsFixed(2);
+    if (wholeStr.contains(numericQuery) || fixedStr.contains(numericQuery)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 List<BookingRecord> filterBookings({
   required Iterable<BookingRecord> bookings,
   required BookingListTab tab,
@@ -350,12 +378,7 @@ List<BookingRecord> filterBookings({
                     _allTabGroup(b, now, balanceOf) < 3) ||
                 days.overlaps(b),
           )
-          .where(
-            (b) =>
-                query.isEmpty ||
-                b.roomName.toLowerCase().contains(query) ||
-                (b.customerName ?? '').toLowerCase().contains(query),
-          )
+          .where((b) => _matchesBookingSearch(b, query))
           .toList();
   if (tab != BookingListTab.all) {
     return list..sort((a, b) => b.start.compareTo(a.start));
@@ -862,7 +885,7 @@ BookingState bookingStateOf(BookingRecord booking, DateTime now) {
     if (startsNow(booking.start, now)) return BookingState.awaitingCheckIn;
     return BookingState.reserved;
   }
-  if (booking.start.isAfter(now)) return BookingState.upcoming;
+  // Every checked-in booking is Active until its booked end passes.
   if (booking.end.isAfter(now)) return BookingState.active;
   return BookingState.ended;
 }

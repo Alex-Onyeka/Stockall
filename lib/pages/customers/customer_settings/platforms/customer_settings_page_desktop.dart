@@ -7,6 +7,7 @@ import 'package:stockall/main.dart';
 import 'package:stockall/pages/customers/customer_settings/components/set_customer_reward_percent.dart';
 import 'package:stockall/pages/customers/customer_settings/components/toggle_manage_customer_account.dart';
 import 'package:stockall/pages/customers/customer_settings/components/toggle_manage_customer_reward.dart';
+import 'package:stockall/pages/customers/customer_settings/components/toggle_manage_customers_under_department.dart';
 
 class CustomerSettingsPageDesktop extends StatefulWidget {
   const CustomerSettingsPageDesktop({super.key});
@@ -110,6 +111,7 @@ class _CustomerSettingsPageDesktopState
                         children: [
                           ToggleManageCustomerReward(),
                           ToggleManageCustomerAccount(),
+                          ToggleManageCustomersUnderDepartment(),
                           SetCustomerRewardPercent(),
                           Visibility(
                             visible: authorization(

@@ -1502,26 +1502,48 @@ class InvoicesProvider extends ChangeNotifier {
     if (dateSet == null &&
         rangeEndDate == null &&
         rangeStartDate == null) {
-      return departmentInvoices();
+      final canViewAll = authorization(
+        authorized: Authorizations().viewAllTransactionRecords,
+      );
+      final currentUid = currentUser().userId;
+      final baseList = departmentInvoices();
+      if (!canViewAll) {
+        return baseList
+            .where((invoice) => invoice.staffId == currentUid)
+            .toList();
+      }
+      return baseList;
     } else {
       return returnInvoicesByDayOrWeekAll();
     }
   }
 
-  List<TempInvoice> returnUnpaidInvoices() {
-    return returnInvoicesBasedOnPaymentStatus()
+  List<TempInvoice> returnUnpaidInvoices({
+    bool ignoreDepartment = false,
+  }) {
+    return returnInvoicesBasedOnPaymentStatus(
+          ignoreDepartment: ignoreDepartment,
+        )
         .where((inv) => inv.getInvoiceStatus() == 0)
         .toList();
   }
 
-  List<TempInvoice> returnPartiallyPaidInvoices() {
-    return returnInvoicesBasedOnPaymentStatus()
+  List<TempInvoice> returnPartiallyPaidInvoices({
+    bool ignoreDepartment = false,
+  }) {
+    return returnInvoicesBasedOnPaymentStatus(
+          ignoreDepartment: ignoreDepartment,
+        )
         .where((inv) => inv.getInvoiceStatus() == 1)
         .toList();
   }
 
-  List<TempInvoice> returnPaidInvoices() {
-    return returnInvoicesBasedOnPaymentStatus()
+  List<TempInvoice> returnPaidInvoices({
+    bool ignoreDepartment = false,
+  }) {
+    return returnInvoicesBasedOnPaymentStatus(
+          ignoreDepartment: ignoreDepartment,
+        )
         .where((inv) => inv.getInvoiceStatus() == 2)
         .toList();
   }
@@ -1533,12 +1555,15 @@ class InvoicesProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<TempInvoice> returnInvoicesBasedOnPaymentStatus() {
+  List<TempInvoice> returnInvoicesBasedOnPaymentStatus({
+    bool ignoreDepartment = false,
+  }) {
     final canViewAll = authorization(
       authorized: Authorizations().viewAllTransactionRecords,
     );
     final currentUid = currentUser().userId;
-    var baseList = departmentInvoices();
+    var baseList =
+        ignoreDepartment ? invoicesMain : departmentInvoices();
     if (!canViewAll) {
       baseList =
           baseList
@@ -1574,15 +1599,25 @@ class InvoicesProvider extends ChangeNotifier {
     return baseList;
   }
 
-  List<TempInvoice> returnInvoicesByDayOrWeekAll() {
+  List<TempInvoice> returnInvoicesByDayOrWeekAll({
+    bool ignoreDepartment = false,
+  }) {
     if (invoicePaymentStatusIndex == 0) {
-      return returnUnpaidInvoices();
+      return returnUnpaidInvoices(
+        ignoreDepartment: ignoreDepartment,
+      );
     } else if (invoicePaymentStatusIndex == 1) {
-      return returnPaidInvoices();
+      return returnPaidInvoices(
+        ignoreDepartment: ignoreDepartment,
+      );
     } else if (invoicePaymentStatusIndex == 2) {
-      return returnPartiallyPaidInvoices();
+      return returnPartiallyPaidInvoices(
+        ignoreDepartment: ignoreDepartment,
+      );
     } else {
-      return returnInvoicesBasedOnPaymentStatus().toList();
+      return returnInvoicesBasedOnPaymentStatus(
+        ignoreDepartment: ignoreDepartment,
+      ).toList();
     }
   }
 
@@ -1592,6 +1627,9 @@ class InvoicesProvider extends ChangeNotifier {
     String? subStaffId,
   }) {
     double tempTotalRevenue = 0;
+    final ignoreDeptForCustomer =
+        customerId != null &&
+        returnShopProvider().userShop()?.customersByDepartment != true;
 
     for (var invoice
         in (staffId != null
@@ -1603,7 +1641,9 @@ class InvoicesProvider extends ChangeNotifier {
               (rec) => rec.subStaffUuid == subStaffId,
             )
             : customerId != null
-            ? returnInvoicesByDayOrWeekAll().where(
+            ? returnInvoicesByDayOrWeekAll(
+              ignoreDepartment: ignoreDeptForCustomer,
+            ).where(
               (rec) => rec.customerUuid == customerId,
             )
             : returnInvoicesByDayOrWeekAll())) {

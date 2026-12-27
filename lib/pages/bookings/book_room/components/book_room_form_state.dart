@@ -18,6 +18,7 @@ import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/book_room/components/booking_price_breakdown.dart';
+import 'package:stockall/pages/bookings/booking_details/components/change_room_dialog.dart';
 import 'package:stockall/pages/bookings/components/booking_customer_picker.dart';
 import 'package:stockall/pages/bookings/components/booking_discount_section.dart';
 import 'package:stockall/pages/bookings/components/booking_payment_selector.dart';
@@ -365,7 +366,17 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
   }
 
   Future<void> handleBack(ThemeProvider theme) async {
-    if (!isEditing && _hasStartedBooking) {
+    if (isEditing) {
+      final ok = await confirmHotelAction(
+        context: context,
+        theme: theme,
+        title: 'Exit Without Saving?',
+        message:
+            'Your changes to this booking will not be saved if you exit now. Are you sure you want to leave?',
+        actionButtonText: 'Exit Without Saving',
+      );
+      if (!ok || !mounted) return;
+    } else if (_hasStartedBooking) {
       final ok = await confirmHotelAction(
         context: context,
         theme: theme,
@@ -421,6 +432,75 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
     );
     if (picked == null || !mounted) return;
     setState(() => end = picked);
+  }
+
+  Future<void> _handleEditChangeRoom(ThemeProvider theme) async {
+    final booking = editingBooking;
+    if (booking == null) {
+      await _pickRoom();
+      return;
+    }
+    final choice = await showChangeRoomDialog(
+      context: context,
+      theme: theme,
+      booking: booking,
+    );
+    if (choice == null || !mounted) return;
+    setState(() => isSaving = true);
+    final res = await returnBookingRecordsProvider().changeRoom(
+      booking: booking,
+      newRoom: choice.newRoom,
+      newSubtotal: choice.newSubtotal,
+      newAmount: choice.newAmount,
+      rateUnit: choice.rateUnit,
+      ratePriceUuid: choice.ratePriceUuid,
+      rateName: choice.rateName,
+      rateValue: choice.rateValue,
+      isCustomRate: choice.isCustomRate,
+      isCustomAmount: choice.isCustomAmount,
+      discount: choice.discount,
+      discountType: choice.discountType,
+      transferNote: choice.transferNote,
+    );
+    if (!mounted) return;
+    setState(() => isSaving = false);
+    if (!res.isOk) {
+      _info(
+        theme,
+        'Room Change Failed',
+        res.error ??
+            '${choice.newRoom.name} clashes with another booking or unavailable period.',
+      );
+      return;
+    }
+    Navigator.of(context).pop(true);
+  }
+
+  Future<void> _handleUndoCheckIn(ThemeProvider theme) async {
+    final booking = editingBooking;
+    if (booking == null || !booking.isCheckedIn) return;
+    final ok = await confirmHotelAction(
+      context: context,
+      theme: theme,
+      title: 'Undo Check-In?',
+      message:
+          'Revert ${bookingCustomerText(booking)} in ${booking.roomName} back to Reserved (not checked in)? All payments and records stay on this booking, and the room will stop showing as Active until the guest checks in again.',
+      actionButtonText: 'Undo Check-In',
+    );
+    if (!ok || !mounted) return;
+    setState(() => isSaving = true);
+    final res = await returnBookingRecordsProvider().undoCheckIn(booking);
+    if (!mounted) return;
+    setState(() => isSaving = false);
+    if (!res.isOk) {
+      _info(
+        theme,
+        'Could Not Undo Check-In',
+        res.error ?? 'Please try again.',
+      );
+      return;
+    }
+    Navigator.of(context).pop(true);
   }
 
   Future<void> _pickRoom() async {
@@ -574,6 +654,23 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
       }
     }
 
+    if (!isEditing && (customer == null || customer!.name.trim().isEmpty)) {
+      final proceedWithoutCustomer = await showDialog<bool>(
+        context: context,
+        builder:
+            (dialogContext) => ConfirmationAlert(
+              theme: theme,
+              title: 'No Customer Added',
+              message:
+                  'No customer has been selected or entered for this booking. Do you want to proceed without a customer, or go back to add one?',
+              actionButtonText: 'Proceed Without Customer',
+              cancelButtonText: 'Add Customer',
+              action: () => Navigator.of(dialogContext).pop(true),
+            ),
+      );
+      if (proceedWithoutCustomer != true || !mounted) return;
+    }
+
     if (!isEditing) {
       final deptUuid =
           returnShopProvider().userShop()?.manageDepartments == true
@@ -597,6 +694,27 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
       }
     }
 
+    var revertCheckIn = false;
+    if (isEditing &&
+        editingBooking!.isCheckedIn &&
+        draft.start.isAfter(DateTime.now())) {
+      final switchToReserved = await showDialog<bool>(
+        context: context,
+        builder:
+            (dialogContext) => ConfirmationAlert(
+              theme: theme,
+              title: 'Guest Already Checked In',
+              message:
+                  'This guest is already checked in, so moving the check-in date forward cannot stay Active. Saving these dates will switch the booking back to Reserved / Awaiting Check-In (not checked in) until the new check-in time.\n\nDo you want to proceed?',
+              actionButtonText: 'Switch to Reserved & Save',
+              cancelButtonText: 'Cancel',
+              action: () => Navigator.of(dialogContext).pop(true),
+            ),
+      );
+      if (switchToReserved != true || !mounted) return;
+      revertCheckIn = true;
+    }
+
     final confirmed = await _confirm(theme, room, draft, payAmount, entries);
     if (confirmed != true || !mounted) return;
 
@@ -606,7 +724,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
         paymentChoice.option == BookingPaymentOption.split;
     final result =
         isEditing
-            ? await provider.editBooking(draft)
+            ? await provider.editBooking(draft, revertCheckIn: revertCheckIn)
             : await provider.createBookingWithPayment(
               booking: draft,
               entries: entries,
@@ -879,6 +997,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
             hint: 'Leave empty to use the calculated price',
             controller: customAmountController,
             theme: theme,
+            autoFocus: false,
             onChanged: (_) => setState(() {}),
           ),
         ],
@@ -893,6 +1012,13 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
           _hint(theme, 'Pick the start and end to see the amount.'),
         const SizedBox(height: 20),
         if (isEditing) ...[
+          if (editingBooking!.isCheckedIn &&
+              authorization(
+                authorized: Authorizations().checkInBookings,
+              )) ...[
+            _undoCheckInSection(theme),
+            const SizedBox(height: 16),
+          ],
           _customerReadOnly(theme),
           if (price != null) ...[
             const SizedBox(height: 20),
@@ -907,8 +1033,32 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
           const SizedBox(height: 20),
           _paymentSection(theme, price),
         ],
-        const SizedBox(height: 30),
-        MainButtonP(
+        const SizedBox(height: 16),
+      ],
+    );
+  }
+
+  Widget bookingBottomButton(
+    ThemeProvider theme, {
+    double horizontalPadding = 20,
+  }) {
+    final room = returnRoomsProvider(context: context).roomByUuid(roomUuid);
+    if (room == null) return const SizedBox.shrink();
+    return SafeArea(
+      top: false,
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: Colors.white,
+          border: Border(top: BorderSide(color: Colors.grey.shade200)),
+        ),
+        padding: EdgeInsets.fromLTRB(
+          horizontalPadding,
+          24,
+          horizontalPadding,
+          12,
+        ),
+        child: MainButtonP(
           themeProvider: theme,
           text:
               isSaving
@@ -916,10 +1066,9 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
                   : isEditing
                   ? 'Save Changes'
                   : 'Create Booking',
-          action: () => save(theme),
+          action: isSaving ? () {} : () => save(theme),
         ),
-        const SizedBox(height: 20),
-      ],
+      ),
     );
   }
 
@@ -990,7 +1139,15 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
               ),
             ),
           ),
-          if (isEditing || rebookFromBooking != null)
+          if (isEditing)
+            TextButton(
+              onPressed: isSaving ? null : () => _handleEditChangeRoom(theme),
+              child: Text(
+                'Change Room',
+                style: TextStyle(fontSize: theme.mobileTexts.b3.fontSize),
+              ),
+            )
+          else if (rebookFromBooking != null)
             TextButton(
               onPressed: _pickRoom,
               child: Text(
@@ -1094,6 +1251,7 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
             hint: 'e.g. 20,000',
             controller: partController,
             theme: theme,
+            autoFocus: false,
             onChanged: (_) => setState(() {}),
           ),
         if (payNow != BookingPayNow.unpaid) ...[
@@ -1116,6 +1274,61 @@ mixin BookRoomFormState<T extends StatefulWidget> on State<T> {
             'The booking is saved with nothing paid. Payments can be added later.',
           ),
       ],
+    );
+  }
+
+  Widget _undoCheckInSection(ThemeProvider theme) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        color: Colors.orange.shade50,
+        border: Border.all(color: Colors.orange.shade200),
+      ),
+      child: Row(
+        spacing: 12,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 3,
+              children: [
+                Text(
+                  'Guest is Checked In',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b3.fontSize,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.orange.shade900,
+                  ),
+                ),
+                Text(
+                  'Checked in by mistake? Revert back to Reserved without checking out.',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b4.fontSize,
+                    color: Colors.orange.shade900,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          OutlinedButton.icon(
+            onPressed: isSaving ? null : () => _handleUndoCheckIn(theme),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.orange.shade900,
+              side: BorderSide(color: Colors.orange.shade400),
+            ),
+            icon: const Icon(Icons.undo_rounded, size: 16),
+            label: Text(
+              'Undo Check-In',
+              style: TextStyle(
+                fontSize: theme.mobileTexts.b4.fontSize,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

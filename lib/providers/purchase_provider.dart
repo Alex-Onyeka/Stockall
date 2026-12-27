@@ -2299,12 +2299,19 @@ class PurchaseProvider extends ChangeNotifier {
   }
 
   List<TempPurchase> returnPurchasesByDateForIndex() {
+    final canViewAll = authorization(
+      authorized: Authorizations().viewAllTransactionRecords,
+    );
+    final currentUid = currentUser().userId;
     if (returnShopProvider()
             .userShop()
             ?.manageDepartments ==
         true) {
       if (rangeStartDate != null) {
         return departmentPurchases().where((purchase) {
+          if (!canViewAll && purchase.staffId != currentUid) {
+            return false;
+          }
           final created = purchase.createdAt.toLocal();
           return !created.isBefore(
                 fourAm(rangeStartDate!),
@@ -2324,6 +2331,7 @@ class PurchaseProvider extends ChangeNotifier {
         return departmentPurchases()
             .where(
               (purchase) =>
+                  (canViewAll || purchase.staffId == currentUid) &&
                   !purchase.createdAt.isBefore(
                     fourAm(currentDate),
                   ) &&

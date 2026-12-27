@@ -102,13 +102,15 @@ class TempShopClassAdapter extends TypeAdapter<TempShopClass> {
       defaultEarlyCheckInCustomAmount: fields[85] as double?,
       defaultLateCheckOutBillingMode: fields[86] as int?,
       defaultLateCheckOutCustomAmount: fields[87] as double?,
+      manageCustomersUnderDepartment: fields[88] as bool?,
+      roomChangeBillingPolicy: fields[89] as int?,
     );
   }
 
   @override
   void write(BinaryWriter writer, TempShopClass obj) {
     writer
-      ..writeByte(85)
+      ..writeByte(87)
       ..writeByte(0)
       ..write(obj.shopId)
       ..writeByte(1)
@@ -278,7 +280,11 @@ class TempShopClassAdapter extends TypeAdapter<TempShopClass> {
       ..writeByte(86)
       ..write(obj.defaultLateCheckOutBillingMode)
       ..writeByte(87)
-      ..write(obj.defaultLateCheckOutCustomAmount);
+      ..write(obj.defaultLateCheckOutCustomAmount)
+      ..writeByte(88)
+      ..write(obj.manageCustomersUnderDepartment)
+      ..writeByte(89)
+      ..write(obj.roomChangeBillingPolicy);
   }
 
   @override

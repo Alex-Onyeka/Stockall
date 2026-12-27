@@ -44,6 +44,7 @@ class SubStaffDetailsSectionWidget extends StatelessWidget {
     final showDept =
         returnShopProvider(context: context).userShop()?.manageDepartments ==
         true;
+    final showHotel = returnShopProvider(context: context).isHotelOn();
 
     return Container(
       margin: const EdgeInsets.only(top: 10),
@@ -206,6 +207,40 @@ class SubStaffDetailsSectionWidget extends StatelessWidget {
                   ),
                 ],
               ),
+              if (showHotel ||
+                  (subStaff.email != null &&
+                      subStaff.email!.trim().isNotEmpty))
+                Row(
+                  spacing: 5,
+                  children: [
+                    if (showHotel)
+                      Expanded(
+                        flex: 3,
+                        child: _SubStaffDetailsColumnItem(
+                          theme: theme,
+                          title: 'Room Attendant',
+                          text:
+                              subStaff.isRoomAttendantEnabled
+                                  ? 'Enabled'
+                                  : 'Disabled',
+                          valueColor:
+                              subStaff.isRoomAttendantEnabled
+                                  ? Colors.green.shade700
+                                  : Colors.grey.shade600,
+                        ),
+                      ),
+                    if (subStaff.email != null &&
+                        subStaff.email!.trim().isNotEmpty)
+                      Expanded(
+                        flex: showHotel ? 2 : 3,
+                        child: _SubStaffDetailsColumnItem(
+                          theme: theme,
+                          title: 'Email',
+                          text: subStaff.email!.trim(),
+                        ),
+                      ),
+                  ],
+                ),
             ],
           ),
         ],

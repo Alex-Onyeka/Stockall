@@ -99,20 +99,12 @@ class StorageItemHistoryProvider with ChangeNotifier {
     notifyListeners();
   }
 
+  // Storage item histories are visible across all departments (not hidden by
+  // the currently selected department), while each record still retains and
+  // displays the department(s) involved in the transfer/event.
   List<StorageItemHistory>
   departmentStorageItemHistories() {
-    return storageItemHistories.where((cat) {
-      return returnDepartmentProvider()
-          .matchesCurrentDepartment(
-            departmentUuids: [
-              if (cat.storageDepartmentUuid != null)
-                cat.storageDepartmentUuid!,
-              if (cat.salesDepartmentUuid != null)
-                cat.salesDepartmentUuid!,
-            ],
-            includeUnassignedWhenDeptSelected: true,
-          );
-    }).toList();
+    return List<StorageItemHistory>.from(storageItemHistories);
   }
 
   List<StorageItemHistory> returnItemHistories() {

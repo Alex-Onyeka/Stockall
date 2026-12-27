@@ -575,9 +575,7 @@ class _InvoiceListBodyDesktopState
                               ? returnInvoicesProvider(
                                     context: context,
                                   )
-                                  .returnInvoicesByDayOrWeekAll(
-                                    // context,
-                                  )
+                                  .returnInvoicesByDayOrWeekAll(ignoreDepartment: returnShopProvider().userShop()?.customersByDepartment != true)
                                   .where(
                                     (receipt) =>
                                         receipt
@@ -868,7 +866,7 @@ class _InvoiceListBodyDesktopState
                             ? returnInvoicesProvider(
                                   context: context,
                                 )
-                                .returnInvoicesByDayOrWeekAll()
+                                .returnInvoicesByDayOrWeekAll(ignoreDepartment: returnShopProvider().userShop()?.customersByDepartment != true)
                                 .where(
                                   (rec) =>
                                       rec.customerUuid ==
@@ -940,9 +938,7 @@ class _InvoiceListBodyDesktopState
                                             context:
                                                 context,
                                           )
-                                          .returnInvoicesByDayOrWeekAll(
-                                            // context,
-                                          )
+                                          .returnInvoicesByDayOrWeekAll(ignoreDepartment: returnShopProvider().userShop()?.customersByDepartment != true)
                                           .where(
                                             (rec) =>
                                                 rec.customerUuid ==
@@ -1002,9 +998,7 @@ class _InvoiceListBodyDesktopState
                                               context:
                                                   context,
                                             )
-                                            .returnInvoicesByDayOrWeekAll(
-                                              // context,
-                                            )
+                                            .returnInvoicesByDayOrWeekAll(ignoreDepartment: returnShopProvider().userShop()?.customersByDepartment != true)
                                             .where(
                                               (rec) =>
                                                   rec.customerUuid ==

@@ -1624,15 +1624,29 @@ class OrdersProvider extends ChangeNotifier {
     if (dateSet == null &&
         rangeEndDate == null &&
         rangeStartDate == null) {
-      return departmentOrders();
+      final canViewAll = authorization(
+        authorized: Authorizations().viewAllTransactionRecords,
+      );
+      final currentUid = currentUser().userId;
+      final baseList = departmentOrders();
+      if (!canViewAll) {
+        return baseList
+            .where((order) => order.staffId == currentUid)
+            .toList();
+      }
+      return baseList;
     } else {
       return returnOrdersByDayOrWeekAll();
     }
   }
 
-  List<Orders> returnUnpaidOrders() {
+  List<Orders> returnUnpaidOrders({
+    bool ignoreDepartment = false,
+  }) {
     const eps = 0.01;
-    return returnOrdersBasedOnPaymentStatus()
+    return returnOrdersBasedOnPaymentStatus(
+          ignoreDepartment: ignoreDepartment,
+        )
         .where(
           (order) =>
               ((order.total ?? 0) -
@@ -1644,9 +1658,13 @@ class OrdersProvider extends ChangeNotifier {
         .toList();
   }
 
-  List<Orders> returnPartiallyPaidOrders() {
+  List<Orders> returnPartiallyPaidOrders({
+    bool ignoreDepartment = false,
+  }) {
     const eps = 0.01;
-    return returnOrdersBasedOnPaymentStatus()
+    return returnOrdersBasedOnPaymentStatus(
+          ignoreDepartment: ignoreDepartment,
+        )
         .where(
           (order) =>
               order.getCalculatedRemainingBalance() > eps &&
@@ -1657,9 +1675,13 @@ class OrdersProvider extends ChangeNotifier {
         .toList();
   }
 
-  List<Orders> returnPaidOrders() {
+  List<Orders> returnPaidOrders({
+    bool ignoreDepartment = false,
+  }) {
     const eps = 0.01;
-    return returnOrdersBasedOnPaymentStatus()
+    return returnOrdersBasedOnPaymentStatus(
+          ignoreDepartment: ignoreDepartment,
+        )
         .where(
           (order) =>
               order.getCalculatedRemainingBalance() <= eps,
@@ -1674,12 +1696,15 @@ class OrdersProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  List<Orders> returnOrdersBasedOnPaymentStatus() {
+  List<Orders> returnOrdersBasedOnPaymentStatus({
+    bool ignoreDepartment = false,
+  }) {
     final canViewAll = authorization(
       authorized: Authorizations().viewAllTransactionRecords,
     );
     final currentUid = currentUser().userId;
-    var baseList = departmentOrders();
+    var baseList =
+        ignoreDepartment ? orders : departmentOrders();
     if (!canViewAll) {
       baseList =
           baseList
@@ -1715,15 +1740,25 @@ class OrdersProvider extends ChangeNotifier {
     return baseList;
   }
 
-  List<Orders> returnOrdersByDayOrWeekAll() {
+  List<Orders> returnOrdersByDayOrWeekAll({
+    bool ignoreDepartment = false,
+  }) {
     if (orderPaymentStatusIndex == 0) {
-      return returnUnpaidOrders();
+      return returnUnpaidOrders(
+        ignoreDepartment: ignoreDepartment,
+      );
     } else if (orderPaymentStatusIndex == 1) {
-      return returnPaidOrders();
+      return returnPaidOrders(
+        ignoreDepartment: ignoreDepartment,
+      );
     } else if (orderPaymentStatusIndex == 2) {
-      return returnPartiallyPaidOrders();
+      return returnPartiallyPaidOrders(
+        ignoreDepartment: ignoreDepartment,
+      );
     } else {
-      return returnOrdersBasedOnPaymentStatus().toList();
+      return returnOrdersBasedOnPaymentStatus(
+        ignoreDepartment: ignoreDepartment,
+      ).toList();
     }
   }
 
@@ -1733,6 +1768,9 @@ class OrdersProvider extends ChangeNotifier {
     String? subStaffId,
   }) {
     double tempTotalRevenue = 0;
+    final ignoreDeptForCustomer =
+        customerId != null &&
+        returnShopProvider().userShop()?.customersByDepartment != true;
 
     for (var order
         in (staffId != null
@@ -1744,7 +1782,9 @@ class OrdersProvider extends ChangeNotifier {
               (rec) => rec.subStaffUuid == subStaffId,
             )
             : customerId != null
-            ? returnOrdersByDayOrWeekAll().where(
+            ? returnOrdersByDayOrWeekAll(
+              ignoreDepartment: ignoreDeptForCustomer,
+            ).where(
               (rec) => rec.customerId == customerId,
             )
             : returnOrdersByDayOrWeekAll())) {

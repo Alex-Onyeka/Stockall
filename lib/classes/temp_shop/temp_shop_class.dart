@@ -307,6 +307,20 @@ class TempShopClass {
   @HiveField(87)
   double? defaultLateCheckOutCustomAmount;
 
+  /// Customers > Customer Settings > Manage Customers Under Department.
+  /// Null or true: customers belong to departments and follow department
+  /// visibility rules. False: customers are general across all departments,
+  /// and Customer Details displays all of a customer's records regardless
+  /// of department.
+  @HiveField(88)
+  bool? manageCustomersUnderDepartment;
+
+  /// Rooms > Room Settings > Room Change Billing Policy.
+  /// Null or 0 = Let staff choose during room change,
+  /// 1 = Always Simple Room Swap, 2 = Always Split Billing.
+  @HiveField(89)
+  int? roomChangeBillingPolicy;
+
   TempShopClass({
     this.shopId,
     required this.createdAt,
@@ -396,7 +410,12 @@ class TempShopClass {
     this.defaultEarlyCheckInCustomAmount,
     this.defaultLateCheckOutBillingMode,
     this.defaultLateCheckOutCustomAmount,
+    this.manageCustomersUnderDepartment,
+    this.roomChangeBillingPolicy,
   });
+
+  int get effectiveRoomChangeBillingPolicy =>
+      roomChangeBillingPolicy ?? 0;
 
   int get effectiveDefaultEarlyCheckInBillingMode =>
       defaultEarlyCheckInBillingMode ?? 0;
@@ -423,6 +442,11 @@ class TempShopClass {
   // Manage Bookings Under Department on (the default).
   bool get bookingsByDepartment =>
       manageDepartments == true && (manageBookingsUnderDepartment ?? true);
+
+  // Customers follow the department rules only with departments on and
+  // Manage Customers Under Department on (the default).
+  bool get customersByDepartment =>
+      manageDepartments == true && (manageCustomersUnderDepartment ?? true);
 
   String get effectiveBusinessOpenRule => businessOpenRule ?? 'manual';
 
@@ -658,6 +682,10 @@ class TempShopClass {
           (json['default_late_check_out_billing_mode'] as num?)?.toInt(),
       defaultLateCheckOutCustomAmount:
           (json['default_late_check_out_custom_amount'] as num?)?.toDouble(),
+      manageCustomersUnderDepartment:
+          json['manage_customers_under_department'] as bool?,
+      roomChangeBillingPolicy:
+          (json['room_change_billing_policy'] as num?)?.toInt(),
     );
   }
 
@@ -781,6 +809,10 @@ class TempShopClass {
       if (defaultLateCheckOutBillingMode != null)
         'default_late_check_out_billing_mode': defaultLateCheckOutBillingMode,
       'default_late_check_out_custom_amount': defaultLateCheckOutCustomAmount,
+      if (manageCustomersUnderDepartment != null)
+        'manage_customers_under_department': manageCustomersUnderDepartment,
+      if (roomChangeBillingPolicy != null)
+        'room_change_billing_policy': roomChangeBillingPolicy,
     };
   }
 
@@ -877,6 +909,8 @@ class TempShopClass {
     int? defaultLateCheckOutBillingMode,
     double? defaultLateCheckOutCustomAmount,
     bool clearDefaultLateCheckOutCustomAmount = false,
+    bool? manageCustomersUnderDepartment,
+    int? roomChangeBillingPolicy,
   }) {
     return TempShopClass(
       shopId: shopId ?? this.shopId,
@@ -1018,6 +1052,11 @@ class TempShopClass {
               ? null
               : (defaultLateCheckOutCustomAmount ??
                   this.defaultLateCheckOutCustomAmount),
+      manageCustomersUnderDepartment:
+          manageCustomersUnderDepartment ??
+          this.manageCustomersUnderDepartment,
+      roomChangeBillingPolicy:
+          roomChangeBillingPolicy ?? this.roomChangeBillingPolicy,
     );
   }
 }

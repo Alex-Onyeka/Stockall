@@ -1537,10 +1537,12 @@ class ReceiptsProvider extends ChangeNotifier {
     return tempMeth;
   }
 
-  List<TempMainReceipt>
-  returnReceiptsBasedOnPaymentMethod() {
+  List<TempMainReceipt> returnReceiptsBasedOnPaymentMethod({
+    bool ignoreDepartment = false,
+  }) {
     final sessionProvider = returnBusinessSessionProviderSingle();
     final manageDepts =
+        !ignoreDepartment &&
         returnShopProvider().userShop()?.manageDepartments == true;
     final canViewAll = authorization(
       authorized: Authorizations().viewAllTransactionRecords,
@@ -1710,8 +1712,12 @@ class ReceiptsProvider extends ChangeNotifier {
 
   // Filters by the amounts paid, not the saved label: Cash / Bank / Account
   // match any receipt that used that method, Split matches 2+ methods.
-  List<TempMainReceipt> returnOwnReceiptsByDayOrWeek() {
-    return returnReceiptsBasedOnPaymentMethod()
+  List<TempMainReceipt> returnOwnReceiptsByDayOrWeek({
+    bool ignoreDepartment = false,
+  }) {
+    return returnReceiptsBasedOnPaymentMethod(
+          ignoreDepartment: ignoreDepartment,
+        )
         .where(matchesPaymentFilter)
         .toList();
   }
@@ -2088,7 +2094,13 @@ class ReceiptsProvider extends ChangeNotifier {
               (rec) => rec.subStaffUuid == subStaffId,
             )
             : customerId != null
-            ? returnOwnReceiptsByDayOrWeek().where(
+            ? returnOwnReceiptsByDayOrWeek(
+              ignoreDepartment:
+                  returnShopProvider()
+                      .userShop()
+                      ?.customersByDepartment !=
+                  true,
+            ).where(
               (rec) => rec.customerUuid == customerId,
             )
             : returnOwnReceiptsByDayOrWeek())) {

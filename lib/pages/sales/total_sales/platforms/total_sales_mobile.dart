@@ -125,7 +125,7 @@ class _TotalSalesMobileState
           turnOff:
               isWaitressRole()
                   ? !Navigator.of(context).canPop()
-                  : widget.turnOff,
+                  : false,
           backAction: () {
             if (isWaitressRole()) {
               if (Navigator.of(context).canPop()) {
@@ -344,7 +344,7 @@ class _TotalSalesMobileState
                                       ? returnReceiptProvider(
                                             context,
                                           )
-                                          .returnOwnReceiptsByDayOrWeek()
+                                          .returnOwnReceiptsByDayOrWeek(ignoreDepartment: returnShopProvider().userShop()?.customersByDepartment != true)
                                           .where(
                                             (receipt) =>
                                                 receipt
@@ -646,7 +646,7 @@ class _TotalSalesMobileState
                                 .isEmpty
                             : widget.customerUuid != null
                             ? returnReceiptProvider(context)
-                                .returnOwnReceiptsByDayOrWeek()
+                                .returnOwnReceiptsByDayOrWeek(ignoreDepartment: returnShopProvider().userShop()?.customersByDepartment != true)
                                 .where(
                                   (rec) =>
                                       rec.customerUuid ==
@@ -712,7 +712,7 @@ class _TotalSalesMobileState
                                       ? returnReceiptProvider(
                                             context,
                                           )
-                                          .returnOwnReceiptsByDayOrWeek()
+                                          .returnOwnReceiptsByDayOrWeek(ignoreDepartment: returnShopProvider().userShop()?.customersByDepartment != true)
                                           .where(
                                             (rec) =>
                                                 rec.customerUuid ==
@@ -761,7 +761,7 @@ class _TotalSalesMobileState
                                         ? returnReceiptProvider(
                                               context,
                                             )
-                                            .returnOwnReceiptsByDayOrWeek()
+                                            .returnOwnReceiptsByDayOrWeek(ignoreDepartment: returnShopProvider().userShop()?.customersByDepartment != true)
                                             .where(
                                               (rec) =>
                                                   rec.customerUuid ==

@@ -20,10 +20,14 @@ import 'package:stockall/providers/theme_provider.dart';
 ///   shows all records for that service, with optional date/range filtering.
 class ServiceRecordsPage extends StatefulWidget {
   final String? serviceUuid;
+  final String? customerUuid;
+  final String? customerName;
 
   const ServiceRecordsPage({
     super.key,
     this.serviceUuid,
+    this.customerUuid,
+    this.customerName,
   });
 
   @override
@@ -127,8 +131,8 @@ class _ServiceRecordsPageState
         end: serviceDayEnd(end),
       );
     }
-    // When showing all services (no specific serviceUuid), default to Today.
-    if (widget.serviceUuid == null) {
+    // When showing all services (no specific serviceUuid or customerUuid), default to Today.
+    if (widget.serviceUuid == null && widget.customerUuid == null) {
       return (
         start: serviceDayStart(now),
         end: serviceDayEnd(now),
@@ -318,8 +322,17 @@ class _ServiceRecordsPageState
     final recordsProvider = returnServiceRecordsProvider(
       context: context,
     );
+    final customersByDept =
+        returnShopProvider(context: context).userShop()?.customersByDepartment ==
+        true;
     final allRecords =
-        widget.serviceUuid != null
+        widget.customerUuid != null
+            ? (customersByDept
+                    ? recordsProvider.records()
+                    : recordsProvider.recordsMain)
+                .where((r) => r.customerUuid == widget.customerUuid)
+                .toList()
+            : widget.serviceUuid != null
             ? recordsProvider.recordsForService(
               widget.serviceUuid!,
             )

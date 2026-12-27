@@ -12,7 +12,7 @@ import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/date_picker_function.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/components/booking_payment_selector.dart';
-import 'package:stockall/pages/room_attendants/components/room_attendant_picker.dart';
+import 'package:stockall/pages/sub_staffs/components/sub_staff_picker.dart';
 import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/auth_service.dart';
@@ -69,17 +69,18 @@ Future<ExtraServiceDialogResult?> showExtraServiceDialog({
               parseRoomAmount(amountController.text) ?? 0;
 
           Future<void> changeAttendant() async {
-            final picked = await showRoomAttendantPicker(
+            final picked = await showSubStaffPicker(
               context: context,
               title: 'Choose Room Attendant',
               excludeUuids: {
                 if (subStaffUuid != null) subStaffUuid!,
               },
+              roomAttendantsOnly: true,
             );
             if (picked.isEmpty) return;
             setState(() {
               subStaffUuid = picked.first.uuid;
-              subStaffName = picked.first.name;
+              subStaffName = picked.first.staffName;
             });
           }
 

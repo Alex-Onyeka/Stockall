@@ -493,7 +493,7 @@ class _TotalSalesDesktopState
                                                   ? returnReceiptProvider(
                                                         context,
                                                       )
-                                                      .returnOwnReceiptsByDayOrWeek()
+                                                      .returnOwnReceiptsByDayOrWeek(ignoreDepartment: returnShopProvider().userShop()?.customersByDepartment != true)
                                                       .where(
                                                         (
                                                           receipt,
@@ -884,7 +884,7 @@ class _TotalSalesDesktopState
                                                 ? returnReceiptProvider(
                                                       context,
                                                     )
-                                                    .returnOwnReceiptsByDayOrWeek()
+                                                    .returnOwnReceiptsByDayOrWeek(ignoreDepartment: returnShopProvider().userShop()?.customersByDepartment != true)
                                                     .where(
                                                       (
                                                         rec,
@@ -967,7 +967,7 @@ class _TotalSalesDesktopState
                                                           ? returnReceiptProvider(
                                                                 context,
                                                               )
-                                                              .returnOwnReceiptsByDayOrWeek()
+                                                              .returnOwnReceiptsByDayOrWeek(ignoreDepartment: returnShopProvider().userShop()?.customersByDepartment != true)
                                                               .where(
                                                                 (
                                                                   rec,
@@ -1018,7 +1018,7 @@ class _TotalSalesDesktopState
                                                             ? returnReceiptProvider(
                                                                   context,
                                                                 )
-                                                                .returnOwnReceiptsByDayOrWeek()
+                                                                .returnOwnReceiptsByDayOrWeek(ignoreDepartment: returnShopProvider().userShop()?.customersByDepartment != true)
                                                                 .where(
                                                                   (
                                                                     rec,

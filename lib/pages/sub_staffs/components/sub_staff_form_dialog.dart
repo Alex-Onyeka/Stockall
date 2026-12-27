@@ -259,6 +259,9 @@ Future<void> showSubStaffFormDialog({
   final phoneController = TextEditingController(
     text: existingStaff?.phone ?? '',
   );
+  final emailController = TextEditingController(
+    text: existingStaff?.email ?? '',
+  );
 
   final currentDept = returnDepartmentProvider().currentDepartment();
   List<String> selectedDepartmentUuids =
@@ -289,10 +292,12 @@ Future<void> showSubStaffFormDialog({
   List<String> selectedDepartmentNames = resolveSelectedDepartmentNames();
   bool turnOnSales = existingStaff?.isSalesEnabled ?? true;
   bool turnOnStorage = existingStaff?.isStorageEnabled ?? false;
+  bool turnOnRoomAttendant = existingStaff?.isRoomAttendantEnabled ?? false;
   bool isLoading = false;
 
   final manageDepts =
       returnShopProvider().userShop()?.manageDepartments == true;
+  final isHotelOn = returnShopProvider().isHotelOn();
 
   await showDialog(
     context: context,
@@ -354,6 +359,11 @@ Future<void> showSubStaffFormDialog({
                         ),
                         turnOnSales: turnOnSales,
                         turnOnStorage: turnOnStorage,
+                        turnOnRoomAttendant: turnOnRoomAttendant,
+                        email:
+                            emailController.text.trim().isEmpty
+                                ? null
+                                : emailController.text.trim(),
                       );
 
                       final res =
@@ -420,6 +430,13 @@ Future<void> showSubStaffFormDialog({
                             theme: theme,
                             title: 'Phone Number (Optional)',
                             hint: 'Enter Phone',
+                          ),
+                          GeneralTextField(
+                            title: 'Email (Optional)',
+                            hint: 'Enter Email',
+                            controller: emailController,
+                            lines: 1,
+                            theme: theme,
                           ),
                           if (manageDepts)
                             Column(
@@ -548,6 +565,17 @@ Future<void> showSubStaffFormDialog({
                               });
                             },
                           ),
+                          if (isHotelOn)
+                            _SubStaffToggleRow(
+                              theme: theme,
+                              label: 'Turn on Room Attendant?',
+                              value: turnOnRoomAttendant,
+                              onToggle: () {
+                                setDialogState(() {
+                                  turnOnRoomAttendant = !turnOnRoomAttendant;
+                                });
+                              },
+                            ),
                         ],
                       ),
                     ),
@@ -572,6 +600,7 @@ Future<void> showSubStaffFormDialog({
 
   nameController.dispose();
   phoneController.dispose();
+  emailController.dispose();
 }
 
 class _SubStaffToggleRow extends StatelessWidget {

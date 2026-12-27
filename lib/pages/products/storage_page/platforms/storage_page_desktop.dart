@@ -1,22 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_inventory_updates/temp_inventory_update_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
+import 'package:stockall/components/buttons/floating_action_butto.dart';
 import 'package:stockall/components/major/drawer_widget/my_drawer_widget.dart';
 import 'package:stockall/components/major/drawer_widget/platforms/my_drawer_widget_desktop.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/components/major/right_side_bar.dart';
+import 'package:stockall/components/text_fields/general_textfield_only.dart';
 import 'package:stockall/constants/app_bar.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
-import 'package:stockall/constants/date_picker_function.dart';
 import 'package:stockall/constants/functions.dart';
-import 'package:stockall/constants/play_sounds.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/product_details/platforms/components/tab_container.dart';
 import 'package:stockall/pages/products/storage_page/add_storage_item/add_storage_item.dart';
 import 'package:stockall/pages/products/storage_page/components/inventory_update_widget.dart';
 import 'package:stockall/pages/products/storage_page/components/storage_product_tile.dart';
 import 'package:stockall/pages/products/storage_page/storage_item_history_page/item_history_page.dart';
+import 'package:stockall/pages/products/storage_page/storage_records/components/create_storage_record_dialog.dart';
+import 'package:stockall/pages/products/storage_page/storage_records/storage_record_details_page.dart';
+import 'package:stockall/pages/products/storage_page/storage_records/storage_records_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/auth_service.dart';
 
@@ -80,58 +83,12 @@ class StoragePageDesktopState
     );
   }
 
-  int start = 0;
-  int end = 50;
-  int count = 1;
-
-  void navigate(bool isIncrease, int length) {
-    setState(() {
-      if (length > 50) {
-        if (isIncrease) {
-          if (length != end) {
-            if (length < (end + 50)) {
-              start = length - (length - end);
-              end = length;
-            } else {
-              if ((end - start) < 50) {
-                end += 50;
-                start = end - 50;
-              } else {
-                start += 50;
-                end += 50;
-              }
-            }
-            count++;
-          }
-        } else {
-          if (start != 0) {
-            if ((start - 50) <= 0) {
-              start = 0;
-              end = length > 50 ? 50 : length;
-            } else {
-              if ((end - start) < 50) {
-                end -= 50;
-                start = end - 50;
-              } else {
-                start -= 50;
-                end -= 50;
-              }
-            }
-            count--;
-          }
-        }
-      }
-    });
-  }
-
   final searchController = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      returnData().requestFocusSearchNode();
-      returnData().addSearchNodeListener();
       if (widget.itemName != null) {
         setState(() {
           searchController.text = widget.itemName ?? '';
@@ -143,10 +100,8 @@ class StoragePageDesktopState
 
   @override
   void dispose() {
+    searchController.dispose();
     super.dispose();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      returnData().removeSearchNodeListener();
-    });
   }
 
   @override
@@ -156,7 +111,7 @@ class StoragePageDesktopState
         returnStorageProductProvider(
           context: context,
         ).storageProductListMain;
-    final filteredStorageProducts =
+    final products =
         searchController.text.isNotEmpty
             ? allStorageProducts
                 .where(
@@ -166,29 +121,12 @@ class StoragePageDesktopState
                 )
                 .toList()
             : allStorageProducts;
-    final safeStart =
-        filteredStorageProducts.isEmpty
-            ? 0
-            : start.clamp(
-              0,
-              filteredStorageProducts.length - 1,
-            );
-    final safeEnd =
-        searchController.text.isNotEmpty
-            ? filteredStorageProducts.length.clamp(0, 100)
-            : (filteredStorageProducts.length > 50
-                ? end.clamp(
-                  safeStart,
-                  filteredStorageProducts.length,
-                )
-                : filteredStorageProducts.length);
-    var products =
-        searchController.text.isNotEmpty
-            ? filteredStorageProducts.sublist(0, safeEnd)
-            : filteredStorageProducts.sublist(
-              safeStart,
-              safeEnd,
-            );
+    final canAddStorage = authorization(
+      authorized: Authorizations().addStorageProduct,
+    );
+    final canCreateRecord = authorization(
+      authorized: Authorizations().updateStorageItemQuantity,
+    );
 
     return Scaffold(
       key: _scaffoldKey,
@@ -351,10 +289,6 @@ class StoragePageDesktopState
                                           viewUpdateSummary =
                                               false;
                                         });
-                                        returnData()
-                                            .requestFocusSearchNode();
-                                        returnData()
-                                            .addSearchNodeListener();
                                         searchController
                                             .clear();
                                         returnInventoryUpdatesProvider()
@@ -365,7 +299,7 @@ class StoragePageDesktopState
                                           fontSize:
                                               theme
                                                   .mobileTexts
-                                                  .b2
+                                                  .b3
                                                   .fontSize,
                                           fontWeight:
                                               sortIndex == 1
@@ -373,7 +307,7 @@ class StoragePageDesktopState
                                                       .bold
                                                   : null,
                                         ),
-                                        'View Table',
+                                        'Item List',
                                       ),
                                     ),
                                     PopupMenuItem(
@@ -409,7 +343,7 @@ class StoragePageDesktopState
                                           fontSize:
                                               theme
                                                   .mobileTexts
-                                                  .b2
+                                                  .b3
                                                   .fontSize,
                                           fontWeight:
                                               sortIndex == 2
@@ -417,7 +351,7 @@ class StoragePageDesktopState
                                                       .bold
                                                   : null,
                                         ),
-                                        'View Total Summary',
+                                        'View Summary',
                                       ),
                                     ),
                                     PopupMenuItem(
@@ -429,8 +363,6 @@ class StoragePageDesktopState
                                       onTap: () {
                                         returnStorageItemHistoryProvider()
                                             .clearDate();
-                                        returnData()
-                                            .removeSearchNodeListener();
                                         Navigator.push(
                                           context,
                                           MaterialPageRoute(
@@ -443,19 +375,14 @@ class StoragePageDesktopState
                                               );
                                             },
                                           ),
-                                        ).then((_) {
-                                          returnData()
-                                              .requestFocusSearchNode();
-                                          returnData()
-                                              .addSearchNodeListener();
-                                        });
+                                        );
                                       },
                                       child: Text(
                                         style: TextStyle(
                                           fontSize:
                                               theme
                                                   .mobileTexts
-                                                  .b2
+                                                  .b3
                                                   .fontSize,
                                           fontWeight:
                                               sortIndex == 3
@@ -464,6 +391,28 @@ class StoragePageDesktopState
                                                   : null,
                                         ),
                                         'View History',
+                                      ),
+                                    ),
+                                    PopupMenuItem(
+                                      onTap: () {
+                                        Navigator.push(
+                                          context,
+                                          MaterialPageRoute(
+                                            builder: (context) {
+                                              return const StorageRecordsPage();
+                                            },
+                                          ),
+                                        );
+                                      },
+                                      child: Text(
+                                        style: TextStyle(
+                                          fontSize:
+                                              theme
+                                                  .mobileTexts
+                                                  .b3
+                                                  .fontSize,
+                                        ),
+                                        'Storage Records',
                                       ),
                                     ),
                                   ];
@@ -504,7 +453,7 @@ class StoragePageDesktopState
                                                     .bold,
                                           ),
                                           sortIndex == 1
-                                              ? 'Table'
+                                              ? 'Item List'
                                               : sortIndex ==
                                                   2
                                               ? 'Summary'
@@ -524,10 +473,99 @@ class StoragePageDesktopState
                         ],
                       ),
                     ),
+                    floatingActionButton: Visibility(
+                      visible:
+                          sortIndex == 1 &&
+                          widget.itemName == null &&
+                          (canCreateRecord || canAddStorage),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment:
+                            CrossAxisAlignment.end,
+                        spacing: 10,
+                        children: [
+                          if (canCreateRecord)
+                            FloatingActionButtonMain(
+                              action: () async {
+                                final created =
+                                    await showCreateStorageRecordDialog(
+                                      context: context,
+                                      theme: theme,
+                                    );
+                                if (created != null &&
+                                    context.mounted) {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder:
+                                          (_) =>
+                                              StorageRecordDetailsPage(
+                                                record: created,
+                                              ),
+                                    ),
+                                  );
+                                }
+                              },
+                              color:
+                                  theme
+                                      .lightModeColor
+                                      .secColor100,
+                              text: 'Create Record',
+                              icon:
+                                  Icons
+                                      .receipt_long_outlined,
+                              theme: theme,
+                            ),
+                          if (canAddStorage)
+                            FloatingActionButtonMain(
+                              action: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) {
+                                      return AddStorageItem();
+                                    },
+                                  ),
+                                );
+                              },
+                              color:
+                                  theme
+                                      .lightModeColor
+                                      .secColor100,
+                              text: 'Add New Item',
+                              theme: theme,
+                            ),
+                        ],
+                      ),
+                    ),
+                    floatingActionButtonLocation:
+                        FloatingActionButtonLocation.endFloat,
                     body: Stack(
                       children: [
                         Column(
                           children: [
+                            if (sortIndex == 1 &&
+                                widget.itemName == null) ...[
+                              const SizedBox(height: 10),
+                              Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(
+                                      horizontal: 30.0,
+                                    ),
+                                child: GeneralTextfieldOnly(
+                                  hint:
+                                      'Search storage items...',
+                                  controller: searchController,
+                                  lines: 1,
+                                  autoFocus: false,
+                                  theme: theme,
+                                  onChanged: (_) {
+                                    setState(() {});
+                                  },
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                            ],
                             Expanded(
                               child: Stack(
                                 children: [
@@ -575,7 +613,7 @@ class StoragePageDesktopState
                                                   const EdgeInsets.only(
                                                     top: 6,
                                                     bottom:
-                                                        20,
+                                                        140,
                                                   ),
                                               itemCount:
                                                   products
@@ -968,498 +1006,6 @@ class StoragePageDesktopState
                                             ),
                                           ],
                                         ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            SizedBox(height: 10),
-                            Visibility(
-                              visible: sortIndex != 2,
-                              child: Row(
-                                spacing: 5,
-                                mainAxisAlignment:
-                                    MainAxisAlignment.end,
-                                children: [
-                                  Visibility(
-                                    visible:
-                                        sortIndex == 1 &&
-                                        authorization(
-                                          authorized:
-                                              Authorizations()
-                                                  .addStorageProduct,
-                                        ),
-                                    child: Material(
-                                      color:
-                                          Colors
-                                              .transparent,
-                                      child: InkWell(
-                                        mouseCursor:
-                                            SystemMouseCursors
-                                                .click,
-                                        borderRadius:
-                                            BorderRadius.circular(
-                                              3,
-                                            ),
-                                        onTap: () {
-                                          if (screenWidth(
-                                                context,
-                                              ) >
-                                              mobileScreen) {
-                                            returnData()
-                                                .unFocusSearchNode();
-                                            returnData()
-                                                .removeSearchNodeListener();
-                                          }
-                                          Navigator.push(
-                                            context,
-                                            MaterialPageRoute(
-                                              builder: (
-                                                context,
-                                              ) {
-                                                return AddStorageItem();
-                                              },
-                                            ),
-                                          ).then((_) {
-                                            if (screenWidth(
-                                                  context,
-                                                ) >
-                                                mobileScreen) {
-                                              returnData()
-                                                  .requestFocusSearchNode();
-                                              returnData()
-                                                  .addSearchNodeListener();
-                                            }
-                                          });
-                                        },
-                                        child: Padding(
-                                          padding:
-                                              const EdgeInsets.all(
-                                                7.0,
-                                              ),
-                                          child: Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment
-                                                    .center,
-                                            mainAxisSize:
-                                                MainAxisSize
-                                                    .min,
-                                            spacing: 3,
-                                            children: [
-                                              Text(
-                                                style: TextStyle(
-                                                  fontSize:
-                                                      theme
-                                                          .mobileTexts
-                                                          .b3
-                                                          .fontSize,
-                                                  fontWeight:
-                                                      FontWeight
-                                                          .bold,
-                                                ),
-                                                'Add New',
-                                              ),
-                                              Icon(
-                                                size: 18,
-                                                Icons.add,
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  Visibility(
-                                    visible: sortIndex == 3,
-                                    child: IconButton(
-                                      mouseCursor:
-                                          SystemMouseCursors
-                                              .click,
-                                      onPressed: () {
-                                        setState(() {
-                                          viewUpdateSummary =
-                                              !viewUpdateSummary;
-                                        });
-                                      },
-                                      icon: Icon(
-                                        viewUpdateSummary
-                                            ? Icons
-                                                .keyboard_arrow_up_outlined
-                                            : Icons
-                                                .keyboard_arrow_down_outlined,
-                                      ),
-                                    ),
-                                  ),
-                                  Visibility(
-                                    visible:
-                                        widget.itemName ==
-                                        null,
-                                    child: SizedBox(
-                                      height: 30,
-                                      width: 200,
-                                      child: TextField(
-                                        focusNode:
-                                            returnData()
-                                                .searchNode,
-                                        controller:
-                                            searchController,
-                                        onChanged: (
-                                          value,
-                                        ) async {
-                                          if (sortIndex ==
-                                              1) {
-                                            if (value
-                                                .isNotEmpty) {
-                                              if (value
-                                                      .length >
-                                                  20) {
-                                                searchController
-                                                    .clear();
-                                              } else {
-                                                var allPrs =
-                                                    returnData()
-                                                        .productList()
-                                                        .where(
-                                                          (
-                                                            pr,
-                                                          ) =>
-                                                              pr.barcode ==
-                                                              searchController.text,
-                                                        )
-                                                        .toList();
-                                                if (allPrs
-                                                    .isNotEmpty) {
-                                                  await playBeep();
-                                                }
-                                              }
-                                            }
-                                            setState(() {
-                                              final storageLen =
-                                                  returnStorageProductProvider()
-                                                      .storageProductListMain
-                                                      .length;
-                                              start = 0;
-                                              end =
-                                                  storageLen >
-                                                          50
-                                                      ? 50
-                                                      : storageLen;
-                                              count = 1;
-                                            });
-                                            // setState(() {});
-                                          } else {
-                                            setState(() {});
-                                          }
-                                        },
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                        ),
-                                        decoration: InputDecoration(
-                                          suffixIcon: InkWell(
-                                            mouseCursor:
-                                                SystemMouseCursors
-                                                    .click,
-                                            onTap: () {
-                                              if (searchController
-                                                  .text
-                                                  .isNotEmpty) {
-                                                searchController
-                                                    .clear();
-                                                setState(
-                                                  () {
-                                                    count =
-                                                        1;
-                                                  },
-                                                );
-                                              }
-                                            },
-                                            child: Icon(
-                                              size: 16,
-                                              Icons.clear,
-                                            ),
-                                          ),
-                                          hintText:
-                                              sortIndex == 1
-                                                  ? 'Search Name or Scan'
-                                                  : 'Search Event or Item Name',
-                                          contentPadding:
-                                              EdgeInsets.symmetric(
-                                                vertical: 5,
-                                                horizontal:
-                                                    5,
-                                              ),
-                                          fillColor:
-                                              Colors
-                                                  .grey
-                                                  .shade200,
-                                          border: OutlineInputBorder(
-                                            borderSide: BorderSide(
-                                              color:
-                                                  Colors
-                                                      .grey
-                                                      .shade200,
-                                              width: 2,
-                                            ),
-                                            borderRadius:
-                                                BorderRadius.circular(
-                                                  3,
-                                                ),
-                                          ),
-                                          focusedBorder: OutlineInputBorder(
-                                            borderSide: BorderSide(
-                                              color:
-                                                  Colors
-                                                      .grey
-                                                      .shade400,
-                                              width: 2,
-                                            ),
-                                            borderRadius:
-                                                BorderRadius.circular(
-                                                  3,
-                                                ),
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  Visibility(
-                                    visible: sortIndex == 1,
-                                    child: Opacity(
-                                      opacity:
-                                          searchController
-                                                  .text
-                                                  .isNotEmpty
-                                              ? 0
-                                              : 1,
-                                      child: Row(
-                                        mainAxisAlignment:
-                                            MainAxisAlignment
-                                                .end,
-                                        spacing: 0,
-                                        children: [
-                                          IconButton(
-                                            mouseCursor:
-                                                SystemMouseCursors
-                                                    .click,
-                                            onPressed: () {
-                                              if (start !=
-                                                  0) {
-                                                navigate(
-                                                  false,
-                                                  returnStorageProductProvider()
-                                                      .storageProductListMain
-                                                      .length,
-                                                );
-                                              }
-                                            },
-                                            icon: Icon(
-                                              size: 20,
-                                              color:
-                                                  start == 0
-                                                      ? Colors
-                                                          .grey
-                                                          .shade400
-                                                      : Colors
-                                                          .grey
-                                                          .shade800,
-                                              Icons
-                                                  .arrow_back_sharp,
-                                            ),
-                                          ),
-                                          Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment
-                                                    .center,
-                                            spacing: 3,
-                                            children: [
-                                              Text(
-                                                style: TextStyle(
-                                                  fontSize:
-                                                      theme
-                                                          .mobileTexts
-                                                          .b2
-                                                          .fontSize,
-                                                  fontWeight:
-                                                      FontWeight
-                                                          .bold,
-                                                ),
-                                                count
-                                                    .toString(),
-                                              ),
-                                              Text(
-                                                style: TextStyle(
-                                                  fontSize:
-                                                      theme
-                                                          .mobileTexts
-                                                          .b2
-                                                          .fontSize,
-                                                  fontWeight:
-                                                      FontWeight
-                                                          .bold,
-                                                  color:
-                                                      Colors
-                                                          .grey,
-                                                ),
-                                                '/',
-                                              ),
-                                              Text(
-                                                style: TextStyle(
-                                                  fontSize:
-                                                      theme
-                                                          .mobileTexts
-                                                          .b2
-                                                          .fontSize,
-                                                  fontWeight:
-                                                      FontWeight
-                                                          .bold,
-                                                  color:
-                                                      Colors
-                                                          .grey,
-                                                ),
-                                                "${returnStorageProductProvider(context: context).storageProductListMain.length > 50 ? (returnStorageProductProvider(context: context).storageProductListMain.length / 50).ceil() : 1}",
-                                              ),
-                                            ],
-                                          ),
-                                          IconButton(
-                                            mouseCursor:
-                                                SystemMouseCursors
-                                                    .click,
-                                            onPressed: () {
-                                              if (end !=
-                                                  returnStorageProductProvider()
-                                                      .storageProductListMain
-                                                      .length) {
-                                                navigate(
-                                                  true,
-                                                  returnStorageProductProvider()
-                                                      .storageProductListMain
-                                                      .length,
-                                                );
-                                              }
-                                            },
-                                            icon: Icon(
-                                              size: 20,
-                                              color:
-                                                  end ==
-                                                              returnStorageProductProvider(
-                                                                context:
-                                                                    context,
-                                                              ).storageProductListMain.length ||
-                                                          returnStorageProductProvider(
-                                                                context:
-                                                                    context,
-                                                              ).storageProductListMain.length <=
-                                                              50
-                                                      ? Colors
-                                                          .grey
-                                                          .shade400
-                                                      : Colors.grey.shade800,
-                                              Icons
-                                                  .arrow_forward_sharp,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
-                                  Visibility(
-                                    visible:
-                                        sortIndex == 3 &&
-                                        widget.itemName ==
-                                            null,
-                                    child: Container(
-                                      color: Colors.white,
-                                      child: Row(
-                                        spacing: 3,
-                                        mainAxisAlignment:
-                                            MainAxisAlignment
-                                                .end,
-                                        children: [
-                                          InkWell(
-                                            mouseCursor:
-                                                SystemMouseCursors
-                                                    .click,
-                                            onTap: () {
-                                              returnInventoryUpdatesProvider().dateSet ==
-                                                          null &&
-                                                      returnInventoryUpdatesProvider().rangeStartDate ==
-                                                          null
-                                                  ? mainDatePicker(
-                                                    context:
-                                                        context,
-                                                    theme:
-                                                        theme,
-                                                    singleDate: (
-                                                      date,
-                                                    ) {
-                                                      returnInventoryUpdatesProvider().setDate(
-                                                        date!,
-                                                      );
-                                                    },
-                                                    rangeDate: (
-                                                      firstDate,
-                                                      lastDate,
-                                                    ) {
-                                                      returnInventoryUpdatesProvider().setRange(
-                                                        firstDate!,
-                                                        lastDate ??
-                                                            DateTime.now(),
-                                                      );
-                                                    },
-                                                  )
-                                                  : returnInventoryUpdatesProvider()
-                                                      .clearDate();
-                                            },
-                                            child: Padding(
-                                              padding:
-                                                  const EdgeInsets.all(
-                                                    10.0,
-                                                  ),
-                                              child: Row(
-                                                spacing: 4,
-                                                children: [
-                                                  Icon(
-                                                    size:
-                                                        22,
-                                                    color:
-                                                        theme.lightModeColor.secColor200,
-                                                    returnInventoryUpdatesProvider(
-                                                                  context:
-                                                                      context,
-                                                                ).dateSet ==
-                                                                null &&
-                                                            returnInventoryUpdatesProvider(
-                                                                  context:
-                                                                      context,
-                                                                ).rangeStartDate ==
-                                                                null
-                                                        ? Icons.calendar_month
-                                                        : Icons.clear,
-                                                  ),
-                                                  Text(
-                                                    style: TextStyle(
-                                                      fontSize:
-                                                          theme.mobileTexts.b2.fontSize,
-                                                    ),
-                                                    returnInventoryUpdatesProvider(
-                                                                  context:
-                                                                      context,
-                                                                ).dateSet !=
-                                                                null ||
-                                                            returnInventoryUpdatesProvider(
-                                                                  context:
-                                                                      context,
-                                                                ).rangeStartDate !=
-                                                                null
-                                                        ? 'Clear'
-                                                        : 'Set Date',
-                                                  ),
-                                                ],
-                                              ),
-                                            ),
-                                          ),
-                                        ],
                                       ),
                                     ),
                                   ),

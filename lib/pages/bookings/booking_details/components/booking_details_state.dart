@@ -23,6 +23,7 @@ import 'package:stockall/constants/functions.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/book_room/book_room_page.dart';
 import 'package:stockall/pages/bookings/book_room/components/booking_price_breakdown.dart';
+import 'package:stockall/pages/bookings/booking_details/components/admin_booking_edit_dialog.dart';
 import 'package:stockall/pages/bookings/booking_details/components/booking_cancel_dialog.dart';
 import 'package:stockall/pages/bookings/booking_details/components/booking_delete_dialog.dart';
 import 'package:stockall/pages/bookings/booking_details/components/booking_overpayment_dialog.dart';
@@ -33,6 +34,7 @@ import 'package:stockall/pages/bookings/booking_details/components/early_checkin
 import 'package:stockall/pages/bookings/booking_details/components/extra_service_dialog.dart';
 import 'package:stockall/pages/bookings/booking_details/components/overstay_charge_dialog.dart';
 import 'package:stockall/pages/bookings/booking_details/components/room_service_dialog.dart';
+import 'package:stockall/pages/bookings/booking_details/components/waive_balance_dialog.dart';
 import 'package:stockall/pages/bookings/components/booking_chips.dart';
 import 'package:stockall/pages/bookings/components/booking_customer_picker.dart';
 import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
@@ -211,18 +213,30 @@ mixin BookingDetailsState<T extends StatefulWidget>
             );
             if (booking == null) return;
             final money = provider.bookingMoneyFor(booking);
-            final payments = [
-              ...provider.receiptsForBooking(booking.uuid),
-              ...provider.invoicePaymentsForBooking(
-                booking.uuid,
-              ),
-            ];
+            final payments = provider.visiblePaymentsForBooking(
+              booking.uuid,
+            );
             final orders = provider.ordersForBooking(
               booking.uuid,
             );
             final services = roomServicesNewestFirst(
               booking,
             );
+            if (value == 'admin_edit') {
+              final updated = await showAdminBookingEditDialog(
+                context: context,
+                theme: theme,
+                booking: booking,
+              );
+              if (updated == true && mounted) {
+                _lastAltKey = null;
+                final latest = provider.bookingByUuid(bookingUuid);
+                if (latest != null) _projectBookingDetails(latest);
+                setState(() {});
+                _snack('Booking updated.');
+              }
+              return;
+            }
             if (value == 'print') {
               await printBookingDetails(
                 context: context,
@@ -306,6 +320,36 @@ mixin BookingDetailsState<T extends StatefulWidget>
                     ),
                   ),
                 ],
+                if (authorization(
+                  authorized: Authorizations().adminRecordEdit,
+                ))
+                  PopupMenuItem<String>(
+                    value: 'admin_edit',
+                    child: Row(
+                      spacing: 10,
+                      children: [
+                        Icon(
+                          Icons.admin_panel_settings_outlined,
+                          size: 18,
+                          color:
+                              theme
+                                  .lightModeColor
+                                  .prColor300,
+                        ),
+                        Text(
+                          'Admin Edit',
+                          style: TextStyle(
+                            fontSize:
+                                theme
+                                    .mobileTexts
+                                    .b3
+                                    .fontSize,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 if (canRestrictRoomOrders())
                   () {
                     final booking =
@@ -666,6 +710,60 @@ mixin BookingDetailsState<T extends StatefulWidget>
       if (latest != null) _projectBookingDetails(latest);
     }
     if (saved) _snack('Payment saved.');
+  }
+
+  Future<void> waiveBalance(
+    ThemeProvider theme,
+    BookingRecord booking,
+  ) async {
+    if (!authorization(
+      authorized: Authorizations().waiveBookingBalance,
+    )) {
+      _info(
+        theme,
+        'Not Allowed',
+        'Waiving balance needs the Waive Booking Balance permission.',
+      );
+      return;
+    }
+    final provider = returnBookingRecordsProvider();
+    final maxWaive = provider.waivableBalanceFor(booking);
+    if (maxWaive <= bookingMoneyTolerance) {
+      _info(
+        theme,
+        'No Balance to Waive',
+        'This booking has no remaining room balance to waive.',
+      );
+      return;
+    }
+    final amount = await showWaiveBalanceDialog(
+      context: context,
+      theme: theme,
+      booking: booking,
+      maxBalance: maxWaive,
+    );
+    if (amount == null || !mounted) return;
+    _setBusy(true);
+    final res = await provider.waiveBalance(
+      booking: booking,
+      amount: amount,
+    );
+    _setBusy(false);
+    if (!mounted) return;
+    if (!res.isOk) {
+      _info(
+        theme,
+        'Waive Failed',
+        res.error ?? 'Could not waive balance. Please try again.',
+      );
+      return;
+    }
+    _lastAltKey = null;
+    final latest = provider.bookingByUuid(bookingUuid);
+    if (latest != null) _projectBookingDetails(latest);
+    _snack(
+      'Waived ${formatMoneyMid(amount: amount, context: context)} from balance.',
+    );
   }
 
   Future<void> refundOverpayment(
@@ -1172,7 +1270,7 @@ mixin BookingDetailsState<T extends StatefulWidget>
     } else {
       final message =
           isEarly
-              ? '${bookingCustomerText(booking)} is checking in early. The stay start will update from ${formatDateWithTime(booking.start)} to Now and the bill will recalculate for the extra time.'
+              ? '${bookingCustomerText(booking)} is checking in before ${formatDateWithTime(booking.start)}. Checking in now will immediately make ${booking.roomName} Active, update the stay start to Now, and recalculate the bill to include the early check-in.'
               : 'Check in ${bookingCustomerText(booking)} to ${booking.roomName}?';
       final ok = await confirmHotelAction(
         context: context,
@@ -1447,11 +1545,12 @@ mixin BookingDetailsState<T extends StatefulWidget>
       );
     }
     final now = DateTime.now();
-    // The booking's payments and refunds, and its invoices' payments.
-    final receipts = [
-      ...provider.receiptsForBooking(booking.uuid),
-      ...provider.invoicePaymentsForBooking(booking.uuid),
-    ]..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    // The booking's payments and refunds, and its invoices' payments,
+    // scoped to receipts the current user is allowed to view.
+    final totalPaymentsCount =
+        provider.receiptsForBooking(booking.uuid).length +
+        provider.invoicePaymentsForBooking(booking.uuid).length;
+    final receipts = provider.visiblePaymentsForBooking(booking.uuid);
     final money = provider.bookingMoneyFor(booking);
     final room = returnRoomsProvider(
       context: context,
@@ -1485,7 +1584,12 @@ mixin BookingDetailsState<T extends StatefulWidget>
             const SizedBox(height: 25),
             _moneySection(theme, booking, money),
             const SizedBox(height: 25),
-            _paymentsSection(theme, receipts),
+            _paymentsSection(
+              theme,
+              receipts,
+              hasHiddenPayments:
+                  receipts.isEmpty && totalPaymentsCount > 0,
+            ),
             const SizedBox(height: 25),
             _ordersSection(theme, booking),
             const SizedBox(height: 25),
@@ -2111,6 +2215,16 @@ mixin BookingDetailsState<T extends StatefulWidget>
           authorized:
               Authorizations().manageBookingPayments,
         );
+    final waivable =
+        canPay
+            ? returnBookingRecordsProvider().waivableBalanceFor(booking)
+            : 0.0;
+    final hasWaiveBalance =
+        waivable > bookingMoneyTolerance &&
+        authorization(
+          authorized:
+              Authorizations().waiveBookingBalance,
+        );
     final hasRefund =
         refundable > bookingMoneyTolerance &&
         authorization(
@@ -2123,6 +2237,7 @@ mixin BookingDetailsState<T extends StatefulWidget>
         !canCheckOut(booking, now);
 
     if (!hasPrimaryPay &&
+        !hasWaiveBalance &&
         !hasRefund &&
         buttons.isEmpty &&
         !showCheckOutHint) {
@@ -2146,6 +2261,14 @@ mixin BookingDetailsState<T extends StatefulWidget>
               themeProvider: theme,
               text: 'Add Payment',
               action: () => addPayment(booking),
+            ),
+          if (hasWaiveBalance)
+            _outlinedButton(
+              theme,
+              text: 'Waive Balance',
+              icon: Icons.money_off_csred_rounded,
+              color: Colors.teal.shade700,
+              onTap: () => waiveBalance(theme, booking),
             ),
           if (hasRefund)
             _outlinedButton(
@@ -2406,8 +2529,9 @@ mixin BookingDetailsState<T extends StatefulWidget>
 
   Widget _paymentsSection(
     ThemeProvider theme,
-    List<TempMainReceipt> receipts,
-  ) {
+    List<TempMainReceipt> receipts, {
+    bool hasHiddenPayments = false,
+  }) {
     final rejected =
         returnReceiptProviderSingle()
             .rejectedReceipts()
@@ -2430,7 +2554,9 @@ mixin BookingDetailsState<T extends StatefulWidget>
                   ? Padding(
                     padding: const EdgeInsets.all(12),
                     child: Text(
-                      'No payments yet.',
+                      hasHiddenPayments
+                          ? 'No payments recorded by you yet.'
+                          : 'No payments yet.',
                       style: TextStyle(
                         fontSize:
                             theme.mobileTexts.b4.fontSize,

@@ -74,7 +74,12 @@ class _AddCustomerDesktopState
       return;
     }
     final cleanIdNumber = widget.idNumberController.text.trim();
-    final currentDept = returnDepartmentProvider().currentDepartment();
+    final customersByDept =
+        returnShopProvider().userShop()?.customersByDepartment == true;
+    final currentDept =
+        customersByDept
+            ? returnDepartmentProvider().currentDepartment()
+            : null;
     // Without the Departments field the customer keeps its departments.
     final editDepts = canEditCustomerDepartments();
     if (widget.customer == null) {

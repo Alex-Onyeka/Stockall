@@ -39,6 +39,74 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
   late final TextEditingController customExtraHoursController;
   late int defaultLateCheckOutBillingMode;
   late final TextEditingController customLateCheckOutController;
+  late int roomChangeBillingPolicy;
+
+  // Saved snapshot for detecting unsaved changes on exit.
+  late TimeOfDay _savedStartTime;
+  late TimeOfDay _savedEndTime;
+  late bool _savedAutoReadyEnabled;
+  late String _savedMinutesText;
+  late bool _savedAllowGracePeriod;
+  late String _savedGraceMinutesText;
+  late int _savedEarlyMode;
+  late String _savedEarlyCustomText;
+  late int _savedLateMode;
+  late String _savedLateCustomText;
+  late int _savedRoomChangePolicy;
+
+  void _snapshotSavedValues() {
+    _savedStartTime = startTime;
+    _savedEndTime = endTime;
+    _savedAutoReadyEnabled = autoReadyEnabled;
+    _savedMinutesText = minutesController.text.trim();
+    _savedAllowGracePeriod = allowGracePeriod;
+    _savedGraceMinutesText = graceMinutesController.text.trim();
+    savedBookingsUnderDepartment = bookingsUnderDepartment;
+    _savedEarlyMode = defaultEarlyCheckInBillingMode;
+    _savedEarlyCustomText = customExtraHoursController.text.trim();
+    _savedLateMode = defaultLateCheckOutBillingMode;
+    _savedLateCustomText = customLateCheckOutController.text.trim();
+    _savedRoomChangePolicy = roomChangeBillingPolicy;
+  }
+
+  bool get _hasUnsavedChanges {
+    return startTime != _savedStartTime ||
+        endTime != _savedEndTime ||
+        autoReadyEnabled != _savedAutoReadyEnabled ||
+        (autoReadyEnabled &&
+            minutesController.text.trim() != _savedMinutesText) ||
+        allowGracePeriod != _savedAllowGracePeriod ||
+        (allowGracePeriod &&
+            graceMinutesController.text.trim() != _savedGraceMinutesText) ||
+        (departmentsOn &&
+            bookingsUnderDepartment != savedBookingsUnderDepartment) ||
+        defaultEarlyCheckInBillingMode != _savedEarlyMode ||
+        (defaultEarlyCheckInBillingMode == FullTimeBillingMode.customAmount &&
+            customExtraHoursController.text.trim() != _savedEarlyCustomText) ||
+        defaultLateCheckOutBillingMode != _savedLateMode ||
+        (defaultLateCheckOutBillingMode == FullTimeBillingMode.customAmount &&
+            customLateCheckOutController.text.trim() !=
+                _savedLateCustomText) ||
+        roomChangeBillingPolicy != _savedRoomChangePolicy;
+  }
+
+  Future<void> _handleBack(ThemeProvider theme) async {
+    if (!_hasUnsavedChanges) {
+      if (mounted) Navigator.of(context).pop();
+      return;
+    }
+    final shouldExit = await confirmHotelAction(
+      context: context,
+      theme: theme,
+      title: 'Exit Without Saving?',
+      message:
+          'You have unsaved changes in Room Settings. Your settings will not be saved if you exit now.',
+      actionButtonText: 'Exit Without Saving',
+    );
+    if (shouldExit && mounted) {
+      Navigator.of(context).pop();
+    }
+  }
 
   @override
   void initState() {
@@ -82,6 +150,10 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
               ? formatLargeNumberDouble(defaultLateCustom)
               : '',
     );
+    roomChangeBillingPolicy =
+        shop?.effectiveRoomChangeBillingPolicy ??
+        RoomChangeBillingPolicy.chooseDuringChange;
+    _snapshotSavedValues();
   }
 
   @override
@@ -209,6 +281,7 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
       defaultEarlyCheckInCustomAmount: defaultEarlyCustomAmount,
       defaultLateCheckOutBillingMode: defaultLateCheckOutBillingMode,
       defaultLateCheckOutCustomAmount: defaultLateCustomAmount,
+      roomChangeBillingPolicy: roomChangeBillingPolicy,
     );
     if (!mounted) return;
     if (res != 1) {
@@ -224,9 +297,7 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
       );
       return;
     }
-    if (departmentsOn) {
-      savedBookingsUnderDepartment = bookingsUnderDepartment;
-    }
+    _snapshotSavedValues();
     // The booking lists read the new rule.
     returnBookingRecordsProvider().refreshVisibility();
     ScaffoldMessenger.maybeOf(context)?.showSnackBar(
@@ -263,12 +334,15 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
                 ),
               ),
             )
-            : ListView(
-              padding: EdgeInsets.symmetric(
-                horizontal: isDesktop ? 24 : 16,
-                vertical: isDesktop ? 12 : 16,
-              ),
+            : Column(
               children: [
+                Expanded(
+                  child: ListView(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isDesktop ? 24 : 16,
+                      vertical: isDesktop ? 12 : 16,
+                    ),
+                    children: [
                 _sectionTitle(theme, 'Default Booking Times'),
                 const SizedBox(height: 4),
                 Text(
@@ -378,6 +452,102 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
                       });
                     },
                     onCustomAmountChanged: () => setState(() {}),
+                  ),
+                ),
+                const SizedBox(height: 22),
+                _sectionTitle(theme, 'Room Change Billing'),
+                const SizedBox(height: 4),
+                Text(
+                  'Choose how staff handle billing when moving a guest to another room mid-stay.',
+                  style: TextStyle(
+                    fontSize: theme.mobileTexts.b4.fontSize,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                _card(
+                  child: Column(
+                    spacing: 8,
+                    children: [
+                      for (final policy
+                          in RoomChangeBillingPolicy.orderedPolicies)
+                        InkWell(
+                          borderRadius: BorderRadius.circular(10),
+                          mouseCursor: SystemMouseCursors.click,
+                          onTap:
+                              () => setState(
+                                () => roomChangeBillingPolicy = policy,
+                              ),
+                          child: Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(11),
+                            decoration: BoxDecoration(
+                              color:
+                                  roomChangeBillingPolicy == policy
+                                      ? theme.lightModeColor.prColor300
+                                          .withValues(alpha: 0.06)
+                                      : Colors.white,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color:
+                                    roomChangeBillingPolicy == policy
+                                        ? theme.lightModeColor.prColor300
+                                        : Colors.grey.shade300,
+                                width:
+                                    roomChangeBillingPolicy == policy ? 1.5 : 1,
+                              ),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 10,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 1),
+                                  child: Icon(
+                                    roomChangeBillingPolicy == policy
+                                        ? Icons.radio_button_checked_rounded
+                                        : Icons.radio_button_off_rounded,
+                                    size: 20,
+                                    color:
+                                        roomChangeBillingPolicy == policy
+                                            ? theme.lightModeColor.prColor300
+                                            : Colors.grey.shade500,
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    spacing: 3,
+                                    children: [
+                                      Text(
+                                        RoomChangeBillingPolicy.label(policy),
+                                        style: TextStyle(
+                                          fontSize:
+                                              theme.mobileTexts.b3.fontSize,
+                                          fontWeight: FontWeight.bold,
+                                          color: Colors.grey.shade900,
+                                        ),
+                                      ),
+                                      Text(
+                                        RoomChangeBillingPolicy.description(
+                                          policy,
+                                        ),
+                                        style: TextStyle(
+                                          fontSize:
+                                              theme.mobileTexts.b4.fontSize,
+                                          color: Colors.grey.shade600,
+                                          height: 1.35,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 22),
@@ -672,40 +842,70 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 24),
-                MainButtonP(
-                  themeProvider: theme,
-                  text: isLoading ? 'Saving...' : 'Save Settings',
-                  action: isLoading ? () {} : () => _save(theme),
+              ],
+            ),
                 ),
-                const SizedBox(height: 12),
+                SafeArea(
+                  top: false,
+                  child: Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      border: Border(
+                        top: BorderSide(color: Colors.grey.shade200),
+                      ),
+                    ),
+                    padding: EdgeInsets.fromLTRB(
+                      isDesktop ? 24 : 16,
+                      24,
+                      isDesktop ? 24 : 16,
+                      12,
+                    ),
+                    child: MainButtonP(
+                      themeProvider: theme,
+                      text: isLoading ? 'Saving...' : 'Save Settings',
+                      action: isLoading ? () {} : () => _save(theme),
+                    ),
+                  ),
+                ),
               ],
             );
 
     if (!isDesktop) {
-      return Scaffold(
-        backgroundColor: Colors.white,
-        appBar: appBar(
-          context: context,
-          title: 'Room Settings',
-          backAction: () => Navigator.of(context).pop(),
+      return PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _handleBack(theme);
+        },
+        child: Scaffold(
+          backgroundColor: Colors.white,
+          appBar: appBar(
+            context: context,
+            title: 'Room Settings',
+            backAction: () => _handleBack(theme),
+          ),
+          body: bodyContent,
         ),
-        body: bodyContent,
       );
     }
 
-    return DesktopCenterContainer(
-      mainWidget: Column(
-        children: [
-          const SizedBox(height: 10),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  mouseCursor: SystemMouseCursors.click,
-                  onTap: () => Navigator.of(context).pop(),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _handleBack(theme);
+      },
+      child: DesktopCenterContainer(
+        mainWidget: Column(
+          children: [
+            const SizedBox(height: 10),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    mouseCursor: SystemMouseCursors.click,
+                    onTap: () => _handleBack(theme),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       vertical: 6,
@@ -747,6 +947,7 @@ class _RoomSettingsPageState extends State<RoomSettingsPage> {
           const Divider(height: 1),
           Expanded(child: bodyContent),
         ],
+      ),
       ),
     );
   }

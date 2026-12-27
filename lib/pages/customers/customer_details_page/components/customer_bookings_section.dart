@@ -33,11 +33,14 @@ class CustomerBookingsSection extends StatelessWidget {
     returnReceiptProvider(context);
     returnInvoicesProvider(context: context);
     returnOrdersProvider(context: context);
+    final customersByDept =
+        returnShopProvider(context: context).userShop()?.customersByDepartment ==
+        true;
     final bookings =
         uuid == null
             ? const <BookingRecord>[]
             : customerBookings(
-              provider.bookings(),
+              customersByDept ? provider.bookings() : provider.bookingsMain,
               uuid,
               now,
             ).take(shown).toList();

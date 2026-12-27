@@ -261,6 +261,7 @@ class Authorizations {
   String viewItemQuantity = 'View Item Quantity';
   String setCustomReceiptCreatedDate =
       'Set Custom Receipt Created Date';
+  String adminRecordEdit = 'Admin Record Edit';
   String toggleTrackCart = 'Toggle Track Cart';
   String toggleManageOnlineCart =
       'Toggle Manage Online Cart';
@@ -348,6 +349,7 @@ class Authorizations {
   String manageEarlyBookingExtraHoursCost =
       'Manage Early Booking Extra Hours Cost';
   String manageBookingPayments = 'Manage Booking Payments';
+  String waiveBookingBalance = 'Waive Booking Balance';
   String manageBookingExtraServices =
       'Manage Booking Extra Services';
   String manageBookingRoomServices =

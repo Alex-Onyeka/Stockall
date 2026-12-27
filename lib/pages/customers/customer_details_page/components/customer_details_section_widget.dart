@@ -209,9 +209,9 @@ class CustomerDetailsSectionWidget extends StatelessWidget {
                       ],
                     ),
                   ],
-                  if (returnShopProvider()
-                          .userShop()
-                          ?.manageDepartments ==
+                  if (returnShopProvider(
+                        context: context,
+                      ).userShop()?.customersByDepartment ==
                       true)
                     Row(
                       spacing: 5,

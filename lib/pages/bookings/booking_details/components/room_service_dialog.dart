@@ -9,7 +9,7 @@ import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/date_picker_function.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
-import 'package:stockall/pages/room_attendants/components/room_attendant_picker.dart';
+import 'package:stockall/pages/sub_staffs/components/sub_staff_picker.dart';
 import 'package:stockall/providers/theme_provider.dart';
 import 'package:stockall/services/auth_service.dart';
 
@@ -37,14 +37,14 @@ Future<BookingRoomService?> showRoomServiceDialog({
     subStaffUuid = editing.subStaffUuid;
     subStaffName = editing.subStaffName;
   } else {
-    final attendants = returnRoomAttendantsProvider().attendantsMain;
+    final attendants = returnSubStaffProvider().subStaffsMain;
     final room = returnRoomsProvider().roomByUuid(roomUuid);
     subStaffUuid = defaultRoomServiceAttendant(
       room?.getAttendantUuids() ?? const [],
-      attendants.map((a) => a.uuid),
+      attendants.map((a) => a.uuid).whereType<String>(),
     );
     subStaffName =
-        attendants.where((a) => a.uuid == subStaffUuid).firstOrNull?.name;
+        attendants.where((a) => a.uuid == subStaffUuid).firstOrNull?.staffName;
   }
 
   return showDialog<BookingRoomService>(
@@ -53,15 +53,16 @@ Future<BookingRoomService?> showRoomServiceDialog({
       return StatefulBuilder(
         builder: (context, setState) {
           Future<void> changeAttendant() async {
-            final picked = await showRoomAttendantPicker(
+            final picked = await showSubStaffPicker(
               context: context,
               title: 'Choose Room Attendant',
               excludeUuids: {if (subStaffUuid != null) subStaffUuid!},
+              roomAttendantsOnly: true,
             );
             if (picked.isEmpty) return;
             setState(() {
               subStaffUuid = picked.first.uuid;
-              subStaffName = picked.first.name;
+              subStaffName = picked.first.staffName;
             });
           }
 

@@ -6,6 +6,7 @@ import 'package:stockall/classes/temp_product_class/prices_class/product_prices_
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
+import 'package:stockall/components/alert_dialogues/select_range_dialog.dart';
 import 'package:stockall/components/major/empty_widget_display.dart';
 import 'package:stockall/components/text_fields/general_textfield.dart';
 import 'package:stockall/constants/calculations.dart';
@@ -343,7 +344,11 @@ class _TotalServicesViewState extends State<TotalServicesView> {
     if (anyFailed) _showBulkError('deleted');
   }
 
-  Widget _buildSelectionActionBar() {
+  Widget _buildSelectionActionBar(List<ServiceModel> visibleServices) {
+    final visibleUuids = visibleServices.map((s) => s.uuid).toList();
+    final allSelected =
+        visibleUuids.isNotEmpty &&
+        visibleUuids.every(_selectedServiceUuids.contains);
     return Padding(
       padding: const EdgeInsets.fromLTRB(15, 10, 15, 4),
       child: Center(
@@ -351,6 +356,44 @@ class _TotalServicesViewState extends State<TotalServicesView> {
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
+              ProductSelectionActionButton(
+                title: allSelected ? 'Deselect All' : 'Select All',
+                icon:
+                    allSelected
+                        ? Icons.deselect_outlined
+                        : Icons.select_all_rounded,
+                color: widget.theme.lightModeColor.prColor300,
+                action: () {
+                  setState(() {
+                    if (allSelected) {
+                      _selectedServiceUuids.removeAll(visibleUuids);
+                    } else {
+                      _selectedServiceUuids.addAll(visibleUuids);
+                    }
+                  });
+                },
+              ),
+              ProductSelectionActionButton(
+                title: 'Select Range',
+                icon: Icons.linear_scale_rounded,
+                color: widget.theme.lightModeColor.prColor300,
+                action: () async {
+                  final range = await showSelectRangeDialog(
+                    context: context,
+                    theme: widget.theme,
+                    itemNames: visibleServices.map((s) => s.name).toList(),
+                    itemLabel: 'services',
+                  );
+                  if (range == null || !mounted) return;
+                  setState(() {
+                    _selectedServiceUuids.addAll(
+                      visibleServices
+                          .sublist(range.start, range.end + 1)
+                          .map((s) => s.uuid),
+                    );
+                  });
+                },
+              ),
               if (authorization(authorized: Authorizations().addServices))
                 ProductSelectionActionButton(
                   title: 'Duplicate',
@@ -404,7 +447,9 @@ class _TotalServicesViewState extends State<TotalServicesView> {
     List<ServiceModel> source,
     bool isSelectMode,
   ) {
-    if (isSelectMode) return _buildSelectionActionBar();
+    if (isSelectMode) {
+      return _buildSelectionActionBar(_applyAvailabilityFilter(source));
+    }
     final allCount = source.length;
     final availCount =
         source

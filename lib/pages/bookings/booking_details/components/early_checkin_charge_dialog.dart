@@ -98,7 +98,7 @@ Future<EarlyCheckInChoice?> showEarlyCheckInChargeDialog({
           ];
 
           final baseMessage =
-              '${bookingCustomerText(booking)} is checking in before ${formatDateWithTime(booking.start)}. Review how to handle the early check-in below.';
+              '${bookingCustomerText(booking)} is checking in before ${formatDateWithTime(booking.start)}. Checking in now will immediately make ${booking.roomName} Active, update the stay start to Now, and recalculate the bill to include the early check-in.';
           final message =
               housekeepingWarning != null && housekeepingWarning.isNotEmpty
                   ? '$housekeepingWarning $baseMessage'

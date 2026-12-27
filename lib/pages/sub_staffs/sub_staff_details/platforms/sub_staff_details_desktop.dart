@@ -7,6 +7,7 @@ import 'package:stockall/pages/invoices/invoice_page/invoice_page_desktop.dart';
 import 'package:stockall/pages/products/storage_page/storage_item_history_page/item_history_page.dart';
 import 'package:stockall/pages/sales/total_sales/total_sales_page.dart';
 import 'package:stockall/pages/sub_staffs/sub_staff_details/components/sub_staff_details_section_widget.dart';
+import 'package:stockall/pages/sub_staffs/sub_staff_details/components/sub_staff_hotel_sections.dart';
 import 'package:stockall/pages/sub_staffs/sub_staff_details/components/sub_staff_sales_section.dart';
 import 'package:stockall/pages/sub_staffs/sub_staff_details/components/sub_staff_storage_history_section.dart';
 
@@ -231,6 +232,16 @@ class _SubStaffDetailsPageDesktopState
                             ),
                             child: SubStaffSalesSection(
                               subStaffUuid: subStaff.uuid!,
+                            ),
+                          ),
+                        if (subStaff.isRoomAttendantEnabled &&
+                            subStaff.uuid != null)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10.0,
+                            ),
+                            child: SubStaffHotelSections(
+                              subStaff: subStaff,
                             ),
                           ),
                         const SizedBox(height: 30),

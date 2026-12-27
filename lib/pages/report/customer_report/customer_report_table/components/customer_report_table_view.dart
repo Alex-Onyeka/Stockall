@@ -158,7 +158,7 @@ class CustomerReportEnv {
     CustomerReportAccess access() {
       final s = shopSingle();
       return CustomerReportAccess(
-        departmentsEnabled: s?.manageDepartments == true,
+        departmentsEnabled: s?.customersByDepartment == true,
         canViewAllDepartments: authorization(
           authorized: Authorizations().viewAllDepartments,
         ),

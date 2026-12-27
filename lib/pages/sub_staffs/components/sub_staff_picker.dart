@@ -15,6 +15,7 @@ Future<List<TempSubStaff>> showSubStaffPicker({
   Set<String> excludeUuids = const {},
   bool multiple = false,
   String confirmText = 'Assign',
+  bool roomAttendantsOnly = false,
 }) async {
   final picked = await showDialog<List<TempSubStaff>>(
     context: context,
@@ -24,6 +25,7 @@ Future<List<TempSubStaff>> showSubStaffPicker({
           excludeUuids: excludeUuids,
           multiple: multiple,
           confirmText: confirmText,
+          roomAttendantsOnly: roomAttendantsOnly,
         ),
   );
   return picked ?? const [];
@@ -34,6 +36,7 @@ class SubStaffPickerDialog extends StatefulWidget {
   final Set<String> excludeUuids;
   final bool multiple;
   final String confirmText;
+  final bool roomAttendantsOnly;
 
   const SubStaffPickerDialog({
     super.key,
@@ -41,6 +44,7 @@ class SubStaffPickerDialog extends StatefulWidget {
     this.excludeUuids = const {},
     this.multiple = false,
     this.confirmText = 'Assign',
+    this.roomAttendantsOnly = false,
   });
 
   @override
@@ -57,9 +61,16 @@ class _SubStaffPickerDialogState extends State<SubStaffPickerDialog> {
     super.dispose();
   }
 
+  List<TempSubStaff> _sourceList({required bool listen}) {
+    final provider = returnSubStaffProvider(context: context, listen: listen);
+    return widget.roomAttendantsOnly
+        ? provider.roomAttendantSubStaffs()
+        : provider.subStaffs();
+  }
+
   List<TempSubStaff> _list() {
     final query = searchController.text.trim().toLowerCase();
-    return returnSubStaffProvider(context: context).subStaffs().where((s) {
+    return _sourceList(listen: true).where((s) {
         if (s.uuid == null || widget.excludeUuids.contains(s.uuid)) {
           return false;
         }
@@ -77,8 +88,7 @@ class _SubStaffPickerDialogState extends State<SubStaffPickerDialog> {
   // From the whole list, so ticks hidden by the search still count.
   void _confirm() {
     Navigator.of(context).pop(
-      returnSubStaffProvider()
-          .subStaffs()
+      _sourceList(listen: false)
           .where((s) => selected.contains(s.uuid))
           .toList(),
     );

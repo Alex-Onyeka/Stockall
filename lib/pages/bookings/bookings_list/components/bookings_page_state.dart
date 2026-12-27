@@ -538,7 +538,7 @@ mixin BookingsPageState<T extends StatefulWidget> on State<T> {
         children: [
           Expanded(
             child: Text(
-              'Past bookings: ${_daysText(days, now)}',
+              'Checked-out bookings: ${_daysText(days, now)}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
@@ -617,9 +617,15 @@ mixin BookingsPageState<T extends StatefulWidget> on State<T> {
     final customer = customerUuid;
     final att = attendantUuid;
     final roomsProvider = returnRoomsProvider();
+    final customersByDept =
+        returnShopProvider(context: context).userShop()?.customersByDepartment ==
+        true;
+    final sourceBookings =
+        customer != null && !customersByDept
+            ? provider.bookingsMain
+            : provider.bookings();
     final all =
-        provider
-            .bookings()
+        sourceBookings
             .where((b) {
               if (room != null && b.roomUuid != room) return false;
               if (customer != null && b.customerUuid != customer) return false;
@@ -653,7 +659,7 @@ mixin BookingsPageState<T extends StatefulWidget> on State<T> {
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20.0),
                 child: GeneralTextfieldOnly(
-                  hint: 'Search Customer or Room',
+                  hint: 'Search room, customer, phone, amount, or staff',
                   controller: searchController,
                   lines: 1,
                   theme: theme,

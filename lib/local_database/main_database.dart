@@ -69,6 +69,7 @@ import 'package:stockall/local_database/shop_logos/shop_logos_func.dart';
 import 'package:stockall/local_database/shop_owner/shop_owner_func.dart';
 import 'package:stockall/local_database/storage_item_history/storage_item_histories_func.dart';
 import 'package:stockall/local_database/storage_product/storage_products_func.dart';
+import 'package:stockall/local_database/storage_records/storage_records_func.dart';
 import 'package:stockall/local_database/sub_staff/sub_staff_func.dart';
 import 'package:stockall/local_database/subscription/subscription_func.dart';
 import 'package:stockall/local_database/suppliers_func/suppliers_func.dart';
@@ -348,6 +349,22 @@ class MainDatabase extends ChangeNotifier {
         'StorageItemHistoriesFunc',
         () => StorageItemHistoriesFunc().init(),
       );
+      await _safeInit(
+        'StorageRecordsFunc',
+        () => StorageRecordsFunc().init(),
+      );
+      await _safeInit(
+        'CreatedStorageRecordsFunc',
+        () => CreatedStorageRecordsFunc().init(),
+      );
+      await _safeInit(
+        'UpdatedStorageRecordsFunc',
+        () => UpdatedStorageRecordsFunc().init(),
+      );
+      await _safeInit(
+        'DeletedStorageRecordsFunc',
+        () => DeletedStorageRecordsFunc().init(),
+      );
       await _safeInit('RoomsFunc', () => RoomsFunc().init());
       await _safeInit(
         'RoomCategoriesFunc',
@@ -585,6 +602,22 @@ class MainDatabase extends ChangeNotifier {
       'BusinessSessionFunc',
       () => BusinessSessionFunc().clear(),
     );
+    await _safeClear(
+      'StorageRecordsFunc',
+      () => StorageRecordsFunc().clear(),
+    );
+    await _safeClear(
+      'CreatedStorageRecordsFunc',
+      () => CreatedStorageRecordsFunc().clear(),
+    );
+    await _safeClear(
+      'UpdatedStorageRecordsFunc',
+      () => UpdatedStorageRecordsFunc().clear(),
+    );
+    await _safeClear(
+      'DeletedStorageRecordsFunc',
+      () => DeletedStorageRecordsFunc().clear(),
+    );
     if (includeAuthAndShop) {
       await _safeClear('ShopFunc', () => ShopFunc().clearShop());
       await _safeClear('ShopOwnerFunc', () => ShopOwnerFunc().clearShopOwner());
@@ -602,4 +635,4 @@ class MainDatabase extends ChangeNotifier {
 // GroupProductItem (to 211 or later) when it merges.
 //
 // No code reads this: it only records the number to continue from.
-int highestHiveClassIndex = 210;
+int highestHiveClassIndex = 215;

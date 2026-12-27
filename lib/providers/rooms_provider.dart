@@ -145,6 +145,16 @@ class RoomsProvider extends ChangeNotifier {
     notifyListeners();
   }
 
+  void selectRoomsBulk(Iterable<String> uuids) {
+    selectedRoomUuids.addAll(uuids);
+    notifyListeners();
+  }
+
+  void deselectRoomsBulk(Iterable<String> uuids) {
+    selectedRoomUuids.removeAll(uuids);
+    notifyListeners();
+  }
+
   List<RoomClass> selectedRooms() =>
       roomsMain
           .where((r) => selectedRoomUuids.contains(r.uuid))

@@ -32,7 +32,6 @@ import 'package:stockall/pages/categories/categories_page.dart';
 import 'package:stockall/pages/custom_printing_page/custom_printing_page.dart';
 import 'package:stockall/pages/departments/departments_dashboard.dart';
 import 'package:stockall/pages/profile/profile_page.dart';
-import 'package:stockall/pages/room_attendants/room_attendants_page.dart';
 import 'package:stockall/pages/service_attendants/service_attendants_page.dart';
 import 'package:stockall/pages/settings/components/clear_total_cache_widget.dart';
 import 'package:stockall/pages/settings/components/view_app_logs_widget.dart';
@@ -356,30 +355,6 @@ class _SettingsItemsListState
                 ),
               ),
               ToggleManageHotel(),
-              Visibility(
-                visible:
-                    authorization(
-                      authorized:
-                          Authorizations()
-                              .viewRoomAttendants,
-                    ) &&
-                    (shop(context)?.manageHotel == true),
-                child: NavListTileDesktopAlt(
-                  height: 18,
-                  action: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder:
-                            (context) =>
-                                const RoomAttendantsPage(),
-                      ),
-                    );
-                  },
-                  title: 'Manage Room Attendants',
-                  icon: Icons.cleaning_services_outlined,
-                ),
-              ),
               // ToggleWholeSaleSwitch(),
               ManageDepartmentsToggleSwitch(),
               Visibility(

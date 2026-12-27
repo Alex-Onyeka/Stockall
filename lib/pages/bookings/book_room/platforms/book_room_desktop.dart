@@ -63,9 +63,16 @@ class _BookRoomDesktopState extends State<BookRoomDesktop>
                 title: isEditing ? 'Edit Booking' : 'Book Room',
                 backAction: () => handleBack(theme),
               ),
-              body: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(25, 10, 25, 30),
-                child: bookingForm(theme),
+              body: Column(
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(25, 10, 25, 20),
+                      child: bookingForm(theme),
+                    ),
+                  ),
+                  bookingBottomButton(theme, horizontalPadding: 25),
+                ],
               ),
             ),
           ),

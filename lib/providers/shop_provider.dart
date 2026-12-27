@@ -2182,6 +2182,7 @@ class ShopProvider extends ChangeNotifier {
     double? defaultEarlyCheckInCustomAmount,
     int? defaultLateCheckOutBillingMode,
     double? defaultLateCheckOutCustomAmount,
+    int? roomChangeBillingPolicy,
   }) async {
     final shop = userShop();
     if (shop == null || shop.shopId == null) return 0;
@@ -2209,6 +2210,8 @@ class ShopProvider extends ChangeNotifier {
                       defaultLateCheckOutBillingMode ?? 0,
                   'default_late_check_out_custom_amount':
                       defaultLateCheckOutCustomAmount,
+                  if (roomChangeBillingPolicy != null)
+                    'room_change_billing_policy': roomChangeBillingPolicy,
                 })
                 .eq('shop_id', shop.shopId!)
                 .select()
@@ -2236,6 +2239,9 @@ class ShopProvider extends ChangeNotifier {
             defaultLateCheckOutBillingMode ?? 0;
         shop.defaultLateCheckOutCustomAmount =
             defaultLateCheckOutCustomAmount;
+        if (roomChangeBillingPolicy != null) {
+          shop.roomChangeBillingPolicy = roomChangeBillingPolicy;
+        }
         await ShopFunc().updateShop(shop);
         await UpdatedShopFunc().createUpdatedShop(UpdatedShop(shop: shop));
       }
@@ -2366,6 +2372,55 @@ class ShopProvider extends ChangeNotifier {
   }
 
   bool manageCustomerAccount = false;
+
+  bool manageCustomersUnderDepartmentLoading = false;
+
+  Future<int> toggleManageCustomersUnderDepartment() async {
+    final shop = userShop();
+    if (shop == null || shop.shopId == null) return 0;
+    final nextValue = !(shop.manageCustomersUnderDepartment ?? true);
+    final isOnline = await connectivity.isOnline();
+    manageCustomersUnderDepartmentLoading = true;
+    notifyListeners();
+    try {
+      if (isOnline) {
+        final res =
+            await supabase
+                .from('shops')
+                .update({
+                  'manage_customers_under_department': nextValue,
+                })
+                .eq('shop_id', shop.shopId!)
+                .select()
+                .maybeSingle();
+        if (res == null) {
+          await mainLocalLog(
+            'Toggle Manage Customers Under Department Update Failed',
+          );
+          manageCustomersUnderDepartmentLoading = false;
+          notifyListeners();
+          return 0;
+        }
+        await _applyUpdatedShopResponse(res);
+      } else {
+        shop.updatedAt = DateTime.now();
+        shop.manageCustomersUnderDepartment = nextValue;
+        await ShopFunc().updateShop(shop);
+        await UpdatedShopFunc().createUpdatedShop(UpdatedShop(shop: shop));
+      }
+      manageCustomersUnderDepartmentLoading = false;
+      returnCustomersSingle().notifyListeners();
+      notifyListeners();
+      return 1;
+    } catch (e) {
+      await mainLocalLog(
+        'Error Toggling Manage Customers Under Department: $e',
+      );
+      manageCustomersUnderDepartmentLoading = false;
+      notifyListeners();
+      return 0;
+    }
+  }
 
   Future<int> toggleManageCustomerAccount() async {
     bool isOnline = await connectivity.isOnline();

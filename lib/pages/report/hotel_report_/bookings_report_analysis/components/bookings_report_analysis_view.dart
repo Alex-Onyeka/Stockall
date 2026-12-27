@@ -51,8 +51,8 @@ class _BookingsReportAnalysisViewState
   }
 
   Map<String, String> get _attendantNames => {
-    for (final a in returnRoomAttendantsProvider().attendantsMain)
-      a.uuid: a.name,
+    for (final a in returnSubStaffProvider().subStaffsMain)
+      if (a.uuid != null) a.uuid!: a.staffName ?? 'Sub Staff',
   };
 
   Map<String, String> get _departmentNames => {

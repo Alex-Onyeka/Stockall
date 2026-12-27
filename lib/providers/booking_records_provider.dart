@@ -259,6 +259,7 @@ class BookingRecordsProvider extends ChangeNotifier {
   // device's, plus any read from the server, minus those waiting to be
   // deleted. Each receipt once. Sales made from the booking (which also
   // carry its uuid) aren't payments and are left out.
+  // Unfiltered: used for balance, refund, and delete-validation logic.
   List<TempMainReceipt> receiptsForBooking(String bookingUuid) {
     final local =
         returnReceiptProviderSingle().receipts
@@ -276,10 +277,48 @@ class BookingRecordsProvider extends ChangeNotifier {
       ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
   }
 
+  // Whether the current user can view a payment/refund receipt inside a
+  // booking: users with "View All Transaction Records" see all payments;
+  // otherwise each staff only sees their own receipts.
+  bool canViewBookingReceipt(TempMainReceipt receipt) {
+    if (authorization(
+      authorized: Authorizations().viewAllTransactionRecords,
+    )) {
+      return true;
+    }
+    final currentUid = currentUser().userId;
+    if (currentUid == null || currentUid.isEmpty) return false;
+    return receipt.staffId == currentUid;
+  }
+
+  // Payment and refund receipts on [bookingUuid] (including payments on
+  // the booking's invoices) visible to the current user, oldest first.
+  List<TempMainReceipt> visiblePaymentsForBooking(String bookingUuid) {
+    final all = [
+      ...receiptsForBooking(bookingUuid),
+      ...invoicePaymentsForBooking(bookingUuid),
+    ];
+    return all.where(canViewBookingReceipt).toList()
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+  }
+
   Future<TempMainReceipt?> _saveReceipt(
     TempMainReceipt receipt,
     BookingRecord booking,
   ) async {
+    // When Manage Bookings Under Department is off, booking.departmentUuid is
+    // null. Stamp the acting staff's active department onto the payment/refund
+    // receipt so the staff sees their own booking payments in Total Sales and
+    // Dashboard while other staff's payments stay hidden unless View All
+    // Transaction Records is granted.
+    if (receipt.departmentUuidNew == null &&
+        returnShopProvider().userShop()?.manageDepartments == true) {
+      final activeDept = returnDepartmentProvider().currentDepartment();
+      if (activeDept != null) {
+        receipt.departmentUuidNew = activeDept.uuid;
+        receipt.departmentName = activeDept.name;
+      }
+    }
     final saved = await returnReceiptProviderSingle().createReceipt(receipt);
     if (saved == null) return null;
     await returnEventsLogProvider().createLog(
@@ -342,7 +381,7 @@ class BookingRecordsProvider extends ChangeNotifier {
             entries: entries,
             uuid: uuidGen(),
             createdAt: DateTime.now(),
-            staffId: AuthService().currentUser ?? user.userId,
+            staffId: user.userId ?? AuthService().currentUser,
             staffName: _staffName(),
             selectedBank: selectedBank,
           ),
@@ -415,7 +454,7 @@ class BookingRecordsProvider extends ChangeNotifier {
           entries: entries,
           uuid: uuidGen(),
           createdAt: DateTime.now(),
-          staffId: AuthService().currentUser ?? user.userId,
+          staffId: user.userId ?? AuthService().currentUser,
           staffName: _staffName(),
           selectedBank: selectedBank,
           comment: comment,
@@ -449,7 +488,10 @@ class BookingRecordsProvider extends ChangeNotifier {
   // stored booking, not the form's copy: a payment, refund, cancel, room
   // service record or customer change may have been saved since the
   // form opened. (The form doesn't change the customer.)
-  Future<BookingResult> editBooking(BookingRecord edited) async {
+  Future<BookingResult> editBooking(
+    BookingRecord edited, {
+    bool revertCheckIn = false,
+  }) async {
     final previous = bookingByUuid(edited.uuid);
     if (previous == null) {
       return BookingResult.error('This booking no longer exists.');
@@ -459,11 +501,15 @@ class BookingRecordsProvider extends ChangeNotifier {
         'Only an active or reserved booking can be changed.',
       );
     }
+    final shouldRevert = revertCheckIn && previous.isCheckedIn;
     edited = edited.copyWith(
       amountPaid: previous.paid,
-      status: previous.status,
+      status: shouldRevert ? BookingStatus.reserved : previous.status,
     );
     // Set directly: copyWith can't set these back to null.
+    if (shouldRevert) {
+      edited.checkedInAt = null;
+    }
     edited.roomServices = previous.roomServices;
     edited.customerUuid = previous.customerUuid;
     edited.customerName = previous.customerName;
@@ -486,6 +532,306 @@ class BookingRecordsProvider extends ChangeNotifier {
       );
     }
     if (previous.roomUuid != edited.roomUuid) await _markLeftRoom(previous);
+    return BookingResult.ok(booking: edited);
+  }
+
+  // Reverts a mistakenly checked-in booking back to Reserved (not checked in)
+  // without checking the guest out or touching any payments/orders.
+  Future<BookingResult> undoCheckIn(BookingRecord shown) async {
+    final booking = bookingByUuid(shown.uuid);
+    if (booking == null) {
+      return BookingResult.error('This booking no longer exists.');
+    }
+    if (!booking.isCheckedIn) {
+      return BookingResult.error(
+        'Only a checked-in booking can be reverted to Reserved.',
+      );
+    }
+    final updated = booking.copyWith(status: BookingStatus.reserved);
+    // Clear checkedInAt explicitly (copyWith preserves non-null values).
+    updated.checkedInAt = null;
+    if (await updateBooking(updated) != 1) {
+      return BookingResult.error(
+        'Could not undo check-in. Please try again.',
+      );
+    }
+    await mainLocalLog(
+      'Booking ${booking.uuid} check-in undone (reverted to Reserved).',
+    );
+    return BookingResult.ok(booking: updated);
+  }
+
+  // Admin metadata edit on a booking record (Creator, Department, Created Time,
+  // Check-In Date/Time, Check-Out Date/Time). Preserves all payments, totals,
+  // room services, and customer details, and logs an audit event.
+  Future<BookingResult> adminEditBooking({
+    required BookingRecord booking,
+    required String? staffId,
+    required String? staffName,
+    required bool updateDepartment,
+    required String? departmentUuid,
+    required String? departmentName,
+    required DateTime createdAt,
+    required DateTime start,
+    required DateTime end,
+    bool updateAmount = false,
+    double? newSubtotal,
+    double? newAmount,
+    int? newBilledHours,
+    bool? isCustomAmount,
+  }) async {
+    final previous = bookingByUuid(booking.uuid);
+    if (previous == null) {
+      return BookingResult.error('This booking no longer exists.');
+    }
+    if (!end.isAfter(start)) {
+      return BookingResult.error(
+        'Check-out date & time must be after check-in date & time.',
+      );
+    }
+
+    final startChanged = start != previous.start;
+    final endChanged = end != previous.end;
+
+    final updated = previous.copyWith(
+      start: start,
+      end: end,
+      checkedInAt:
+          previous.checkedInAt != null && startChanged
+              ? start
+              : previous.checkedInAt,
+      checkedOutAt:
+          previous.checkedOutAt != null && endChanged
+              ? end
+              : previous.checkedOutAt,
+      subtotal:
+          updateAmount && newSubtotal != null
+              ? roundMoney(newSubtotal)
+              : previous.subtotal,
+      amount:
+          updateAmount && newAmount != null
+              ? roundMoney(newAmount)
+              : previous.amount,
+      billedHours:
+          updateAmount && newBilledHours != null
+              ? newBilledHours
+              : previous.billedHours,
+      isCustomAmount:
+          updateAmount && isCustomAmount != null
+              ? isCustomAmount
+              : previous.isCustomAmount,
+      amountPaid: previous.paid,
+      status: previous.status,
+    );
+    updated.staffId = staffId;
+    updated.staffName = staffName;
+    updated.createdAt = createdAt;
+    if (updateDepartment) {
+      updated.departmentUuid = departmentUuid;
+      updated.departmentName = departmentName;
+    }
+    updated.roomServices = previous.roomServices;
+    updated.customerUuid = previous.customerUuid;
+    updated.customerName = previous.customerName;
+
+    if (await updateBooking(updated) != 1) {
+      return BookingResult.error(
+        'Could not update this booking. Please try again.',
+      );
+    }
+
+    final actingName = _staffName() ?? 'Admin';
+    final ref = previous.uuid.split('-').first.toUpperCase();
+    await returnEventsLogProvider().createLog(
+      TempEventLogClass(
+        shopId: previous.shopId,
+        tableName: tableName,
+        title: 'Admin Booking Edit #$ref',
+        event: 'updated',
+        message:
+            'Edited by $actingName · '
+            'Staff: ${previous.staffName ?? 'Unknown'} → ${staffName ?? 'Unknown'}'
+            '${updateDepartment ? ' · Dept: ${previous.departmentName ?? 'None'} → ${departmentName ?? 'None'}' : ''}'
+            ' · Created: ${formatDateWithTime(createdAt)}'
+            ' · Check-In: ${formatDateWithTime(start)}'
+            ' · Check-Out: ${formatDateWithTime(end)}'
+            '${updateAmount ? ' · Amount: ${formatLargeNumberDouble(previous.amount)} → ${formatLargeNumberDouble(updated.amount)}' : ''}',
+        amount: updated.amount,
+        staffName: actingName,
+        departmentName: updated.departmentName,
+        departmentUuid: updated.departmentUuid,
+      ),
+    );
+    return BookingResult.ok(booking: updated);
+  }
+
+  // Maximum amount that can be waived from [booking]'s room/overstay balance.
+  double waivableBalanceFor(BookingRecord booking) {
+    if (booking.isCancelled) return 0;
+    final money = bookingMoneyFor(booking);
+    if (!money.owes) return 0;
+    final maxFromRoom = roundMoney(booking.amount + booking.overstayCharge);
+    return roundMoney(money.roomBalance.clamp(0.0, maxFromRoom).toDouble());
+  }
+
+  // Waives [amount] from [booking]'s balance (reduces overstay charge first,
+  // then room amount) without creating a payment receipt. Preserves all
+  // existing payments and records an audit note.
+  Future<BookingResult> waiveBalance({
+    required BookingRecord booking,
+    required double amount,
+  }) async {
+    final previous = bookingByUuid(booking.uuid);
+    if (previous == null) {
+      return BookingResult.error('This booking no longer exists.');
+    }
+    if (previous.isCancelled) {
+      return BookingResult.error(
+        'Balance cannot be waived on a cancelled booking.',
+      );
+    }
+    final waive = roundMoney(amount);
+    if (waive <= bookingMoneyTolerance) {
+      return BookingResult.error('Enter an amount greater than 0.');
+    }
+    final maxWaive = waivableBalanceFor(previous);
+    if (waive > maxWaive + bookingMoneyTolerance) {
+      return BookingResult.error(
+        'Waive amount cannot exceed the remaining balance (${formatLargeNumberDouble(maxWaive)}).',
+      );
+    }
+
+    final currentOverstay = previous.overstayCharge;
+    final fromOverstay = waive < currentOverstay ? waive : currentOverstay;
+    final newOverstay = roundMoney(currentOverstay - fromOverstay);
+    final remaining = roundMoney(waive - fromOverstay);
+    final newAmount = roundMoney(
+      (previous.amount - remaining).clamp(0.0, double.infinity).toDouble(),
+    );
+
+    final staffName = _staffName();
+    final note =
+        'Balance waived: ${formatLargeNumberDouble(waive)} on '
+        '${formatDateWithTime(DateTime.now())}'
+        '${staffName != null && staffName.isNotEmpty ? ' by $staffName' : ''}';
+    final existingComment = previous.comment?.trim() ?? '';
+    final combinedComment =
+        existingComment.isEmpty ? note : '$existingComment\n$note';
+
+    final updated = previous.copyWith(
+      amount: newAmount,
+      subtotal: newAmount,
+      isCustomAmount: true,
+      overstayAmount: previous.overstayAmount == null ? null : newOverstay,
+      comment: combinedComment,
+      amountPaid: previous.paid,
+      status: previous.status,
+    );
+    updated.roomServices = previous.roomServices;
+    updated.customerUuid = previous.customerUuid;
+    updated.customerName = previous.customerName;
+
+    if (await updateBooking(updated) != 1) {
+      return BookingResult.error(
+        'Could not waive balance. Please try again.',
+      );
+    }
+    final ref = previous.uuid.split('-').first;
+    final department = returnDepartmentProvider().currentDepartment();
+    await returnEventsLogProvider().createLog(
+      TempEventLogClass(
+        shopId: previous.shopId,
+        tableName: 'booking_records',
+        title: previous.roomName,
+        event: 'updated',
+        message:
+            'Waived Booking Balance #${(ref.length > 5 ? ref.substring(0, 5) : ref).toUpperCase()}: '
+            '${formatLargeNumberDouble(waive)}',
+        amount: waive,
+        staffName: staffName,
+        departmentName: department?.name,
+        departmentUuid: department?.uuid,
+      ),
+    );
+    return BookingResult.ok(booking: updated);
+  }
+
+  // Changes the room on an active or reserved booking while preserving
+  // all existing payments, receipts, room services, and customer details.
+  // Supports both Simple Room Swap and Split Billing (old room + new room).
+  Future<BookingResult> changeRoom({
+    required BookingRecord booking,
+    required RoomClass newRoom,
+    required double newSubtotal,
+    required double newAmount,
+    int? rateUnit,
+    String? ratePriceUuid,
+    String? rateName,
+    double? rateValue,
+    bool isCustomRate = false,
+    bool isCustomAmount = false,
+    double? discount,
+    int? discountType,
+    String? transferNote,
+  }) async {
+    final previous = bookingByUuid(booking.uuid);
+    if (previous == null) {
+      return BookingResult.error('This booking no longer exists.');
+    }
+    if (!previous.holdsRoom) {
+      return BookingResult.error(
+        'Only an active or reserved booking can change rooms.',
+      );
+    }
+    if (previous.roomUuid == newRoom.uuid) {
+      return BookingResult.error('The booking is already in ${newRoom.name}.');
+    }
+    final switchedOff = roomSwitchedOffMessage(newRoom);
+    if (switchedOff != null) return BookingResult.error(switchedOff);
+
+    final existingComment = previous.comment?.trim() ?? '';
+    final note = transferNote?.trim() ?? '';
+    final combinedComment =
+        note.isEmpty
+            ? previous.comment
+            : existingComment.isEmpty
+            ? note
+            : '$existingComment\n$note';
+
+    final edited = previous.copyWith(
+      roomUuid: newRoom.uuid,
+      roomName: newRoom.name,
+      rateUnit: rateUnit,
+      ratePriceUuid: ratePriceUuid,
+      rateName: rateName,
+      rateValue: rateValue,
+      isCustomRate: isCustomRate,
+      subtotal: roundMoney(newSubtotal),
+      discount: discount,
+      discountType: discountType,
+      isCustomAmount: isCustomAmount,
+      amount: roundMoney(newAmount),
+      comment: combinedComment,
+      amountPaid: previous.paid,
+      status: previous.status,
+    );
+    // Preserve nullable fields explicitly.
+    edited.roomServices = previous.roomServices;
+    edited.customerUuid = previous.customerUuid;
+    edited.customerName = previous.customerName;
+
+    final conflicts = conflictsFor(edited);
+    if (!conflicts.isEmpty) return BookingResult.clash(conflicts);
+    if (await updateBooking(edited) != 1) {
+      return BookingResult.error(
+        'The room change could not be saved. Please try again.',
+      );
+    }
+    await _markLeftRoom(previous);
+    await mainLocalLog(
+      'Booking ${previous.uuid} room changed: ${previous.roomName} -> ${newRoom.name} '
+      '(amount ${previous.amount} -> ${edited.amount})',
+    );
     return BookingResult.ok(booking: edited);
   }
 
@@ -1502,7 +1848,7 @@ class BookingRecordsProvider extends ChangeNotifier {
         method: method,
         uuid: uuidGen(),
         createdAt: DateTime.now(),
-        staffId: AuthService().currentUser ?? user.userId,
+        staffId: user.userId ?? AuthService().currentUser,
         staffName: _staffName(),
         selectedBank: selectedBank,
         comment: comment,

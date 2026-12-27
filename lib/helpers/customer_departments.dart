@@ -45,8 +45,9 @@ String customerDepartmentsLabel(TempCustomersClass customer) =>
       ),
     );
 
-/// Who can change a customer's departments: Manage Departments is on
-/// and the user has View All Departments (as for items).
+/// Who can change a customer's departments: Manage Departments is on,
+/// Manage Customers Under Department is on, and the user has View All
+/// Departments (as for items).
 bool canEditCustomerDepartments() =>
-    returnShopProvider().userShop()?.manageDepartments == true &&
+    returnShopProvider().userShop()?.customersByDepartment == true &&
     returnDepartmentProvider().canUserViewAllDepartments();

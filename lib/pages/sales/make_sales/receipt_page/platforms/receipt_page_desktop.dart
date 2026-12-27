@@ -16,6 +16,7 @@ import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/components/receipt_booking_block.dart';
 import 'package:stockall/pages/sales/make_sales/page1/make_sales_page.dart';
+import 'package:stockall/pages/sales/make_sales/receipt_page/components/admin_receipt_edit_dialog.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/components/deleted_receipt_items_section.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/components/edit_invoice_part_payment_dialog.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/components/receipt_template_header.dart';
@@ -135,9 +136,8 @@ class _ReceiptPageDesktopState
               context,
               MaterialPageRoute(
                 builder:
-                    (context) => const MakeSalesPage(
-                      isMain: true,
-                    ),
+                    (context) =>
+                        const MakeSalesPage(isMain: true),
               ),
             );
           }
@@ -168,51 +168,12 @@ class _ReceiptPageDesktopState
                       ),
                       Align(
                         alignment: Alignment(0.95, -0.95),
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
-                            mouseCursor:
-                                SystemMouseCursors.click,
-                            borderRadius:
-                                BorderRadius.circular(6),
-                            onTap: () {
-                              showPrinterSettingsDialog(
-                                context,
-                              );
-                            },
-                            child: Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
-                                  ),
-                              child: Row(
-                                mainAxisSize:
-                                    MainAxisSize.min,
-                                spacing: 4,
-                                children: [
-                                  Text(
-                                    'Settings',
-                                    style: TextStyle(
-                                      fontSize:
-                                          theme
-                                              .mobileTexts
-                                              .b3
-                                              .fontSize,
-                                      color: Colors.white,
-                                      fontWeight:
-                                          FontWeight.bold,
-                                    ),
-                                  ),
-                                  Icon(
-                                    Icons.settings_outlined,
-                                    color: Colors.amber,
-                                    size: 18,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
+                        child: ReceiptSettingsPopupMenu(
+                          theme: theme,
+                          receipt: widget.response.receipt,
+                          onReceiptUpdated: () {
+                            if (mounted) setState(() {});
+                          },
                         ),
                       ),
                       Positioned(
@@ -355,15 +316,17 @@ class _ReceiptDetailsContainerState
                           children: [
                             ReceiptTemplateHeader(
                               theme: widget.theme,
-                              type: receiptTemplateType(widget.mainReceipt),
+                              type: receiptTemplateType(
+                                widget.mainReceipt,
+                              ),
                             ),
                             SizedBox(height: 10),
                             Visibility(
                               visible:
                                   widget
-                                          .mainReceipt
-                                          .subStaffName !=
-                                      null,
+                                      .mainReceipt
+                                      .subStaffName !=
+                                  null,
                               child: Row(
                                 spacing: 10,
                                 children: [
@@ -840,205 +803,220 @@ class _ReceiptDetailsContainerState
                             Divider(),
                             // Booking payments and refunds have no
                             // items: the booking instead.
-                            if (widget.mainReceipt.isBookingReceipt)
+                            if (widget
+                                .mainReceipt
+                                .isBookingReceipt)
                               ReceiptBookingBlock(
                                 receipt: widget.mainReceipt,
                                 theme: widget.theme,
                               ),
-                            if (widget.mainReceipt.isServiceRecordReceipt)
+                            if (widget
+                                .mainReceipt
+                                .isServiceRecordReceipt)
                               ReceiptServiceBlock(
                                 receipt: widget.mainReceipt,
                                 theme: widget.theme,
                               ),
-                            if (!widget.mainReceipt.isBookingReceipt &&
-                                !widget.mainReceipt.isServiceRecordReceipt)
-                            Row(
-                              children: [
-                                Text(
-                                  style: TextStyle(
-                                    fontSize:
-                                        widget
-                                            .theme
-                                            .mobileTexts
-                                            .b3
-                                            .fontSize,
-                                    fontWeight:
-                                        FontWeight.bold,
+                            if (!widget
+                                    .mainReceipt
+                                    .isBookingReceipt &&
+                                !widget
+                                    .mainReceipt
+                                    .isServiceRecordReceipt)
+                              Row(
+                                children: [
+                                  Text(
+                                    style: TextStyle(
+                                      fontSize:
+                                          widget
+                                              .theme
+                                              .mobileTexts
+                                              .b3
+                                              .fontSize,
+                                      fontWeight:
+                                          FontWeight.bold,
+                                    ),
+                                    'Item Record:',
                                   ),
-                                  'Item Record:',
-                                ),
-                              ],
-                            ),
+                                ],
+                              ),
                             Column(
                               children: [
                                 Column(
-                                  children:
-                                      documentLineSections(
-                                        lines: records,
-                                        isService: (record) => record.isServiceLine,
-                                        theme: widget.theme,
-                                        line: (productRecord) {
-                                        return Container(
-                                          margin:
-                                              EdgeInsets.symmetric(
-                                                vertical: 4,
-                                              ),
-                                          padding:
-                                              const EdgeInsets.symmetric(
-                                                vertical:
-                                                    8.0,
-                                                horizontal:
-                                                    10,
-                                              ),
-                                          decoration:
-                                              BoxDecoration(
-                                                color:
-                                                    Colors
-                                                        .grey
-                                                        .shade100,
-                                              ),
-                                          child: SizedBox(
-                                            child: Row(
-                                              spacing: 10,
-                                              mainAxisAlignment:
-                                                  MainAxisAlignment
-                                                      .spaceBetween,
-                                              children: [
-                                                Expanded(
-                                                  flex: 4,
-                                                  child: Column(
-                                                    spacing:
-                                                        3,
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment.start,
-                                                    children: [
-                                                      Text(
+                                  children: documentLineSections(
+                                    lines: records,
+                                    isService:
+                                        (record) =>
+                                            record
+                                                .isServiceLine,
+                                    theme: widget.theme,
+                                    line: (productRecord) {
+                                      return Container(
+                                        margin:
+                                            EdgeInsets.symmetric(
+                                              vertical: 4,
+                                            ),
+                                        padding:
+                                            const EdgeInsets.symmetric(
+                                              vertical: 8.0,
+                                              horizontal:
+                                                  10,
+                                            ),
+                                        decoration:
+                                            BoxDecoration(
+                                              color:
+                                                  Colors
+                                                      .grey
+                                                      .shade100,
+                                            ),
+                                        child: SizedBox(
+                                          child: Row(
+                                            spacing: 10,
+                                            mainAxisAlignment:
+                                                MainAxisAlignment
+                                                    .spaceBetween,
+                                            children: [
+                                              Expanded(
+                                                flex: 4,
+                                                child: Column(
+                                                  spacing:
+                                                      3,
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment
+                                                          .start,
+                                                  children: [
+                                                    Text(
+                                                      style: TextStyle(
+                                                        fontSize:
+                                                            widget.theme.mobileTexts.b2.fontSize,
+                                                      ),
+                                                      '${productRecord.productName}${productRecord.dimensionsLabel()}',
+                                                    ),
+                                                    Visibility(
+                                                      visible:
+                                                          productRecord.wastageNote().isNotEmpty,
+                                                      child: Text(
                                                         style: TextStyle(
                                                           fontSize:
-                                                              widget.theme.mobileTexts.b2.fontSize,
+                                                              widget.theme.mobileTexts.b4.fontSize,
+                                                          color:
+                                                              Colors.grey.shade700,
                                                         ),
-                                                        '${productRecord.productName}${productRecord.dimensionsLabel()}',
+                                                        productRecord.wastageNote(),
                                                       ),
-                                                      Visibility(
-                                                        visible:
-                                                            productRecord.wastageNote().isNotEmpty,
-                                                        child: Text(
-                                                          style: TextStyle(
-                                                            fontSize:
-                                                                widget.theme.mobileTexts.b4.fontSize,
-                                                            color:
-                                                                Colors.grey.shade700,
-                                                          ),
-                                                          productRecord.wastageNote(),
-                                                        ),
+                                                    ),
+                                                    Text(
+                                                      style: TextStyle(
+                                                        fontSize:
+                                                            widget.theme.mobileTexts.b4.fontSize,
+                                                        fontWeight:
+                                                            FontWeight.bold,
                                                       ),
-                                                      Text(
+                                                      productRecord.isServiceLine
+                                                          ? 'Qty: ${serviceQuantityLabel(productRecord.quantity, productRecord.unit)}'
+                                                          : 'Qty: ${productRecord.quantityText()} ${productRecord.unit == 'Others' || productRecord.unit == null ? 'Unit(s)' : productRecord.unit}',
+                                                    ),
+                                                    if (productRecord.isServiceLine &&
+                                                        !isInvoicePaymentReceipt(
+                                                          widget.mainReceipt,
+                                                        ))
+                                                      ServiceStatusControl(
+                                                        line:
+                                                            productRecord,
+                                                        receiptUuid:
+                                                            widget.mainReceipt.uuid,
+                                                        theme:
+                                                            widget.theme,
+                                                      ),
+                                                  ],
+                                                ),
+                                              ),
+                                              Expanded(
+                                                flex: 3,
+                                                child: Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment
+                                                          .start,
+                                                  children: [
+                                                    Text(
+                                                      style: TextStyle(
+                                                        fontSize:
+                                                            widget.theme.mobileTexts.b3.fontSize,
+                                                        fontWeight:
+                                                            FontWeight.bold,
+                                                      ),
+                                                      formatMoneyMid(
+                                                        amount:
+                                                            (widget.mainReceipt.fixedDiscount ==
+                                                                            null &&
+                                                                        widget.mainReceipt.generalDiscount ==
+                                                                            null) &&
+                                                                    productRecord.discount !=
+                                                                        null
+                                                                ? ((productRecord.originalCost ??
+                                                                        0) -
+                                                                    (productRecord.discountedAmount ??
+                                                                        0))
+                                                                : (productRecord.originalCost ??
+                                                                    0),
+                                                        context:
+                                                            context,
+                                                      ),
+                                                    ),
+                                                    Padding(
+                                                      padding: const EdgeInsets.only(
+                                                        left:
+                                                            1.0,
+                                                      ),
+                                                      child: Text(
                                                         style: TextStyle(
                                                           fontSize:
                                                               widget.theme.mobileTexts.b4.fontSize,
                                                           fontWeight:
                                                               FontWeight.bold,
                                                         ),
-                                                        productRecord.isServiceLine
-                                                            ? 'Qty: ${serviceQuantityLabel(productRecord.quantity, productRecord.unit)}'
-                                                            : 'Qty: ${productRecord.quantityText()} ${productRecord.unit == 'Others' || productRecord.unit == null ? 'Unit(s)' : productRecord.unit}',
+                                                        "${formatMoneyMid(amount: ((widget.mainReceipt.fixedDiscount == null && widget.mainReceipt.generalDiscount == null) && productRecord.discount != null ? ((productRecord.originalCost ?? 0) - (productRecord.discountedAmount ?? 0)) : (productRecord.originalCost ?? 0) / productRecord.priceQuantity()), context: context)} per 1",
                                                       ),
-                                                      if (productRecord.isServiceLine &&
-                                                          !isInvoicePaymentReceipt(
-                                                            widget.mainReceipt,
-                                                          ))
-                                                        ServiceStatusControl(
-                                                          line: productRecord,
-                                                          receiptUuid: widget.mainReceipt.uuid,
-                                                          theme: widget.theme,
-                                                        ),
-                                                    ],
-                                                  ),
+                                                    ),
+                                                    // Visibility(
+                                                    //   visible:
+                                                    //       productRecord.discount !=
+                                                    //           null &&
+                                                    //       !productRecord.customPriceSet &&
+                                                    //       (widget.mainReceipt.fixedDiscount ==
+                                                    //               null &&
+                                                    //           widget.mainReceipt.generalDiscount ==
+                                                    //               null),
+                                                    //   child: Text(
+                                                    //     style: TextStyle(
+                                                    //       decoration:
+                                                    //           TextDecoration.lineThrough,
+                                                    //       fontSize:
+                                                    //           widget.theme.mobileTexts.b3.fontSize,
+                                                    //       fontWeight:
+                                                    //           FontWeight.normal,
+                                                    //     ),
+                                                    //     formatMoneyMid(
+                                                    //       amount:
+                                                    //           productRecord.originalCost!,
+                                                    //       context:
+                                                    //           context,
+                                                    //     ),
+                                                    //   ),
+                                                    // ),
+                                                  ],
                                                 ),
-                                                Expanded(
-                                                  flex: 3,
-                                                  child: Column(
-                                                    crossAxisAlignment:
-                                                        CrossAxisAlignment.start,
-                                                    children: [
-                                                      Text(
-                                                        style: TextStyle(
-                                                          fontSize:
-                                                              widget.theme.mobileTexts.b3.fontSize,
-                                                          fontWeight:
-                                                              FontWeight.bold,
-                                                        ),
-                                                        formatMoneyMid(
-                                                          amount:
-                                                              (widget.mainReceipt.fixedDiscount ==
-                                                                              null &&
-                                                                          widget.mainReceipt.generalDiscount ==
-                                                                              null) &&
-                                                                      productRecord.discount !=
-                                                                          null
-                                                                  ? ((productRecord.originalCost ??
-                                                                          0) -
-                                                                      (productRecord.discountedAmount ??
-                                                                          0))
-                                                                  : (productRecord.originalCost ??
-                                                                      0),
-                                                          context:
-                                                              context,
-                                                        ),
-                                                      ),
-                                                      Padding(
-                                                        padding: const EdgeInsets.only(
-                                                          left:
-                                                              1.0,
-                                                        ),
-                                                        child: Text(
-                                                          style: TextStyle(
-                                                            fontSize:
-                                                                widget.theme.mobileTexts.b4.fontSize,
-                                                            fontWeight:
-                                                                FontWeight.bold,
-                                                          ),
-                                                          "${formatMoneyMid(amount: ((widget.mainReceipt.fixedDiscount == null && widget.mainReceipt.generalDiscount == null) && productRecord.discount != null ? ((productRecord.originalCost ?? 0) - (productRecord.discountedAmount ?? 0)) : (productRecord.originalCost ?? 0) / productRecord.priceQuantity()), context: context)} per 1",
-                                                        ),
-                                                      ),
-                                                      // Visibility(
-                                                      //   visible:
-                                                      //       productRecord.discount !=
-                                                      //           null &&
-                                                      //       !productRecord.customPriceSet &&
-                                                      //       (widget.mainReceipt.fixedDiscount ==
-                                                      //               null &&
-                                                      //           widget.mainReceipt.generalDiscount ==
-                                                      //               null),
-                                                      //   child: Text(
-                                                      //     style: TextStyle(
-                                                      //       decoration:
-                                                      //           TextDecoration.lineThrough,
-                                                      //       fontSize:
-                                                      //           widget.theme.mobileTexts.b3.fontSize,
-                                                      //       fontWeight:
-                                                      //           FontWeight.normal,
-                                                      //     ),
-                                                      //     formatMoneyMid(
-                                                      //       amount:
-                                                      //           productRecord.originalCost!,
-                                                      //       context:
-                                                      //           context,
-                                                      //     ),
-                                                      //   ),
-                                                      // ),
-                                                    ],
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
+                                              ),
+                                            ],
                                           ),
-                                        );
-                                        },
-                                      ),
+                                        ),
+                                      );
+                                    },
+                                  ),
                                 ),
                                 DeletedReceiptItemsSection(
-                                  mainReceipt: widget.mainReceipt,
+                                  mainReceipt:
+                                      widget.mainReceipt,
                                   recordsVoid: recordsVoid,
                                   theme: widget.theme,
                                 ),
@@ -1046,7 +1024,9 @@ class _ReceiptDetailsContainerState
                             ),
                             ReceiptTemplateRemark(
                               theme: widget.theme,
-                              type: receiptTemplateType(widget.mainReceipt),
+                              type: receiptTemplateType(
+                                widget.mainReceipt,
+                              ),
                             ),
                           ],
                         ),
@@ -1058,54 +1038,57 @@ class _ReceiptDetailsContainerState
                       children: [
                         // No subtotal on a booking receipt: the
                         // booking block shows the amount.
-                        if (!widget.mainReceipt.isBookingReceipt &&
-                            !widget.mainReceipt.isServiceRecordReceipt)
-                        Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment
-                                  .spaceBetween,
-                          children: [
-                            Expanded(
-                              flex: 4,
-                              child: Text(
-                                style: TextStyle(
-                                  fontSize:
-                                      widget
-                                          .theme
-                                          .mobileTexts
-                                          .b4
-                                          .fontSize,
+                        if (!widget
+                                .mainReceipt
+                                .isBookingReceipt &&
+                            !widget
+                                .mainReceipt
+                                .isServiceRecordReceipt)
+                          Row(
+                            mainAxisAlignment:
+                                MainAxisAlignment
+                                    .spaceBetween,
+                            children: [
+                              Expanded(
+                                flex: 4,
+                                child: Text(
+                                  style: TextStyle(
+                                    fontSize:
+                                        widget
+                                            .theme
+                                            .mobileTexts
+                                            .b4
+                                            .fontSize,
+                                  ),
+                                  'Subtotal',
                                 ),
-                                'Subtotal',
                               ),
-                            ),
 
-                            Expanded(
-                              flex: 3,
-                              child: Text(
-                                style: TextStyle(
-                                  fontSize:
-                                      widget
-                                          .theme
-                                          .mobileTexts
-                                          .b4
-                                          .fontSize,
-                                  fontWeight:
-                                      FontWeight.bold,
-                                ),
-                                formatMoneyMid(
-                                  amount:
-                                      returnReceiptProvider(
-                                        context,
-                                      ).getOriginalCostReceipt(
-                                        widget.mainReceipt,
-                                      ),
-                                  context: context,
+                              Expanded(
+                                flex: 3,
+                                child: Text(
+                                  style: TextStyle(
+                                    fontSize:
+                                        widget
+                                            .theme
+                                            .mobileTexts
+                                            .b4
+                                            .fontSize,
+                                    fontWeight:
+                                        FontWeight.bold,
+                                  ),
+                                  formatMoneyMid(
+                                    amount: returnReceiptProvider(
+                                      context,
+                                    ).getOriginalCostReceipt(
+                                      widget.mainReceipt,
+                                    ),
+                                    context: context,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
+                            ],
+                          ),
                         Visibility(
                           visible:
                               widget
@@ -1269,15 +1252,21 @@ class _ReceiptDetailsContainerState
                         ),
                         Visibility(
                           visible:
-                              widget.mainReceipt.serviceCharge !=
+                              widget
+                                      .mainReceipt
+                                      .serviceCharge !=
                                   null &&
-                              widget.mainReceipt.serviceCharge != 0,
+                              widget
+                                      .mainReceipt
+                                      .serviceCharge !=
+                                  0,
                           child: Column(
                             children: [
                               const SizedBox(height: 2),
                               Row(
                                 mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
+                                    MainAxisAlignment
+                                        .spaceBetween,
                                 children: [
                                   Expanded(
                                     flex: 4,
@@ -1302,7 +1291,9 @@ class _ReceiptDetailsContainerState
                                                     .mobileTexts
                                                     .b4
                                                     .fontSize,
-                                            fontWeight: FontWeight.bold,
+                                            fontWeight:
+                                                FontWeight
+                                                    .bold,
                                           ),
                                           ' (${widget.mainReceipt.serviceCharge ?? 0}%)',
                                         ),
@@ -1313,7 +1304,8 @@ class _ReceiptDetailsContainerState
                                     flex: 3,
                                     child: Text(
                                       style: TextStyle(
-                                        fontWeight: FontWeight.bold,
+                                        fontWeight:
+                                            FontWeight.bold,
                                         fontSize:
                                             widget
                                                 .theme
@@ -1326,7 +1318,8 @@ class _ReceiptDetailsContainerState
                                           context,
                                           listen: false,
                                         ).getServiceChargeForReceipt(
-                                          widget.mainReceipt,
+                                          widget
+                                              .mainReceipt,
                                         ),
                                         context,
                                       ),
@@ -1476,12 +1469,20 @@ class _ReceiptDetailsContainerState
                         // A booking payment can't be deleted while refunds
                         // would then be more than payments.
                         final bookingBlock =
-                            widget.mainReceipt.isBookingReceipt
+                            widget
+                                    .mainReceipt
+                                    .isBookingReceipt
                                 ? returnBookingRecordsProvider()
-                                    .deleteBlockedReason(widget.mainReceipt)
-                                : widget.mainReceipt.isServiceRecordReceipt
+                                    .deleteBlockedReason(
+                                      widget.mainReceipt,
+                                    )
+                                : widget
+                                    .mainReceipt
+                                    .isServiceRecordReceipt
                                 ? returnServiceRecordsProvider()
-                                    .deleteBlockedReason(widget.mainReceipt)
+                                    .deleteBlockedReason(
+                                      widget.mainReceipt,
+                                    )
                                 : null;
                         if (bookingBlock != null) {
                           showDialog(
@@ -1489,7 +1490,8 @@ class _ReceiptDetailsContainerState
                             builder:
                                 (_) => InfoAlert(
                                   theme: widget.theme,
-                                  title: 'Delete the Refund First',
+                                  title:
+                                      'Delete the Refund First',
                                   message: bookingBlock,
                                 ),
                           );
@@ -1519,15 +1521,16 @@ class _ReceiptDetailsContainerState
                                 if (widget.mainReceipt
                                         .getSalesTypeIndex() ==
                                     1) {
-                                  deleteResult = await receiptP.deleteReceipt(
-                                    widget.mainReceipt,
-                                    records
-                                        .map(
-                                          (rec) =>
-                                              rec.productName,
-                                        )
-                                        .toList(),
-                                  );
+                                  deleteResult = await receiptP
+                                      .deleteReceipt(
+                                        widget.mainReceipt,
+                                        records
+                                            .map(
+                                              (rec) =>
+                                                  rec.productName,
+                                            )
+                                            .toList(),
+                                      );
                                 } else if (widget
                                         .mainReceipt
                                         .getSalesTypeIndex() ==
@@ -1566,7 +1569,8 @@ class _ReceiptDetailsContainerState
                                   deleteResult =
                                       await returnBookingRecordsProvider()
                                           .deleteBookingReceipt(
-                                            widget.mainReceipt,
+                                            widget
+                                                .mainReceipt,
                                           );
                                 } else if (widget
                                     .mainReceipt
@@ -1576,7 +1580,8 @@ class _ReceiptDetailsContainerState
                                   deleteResult =
                                       await returnServiceRecordsProvider()
                                           .deleteServiceReceipt(
-                                            widget.mainReceipt,
+                                            widget
+                                                .mainReceipt,
                                           );
                                 }
 
@@ -1622,7 +1627,8 @@ class _ReceiptDetailsContainerState
                                         builder:
                                             (context) =>
                                                 const MakeSalesPage(
-                                                  isMain: true,
+                                                  isMain:
+                                                      true,
                                                 ),
                                       ),
                                     );
@@ -1647,12 +1653,18 @@ class _ReceiptDetailsContainerState
                         ) &&
                         (widget.mainReceipt.isInvoice ==
                                 false ||
-                            widget.mainReceipt.invoiceUuid !=
+                            widget
+                                    .mainReceipt
+                                    .invoiceUuid !=
                                 null) &&
                         // A booking receipt is changed from its
                         // booking, not in the cart.
-                        !widget.mainReceipt.isBookingReceipt &&
-                        !widget.mainReceipt.isServiceRecordReceipt,
+                        !widget
+                            .mainReceipt
+                            .isBookingReceipt &&
+                        !widget
+                            .mainReceipt
+                            .isServiceRecordReceipt,
                     child: BottomActionButton(
                       color: Colors.grey,
                       iconSize: 20,
@@ -1661,7 +1673,9 @@ class _ReceiptDetailsContainerState
                       text: 'Edit',
                       action: () {
                         if (widget.mainReceipt.isInvoice &&
-                            widget.mainReceipt.invoiceUuid !=
+                            widget
+                                    .mainReceipt
+                                    .invoiceUuid !=
                                 null) {
                           editInvoicePartPaymentDialog(
                             context: context,
@@ -1673,10 +1687,11 @@ class _ReceiptDetailsContainerState
                             },
                           );
                         } else {
-                          returnSalesProvider().onEditReceipt(
-                            receipt: widget.mainReceipt,
-                            context: context,
-                          );
+                          returnSalesProvider()
+                              .onEditReceipt(
+                                receipt: widget.mainReceipt,
+                                context: context,
+                              );
                         }
                       },
                     ),
@@ -1771,8 +1786,7 @@ class _ReceiptDetailsContainerState
                         action: () async {
                           var safeContext = context;
                           final printerSettings =
-                              await AppPrinterService
-                                  .loadSettings();
+                              await AppPrinterService.loadSettings();
                           if (!safeContext.mounted) return;
                           if (!kIsWeb &&
                               !printerSettings.hasPrinter &&
@@ -1791,110 +1805,106 @@ class _ReceiptDetailsContainerState
                           }
                           if (!safeContext.mounted) return;
                           showDialog(
-                              context: safeContext,
-                              builder: (dialogContext) {
-                                return ConfirmationAlert(
-                                  theme: widget.theme,
-                                  message:
-                                      'You are about to Print This Receipt. Are you sure you want to Proceed?',
-                                  title: 'Print Receipt',
-                                  action: () async {
+                            context: safeContext,
+                            builder: (dialogContext) {
+                              return ConfirmationAlert(
+                                theme: widget.theme,
+                                message:
+                                    'You are about to Print This Receipt. Are you sure you want to Proceed?',
+                                title: 'Print Receipt',
+                                action: () async {
+                                  returnReceiptProvider(
+                                    dialogContext,
+                                    listen: false,
+                                  ).toggleIsLoading(true);
+                                  Navigator.of(
+                                    dialogContext,
+                                  ).pop();
+                                  final activeSettings =
+                                      await AppPrinterService.loadSettings();
+                                  if (activeSettings
+                                          .documentType ==
+                                      AppPrintDocumentType
+                                          .a4) {
+                                    if (!safeContext
+                                        .mounted) {
+                                      return;
+                                    }
+                                    await printReceiptA4Pdf(
+                                      staffName:
+                                          staff?.name ??
+                                          widget
+                                              .mainReceipt
+                                              .staffName ??
+                                          "Not Set",
+                                      context: safeContext,
+                                      receipt:
+                                          widget
+                                              .mainReceipt,
+                                      records: records,
+                                      shop:
+                                          returnShopProvider()
+                                              .userShop()!,
+                                    );
+                                  } else if (usesBluetoothPrint()) {
+                                    if (!safeContext
+                                        .mounted) {
+                                      return;
+                                    }
+                                    scanBluetoothPrinters(
+                                      receipt:
+                                          widget
+                                              .mainReceipt,
+                                      context: safeContext,
+                                      records: records,
+                                      shop:
+                                          returnShopProvider()
+                                              .userShop()!,
+                                      staffName:
+                                          staff?.name ??
+                                          widget
+                                              .mainReceipt
+                                              .staffName ??
+                                          "Not Set",
+                                    );
+                                  } else {
+                                    if (!safeContext
+                                        .mounted) {
+                                      return;
+                                    }
+                                    await generateAndPreviewPdfRoll(
+                                      printerType:
+                                          activeSettings
+                                              .printerTypeInt,
+                                      staffName:
+                                          staff?.name ??
+                                          widget
+                                              .mainReceipt
+                                              .staffName ??
+                                          "Not Set",
+                                      context: safeContext,
+                                      receipt:
+                                          widget
+                                              .mainReceipt,
+                                      records: records,
+                                      shop:
+                                          returnShopProvider()
+                                              .userShop()!,
+                                    );
+                                  }
+                                  if (safeContext.mounted &&
+                                      kIsWeb) {
                                     returnReceiptProvider(
-                                      dialogContext,
+                                      safeContext,
                                       listen: false,
-                                    ).toggleIsLoading(true);
-                                    Navigator.of(
-                                      dialogContext,
-                                    ).pop();
-                                    final activeSettings =
-                                        await AppPrinterService
-                                            .loadSettings();
-                                    if (activeSettings
-                                            .documentType ==
-                                        AppPrintDocumentType
-                                            .a4) {
-                                      if (!safeContext
-                                          .mounted) {
-                                        return;
-                                      }
-                                      await printReceiptA4Pdf(
-                                        staffName:
-                                            staff?.name ??
-                                            widget
-                                                .mainReceipt
-                                                .staffName ??
-                                            "Not Set",
-                                        context: safeContext,
-                                        receipt:
-                                            widget
-                                                .mainReceipt,
-                                        records: records,
-                                        shop:
-                                            returnShopProvider()
-                                                .userShop()!,
-                                      );
-                                    } else if (usesBluetoothPrint()) {
-                                      if (!safeContext
-                                          .mounted) {
-                                        return;
-                                      }
-                                      scanBluetoothPrinters(
-                                        receipt:
-                                            widget
-                                                .mainReceipt,
-                                        context:
-                                            safeContext,
-                                        records: records,
-                                        shop:
-                                            returnShopProvider()
-                                                .userShop()!,
-                                        staffName:
-                                            staff?.name ??
-                                            widget
-                                                .mainReceipt
-                                                .staffName ??
-                                            "Not Set",
-                                      );
-                                    } else {
-                                      if (!safeContext
-                                          .mounted) {
-                                        return;
-                                      }
-                                      await generateAndPreviewPdfRoll(
-                                        printerType:
-                                            activeSettings
-                                                .printerTypeInt,
-                                        staffName:
-                                            staff?.name ??
-                                            widget
-                                                .mainReceipt
-                                                .staffName ??
-                                            "Not Set",
-                                        context:
-                                            safeContext,
-                                        receipt:
-                                            widget
-                                                .mainReceipt,
-                                        records: records,
-                                        shop:
-                                            returnShopProvider()
-                                                .userShop()!,
-                                      );
-                                    }
-                                    if (safeContext
-                                            .mounted &&
-                                        kIsWeb) {
-                                      returnReceiptProvider(
-                                        safeContext,
-                                        listen: false,
-                                      ).toggleIsLoading(
-                                        false,
-                                      );
-                                    }
-                                  },
-                                );
-                              },
-                            );
+                                    ).toggleIsLoading(
+                                      false,
+                                    );
+                                  }
+                                },
+                              );
+                            },
+                          );
                         },
                       );
                     },

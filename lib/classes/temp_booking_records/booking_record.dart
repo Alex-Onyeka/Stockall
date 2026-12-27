@@ -74,6 +74,45 @@ class FullTimeBillingMode {
   }
 }
 
+// Management policy for how staff bill a mid-stay room change
+// (Rooms > Manage Room Settings > Room Change Billing).
+class RoomChangeBillingPolicy {
+  // Show both options in the Change Room dialog so staff choose.
+  static const int chooseDuringChange = 0;
+  // Always use Simple Room Swap (no option picker shown).
+  static const int alwaysSimpleSwap = 1;
+  // Always use Split Billing (old room + new room; no option picker shown).
+  static const int alwaysSplitBilling = 2;
+
+  static const List<int> orderedPolicies = [
+    chooseDuringChange,
+    alwaysSimpleSwap,
+    alwaysSplitBilling,
+  ];
+
+  static String label(int? policy) {
+    switch (policy) {
+      case alwaysSimpleSwap:
+        return 'Always Simple Room Swap';
+      case alwaysSplitBilling:
+        return 'Always Split Billing (Old + New Room)';
+      default:
+        return 'Let Staff Choose During Room Change';
+    }
+  }
+
+  static String description(int? policy) {
+    switch (policy) {
+      case alwaysSimpleSwap:
+        return 'Always replace the room and recalculate the full stay at the new room\'s rate (or keep the current price). Staff are not asked to pick a billing option.';
+      case alwaysSplitBilling:
+        return 'Always charge the old room for time already spent plus the new room for the remaining stay. Staff are not asked to pick a billing option.';
+      default:
+        return 'Show both Simple Room Swap and Split Billing in the Change Room dialog so staff can choose the best option for the situation.';
+    }
+  }
+}
+
 // How BookingRecord.discount is read.
 class BookingDiscountType {
   static const int percentage = 0;

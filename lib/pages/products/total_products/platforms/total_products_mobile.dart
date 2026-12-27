@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
+import 'package:stockall/components/alert_dialogues/select_range_dialog.dart';
 import 'package:stockall/components/buttons/floating_action_butto.dart';
 import 'package:stockall/components/discount_setter.dart/discount_setter_widget.dart';
 import 'package:stockall/components/major/empty_widget_display.dart';
@@ -1015,6 +1016,24 @@ class _TotalProductsMobileState
                                             ) {
                                               if (returnData()
                                                   .isSelectProducts) {
+                                                final visibleProducts =
+                                                    filterIndex == 0
+                                                        ? filterProducts()
+                                                        : categoryFilterProducts();
+                                                final selectedUuids =
+                                                    returnData(
+                                                          context: context,
+                                                        )
+                                                        .selectedProducts
+                                                        .map((p) => p.uuid)
+                                                        .toSet();
+                                                final allSelected =
+                                                    visibleProducts
+                                                        .isNotEmpty &&
+                                                    visibleProducts.every(
+                                                      (p) => selectedUuids
+                                                          .contains(p.uuid),
+                                                    );
                                                 return SizedBox(
                                                   width:
                                                       double
@@ -1027,6 +1046,66 @@ class _TotalProductsMobileState
                                                         mainAxisAlignment:
                                                             MainAxisAlignment.center,
                                                         children: [
+                                                          ProductSelectionActionButton(
+                                                            title:
+                                                                allSelected
+                                                                    ? 'Deselect All'
+                                                                    : 'Select All',
+                                                            icon:
+                                                                allSelected
+                                                                    ? Icons.deselect_outlined
+                                                                    : Icons.select_all_rounded,
+                                                            color:
+                                                                theme.lightModeColor.prColor300,
+                                                            action: () {
+                                                              if (allSelected) {
+                                                                returnData().deselectProductsBulk(
+                                                                  visibleProducts,
+                                                                );
+                                                              } else {
+                                                                returnData().selectProductsBulk(
+                                                                  visibleProducts,
+                                                                );
+                                                              }
+                                                            },
+                                                          ),
+                                                          ProductSelectionActionButton(
+                                                            title:
+                                                                'Select Range',
+                                                            icon:
+                                                                Icons.linear_scale_rounded,
+                                                            color:
+                                                                theme.lightModeColor.prColor300,
+                                                            action: () async {
+                                                              final range =
+                                                                  await showSelectRangeDialog(
+                                                                    context:
+                                                                        context,
+                                                                    theme:
+                                                                        theme,
+                                                                    itemNames:
+                                                                        visibleProducts
+                                                                            .map(
+                                                                              (p) =>
+                                                                                  p.name,
+                                                                            )
+                                                                            .toList(),
+                                                                    itemLabel:
+                                                                        'products',
+                                                                  );
+                                                              if (range ==
+                                                                  null) {
+                                                                return;
+                                                              }
+                                                              returnData().selectProductsBulk(
+                                                                visibleProducts.sublist(
+                                                                  range.start,
+                                                                  range.end +
+                                                                      1,
+                                                                ),
+                                                              );
+                                                            },
+                                                          ),
                                                           Visibility(
                                                             visible: authorization(
                                                               authorized:

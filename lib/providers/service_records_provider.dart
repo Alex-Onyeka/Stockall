@@ -85,8 +85,8 @@ class ServiceRecordsProvider extends ChangeNotifier {
       authorized: Authorizations().viewAllServices,
     );
     final currentUid =
-        AuthService().currentUser ??
-        returnUserProviderSingle().currentUserMain?.userId;
+        returnUserProviderSingle().currentUserMain?.userId ??
+        AuthService().currentUser;
 
     return recordsMain.where((record) {
       final deptMatch = returnDepartmentProvider().matchesCurrentDepartment(
@@ -113,8 +113,8 @@ class ServiceRecordsProvider extends ChangeNotifier {
 
   ServiceAvailability availabilityOf(ServiceModel service, {DateTime? at}) {
     final myUserId =
-        AuthService().currentUser ??
-        returnUserProviderSingle().currentUserMain?.userId;
+        returnUserProviderSingle().currentUserMain?.userId ??
+        AuthService().currentUser;
     return serviceAvailabilityAt(
       service: service,
       attendants: returnServiceAttendantsProvider().attendantsOf(service),
@@ -625,7 +625,10 @@ class ServiceRecordsProvider extends ChangeNotifier {
         record: record,
         payments: payments,
         createdAt: DateTime.now(),
-        staffId: AuthService().currentUser ?? record.staffId,
+        staffId:
+            returnUserProviderSingle().currentUserMain?.userId ??
+            AuthService().currentUser ??
+            record.staffId,
         staffName: _currentStaffName(record),
         selectedBank: selectedBank,
       ),
@@ -646,7 +649,10 @@ class ServiceRecordsProvider extends ChangeNotifier {
         record: record,
         payments: payments,
         createdAt: DateTime.now(),
-        staffId: AuthService().currentUser ?? record.staffId,
+        staffId:
+            returnUserProviderSingle().currentUserMain?.userId ??
+            AuthService().currentUser ??
+            record.staffId,
         staffName: _currentStaffName(record),
         comment: comment,
         selectedBank: selectedBank,

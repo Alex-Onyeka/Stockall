@@ -5,6 +5,7 @@ import 'package:stockall/classes/temp_rooms/room_status.dart';
 import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
+import 'package:stockall/components/alert_dialogues/select_range_dialog.dart';
 import 'package:stockall/components/buttons/floating_action_butto.dart';
 import 'package:stockall/components/major/empty_widget_display_only.dart';
 import 'package:stockall/components/text_fields/general_textfield.dart';
@@ -58,7 +59,7 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       returnRoomCategoriesProvider().getCategories();
-      returnRoomAttendantsProvider().getAttendants();
+      returnSubStaffProvider().getSubStaffs();
     });
   }
 
@@ -382,11 +383,50 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
     List<RoomClass> visible,
   ) {
     if (isSelecting) {
+      final roomsProv = returnRoomsProvider(context: context);
+      final visibleUuids = visible.map((r) => r.uuid).toList();
+      final allSelected =
+          visibleUuids.isNotEmpty &&
+          visibleUuids.every(roomsProv.selectedRoomUuids.contains);
       return Center(
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(
             children: [
+              ProductSelectionActionButton(
+                title: allSelected ? 'Deselect All' : 'Select All',
+                icon:
+                    allSelected
+                        ? Icons.deselect_outlined
+                        : Icons.select_all_rounded,
+                color: theme.lightModeColor.prColor300,
+                action: () {
+                  if (allSelected) {
+                    returnRoomsProvider().deselectRoomsBulk(visibleUuids);
+                  } else {
+                    returnRoomsProvider().selectRoomsBulk(visibleUuids);
+                  }
+                },
+              ),
+              ProductSelectionActionButton(
+                title: 'Select Range',
+                icon: Icons.linear_scale_rounded,
+                color: theme.lightModeColor.prColor300,
+                action: () async {
+                  final range = await showSelectRangeDialog(
+                    context: context,
+                    theme: theme,
+                    itemNames: visible.map((r) => r.name).toList(),
+                    itemLabel: 'rooms',
+                  );
+                  if (range == null) return;
+                  returnRoomsProvider().selectRoomsBulk(
+                    visible
+                        .sublist(range.start, range.end + 1)
+                        .map((r) => r.uuid),
+                  );
+                },
+              ),
               if (authorization(authorized: Authorizations().createRooms))
                 ProductSelectionActionButton(
                   title: 'Duplicate',

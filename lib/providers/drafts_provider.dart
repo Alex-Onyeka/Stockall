@@ -28,11 +28,7 @@ class DraftsProvider extends ChangeNotifier {
   final SupabaseClient supabase = Supabase.instance.client;
   final ConnectivityProvider connectivity = ConnectivityProvider();
   List<Drafts> _drafts = [];
-  List<Drafts> get drafts => _drafts.where((draft) {
-        return returnDepartmentProvider().matchesCurrentDepartment(
-          departmentUuid: draft.departmentUuid,
-        );
-      }).toList();
+  List<Drafts> get drafts => List<Drafts>.from(_drafts);
 
   final String tableName = 'drafts';
 

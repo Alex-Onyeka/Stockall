@@ -327,9 +327,7 @@ class _OrderListBodyMobileState
                               ? returnOrdersProvider(
                                     context: context,
                                   )
-                                  .returnOrdersByDayOrWeekAll(
-                                    // context,
-                                  )
+                                  .returnOrdersByDayOrWeekAll(ignoreDepartment: returnShopProvider().userShop()?.customersByDepartment != true)
                                   .where(
                                     (receipt) =>
                                         receipt
@@ -548,7 +546,7 @@ class _OrderListBodyMobileState
                         .isEmpty
                     : widget.customerUuid != null
                     ? returnOrdersProvider(context: context)
-                        .returnOrdersByDayOrWeekAll()
+                        .returnOrdersByDayOrWeekAll(ignoreDepartment: returnShopProvider().userShop()?.customersByDepartment != true)
                         .where(
                           (rec) =>
                               rec.customerId ==
@@ -608,9 +606,7 @@ class _OrderListBodyMobileState
                               ? returnOrdersProvider(
                                     context: context,
                                   )
-                                  .returnOrdersByDayOrWeekAll(
-                                    // context,
-                                  )
+                                  .returnOrdersByDayOrWeekAll(ignoreDepartment: returnShopProvider().userShop()?.customersByDepartment != true)
                                   .where(
                                     (rec) =>
                                         rec.customerId ==
@@ -659,9 +655,7 @@ class _OrderListBodyMobileState
                                 ? returnOrdersProvider(
                                       context: context,
                                     )
-                                    .returnOrdersByDayOrWeekAll(
-                                      // context,
-                                    )
+                                    .returnOrdersByDayOrWeekAll(ignoreDepartment: returnShopProvider().userShop()?.customersByDepartment != true)
                                     .where(
                                       (rec) =>
                                           rec.customerId ==

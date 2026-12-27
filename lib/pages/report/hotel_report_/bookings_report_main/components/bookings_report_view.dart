@@ -110,8 +110,8 @@ class _BookingsReportViewState extends State<BookingsReportView> {
   };
 
   Map<String, String> get _attendantNames => {
-    for (final a in returnRoomAttendantsProvider().attendantsMain)
-      a.uuid: a.name,
+    for (final a in returnSubStaffProvider().subStaffsMain)
+      if (a.uuid != null) a.uuid!: a.staffName ?? 'Sub Staff',
   };
 
   Map<String, String> get _departmentNames => {
@@ -493,7 +493,7 @@ class _BookingsReportViewState extends State<BookingsReportView> {
 
   Widget _filterPanel(ThemeProvider theme) {
     final rooms = returnRoomsProvider().rooms();
-    final attendants = returnRoomAttendantsProvider().attendantsMain;
+    final attendants = returnSubStaffProvider().roomAttendantSubStaffs();
     final departments = returnDepartmentProvider().departments;
 
     return Container(
@@ -591,7 +591,11 @@ class _BookingsReportViewState extends State<BookingsReportView> {
                 child: Text('Unassigned'),
               ),
               for (final a in attendants)
-                DropdownMenuItem(value: a.uuid, child: Text(a.name)),
+                if (a.uuid != null)
+                  DropdownMenuItem(
+                    value: a.uuid,
+                    child: Text(a.staffName ?? 'Sub Staff'),
+                  ),
             ],
             onChanged:
                 (v) => setState(() {

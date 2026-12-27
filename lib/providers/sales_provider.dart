@@ -272,6 +272,8 @@ class SalesProvider extends ChangeNotifier {
     }
     cart.selectedCustomer = customerUuid;
     cart.selectedCustomerName = customerName;
+    cart.staffId = currentUser().userId;
+    cart.staffName = "${currentUser().name} ${currentUser().lastName}";
     await CartFunc().updateMainCart(mainCart);
     _returnMainCartId = mainCartIdCache;
     _returnCartId = cartIdCache;
@@ -423,6 +425,8 @@ class SalesProvider extends ChangeNotifier {
     }
     cart.selectedCustomer = customerUuid;
     cart.selectedCustomerName = customerName;
+    cart.staffId = currentUser().userId;
+    cart.staffName = "${currentUser().name} ${currentUser().lastName}";
     await CartFunc().updateMainCart(mainCart);
     _returnMainCartId = mainCartIdCache;
     _returnCartId = cartIdCache;

@@ -128,6 +128,7 @@ class BookingDiscountSection extends StatelessWidget {
                     : 'Up to ${formatMoneyMid(amount: subtotal!, context: context)}',
             controller: fixedController,
             theme: theme,
+            autoFocus: false,
             onChanged: (_) => onChanged(),
           )
         else
@@ -137,6 +138,7 @@ class BookingDiscountSection extends StatelessWidget {
             hint: 'e.g. 10',
             controller: percentController,
             theme: theme,
+            autoFocus: false,
             onChanged: (_) => onChanged(),
           ),
       ],

@@ -8,6 +8,7 @@ import 'package:stockall/components/major/right_side_bar.dart';
 import 'package:stockall/services/auth_service.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
+import 'package:stockall/components/alert_dialogues/select_range_dialog.dart';
 import 'package:stockall/components/buttons/floating_action_butto.dart';
 import 'package:stockall/components/buttons/main_button_transparent.dart';
 import 'package:stockall/components/major/empty_widget_display.dart';
@@ -1121,13 +1122,99 @@ class _TotalProductsDesktopState
                                                             context,
                                                           ) {
                                                             if (returnData().isSelectProducts) {
-                                                              return Row(
-                                                                // spacing:
-                                                                //     5,
-                                                                mainAxisAlignment:
-                                                                    MainAxisAlignment.center,
-                                                                children: [
-                                                                  Visibility(
+                                                              final visibleProducts =
+                                                                  filterIndex == 0
+                                                                      ? filterProducts()
+                                                                      : categoryFilterProducts();
+                                                              final selectedUuids =
+                                                                  returnData(
+                                                                        context:
+                                                                            context,
+                                                                      )
+                                                                      .selectedProducts
+                                                                      .map(
+                                                                        (p) =>
+                                                                            p.uuid,
+                                                                      )
+                                                                      .toSet();
+                                                              final allSelected =
+                                                                  visibleProducts
+                                                                      .isNotEmpty &&
+                                                                  visibleProducts.every(
+                                                                    (p) => selectedUuids
+                                                                        .contains(
+                                                                          p.uuid,
+                                                                        ),
+                                                                  );
+                                                              return Center(
+                                                                child: SingleChildScrollView(
+                                                                  scrollDirection:
+                                                                      Axis.horizontal,
+                                                                  child: Row(
+                                                                    mainAxisAlignment:
+                                                                        MainAxisAlignment.center,
+                                                                    children: [
+                                                                      ProductSelectionActionButton(
+                                                                        title:
+                                                                            allSelected
+                                                                                ? 'Deselect All'
+                                                                                : 'Select All',
+                                                                        icon:
+                                                                            allSelected
+                                                                                ? Icons.deselect_outlined
+                                                                                : Icons.select_all_rounded,
+                                                                        color:
+                                                                            theme.lightModeColor.prColor300,
+                                                                        action: () {
+                                                                          if (allSelected) {
+                                                                            returnData().deselectProductsBulk(
+                                                                              visibleProducts,
+                                                                            );
+                                                                          } else {
+                                                                            returnData().selectProductsBulk(
+                                                                              visibleProducts,
+                                                                            );
+                                                                          }
+                                                                        },
+                                                                      ),
+                                                                      ProductSelectionActionButton(
+                                                                        title:
+                                                                            'Select Range',
+                                                                        icon:
+                                                                            Icons.linear_scale_rounded,
+                                                                        color:
+                                                                            theme.lightModeColor.prColor300,
+                                                                        action: () async {
+                                                                          final range =
+                                                                              await showSelectRangeDialog(
+                                                                                context:
+                                                                                    context,
+                                                                                theme:
+                                                                                    theme,
+                                                                                itemNames:
+                                                                                    visibleProducts
+                                                                                        .map(
+                                                                                          (p) =>
+                                                                                              p.name,
+                                                                                        )
+                                                                                        .toList(),
+                                                                                itemLabel:
+                                                                                    'products',
+                                                                              );
+                                                                          if (range ==
+                                                                              null) {
+                                                                            return;
+                                                                          }
+                                                                          returnData().selectProductsBulk(
+                                                                            visibleProducts.sublist(
+                                                                              range.start,
+                                                                              range.end +
+                                                                                  1,
+                                                                            ),
+                                                                          );
+                                                                        },
+                                                                      ),
+                                                                      Visibility(
                                                                     visible: authorization(
                                                                       authorized:
                                                                           Authorizations().deleteProduct,
@@ -1410,6 +1497,8 @@ class _TotalProductsDesktopState
                                                                         Colors.grey,
                                                                   ),
                                                                 ],
+                                                                  ),
+                                                                ),
                                                               );
                                                             } else {
                                                               if (screenWidth(

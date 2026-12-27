@@ -3,22 +3,22 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_booking_records/booking_room_service.dart';
-import 'package:stockall/classes/temp_room_attendants/room_attendant_class.dart';
 import 'package:stockall/classes/temp_room_service_records/room_service_record.dart';
 import 'package:stockall/classes/temp_rooms/room_class.dart';
+import 'package:stockall/classes/temp_sub_staff/temp_sub_staff.dart';
 import 'package:stockall/constants/functions.dart';
 import 'package:stockall/local_database/booking_records/booking_records_func.dart';
-import 'package:stockall/local_database/room_attendants/room_attendants_func.dart';
 import 'package:stockall/local_database/room_service_records/room_service_records_func.dart';
 import 'package:stockall/local_database/rooms/rooms_func.dart';
+import 'package:stockall/local_database/sub_staff/sub_staff_func.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/bookings/booking_details/booking_details_page.dart';
-import 'package:stockall/pages/room_attendants/room_attendant_details/room_attendant_details_page.dart';
 import 'package:stockall/pages/rooms/room_details/room_details_page.dart';
+import 'package:stockall/pages/sub_staffs/sub_staff_details/sub_staff_details_page.dart';
 import 'package:stockall/providers/booking_records_provider.dart';
-import 'package:stockall/providers/room_attendants_provider.dart';
 import 'package:stockall/providers/room_service_records_provider.dart';
 import 'package:stockall/providers/rooms_provider.dart';
+import 'package:stockall/providers/sub_staff_provider.dart';
 
 import '../hotel_screen_harness.dart';
 
@@ -131,10 +131,21 @@ void main() {
       );
     }
     await RoomServiceRecordsProvider().getRecordsOffline();
-    await RoomAttendantsFunc().put(
-      RoomAttendantClass(uuid: attendant, shopId: 1, name: 'Chi'),
+    await SubStaffFunc().createSubStaff(
+      TempSubStaff(
+        uuid: attendant,
+        shopId: 1,
+        staffName: 'Chi',
+        phone: '',
+        createdAt: DateTime.utc(2026),
+        departmentName: null,
+        departmentUuid: null,
+        turnOnSales: false,
+        turnOnStorage: false,
+        turnOnRoomAttendant: true,
+      ),
     );
-    await RoomAttendantsProvider().getAttendantsOffline();
+    await SubStaffProvider().getSubStaffsOffline();
   });
   tearDownAll(tearDownHotelHarness);
 
@@ -146,8 +157,8 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await pumpHotel(
         tester,
-        ChangeNotifierProvider<RoomAttendantsProvider>.value(
-          value: RoomAttendantsProvider(),
+        ChangeNotifierProvider<SubStaffProvider>.value(
+          value: SubStaffProvider(),
           child: page,
         ),
         size: size,
@@ -277,35 +288,18 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('Room Attendant Details at $label: counts both kinds', (
+    testWidgets('Sub-Staff Details at $label: counts room services', (
       tester,
     ) async {
-      // The page's older tappable rows sit in coloured boxes, which
-      // Flutter warns about; anything else is an error.
-      final errors = <String>[];
-      final before = FlutterError.onError;
-      FlutterError.onError = (details) {
-        // With the tile itself, which the message leaves out.
-        final text = details.toString();
-        final older =
-            text.contains('ListTile background color or ink splashes') &&
-            text.contains('onTap');
-        if (!older) errors.add(text);
-      };
-      addTearDown(() => FlutterError.onError = before);
       await show(
         tester,
-        const RoomAttendantDetailsPage(attendantUuid: attendant),
+        const SubStaffDetailsPage(uuid: attendant),
       );
       // Four on the empty room, two on bookings.
       await tester.ensureVisible(find.text('ROOM SERVICES (6)'));
       await settle(tester);
       expect(find.text('ROOM SERVICES (6)'), findsOneWidget);
-      expect(find.textContaining('|  $guestName'), findsOneWidget);
-      // The latest five are listed: four of them with no booking.
-      expect(find.textContaining('|  No booking'), findsNWidgets(4));
-      FlutterError.onError = before;
-      expect(errors, isEmpty);
+      expect(tester.takeException(), isNull);
     });
   }
 }

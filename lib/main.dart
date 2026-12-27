@@ -81,6 +81,7 @@ import 'package:stockall/providers/services_provider.dart';
 import 'package:stockall/providers/shop_dashboard_provider.dart';
 import 'package:stockall/providers/shop_provider.dart';
 import 'package:stockall/providers/storage_item_history_provider.dart';
+import 'package:stockall/providers/storage_records_provider.dart';
 import 'package:stockall/providers/storage_product_provider.dart';
 import 'package:stockall/providers/sub_payment_provider.dart';
 import 'package:stockall/providers/sub_staff_provider.dart';
@@ -1341,6 +1342,20 @@ returnStorageItemHistoryProvider({
   }
 }
 
+StorageRecordsProvider returnStorageRecordsProvider({
+  BuildContext? context,
+  bool listen = true,
+}) {
+  if (context == null) {
+    return StorageRecordsProvider();
+  } else {
+    return Provider.of<StorageRecordsProvider>(
+      context,
+      listen: listen,
+    );
+  }
+}
+
 RoomsProvider returnRoomsProvider({
   BuildContext? context,
   bool listen = true,
@@ -1717,6 +1732,9 @@ class _MyAppState extends State<MyApp>
         ),
         ChangeNotifierProvider.value(
           value: StorageItemHistoryProvider(),
+        ),
+        ChangeNotifierProvider.value(
+          value: StorageRecordsProvider(),
         ),
         ChangeNotifierProvider.value(
           value: RoomsProvider(),

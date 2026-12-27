@@ -120,6 +120,7 @@ import 'package:stockall/local_database/purchases/unsync_funcs/updated/updated_p
 import 'package:stockall/local_database/shop/updated_shop/updated_shop_func.dart';
 import 'package:stockall/local_database/shop_logos/created_shop_logo/created_shop_logos_func.dart';
 import 'package:stockall/local_database/storage_item_history/unsync_funcs/created_item_histories_func.dart';
+import 'package:stockall/local_database/storage_records/storage_records_func.dart';
 import 'package:stockall/local_database/storage_product/unsync_funcs/created/created_storage_products_func.dart';
 import 'package:stockall/local_database/storage_product/unsync_funcs/deleted/deleted_storage_products_func.dart';
 import 'package:stockall/local_database/storage_product/unsync_funcs/updated/updated_storage_products_func.dart';
@@ -761,6 +762,9 @@ class DataProvider extends ChangeNotifier {
 
     await CreatedStorageItemHistoriesFunc()
         .clearStorageItemHistory();
+    await CreatedStorageRecordsFunc().clear();
+    await UpdatedStorageRecordsFunc().clear();
+    await DeletedStorageRecordsFunc().clear();
 
     await CreatedMaterialsFunc().clearMaterials();
     await DeletedMaterialsFunc().clearDeletedMaterial();
@@ -1676,6 +1680,15 @@ class DataProvider extends ChangeNotifier {
               );
               setSyncProgress(72);
             }
+            if ((CreatedStorageRecordsFunc().getAll().isNotEmpty ||
+                    UpdatedStorageRecordsFunc().getAll().isNotEmpty ||
+                    DeletedStorageRecordsFunc().getAll().isNotEmpty) &&
+                isOnline) {
+              await returnStorageRecordsProvider().syncData();
+              await mainLocalLog(
+                'Finished Syncing Storage Records',
+              );
+            }
             // Hotel: room categories, then rooms, then bookings.
             if (CreatedRoomCategoriesFunc().getAll().isNotEmpty && isOnline) {
               await returnRoomCategoriesProvider().createRoomCategoriesSync();
@@ -1973,6 +1986,9 @@ class DataProvider extends ChangeNotifier {
           CreatedStorageItemHistoriesFunc()
               .getCreatedStorageItemHistoriess()
               .isEmpty &&
+          CreatedStorageRecordsFunc().getAll().isEmpty &&
+          UpdatedStorageRecordsFunc().getAll().isEmpty &&
+          DeletedStorageRecordsFunc().getAll().isEmpty &&
           CreatedMaterialsFunc().getMaterials().isEmpty &&
           UpdatedMaterialsFunc().getMaterials().isEmpty &&
           DeletedMaterialsFunc().getMaterialIds().isEmpty &&
@@ -2603,6 +2619,38 @@ class DataProvider extends ChangeNotifier {
       );
     }
 
+    // Storage Records
+    final createdStorageRecords =
+        CreatedStorageRecordsFunc().getAll();
+    if (createdStorageRecords.isNotEmpty) {
+      tempItems.add(
+        UnsyncedItems(
+          name: 'Created Storage Records',
+          quantity: createdStorageRecords.length.toDouble(),
+        ),
+      );
+    }
+    final updatedStorageRecords =
+        UpdatedStorageRecordsFunc().getAll();
+    if (updatedStorageRecords.isNotEmpty) {
+      tempItems.add(
+        UnsyncedItems(
+          name: 'Updated Storage Records',
+          quantity: updatedStorageRecords.length.toDouble(),
+        ),
+      );
+    }
+    final deletedStorageRecords =
+        DeletedStorageRecordsFunc().getAll();
+    if (deletedStorageRecords.isNotEmpty) {
+      tempItems.add(
+        UnsyncedItems(
+          name: 'Deleted Storage Records',
+          quantity: deletedStorageRecords.length.toDouble(),
+        ),
+      );
+    }
+
     // Materials
     final createdMaterials =
         CreatedMaterialsFunc().getMaterials();
@@ -3072,6 +3120,7 @@ class DataProvider extends ChangeNotifier {
           true) {
         await returnStorageProductProvider()
             .getStorageProducts(shopId);
+        await returnStorageRecordsProvider().getRecords();
       }
       if (fetchItemHistory &&
           ItemsAuthAction().trackItemHistoryAction(
@@ -3150,6 +3199,7 @@ class DataProvider extends ChangeNotifier {
           true) {
         await returnStorageProductProvider()
             .getStorageProducts(shopId);
+        await returnStorageRecordsProvider().getRecords();
       }
       // productListMain.clear();
     }
@@ -3169,6 +3219,8 @@ class DataProvider extends ChangeNotifier {
         true) {
       await returnStorageProductProvider()
           .getStorageProductsOffline(shopId);
+      await returnStorageRecordsProvider()
+          .getRecordsOffline();
 
       notifyListeners();
     }
@@ -4608,6 +4660,24 @@ class DataProvider extends ChangeNotifier {
     } else {
       selectedProducts.add(newProduct);
     }
+    notifyListeners();
+  }
+
+  void selectProductsBulk(Iterable<TempProductClass> products) {
+    final existingUuids =
+        selectedProducts.map((p) => p.uuid).whereType<String>().toSet();
+    for (final p in products) {
+      if (p.uuid != null && !existingUuids.contains(p.uuid)) {
+        selectedProducts.add(p);
+        existingUuids.add(p.uuid!);
+      }
+    }
+    notifyListeners();
+  }
+
+  void deselectProductsBulk(Iterable<TempProductClass> products) {
+    final toRemove = products.map((p) => p.uuid).whereType<String>().toSet();
+    selectedProducts.removeWhere((p) => toRemove.contains(p.uuid));
     notifyListeners();
   }
 

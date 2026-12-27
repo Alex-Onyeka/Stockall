@@ -32,7 +32,8 @@ import 'package:stockall/pages/rooms/room_details/components/room_calendar_dialo
 import 'package:stockall/pages/rooms/room_details/components/room_services_history_dialog.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_pill_switch.dart';
 import 'package:stockall/pages/rooms/room_details/components/unavailable_period_dialog.dart';
-import 'package:stockall/pages/room_attendants/components/room_attendant_picker.dart';
+import 'package:stockall/pages/sub_staffs/components/sub_staff_picker.dart';
+import 'package:stockall/pages/sub_staffs/sub_staff_details/sub_staff_details_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
 // Body and actions shared by room_details_mobile.dart and
@@ -135,8 +136,8 @@ mixin RoomDetailsState<T extends StatefulWidget>
   RoomClass? watchRoom() {
     returnBookingRecordsProvider(context: context);
     returnRoomCategoriesProvider(context: context);
-    // Attendant names.
-    returnRoomAttendantsProvider(context: context);
+    // Attendant names (sub-staff).
+    returnSubStaffProvider(context: context);
     returnRoomServiceRecordsProvider(context: context);
     // The Active Booking's balance includes its orders.
     returnReceiptProvider(context);
@@ -450,23 +451,24 @@ mixin RoomDetailsState<T extends StatefulWidget>
     );
   }
 
-  // Room attendants: picked from the shop's room attendants list.
+  // Room attendants: picked from sub-staff with Room Attendant enabled.
   Future<void> assignAttendants(
     ThemeProvider theme,
     RoomClass room,
   ) async {
-    final picked = await showRoomAttendantPicker(
+    final picked = await showSubStaffPicker(
       context: context,
       title: 'Assign Room Attendants',
       excludeUuids: room.getAttendantUuids().toSet(),
       multiple: true,
+      roomAttendantsOnly: true,
     );
     if (picked.isEmpty || !mounted) return;
     await _run(
       theme,
       () => returnRoomsProvider().assignAttendants(
         room.uuid,
-        picked.map((a) => a.uuid).toList(),
+        picked.map((a) => a.uuid).whereType<String>().toList(),
       ),
     );
   }
@@ -1975,9 +1977,8 @@ mixin RoomDetailsState<T extends StatefulWidget>
     RoomClass room,
   ) {
     final byUuid = {
-      for (final a
-          in returnRoomAttendantsProvider().attendantsMain)
-        a.uuid: a,
+      for (final a in returnSubStaffProvider().subStaffsMain)
+        if (a.uuid != null) a.uuid!: a,
     };
     final attendants = [
       for (final uuid in room.getAttendantUuids())
@@ -2047,6 +2048,15 @@ mixin RoomDetailsState<T extends StatefulWidget>
                           ),
                         ListTile(
                           dense: true,
+                          onTap:
+                              () => Navigator.of(context).push(
+                                MaterialPageRoute(
+                                  builder:
+                                      (_) => SubStaffDetailsPage(
+                                        uuid: attendants[i].uuid!,
+                                      ),
+                                ),
+                              ),
                           leading: CircleAvatar(
                             radius: 16,
                             backgroundColor:
@@ -2058,7 +2068,7 @@ mixin RoomDetailsState<T extends StatefulWidget>
                             ),
                           ),
                           title: Text(
-                            attendants[i].name,
+                            attendants[i].staffName ?? 'Sub Staff',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -2104,10 +2114,9 @@ mixin RoomDetailsState<T extends StatefulWidget>
                                             : () => unassignAttendant(
                                               theme,
                                               room,
-                                              attendants[i]
-                                                  .name,
-                                              attendants[i]
-                                                  .uuid,
+                                              attendants[i].staffName ??
+                                                  'Sub Staff',
+                                              attendants[i].uuid!,
                                             ),
                                     icon: Icon(
                                       Icons.clear,

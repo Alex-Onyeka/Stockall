@@ -240,6 +240,7 @@ class EarlyCheckInBillingMenu extends StatelessWidget {
               hint: customAmountHint,
               controller: customAmountController,
               theme: theme,
+              autoFocus: false,
               onChanged:
                   (_) => onCustomAmountChanged?.call(),
             )

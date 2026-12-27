@@ -39,6 +39,9 @@ class CustomersProvider extends ChangeNotifier {
   }
 
   List<TempCustomersClass> customersMain() {
+    if (returnShopProvider().userShop()?.customersByDepartment != true) {
+      return List<TempCustomersClass>.from(customers);
+    }
     return customers.where((cat) {
       return returnDepartmentProvider()
           .matchesCurrentDepartment(

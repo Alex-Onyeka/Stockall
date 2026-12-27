@@ -84,7 +84,7 @@ class _StorageQuantityUpdateWidgetState
     extends State<StorageQuantityUpdateWidget> {
   final quantityController = TextEditingController();
   final commentController = TextEditingController();
-  int currentIndex = 0;
+  int currentIndex = 2;
   String? productUuid;
   String? staffUuid;
   bool isSubStaffSelected = false;
@@ -293,9 +293,13 @@ class _StorageQuantityUpdateWidgetState
               ],
             ),
           ),
-          // Segmented mode selector
+          // Edit Quantity is dedicated to direct storage quantity updates.
+          // Bulk Stock-In, Stock-Out, and Returns are handled via Create Record.
           Container(
-            padding: const EdgeInsets.all(3),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 10,
+              vertical: 6,
+            ),
             decoration: BoxDecoration(
               color: Colors.grey.shade100,
               borderRadius: BorderRadius.circular(8),
@@ -304,56 +308,21 @@ class _StorageQuantityUpdateWidgetState
               ),
             ),
             child: Row(
-              spacing: 4,
+              spacing: 6,
               children: [
-                ToggleButton(
-                  theme: theme,
-                  currentIndex: currentIndex,
-                  myIndex: 0,
-                  title: 'Stock-In',
-                  icon: Icons.south_west_rounded,
-                  action: () {
-                    setState(() {
-                      currentIndex = 0;
-                      productUuid = null;
-                      staffUuid = null;
-                      isSubStaffSelected = false;
-                      unitUuid = null;
-                    });
-                  },
+                Icon(
+                  Icons.tune_rounded,
+                  size: 14,
+                  color: Colors.grey.shade700,
                 ),
-                ToggleButton(
-                  theme: theme,
-                  currentIndex: currentIndex,
-                  myIndex: 1,
-                  title: 'Stock-Out',
-                  icon: Icons.north_east_rounded,
-                  action: () {
-                    setState(() {
-                      currentIndex = 1;
-                      productUuid = null;
-                      staffUuid = null;
-                      isSubStaffSelected = false;
-                      unitUuid = null;
-                      quantityController.text = '0';
-                    });
-                  },
-                ),
-                ToggleButton(
-                  theme: theme,
-                  currentIndex: currentIndex,
-                  myIndex: 2,
-                  title: 'Set Stock',
-                  icon: Icons.tune_rounded,
-                  action: () {
-                    setState(() {
-                      currentIndex = 2;
-                      productUuid = null;
-                      staffUuid = null;
-                      isSubStaffSelected = false;
-                      unitUuid = null;
-                    });
-                  },
+                Expanded(
+                  child: Text(
+                    'Set new stock quantity. Use Create Record in Storage for Stock-Out, Stock-In, or Return receipts.',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      color: Colors.grey.shade700,
+                    ),
+                  ),
                 ),
               ],
             ),

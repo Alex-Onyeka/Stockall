@@ -10,26 +10,31 @@ class SetCustomReceiptCreatedDateWidget
   final TimeOfDay? timeOfDay;
   final ValueChanged<DateTime?>? onDateChanged;
   final ValueChanged<TimeOfDay?>? onTimeChanged;
+  final bool ignorePermission;
+  final bool allowClear;
   const SetCustomReceiptCreatedDateWidget({
     super.key,
     this.customDate,
     this.timeOfDay,
     this.onDateChanged,
     this.onTimeChanged,
+    this.ignorePermission = false,
+    this.allowClear = true,
   });
 
   @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
     return Visibility(
-      visible: authorization(
-        authorized:
-            Authorizations().setCustomReceiptCreatedDate,
-      ),
+      visible:
+          ignorePermission ||
+          authorization(
+            authorized:
+                Authorizations()
+                    .setCustomReceiptCreatedDate,
+          ),
       child: Column(
         children: [
-          Divider(color: Colors.grey.shade300),
-          SizedBox(height: 10),
           Row(
             spacing: 5,
             children: [
@@ -115,86 +120,142 @@ class SetCustomReceiptCreatedDateWidget
                         ),
                       );
                     } else {
-                      return Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
+                      return Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          mouseCursor:
+                              !allowClear
+                                  ? SystemMouseCursors.click
+                                  : MouseCursor.defer,
                           borderRadius:
                               BorderRadius.circular(5),
-                          color: Colors.grey.shade200,
-                        ),
-                        child: Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment
-                                  .spaceBetween,
-                          children: [
-                            Row(
-                              spacing: 5,
+                          onTap:
+                              allowClear
+                                  ? null
+                                  : () async {
+                                    var date =
+                                        await myDatePickerAction(
+                                          theme,
+                                          context,
+                                        );
+                                    if (date == null)
+                                      return;
+                                    if (onDateChanged !=
+                                        null) {
+                                      onDateChanged!(date);
+                                    } else {
+                                      returnSalesProvider()
+                                          .updateReceiptCreatedDate(
+                                            createdDate:
+                                                date,
+                                          );
+                                    }
+                                  },
+                          child: Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: allowClear ? 5 : 8,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius:
+                                  BorderRadius.circular(5),
+                              color: Colors.grey.shade200,
+                              border:
+                                  allowClear
+                                      ? null
+                                      : Border.all(
+                                        color:
+                                            Colors
+                                                .grey
+                                                .shade400,
+                                      ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment:
+                                  MainAxisAlignment
+                                      .spaceBetween,
                               children: [
-                                Icon(
-                                  size: 20,
-                                  Icons.date_range_outlined,
-                                ),
-                                Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment
-                                          .start,
+                                Row(
+                                  spacing: 5,
                                   children: [
-                                    Text(
-                                      style: TextStyle(
-                                        fontSize:
-                                            theme
-                                                .mobileTexts
-                                                .b3
-                                                .fontSize,
-                                        fontWeight:
-                                            FontWeight.bold,
-                                      ),
-                                      formatDateTime(
-                                        activeDate,
-                                      ),
+                                    Icon(
+                                      size: 20,
+                                      Icons
+                                          .date_range_outlined,
+                                    ),
+                                    Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment
+                                              .start,
+                                      children: [
+                                        Text(
+                                          style: TextStyle(
+                                            fontSize:
+                                                theme
+                                                    .mobileTexts
+                                                    .b3
+                                                    .fontSize,
+                                            fontWeight:
+                                                FontWeight
+                                                    .bold,
+                                          ),
+                                          formatDateTime(
+                                            activeDate,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
+                                if (allowClear)
+                                  Material(
+                                    color:
+                                        Colors.transparent,
+                                    child: InkWell(
+                                      mouseCursor:
+                                          SystemMouseCursors
+                                              .click,
+                                      borderRadius:
+                                          BorderRadius.circular(
+                                            5,
+                                          ),
+                                      onTap: () {
+                                        if (onDateChanged !=
+                                            null) {
+                                          onDateChanged!(
+                                            null,
+                                          );
+                                        } else {
+                                          returnSalesProvider()
+                                              .updateReceiptCreatedDate();
+                                        }
+                                      },
+                                      child: Padding(
+                                        padding:
+                                            const EdgeInsets.symmetric(
+                                              horizontal:
+                                                  6.0,
+                                              vertical: 5,
+                                            ),
+                                        child: Icon(
+                                          size: 20,
+                                          Icons.clear,
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  Icon(
+                                    Icons.edit_outlined,
+                                    size: 16,
+                                    color:
+                                        Colors
+                                            .grey
+                                            .shade700,
+                                  ),
                               ],
                             ),
-                            Visibility(
-                              visible: true,
-                              child: Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  mouseCursor:
-                                      SystemMouseCursors
-                                          .click,
-                                  borderRadius:
-                                      BorderRadius.circular(
-                                        5,
-                                      ),
-                                  onTap: () {
-                                    if (onDateChanged != null) {
-                                      onDateChanged!(null);
-                                    } else {
-                                      returnSalesProvider()
-                                          .updateReceiptCreatedDate();
-                                    }
-                                  },
-                                  child: Padding(
-                                    padding:
-                                        const EdgeInsets.symmetric(
-                                          horizontal: 6.0,
-                                          vertical: 5,
-                                        ),
-                                    child: Icon(
-                                      size: 20,
-                                      Icons.clear,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       );
                     }
@@ -283,97 +344,140 @@ class SetCustomReceiptCreatedDateWidget
                         ),
                       );
                     } else {
-                      return Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
+                      return Material(
+                        color: Colors.transparent,
+                        child: InkWell(
+                          mouseCursor:
+                              !allowClear
+                                  ? SystemMouseCursors.click
+                                  : MouseCursor.defer,
                           borderRadius:
                               BorderRadius.circular(5),
-                          color: Colors.grey.shade200,
-                        ),
-                        child: Row(
-                          mainAxisAlignment:
-                              MainAxisAlignment
-                                  .spaceBetween,
-                          children: [
-                            Row(
-                              spacing: 5,
+                          onTap:
+                              allowClear
+                                  ? null
+                                  : () async {
+                                    var time =
+                                        await myTimePickerAction(
+                                          theme,
+                                          context,
+                                        );
+                                    if (time == null)
+                                      return;
+                                    if (onTimeChanged !=
+                                        null) {
+                                      onTimeChanged!(time);
+                                    } else {
+                                      returnSalesProvider()
+                                          .updateReceiptCreatedTime(
+                                            timeOfDay: time,
+                                          );
+                                    }
+                                  },
+                          child: Container(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: allowClear ? 5 : 8,
+                            ),
+                            decoration: BoxDecoration(
+                              borderRadius:
+                                  BorderRadius.circular(5),
+                              color: Colors.grey.shade200,
+                              border:
+                                  allowClear
+                                      ? null
+                                      : Border.all(
+                                        color:
+                                            Colors
+                                                .grey
+                                                .shade400,
+                                      ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment:
+                                  MainAxisAlignment
+                                      .spaceBetween,
                               children: [
-                                Icon(
-                                  size: 18,
-                                  Icons.access_time,
-                                ),
-                                Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment
-                                          .start,
+                                Row(
+                                  spacing: 5,
                                   children: [
-                                    // Text(
-                                    //   style: TextStyle(
-                                    //     fontSize:
-                                    //         theme
-                                    //             .mobileTexts
-                                    //             .b4
-                                    //             .fontSize,
-                                    //   ),
-                                    //   'Custom Created Date:',
-                                    // ),
-                                    // SizedBox(height: 2),
-                                    Text(
-                                      style: TextStyle(
-                                        fontSize:
-                                            theme
-                                                .mobileTexts
-                                                .b3
-                                                .fontSize,
-                                        fontWeight:
-                                            FontWeight.bold,
-                                      ),
-                                      formatTimeOfDay(
-                                        activeTime,
-                                      ),
+                                    Icon(
+                                      size: 18,
+                                      Icons.access_time,
+                                    ),
+                                    Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment
+                                              .start,
+                                      children: [
+                                        Text(
+                                          style: TextStyle(
+                                            fontSize:
+                                                theme
+                                                    .mobileTexts
+                                                    .b3
+                                                    .fontSize,
+                                            fontWeight:
+                                                FontWeight
+                                                    .bold,
+                                          ),
+                                          formatTimeOfDay(
+                                            activeTime,
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
+                                if (allowClear)
+                                  Material(
+                                    color:
+                                        Colors.transparent,
+                                    child: InkWell(
+                                      mouseCursor:
+                                          SystemMouseCursors
+                                              .click,
+                                      borderRadius:
+                                          BorderRadius.circular(
+                                            5,
+                                          ),
+                                      onTap: () {
+                                        if (onTimeChanged !=
+                                            null) {
+                                          onTimeChanged!(
+                                            null,
+                                          );
+                                        } else {
+                                          returnSalesProvider()
+                                              .updateReceiptCreatedTime();
+                                        }
+                                      },
+                                      child: Padding(
+                                        padding:
+                                            const EdgeInsets.symmetric(
+                                              horizontal:
+                                                  10.0,
+                                              vertical: 5,
+                                            ),
+                                        child: Icon(
+                                          size: 20,
+                                          Icons.clear,
+                                        ),
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  Icon(
+                                    Icons.edit_outlined,
+                                    size: 16,
+                                    color:
+                                        Colors
+                                            .grey
+                                            .shade700,
+                                  ),
                               ],
                             ),
-                            Visibility(
-                              visible: true,
-                              child: Material(
-                                color: Colors.transparent,
-                                child: InkWell(
-                                  mouseCursor:
-                                      SystemMouseCursors
-                                          .click,
-                                  borderRadius:
-                                      BorderRadius.circular(
-                                        5,
-                                      ),
-                                  onTap: () {
-                                    if (onTimeChanged != null) {
-                                      onTimeChanged!(null);
-                                    } else {
-                                      returnSalesProvider()
-                                          .updateReceiptCreatedTime();
-                                    }
-                                  },
-                                  child: Padding(
-                                    padding:
-                                        const EdgeInsets.symmetric(
-                                          horizontal: 10.0,
-                                          vertical: 5,
-                                        ),
-                                    child: Icon(
-                                      size: 20,
-                                      Icons.clear,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
                       );
                     }

@@ -16,6 +16,7 @@ class BusinessSessionRecordTypes {
   static const String customerAccountReceipts = 'customer_account_receipts';
   static const String bookings = 'bookings';
   static const String inventoryUpdates = 'inventory_updates';
+  static const String storageRecords = 'storage_records';
   static const String productions = 'productions';
   static const String materialUsages = 'material_usages';
   static const String materialQuantityUpdates = 'material_quantity_updates';
@@ -35,6 +36,7 @@ class BusinessSessionRecordTypes {
     customerAccountReceipts,
     bookings,
     inventoryUpdates,
+    storageRecords,
     productions,
     materialUsages,
     materialQuantityUpdates,
@@ -74,6 +76,7 @@ class BusinessSessionRecordTypes {
     customerAccountReceipts,
     bookings,
     inventoryUpdates,
+    storageRecords,
     productions,
     materialUsages,
     materialQuantityUpdates,
@@ -88,6 +91,28 @@ class BusinessSessionRecordTypes {
     orders,
     bookingOrders,
     extraServiceOrders,
+    drafts,
+    expenses,
+    purchases,
+    customerAccountReceipts,
+    bookings,
+    inventoryUpdates,
+    storageRecords,
+    productions,
+    materialUsages,
+    materialQuantityUpdates,
+    productionItemQuantityUpdates,
+  };
+
+  // The keys there were before storageRecords was added. A shop that saved
+  // all of them had ticked every box, so Storage Records is controlled too.
+  static const Set<String> _keysBeforeStorageRecords = {
+    receipts,
+    invoices,
+    orders,
+    bookingOrders,
+    extraServiceOrders,
+    services,
     drafts,
     expenses,
     purchases,
@@ -112,6 +137,9 @@ class BusinessSessionRecordTypes {
     }
     if (keys.containsAll(_keysBeforeServices)) {
       keys.add(services);
+    }
+    if (keys.containsAll(_keysBeforeStorageRecords)) {
+      keys.add(storageRecords);
     }
     return keys;
   }
@@ -142,6 +170,8 @@ class BusinessSessionRecordTypes {
         return 'Room Bookings';
       case inventoryUpdates:
         return 'Inventory / Quantity Updates';
+      case storageRecords:
+        return 'Storage Records';
       case productions:
         return 'Production Records';
       case materialUsages:

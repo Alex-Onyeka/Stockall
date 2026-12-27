@@ -813,116 +813,37 @@ class CustomerAccountReceiptsProvider
 
   List<CustomerAccountReceipts>
   returnCustomerAccountReceiptsByDayOrWeek() {
-    if (returnShopProvider()
-            .userShop()
-            ?.manageDepartments ==
-        true) {
-      if (rangeStartDate != null) {
-        return customerAccountReceipts.where((
-          productionRecord,
-        ) {
-          final created =
-              productionRecord.createdAt!.toLocal();
-          return !created.isBefore(
-                fourAm(rangeStartDate!),
-              ) &&
-              created.isBefore(
-                fourAmNextDay(
-                  rangeEndDate ??
-                      resolveBusinessDate(DateTime.now()),
-                ),
-              );
-        }).toList();
-      } else {
-        final currentDate =
-            dateSet ?? resolveBusinessDate(DateTime.now());
-
-        return customerAccountReceipts
-            .where(
-              (productionRecord) =>
-                  !productionRecord.createdAt!.isBefore(
-                    fourAm(currentDate),
-                  ) &&
-                  productionRecord.createdAt!.isBefore(
-                    fourAmNextDay(currentDate),
-                  ),
-            )
-            .toList();
-      }
+    if (rangeStartDate != null) {
+      return customerAccountReceipts.where((
+        productionRecord,
+      ) {
+        final created =
+            productionRecord.createdAt!.toLocal();
+        return !created.isBefore(
+              fourAm(rangeStartDate!),
+            ) &&
+            created.isBefore(
+              fourAmNextDay(
+                rangeEndDate ??
+                    resolveBusinessDate(DateTime.now()),
+              ),
+            );
+      }).toList();
     } else {
-      if (rangeStartDate != null) {
-        if (authorization(
-          authorized:
-              Authorizations().viewAllTransactionRecords,
-        )) {
-          return customerAccountReceipts.where((
-            productionRecord,
-          ) {
-            final created =
-                productionRecord.createdAt!.toLocal();
-            return !created.isBefore(
-                  fourAm(rangeStartDate!),
-                ) &&
-                created.isBefore(
-                  fourAmNextDay(
-                    rangeEndDate ??
-                        resolveBusinessDate(DateTime.now()),
-                  ),
-                );
-          }).toList();
-        } else {
-          return customerAccountReceipts.where((
-            productionRecord,
-          ) {
-            final created =
-                productionRecord.createdAt!.toLocal();
-            return !created.isBefore(
-                  fourAm(rangeStartDate!),
-                ) &&
-                created.isBefore(
-                  fourAmNextDay(
-                    rangeEndDate ??
-                        resolveBusinessDate(DateTime.now()),
-                  ),
-                ) &&
-                productionRecord.staffId ==
-                    currentUser().userId;
-          }).toList();
-        }
-      } else {
-        final currentDate = dateSet ?? DateTime.now();
+      final currentDate =
+          dateSet ?? resolveBusinessDate(DateTime.now());
 
-        if (authorization(
-          authorized:
-              Authorizations().viewAllTransactionRecords,
-        )) {
-          return customerAccountReceipts
-              .where(
-                (productionRecord) =>
-                    !productionRecord.createdAt!.isBefore(
-                      fourAm(currentDate),
-                    ) &&
-                    !productionRecord.createdAt!.isAfter(
-                      fourAmNextDay(currentDate),
-                    ),
-              )
-              .toList();
-        } else {
-          return customerAccountReceipts
-              .where(
-                (productionRecord) =>
-                    !productionRecord.createdAt!.isBefore(
-                      fourAm(currentDate),
-                    ) &&
-                    !productionRecord.createdAt!.isAfter(
-                      fourAmNextDay(currentDate),
-                    ) &&
-                    productionRecord.staffId ==
-                        currentUser().userId,
-              )
-              .toList();
-        }
-      }
+      return customerAccountReceipts
+          .where(
+            (productionRecord) =>
+                !productionRecord.createdAt!.isBefore(
+                  fourAm(currentDate),
+                ) &&
+                productionRecord.createdAt!.isBefore(
+                  fourAmNextDay(currentDate),
+                ),
+          )
+          .toList();
     }
   }
 }

@@ -23,6 +23,10 @@ class CustomerSalesSection extends StatelessWidget {
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
     final hasRange = startDate != null && endDate != null;
+    final customersByDept =
+        returnShopProvider(context: context).userShop()?.customersByDepartment ==
+        true;
+    final today = resolveBusinessDate(DateTime.now());
     final rawSales =
         hasRange
             ? returnReceiptProvider(context).receipts.where(
@@ -34,6 +38,13 @@ class CustomerSalesSection extends StatelessWidget {
                   !item.createdAt.isAfter(
                     fourAmNextDay(endDate!),
                   ),
+            ).toList()
+            : !customersByDept
+            ? returnReceiptProvider(context).receipts.where(
+              (item) =>
+                  item.customerUuid == customerUuid &&
+                  !item.createdAt.isBefore(fourAm(today)) &&
+                  item.createdAt.isBefore(fourAmNextDay(today)),
             ).toList()
             : returnReceiptProvider(context)
                 .returnOwnReceiptsByDayOrWeek()

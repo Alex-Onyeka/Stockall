@@ -47,11 +47,16 @@ class _BookRoomMobileState extends State<BookRoomMobile>
             title: isEditing ? 'Edit Booking' : 'Book Room',
             backAction: () => handleBack(theme),
           ),
-          body: SafeArea(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 10, 20, 30),
-              child: bookingForm(theme),
-            ),
+          body: Column(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
+                  child: bookingForm(theme),
+                ),
+              ),
+              bookingBottomButton(theme, horizontalPadding: 20),
+            ],
           ),
         ),
       ),

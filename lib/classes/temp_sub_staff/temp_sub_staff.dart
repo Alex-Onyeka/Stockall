@@ -37,8 +37,15 @@ class TempSubStaff extends HiveObject {
   @HiveField(10)
   List<String>? departmentUuids;
 
+  @HiveField(11)
+  bool? turnOnRoomAttendant;
+
+  @HiveField(12)
+  String? email;
+
   bool get isSalesEnabled => turnOnSales ?? true;
   bool get isStorageEnabled => turnOnStorage ?? false;
+  bool get isRoomAttendantEnabled => turnOnRoomAttendant ?? false;
 
   List<String> get effectiveDepartmentUuids {
     if (departmentUuids != null && departmentUuids!.isNotEmpty) {
@@ -62,6 +69,8 @@ class TempSubStaff extends HiveObject {
     this.turnOnSales = true,
     this.turnOnStorage = false,
     this.departmentUuids,
+    this.turnOnRoomAttendant = false,
+    this.email,
   });
 
   factory TempSubStaff.fromJson(Map<String, dynamic> json) {
@@ -85,6 +94,8 @@ class TempSubStaff extends HiveObject {
       turnOnSales: json['turn_on_sales'] as bool? ?? true,
       turnOnStorage: json['turn_on_storage'] as bool? ?? false,
       departmentUuids: parsedDeptUuids,
+      turnOnRoomAttendant: json['turn_on_room_attendant'] as bool? ?? false,
+      email: json['email'] as String?,
     );
   }
 
@@ -102,6 +113,8 @@ class TempSubStaff extends HiveObject {
       'updated_at': updatedAt?.toIso8601String(),
       'turn_on_sales': isSalesEnabled,
       'turn_on_storage': isStorageEnabled,
+      'turn_on_room_attendant': isRoomAttendantEnabled,
+      'email': email,
     };
   }
 }
