@@ -22,6 +22,7 @@ import 'package:stockall/pages/rooms/components/room_delete_dialogs.dart';
 import 'package:stockall/pages/rooms/components/room_tile.dart';
 import 'package:stockall/pages/rooms/room_categories/room_categories_page.dart';
 import 'package:stockall/pages/rooms/room_details/room_details_page.dart';
+import 'package:stockall/pages/rooms/room_reports/room_reports_page.dart';
 import 'package:stockall/pages/rooms/room_settings/room_settings_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
@@ -271,6 +272,21 @@ mixin RoomsPageState<T extends StatefulWidget> on State<T> {
                   child: menuRow(
                     isSelecting ? 'Cancel' : 'Select Rooms',
                     icon: isSelecting ? Icons.clear : null,
+                  ),
+                ),
+              if (authorization(authorized: Authorizations().viewRoomReports))
+                PopupMenuItem(
+                  onTap: () {
+                    cancelSelection();
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const RoomReportsPage(),
+                      ),
+                    );
+                  },
+                  child: menuRow(
+                    'Room Reports',
+                    icon: Icons.report_problem_outlined,
                   ),
                 ),
               if (authorization(authorized: Authorizations().manageRoomSettings))

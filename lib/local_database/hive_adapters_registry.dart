@@ -141,6 +141,7 @@ import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/classes/temp_shop/unsynced/updated_shop.dart';
 import 'package:stockall/classes/temp_shop_logos/temp_shop_logos.dart';
 import 'package:stockall/classes/temp_shop_owner/shop_owner.dart';
+import 'package:stockall/classes/temp_room_reports/room_report.dart';
 import 'package:stockall/classes/temp_storage_item_history/storage_item_history.dart';
 import 'package:stockall/classes/temp_storage_item_history/unsynced/created_storage_item_history.dart';
 import 'package:stockall/classes/temp_storage_records/storage_record.dart';
@@ -395,4 +396,9 @@ void registerAllHiveAdapters() {
   safeRegisterAdapter(CreatedStorageRecordAdapter());
   safeRegisterAdapter(UpdatedStorageRecordAdapter());
   safeRegisterAdapter(DeletedStorageRecordAdapter());
+  // Room Reports (typeIds 216-219)
+  safeRegisterAdapter(RoomReportAdapter());
+  safeRegisterAdapter(CreatedRoomReportAdapter());
+  safeRegisterAdapter(UpdatedRoomReportAdapter());
+  safeRegisterAdapter(DeletedRoomReportAdapter());
 }

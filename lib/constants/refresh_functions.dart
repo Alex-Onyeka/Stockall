@@ -710,6 +710,7 @@ class RefreshFunctions {
   Future<void> getHotelData() async {
     await returnRoomsProvider().getRooms();
     await returnBookingRecordsProvider().getActiveBookings();
+    await returnRoomReportsProvider().getReports();
   }
 
   // Services catalogue (Manage Services on and on the plan): local first,
@@ -1307,6 +1308,7 @@ Future<void> loadHotelDataOffline() async {
   await returnRoomsProvider().getRoomsOffline();
   await returnBookingRecordsProvider().getBookingsOffline();
   await returnRoomServiceRecordsProvider().getRecordsOffline();
+  await returnRoomReportsProvider().getReportsOffline();
 }
 
 Future<void> loadServicesOffline() async {

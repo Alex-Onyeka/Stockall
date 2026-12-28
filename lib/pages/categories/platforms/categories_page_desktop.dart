@@ -22,6 +22,14 @@ class CategoriesPageDesktop extends StatefulWidget {
 class _CategoriesPageDesktopState
     extends State<CategoriesPageDesktop> {
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      returnCategoriesProvider().getCategories(shopId());
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
     return DesktopCenterContainer(
@@ -121,7 +129,10 @@ class _CategoriesPageDesktopState
                       mouseCursor: SystemMouseCursors.click,
                       onTap: () {
                         returnCategoriesProvider()
-                            .getCategories(shopId());
+                            .getCategories(
+                              shopId(),
+                              forceRefresh: true,
+                            );
                       },
                       child: Container(
                         padding: EdgeInsets.symmetric(
@@ -150,9 +161,11 @@ class _CategoriesPageDesktopState
           Expanded(
             child: Builder(
               builder: (context) {
-                if (returnCategoriesProvider()
-                    .categories()
-                    .isEmpty) {
+                final categories =
+                    returnCategoriesProvider(
+                      context: context,
+                    ).categories();
+                if (categories.isEmpty) {
                   return Material(
                     color: Colors.transparent,
                     child: EmptyWidgetDisplayOnly(
@@ -163,7 +176,10 @@ class _CategoriesPageDesktopState
                       height: 25,
                       altAction: () {
                         returnCategoriesProvider()
-                            .getCategories(shopId());
+                            .getCategories(
+                              shopId(),
+                              forceRefresh: true,
+                            );
                       },
                       altActionText: 'Refresh',
                       altIcon: Icons.refresh,
@@ -174,7 +190,10 @@ class _CategoriesPageDesktopState
                   return RefreshIndicator(
                     onRefresh: () {
                       return returnCategoriesProvider()
-                          .getCategories(shopId());
+                          .getCategories(
+                            shopId(),
+                            forceRefresh: true,
+                          );
                     },
                     backgroundColor: Colors.white,
                     color: theme.lightModeColor.secColor200,
@@ -183,10 +202,7 @@ class _CategoriesPageDesktopState
                     child: ListView(
                       // shrinkWrap: true,
                       children:
-                          returnCategoriesProvider(
-                                context: context,
-                              )
-                              .categories()
+                          categories
                               .map(
                                 (category) =>
                                     CategoryListTileWidget(
@@ -317,9 +333,13 @@ class _CreateCategoryWidgetState
                                           },
                                         );
                                       } else {
-                                        Navigator.of(
-                                          confirmDialog,
-                                        ).pop();
+                                        isLoading = false;
+                                        nameController.clear();
+                                        if (confirmDialog.mounted) {
+                                          Navigator.of(
+                                            confirmDialog,
+                                          ).pop();
+                                        }
                                       }
                                     },
                                   );

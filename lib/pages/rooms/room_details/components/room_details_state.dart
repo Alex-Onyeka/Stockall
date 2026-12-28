@@ -32,6 +32,8 @@ import 'package:stockall/pages/rooms/room_details/components/room_calendar_dialo
 import 'package:stockall/pages/rooms/room_details/components/room_services_history_dialog.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_pill_switch.dart';
 import 'package:stockall/pages/rooms/room_details/components/unavailable_period_dialog.dart';
+import 'package:stockall/pages/rooms/room_reports/components/room_report_dialogs.dart';
+import 'package:stockall/pages/rooms/room_reports/room_reports_page.dart';
 import 'package:stockall/pages/sub_staffs/components/sub_staff_picker.dart';
 import 'package:stockall/pages/sub_staffs/sub_staff_details/sub_staff_details_page.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -619,6 +621,22 @@ mixin RoomDetailsState<T extends StatefulWidget>
             _housekeepingSection(theme, room),
             const SizedBox(height: 25),
             _roomServicesSection(theme, room),
+            const SizedBox(height: 25),
+            RoomReportsSectionCard(
+              theme: theme,
+              room: room,
+              onViewAll: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder:
+                        (_) => RoomReportsPage(
+                          initialRoomUuid: room.uuid,
+                          initialRoomName: room.name,
+                        ),
+                  ),
+                );
+              },
+            ),
             const SizedBox(height: 25),
             _availabilitySection(theme, room),
             const SizedBox(height: 25),

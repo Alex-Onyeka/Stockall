@@ -39,6 +39,7 @@ import 'package:stockall/pages/bookings/components/booking_chips.dart';
 import 'package:stockall/pages/bookings/components/booking_customer_picker.dart';
 import 'package:stockall/pages/rooms/components/hotel_confirm.dart';
 import 'package:stockall/pages/rooms/room_details/components/room_booking_text.dart';
+import 'package:stockall/pages/rooms/room_reports/components/room_report_dialogs.dart';
 import 'package:stockall/pages/sales/make_sales/receipt_page/receipt_page.dart';
 import 'package:stockall/pages/services/components/service_status_control.dart';
 import 'package:stockall/providers/theme_provider.dart';
@@ -1596,6 +1597,11 @@ mixin BookingDetailsState<T extends StatefulWidget>
             _extraServicesSection(theme, booking),
             const SizedBox(height: 25),
             _roomServiceSection(theme, booking),
+            const SizedBox(height: 25),
+            RoomReportsSectionCard(
+              theme: theme,
+              booking: booking,
+            ),
             const SizedBox(height: 25),
             _section(theme, 'Price'),
             const SizedBox(height: 8),

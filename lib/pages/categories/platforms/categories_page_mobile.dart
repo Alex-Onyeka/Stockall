@@ -16,6 +16,14 @@ class CategoriesPageMobile extends StatefulWidget {
 class _CategoriesPageMobileState
     extends State<CategoriesPageMobile> {
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      returnCategoriesProvider().getCategories(shopId());
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     var theme = returnTheme(context);
     return Scaffold(
@@ -41,9 +49,11 @@ class _CategoriesPageMobileState
               Expanded(
                 child: Builder(
                   builder: (context) {
-                    if (returnCategoriesProvider()
-                        .categories()
-                        .isEmpty) {
+                    final categories =
+                        returnCategoriesProvider(
+                          context: context,
+                        ).categories();
+                    if (categories.isEmpty) {
                       return Material(
                         color: Colors.transparent,
                         child: EmptyWidgetDisplayOnly(
@@ -54,7 +64,10 @@ class _CategoriesPageMobileState
                           height: 25,
                           altAction: () {
                             returnCategoriesProvider()
-                                .getCategories(shopId());
+                                .getCategories(
+                                  shopId(),
+                                  forceRefresh: true,
+                                );
                           },
                           altActionText: 'Refresh',
                           altIcon: Icons.refresh,
@@ -65,7 +78,10 @@ class _CategoriesPageMobileState
                       return RefreshIndicator(
                         onRefresh: () {
                           return returnCategoriesProvider()
-                              .getCategories(shopId());
+                              .getCategories(
+                                shopId(),
+                                forceRefresh: true,
+                              );
                         },
                         backgroundColor: Colors.white,
                         color:
@@ -77,10 +93,7 @@ class _CategoriesPageMobileState
                         child: ListView(
                           // shrinkWrap: true,
                           children:
-                              returnCategoriesProvider(
-                                    context: context,
-                                  )
-                                  .categories()
+                              categories
                                   .map(
                                     (category) =>
                                         CategoryListTileWidget(

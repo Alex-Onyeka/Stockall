@@ -354,6 +354,9 @@ class Authorizations {
       'Manage Booking Extra Services';
   String manageBookingRoomServices =
       'Manage Booking Room Services';
+  String viewRoomReports = 'View Room Reports';
+  String createRoomReport = 'Create Room Report';
+  String deleteRoomReport = 'Delete Room Report';
   String printBookingDetails = 'Print Booking Details';
   String viewHotelReport = 'View Hotel Report';
   String toggleManageHotel = 'Toggle Manage Hotel';

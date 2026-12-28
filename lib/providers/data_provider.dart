@@ -120,6 +120,7 @@ import 'package:stockall/local_database/purchases/unsync_funcs/updated/updated_p
 import 'package:stockall/local_database/shop/updated_shop/updated_shop_func.dart';
 import 'package:stockall/local_database/shop_logos/created_shop_logo/created_shop_logos_func.dart';
 import 'package:stockall/local_database/storage_item_history/unsync_funcs/created_item_histories_func.dart';
+import 'package:stockall/local_database/room_reports/room_reports_func.dart';
 import 'package:stockall/local_database/storage_records/storage_records_func.dart';
 import 'package:stockall/local_database/storage_product/unsync_funcs/created/created_storage_products_func.dart';
 import 'package:stockall/local_database/storage_product/unsync_funcs/deleted/deleted_storage_products_func.dart';
@@ -765,6 +766,9 @@ class DataProvider extends ChangeNotifier {
     await CreatedStorageRecordsFunc().clear();
     await UpdatedStorageRecordsFunc().clear();
     await DeletedStorageRecordsFunc().clear();
+    await CreatedRoomReportsFunc().clear();
+    await UpdatedRoomReportsFunc().clear();
+    await DeletedRoomReportsFunc().clear();
 
     await CreatedMaterialsFunc().clearMaterials();
     await DeletedMaterialsFunc().clearDeletedMaterial();
@@ -1689,6 +1693,15 @@ class DataProvider extends ChangeNotifier {
                 'Finished Syncing Storage Records',
               );
             }
+            if ((CreatedRoomReportsFunc().getAll().isNotEmpty ||
+                    UpdatedRoomReportsFunc().getAll().isNotEmpty ||
+                    DeletedRoomReportsFunc().getAll().isNotEmpty) &&
+                isOnline) {
+              await returnRoomReportsProvider().syncData();
+              await mainLocalLog(
+                'Finished Syncing Room Reports',
+              );
+            }
             // Hotel: room categories, then rooms, then bookings.
             if (CreatedRoomCategoriesFunc().getAll().isNotEmpty && isOnline) {
               await returnRoomCategoriesProvider().createRoomCategoriesSync();
@@ -1989,6 +2002,9 @@ class DataProvider extends ChangeNotifier {
           CreatedStorageRecordsFunc().getAll().isEmpty &&
           UpdatedStorageRecordsFunc().getAll().isEmpty &&
           DeletedStorageRecordsFunc().getAll().isEmpty &&
+          CreatedRoomReportsFunc().getAll().isEmpty &&
+          UpdatedRoomReportsFunc().getAll().isEmpty &&
+          DeletedRoomReportsFunc().getAll().isEmpty &&
           CreatedMaterialsFunc().getMaterials().isEmpty &&
           UpdatedMaterialsFunc().getMaterials().isEmpty &&
           DeletedMaterialsFunc().getMaterialIds().isEmpty &&
@@ -2945,6 +2961,9 @@ class DataProvider extends ChangeNotifier {
           UpdatedRoomServiceRecordsFunc().getAll().length,
       'Deleted Room Services':
           DeletedRoomServiceRecordsFunc().getAll().length,
+      'Created Room Reports': CreatedRoomReportsFunc().getAll().length,
+      'Updated Room Reports': UpdatedRoomReportsFunc().getAll().length,
+      'Deleted Room Reports': DeletedRoomReportsFunc().getAll().length,
     };
     hotelQueues.forEach((name, count) {
       if (count > 0) {
