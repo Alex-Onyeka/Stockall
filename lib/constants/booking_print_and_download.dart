@@ -1,11 +1,7 @@
-import 'dart:io';
-
-import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import 'package:stockall/classes/services/service_line_status.dart';
 import 'package:stockall/classes/temp_booking_records/booking_logic.dart';
 import 'package:stockall/classes/temp_booking_records/booking_orders_logic.dart';
@@ -794,52 +790,6 @@ List<RollLine> bookingDetailsRollLines({
   ];
 }
 
-/// Builds the booking details PDF bytes according to [settings] (A4 or
-/// Receipt Roll 58mm/80mm) and the matching Booking [DocumentTemplate]
-/// (A4 or Roll).
-Future<Uint8List> buildBookingDetailsPdfForSettings({
-  required BookingRecord booking,
-  required BookingMoney money,
-  required List<TempMainReceipt> payments,
-  required List<BookingOrderEntry> orders,
-  required List<BookingRoomService> services,
-  required TempShopClass shop,
-  required DocShopAssets assets,
-  required AppPrinterSettings settings,
-  DocumentTemplate? template,
-  DocFonts? fonts,
-}) {
-  if (settings.documentType == AppPrintDocumentType.a4) {
-    return buildBookingDetailsA4Pdf(
-      booking: booking,
-      money: money,
-      payments: payments,
-      orders: orders,
-      services: services,
-      shop: shop,
-      assets: assets,
-      template:
-          template ??
-          currentTemplate(TemplateDocType.booking, TemplateFormat.a4),
-      fonts: fonts,
-    );
-  }
-  return buildBookingDetailsRollPdf(
-    booking: booking,
-    money: money,
-    payments: payments,
-    orders: orders,
-    services: services,
-    shop: shop,
-    assets: assets,
-    template:
-        template ??
-        currentTemplate(TemplateDocType.booking, TemplateFormat.roll),
-    printerType: settings.printerTypeInt,
-    fonts: fonts,
-  );
-}
-
 Future<void> downloadBookingDetailsPdf({
   required BuildContext context,
   required ThemeProvider theme,
@@ -863,39 +813,27 @@ Future<void> downloadBookingDetailsPdf({
             action: () async {
               Navigator.of(confirmDialog).pop();
               try {
-                final activeSettings = await AppPrinterService.loadSettings();
                 final shop = returnShopProvider().userShop()!;
-                final bytes = await buildBookingDetailsPdfForSettings(
-                  booking: booking,
-                  money: money,
-                  payments: payments,
-                  orders: orders,
-                  services: services,
-                  shop: shop,
-                  assets: DocShopAssets.current(),
-                  settings: activeSettings,
-                );
                 final now = DateTime.now();
                 final ref = _shortBookingRef(booking);
-                final fileName =
-                    'downloaded_booking_${ref}_${now.millisecondsSinceEpoch}';
-                if (kIsWeb) {
-                  downloadPdfBytesWeb(bytes, '$fileName.pdf');
-                  return;
-                }
-                if (Platform.isAndroid || Platform.isIOS) {
-                  await Printing.sharePdf(
-                    bytes: bytes,
-                    filename: '$fileName.pdf',
-                  );
-                } else {
-                  await FileSaver.instance.saveFile(
-                    name: fileName,
-                    fileExtension: 'pdf',
-                    bytes: bytes,
-                    mimeType: MimeType.pdf,
-                  );
-                }
+                await saveA4Download(
+                  buildA4:
+                      () => buildBookingDetailsA4Pdf(
+                        booking: booking,
+                        money: money,
+                        payments: payments,
+                        orders: orders,
+                        services: services,
+                        shop: shop,
+                        assets: DocShopAssets.current(),
+                        template: currentTemplate(
+                          TemplateDocType.booking,
+                          TemplateFormat.a4,
+                        ),
+                      ),
+                  fileName:
+                      'downloaded_booking_${ref}_${now.millisecondsSinceEpoch}',
+                );
               } catch (e, s) {
                 await mainLocalLog('Error downloading booking PDF: $e\n$s');
               }

@@ -2324,41 +2324,12 @@ class _PurchasePaymentWidgetState
                                                       .purchaseId,
                                             )
                                             .copyWith();
-                                    if (kIsWeb) {
-                                      downloadPdfWebRollPurchasePayment(
-                                        purchase:
-                                            newPurchase,
-                                        filename:
-                                            'downloaded_purchase_payment_${DateTime.now().millisecondsSinceEpoch}.pdf',
-                                        context: context,
-                                        payment:
-                                            widget.payment,
-                                        shop:
-                                            returnShopProvider()
-                                                .userShop()!,
-                                        printType:
-                                            returnShopProvider()
-                                                .userShop()!
-                                                .printType!,
-                                      );
-                                    } else {
-                                      await generateAndPreviewPdfRollPurchasePayment(
-                                        purchase:
-                                            newPurchase,
-                                        printerType:
-                                            returnShopProvider()
-                                                .userShop()!
-                                                .printType ??
-                                            1,
-                                        context: context,
-                                        payment:
-                                            widget.payment,
-
-                                        shop:
-                                            returnShopProvider()
-                                                .userShop()!,
-                                      );
-                                    }
+                                    await printPurchasePayment(
+                                      purchase: newPurchase,
+                                      context: context,
+                                      payment:
+                                          widget.payment,
+                                    );
                                     setState(() {
                                       isPrinting = false;
                                     });

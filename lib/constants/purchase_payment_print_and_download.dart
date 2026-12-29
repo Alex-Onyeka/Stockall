@@ -9,17 +9,14 @@ import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/constants/subscription/branding_watermark.dart';
 import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/main.dart';
-import 'package:universal_html/html.dart' as html;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
 import 'package:stockall/services/documents/pdf_document_kit.dart';
 import 'package:stockall/services/documents/roll_pdf_header.dart';
+import 'package:stockall/services/pos_printing/pos_print_dispatcher.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 import 'package:flutter/services.dart' show rootBundle;
-import 'dart:io';
-import 'package:file_saver/file_saver.dart';
 
 void downloadPdfWebPurchasePayment({
   required TempPurchase purchase,
@@ -31,27 +28,16 @@ void downloadPdfWebPurchasePayment({
     context: context,
     action: () async {
       try {
-        final pdfBytes = await _buildPdfPurchasePayment(
-          purchase: purchase,
-          payment: payment,
-          context: context,
-          shop: returnShopProvider().userShop()!,
+        await saveA4Download(
+          buildA4:
+              () => _buildPdfPurchasePayment(
+                purchase: purchase,
+                payment: payment,
+                context: context,
+                shop: returnShopProvider().userShop()!,
+              ),
+          fileName: filename,
         );
-        final blob = html.Blob([
-          pdfBytes,
-        ], 'application/pdf');
-        final url = html.Url.createObjectUrlFromBlob(blob);
-
-        final anchor =
-            html.AnchorElement(href: url)
-              ..download = filename
-              ..style.display = 'none';
-
-        html.document.body?.append(anchor);
-        anchor.click();
-        anchor.remove();
-
-        html.Url.revokeObjectUrl(url);
 
         returnPurchaseProvider().toggleIsLoading(false);
       } catch (e, stackTrace) {
@@ -95,7 +81,7 @@ Future<Uint8List> _buildPdfPurchasePayment({
 
   pdf.addPage(
     pw.MultiPage(
-      pageFormat: PdfPageFormat.a5,
+      pageFormat: PdfPageFormat.a4,
       theme: pw.ThemeData.withFont(base: fontRegular, bold: fontBold),
       margin: const pw.EdgeInsets.only(
         left: 30,
@@ -472,26 +458,21 @@ Future<void> generateAndPreviewPdfPurchasePayment({
     context: context,
     action: () async {
       returnPurchaseProvider().toggleIsLoading(true);
-      final Uint8List bytes =
-          await _buildPdfPurchasePayment(
-            purchase: purchase,
-            shop: returnShopProvider().userShop()!,
-            payment: payment,
-            context: context,
-          );
       var purchaseId = purchase.uuid!.toString().substring(
         0,
         5,
       );
-      var name =
-          "downloaded_purchase_payment_$purchaseId.${DateTime.now().millisecondsSinceEpoch}";
-
-      if (Platform.isAndroid || Platform.isIOS) {
-        await savePdfMobilePurchase(bytes, name);
-      } else {
-        await mainLocalLog('Printing For Desktop');
-        await savePdfDesktopPurchase(bytes, name);
-      }
+      await saveA4Download(
+        buildA4:
+            () => _buildPdfPurchasePayment(
+              purchase: purchase,
+              shop: returnShopProvider().userShop()!,
+              payment: payment,
+              context: context,
+            ),
+        fileName:
+            "downloaded_purchase_payment_$purchaseId.${DateTime.now().millisecondsSinceEpoch}",
+      );
 
       if (context.mounted) {
         returnPurchaseProvider().toggleIsLoading(false);
@@ -500,80 +481,58 @@ Future<void> generateAndPreviewPdfPurchasePayment({
   );
 }
 
-Future<void> savePdfDesktopPurchase(
-  Uint8List bytes,
-  String name,
-) async {
-  await FileSaver.instance.saveFile(
-    name: name,
-    fileExtension: "pdf",
-    bytes: bytes,
-    mimeType: MimeType.pdf,
-  );
-}
-
-Future<void> savePdfMobilePurchase(
-  Uint8List bytes,
-  String name,
-) async {
-  await Printing.sharePdf(
-    bytes: bytes,
-    filename: '$name.pdf',
-  );
-}
-
-void downloadPdfWebRollPurchasePayment({
+// Print, as Printer Settings sets it: an A4 page, or the roll at the
+// paper width chosen there. On web it also saves a file, which is
+// always the A4 one, as Download's.
+Future<void> printPurchasePayment({
   required TempPurchase purchase,
   required PurchasePayments payment,
-  required TempShopClass shop,
   required BuildContext context,
-  required String filename,
-  required int printType,
 }) async {
   SalesAuthAction().printReceiptAction(
     context: context,
     action: () async {
       try {
-        await mainLocalLog('Begin Download');
-        final pdfBytes = await _buildPdfRollPurchasePayment(
+        final shop = returnShopProvider().userShop()!;
+        Future<Uint8List> buildA4() => _buildPdfPurchasePayment(
           purchase: purchase,
           payment: payment,
-          shop: returnShopProvider().userShop()!,
+          shop: shop,
           context: context,
-          printerType: printType,
         );
-
-        // ✅ Ensure Uint8List
-        final pdfUint8 = Uint8List.fromList(pdfBytes);
-
-        // Step 1: Download
-        final blob = html.Blob([
-          pdfUint8,
-        ], 'application/pdf');
-        final url = html.Url.createObjectUrlFromBlob(blob);
-
-        final anchor =
-            html.AnchorElement(href: url)
-              ..download = filename
-              ..style.display = 'none';
-
-        html.document.body?.append(anchor);
-        anchor.click();
-        anchor.remove();
-        html.Url.revokeObjectUrl(url);
-
-        // Step 2: Print (make sure this runs in same click event if possible)
-        await AppPrinterService.printPdf(
-          onLayout: (format) async => pdfUint8,
-        );
-
-        if (context.mounted) {
-          returnPurchaseProvider().toggleIsLoading(false);
+        if (kIsWeb) {
+          await saveA4Download(
+            buildA4: buildA4,
+            fileName:
+                'downloaded_purchase_payment_${DateTime.now().millisecondsSinceEpoch}.pdf',
+          );
         }
-        // return pdfUint8;
+        final settings = await AppPrinterService.loadSettings();
+        if (settings.documentType == AppPrintDocumentType.a4) {
+          final bytes = await buildA4();
+          await AppPrinterService.printPdf(
+            onLayout: (_) async => bytes,
+            name: 'Purchase_Payment_${purchase.uuid ?? ''}',
+            format: PdfPageFormat.a4,
+          );
+          return;
+        }
+        if (!context.mounted) return;
+        await printRollPdfBytes(
+          context: context,
+          shopPrintType: settings.printerTypeInt,
+          rollPdf:
+              (printerType) => _buildPdfRollPurchasePayment(
+                purchase: purchase,
+                payment: payment,
+                shop: shop,
+                context: context,
+                printerType: printerType,
+              ),
+        );
       } catch (e, stackTrace) {
         await mainLocalLog(
-          '❌ Error downloading/printing PDF: $e\n$stackTrace',
+          '❌ Error printing purchase payment: $e\n$stackTrace',
         );
       }
     },
@@ -1025,32 +984,6 @@ Future<Uint8List> _buildPdfRollPurchasePayment({
   );
 
   return pdf.save();
-}
-
-Future<void> generateAndPreviewPdfRollPurchasePayment({
-  required TempPurchase purchase,
-  required PurchasePayments payment,
-  required TempShopClass shop,
-  required BuildContext context,
-  required int printerType,
-}) async {
-  SalesAuthAction().printReceiptAction(
-    context: context,
-    action: () async {
-      final Uint8List pdfBytes =
-          await _buildPdfRollPurchasePayment(
-            purchase: purchase,
-            payment: payment,
-            shop: shop,
-            context: context,
-            printerType: printerType,
-          );
-
-      await AppPrinterService.printPdf(
-        onLayout: (_) async => pdfBytes,
-      );
-    },
-  );
 }
 
 bool _hasText(String? value) => value != null && value.trim().isNotEmpty;

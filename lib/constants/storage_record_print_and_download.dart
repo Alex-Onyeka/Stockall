@@ -1,11 +1,7 @@
-import 'dart:io';
-
-import 'package:file_saver/file_saver.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import 'package:stockall/classes/document_templates/document_template.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/classes/temp_storage_records/storage_record.dart';
@@ -439,37 +435,6 @@ List<RollLine> storageRecordRollLines({
   ];
 }
 
-Future<Uint8List> buildStorageRecordPdfForSettings({
-  required StorageRecord record,
-  required TempShopClass shop,
-  required DocShopAssets assets,
-  required AppPrinterSettings settings,
-  DocumentTemplate? template,
-  DocFonts? fonts,
-}) {
-  if (settings.documentType == AppPrintDocumentType.a4) {
-    return buildStorageRecordA4Pdf(
-      record: record,
-      shop: shop,
-      assets: assets,
-      template:
-          template ??
-          currentTemplate(TemplateDocType.receipt, TemplateFormat.a4),
-      fonts: fonts,
-    );
-  }
-  return buildStorageRecordRollPdf(
-    record: record,
-    shop: shop,
-    assets: assets,
-    template:
-        template ??
-        currentTemplate(TemplateDocType.receipt, TemplateFormat.roll),
-    printerType: settings.printerTypeInt,
-    fonts: fonts,
-  );
-}
-
 Future<void> downloadStorageRecordPdf({
   required BuildContext context,
   required ThemeProvider theme,
@@ -489,35 +454,23 @@ Future<void> downloadStorageRecordPdf({
             action: () async {
               Navigator.of(confirmDialog).pop();
               try {
-                final activeSettings = await AppPrinterService.loadSettings();
                 final shop = returnShopProvider().userShop()!;
-                final bytes = await buildStorageRecordPdfForSettings(
-                  record: record,
-                  shop: shop,
-                  assets: DocShopAssets.current(),
-                  settings: activeSettings,
-                );
                 final now = DateTime.now();
                 final ref = record.shortRef;
-                final fileName =
-                    'storage_record_${ref}_${now.millisecondsSinceEpoch}';
-                if (kIsWeb) {
-                  downloadPdfBytesWeb(bytes, '$fileName.pdf');
-                  return;
-                }
-                if (Platform.isAndroid || Platform.isIOS) {
-                  await Printing.sharePdf(
-                    bytes: bytes,
-                    filename: '$fileName.pdf',
-                  );
-                } else {
-                  await FileSaver.instance.saveFile(
-                    name: fileName,
-                    fileExtension: 'pdf',
-                    bytes: bytes,
-                    mimeType: MimeType.pdf,
-                  );
-                }
+                await saveA4Download(
+                  buildA4:
+                      () => buildStorageRecordA4Pdf(
+                        record: record,
+                        shop: shop,
+                        assets: DocShopAssets.current(),
+                        template: currentTemplate(
+                          TemplateDocType.receipt,
+                          TemplateFormat.a4,
+                        ),
+                      ),
+                  fileName:
+                      'storage_record_${ref}_${now.millisecondsSinceEpoch}',
+                );
               } catch (e, s) {
                 await mainLocalLog(
                   'Error downloading storage record PDF: $e\n$s',

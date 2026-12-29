@@ -5,7 +5,6 @@ import 'package:stockall/classes/temp_cart/temp_cart.dart';
 import 'package:stockall/classes/temp_cart_items/temp_cart_item.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/main.dart';
-import 'package:universal_html/html.dart' as html;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:stockall/services/documents/docket_document.dart';
@@ -21,6 +20,8 @@ import 'package:stockall/services/pos_printing/pos_print_rules.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 import 'package:flutter/services.dart' show rootBundle;
 
+// The docket's Print on web: saves the A4 docket as a file, then prints
+// the docket Printer Settings asks for (A4 or roll).
 Future<bool> downloadDocket({
   required BuildContext context,
   required String fileName,
@@ -31,7 +32,9 @@ Future<bool> downloadDocket({
 }) async {
   try {
     await mainLocalLog('Begin Download');
-    final pdfBytes = await _buildDocketPdf(
+    // Built first, so nothing is awaited between saving and printing
+    // but the save itself.
+    final printBytes = await _buildDocketPdf(
       context: context,
       fileName: fileName,
       waiter: waiter,
@@ -40,26 +43,21 @@ Future<bool> downloadDocket({
       setTotal: setTotal,
     );
 
-    // ✅ Ensure Uint8List
-    final pdfUint8 = Uint8List.fromList(pdfBytes);
-
     // Step 1: Download
-    final blob = html.Blob([pdfUint8], 'application/pdf');
-    final url = html.Url.createObjectUrlFromBlob(blob);
-
-    final anchor =
-        html.AnchorElement(href: url)
-          ..download = fileName
-          ..style.display = 'none';
-
-    html.document.body?.append(anchor);
-    anchor.click();
-    anchor.remove();
-    html.Url.revokeObjectUrl(url);
+    await saveA4Download(
+      buildA4:
+          () => _buildPdfA4Docket(
+            cart: cart,
+            waiter: waiter,
+            items: items,
+            setTotal: setTotal,
+          ),
+      fileName: fileName,
+    );
 
     // Step 2: Print (make sure this runs in same click event if possible)
     var res = await AppPrinterService.printPdf(
-      onLayout: (format) async => pdfUint8,
+      onLayout: (format) async => printBytes,
     );
     if (res) {
       await returnSalesProvider()

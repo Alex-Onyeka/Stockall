@@ -1,5 +1,4 @@
-import 'dart:typed_data';
-
+import 'package:flutter/foundation.dart';
 import 'package:stockall/classes/document_templates/document_template.dart';
 import 'package:stockall/classes/temp_booking_records/booking_record.dart';
 import 'package:stockall/classes/temp_invoices/temp_invoices.dart';
@@ -11,6 +10,8 @@ import 'package:stockall/classes/temp_product_slaes_record/temp_product_sale_rec
 import 'package:stockall/classes/temp_purchase/temp_purchase.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/constants/constants_main.dart' show shopRef;
+import 'package:stockall/constants/functions.dart'
+    show savePdfDesktop, savePdfMobile;
 import 'package:stockall/main.dart'
     show
         returnBookingRecordsProvider,
@@ -169,6 +170,30 @@ String documentDownloadName(DocType type, String? uuid, DateTime at) {
 // "downloaded_order_1730000000000.pdf", as the other web downloads.
 String documentWebDownloadName(DocType type, DateTime at) =>
     'downloaded_${type.name}_${at.millisecondsSinceEpoch}.pdf';
+
+// The one path every record's Download takes: builds the A4 document
+// and saves it on desktop, shares it on mobile or downloads it on web.
+// Always A4: Printer Settings (A4 or receipt roll) are for Print only,
+// so this must never read them, and [buildA4] uses the A4 template.
+// [fileName] is given its ".pdf" when it has none.
+Future<void> saveA4Download({
+  required Future<Uint8List> Function() buildA4,
+  required String fileName,
+}) async {
+  final bytes = await buildA4();
+  final name =
+      fileName.endsWith('.pdf')
+          ? fileName.substring(0, fileName.length - 4)
+          : fileName;
+  if (kIsWeb) {
+    downloadPdfBytesWeb(bytes, '$name.pdf');
+  } else if (defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS) {
+    await savePdfMobile(bytes, name);
+  } else {
+    await savePdfDesktop(bytes, name);
+  }
+}
 
 // Downloads PDF bytes in the browser.
 void downloadPdfBytesWeb(Uint8List bytes, String filename) {

@@ -321,15 +321,24 @@ void main() {
       }
     });
 
-    test('the receipt download checks for web before Platform', () {
+    test('the shared download checks for web first, without dart:io', () {
+      const path = 'lib/services/documents/document_downloads.dart';
+      final body = _function(path, 'Future<void> saveA4Download({');
+      expect(body, contains('if (kIsWeb)'));
+      expect(
+        body.indexOf('if (kIsWeb)'),
+        lessThan(body.indexOf('TargetPlatform.android')),
+      );
+      // dart:io Platform is not available on web.
+      expect(_code(path).join('\n'), isNot(contains('dart:io')));
+    });
+
+    test('the receipt download uses it and always stops loading', () {
       final body = _function(
         'lib/constants/functions.dart',
         'Future<void> generateAndPreviewPdf({',
       );
-      expect(
-        body.indexOf('if (kIsWeb)'),
-        lessThan(body.indexOf('Platform.isAndroid')),
-      );
+      expect(body, contains('saveA4Download('));
       expect(body, contains('finally'));
     });
   });
