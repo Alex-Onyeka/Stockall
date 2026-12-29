@@ -293,11 +293,14 @@ Future<void> showSubStaffFormDialog({
   bool turnOnSales = existingStaff?.isSalesEnabled ?? true;
   bool turnOnStorage = existingStaff?.isStorageEnabled ?? false;
   bool turnOnRoomAttendant = existingStaff?.isRoomAttendantEnabled ?? false;
+  bool turnOnServiceAttendant =
+      existingStaff?.isServiceAttendantEnabled ?? false;
   bool isLoading = false;
 
   final manageDepts =
       returnShopProvider().userShop()?.manageDepartments == true;
   final isHotelOn = returnShopProvider().isHotelOn();
+  final isServicesOn = returnShopProvider().isServicesOn();
 
   await showDialog(
     context: context,
@@ -360,6 +363,7 @@ Future<void> showSubStaffFormDialog({
                         turnOnSales: turnOnSales,
                         turnOnStorage: turnOnStorage,
                         turnOnRoomAttendant: turnOnRoomAttendant,
+                        turnOnServiceAttendant: turnOnServiceAttendant,
                         email:
                             emailController.text.trim().isEmpty
                                 ? null
@@ -573,6 +577,18 @@ Future<void> showSubStaffFormDialog({
                               onToggle: () {
                                 setDialogState(() {
                                   turnOnRoomAttendant = !turnOnRoomAttendant;
+                                });
+                              },
+                            ),
+                          if (isServicesOn)
+                            _SubStaffToggleRow(
+                              theme: theme,
+                              label: 'Turn on Service Attendant?',
+                              value: turnOnServiceAttendant,
+                              onToggle: () {
+                                setDialogState(() {
+                                  turnOnServiceAttendant =
+                                      !turnOnServiceAttendant;
                                 });
                               },
                             ),

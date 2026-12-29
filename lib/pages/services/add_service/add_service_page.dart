@@ -26,7 +26,7 @@ import 'package:stockall/pages/products/add_product_one/platforms/components/mar
 import 'package:stockall/pages/products/add_product_one/platforms/components/use_multiple_toggle_add_item_page.dart';
 import 'package:stockall/pages/products/add_product_one/product_prices_page/product_prices_page.dart';
 import 'package:stockall/pages/rooms/components/room_multi_select_sheet.dart';
-import 'package:stockall/pages/service_attendants/service_attendants_page.dart';
+import 'package:stockall/pages/sub_staffs/sub_staffs_page.dart';
 import 'package:stockall/pages/services/add_service/components/multi_service_form.dart';
 import 'package:stockall/pages/services/add_service/components/service_draft.dart';
 import 'package:stockall/pages/services/service_categories/service_categories_page.dart';
@@ -520,7 +520,7 @@ class _AddServicePageState extends State<AddServicePage> {
   Future<void> _pickAttendants() async {
     final provider = returnServiceAttendantsProvider();
     final canManage = authorization(
-      authorized: Authorizations().viewServiceAttendants,
+      authorized: Authorizations().manageSubStaff,
     );
     setState(() => _isAttendantSheetOpen = true);
     final picked = await showRoomMultiSelectSheet(
@@ -559,17 +559,16 @@ class _AddServicePageState extends State<AddServicePage> {
       emptyTitle: 'No Service Attendants',
       emptyText:
           canManage
-              ? 'Tap "Manage Attendants" to add one, e.g. a barber or stylist.'
-              : 'Ask someone who manages attendants to add one.',
-      manageText: canManage ? 'Manage Attendants' : null,
+              ? 'Tap "Manage Sub-Staff" to enable Service Attendant on a sub-staff.'
+              : 'Ask someone who manages sub-staff to enable a Service Attendant.',
+      manageText: canManage ? 'Manage Sub-Staff' : null,
       onManage:
           canManage
               ? (sheetContext) => Navigator.of(
                 sheetContext,
               ).push(
                 MaterialPageRoute(
-                  builder:
-                      (_) => const ServiceAttendantsPage(),
+                  builder: (_) => const SubStaffsPage(),
                 ),
               )
               : null,

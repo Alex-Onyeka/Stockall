@@ -6,6 +6,7 @@ import 'package:stockall/classes/service_attendants/unsynced/updated_service_att
 import 'package:stockall/classes/services/service_record.dart';
 import 'package:stockall/classes/services/service_record_logic.dart';
 import 'package:stockall/classes/services/temp_service.dart';
+import 'package:stockall/classes/temp_sub_staff/temp_sub_staff.dart';
 import 'package:stockall/local_database/service_attendants/service_attendants_func.dart';
 import 'package:stockall/local_database/service_attendants/unsync_funcs/created/created_service_attendants_func.dart';
 import 'package:stockall/local_database/service_attendants/unsync_funcs/deleted/deleted_service_attendants_func.dart';
@@ -18,7 +19,9 @@ class ServiceAttendantsProvider extends ChangeNotifier {
   static final ServiceAttendantsProvider _instance =
       ServiceAttendantsProvider._internal();
   factory ServiceAttendantsProvider() => _instance;
-  ServiceAttendantsProvider._internal();
+  ServiceAttendantsProvider._internal() {
+    returnSubStaffProvider().addListener(_syncFromSubStaff);
+  }
 
   final supabase = Supabase.instance.client;
   final ConnectivityProvider connectivity = ConnectivityProvider();
@@ -26,14 +29,44 @@ class ServiceAttendantsProvider extends ChangeNotifier {
 
   List<ServiceAttendant> attendantsMain = [];
 
-  // The current department's, plus those without one.
+  ServiceAttendant _fromSubStaff(TempSubStaff s) {
+    return ServiceAttendant(
+      uuid: s.uuid!,
+      shopId: s.shopId,
+      name:
+          (s.staffName != null && s.staffName!.trim().isNotEmpty)
+              ? s.staffName!.trim()
+              : 'Sub-Staff',
+      phone: s.phone,
+      departmentUuid: s.departmentUuid,
+      departmentName: s.departmentName,
+      isActive: true,
+      createdAt: s.createdAt,
+      updatedAt: s.updatedAt,
+    );
+  }
+
+  void _syncFromSubStaff() {
+    final mapped =
+        returnSubStaffProvider().subStaffsMain
+            .where((s) => s.isServiceAttendantEnabled && s.uuid != null)
+            .map(_fromSubStaff)
+            .toList()
+          ..sort(
+            (a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()),
+          );
+    attendantsMain = mapped;
+    notifyListeners();
+  }
+
+  // The current department's service-enabled sub-staffs.
   List<ServiceAttendant> attendants() {
-    return attendantsMain.where((a) {
-      return returnDepartmentProvider().matchesCurrentDepartment(
-        departmentUuid: a.departmentUuid,
-        includeUnassignedWhenDeptSelected: true,
-      );
-    }).toList();
+    return returnSubStaffProvider()
+        .serviceAttendantSubStaffs()
+        .where((s) => s.uuid != null)
+        .map(_fromSubStaff)
+        .toList()
+      ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
   }
 
   ServiceAttendant? attendantByUuid(String uuid) {
@@ -226,39 +259,14 @@ class ServiceAttendantsProvider extends ChangeNotifier {
   }
 
   Future<List<ServiceAttendant>> getAttendants() async {
-    await getAttendantsOffline();
-    try {
-      if (!returnShopProvider().isServicesOn() ||
-          !ServiceAttendantsFunc().isSynced() ||
-          !await connectivity.isOnline()) {
-        return attendantsMain;
-      }
-      final data = await supabase
-          .from(tableName)
-          .select()
-          .eq('shop_id', shopId())
-          .order('name', ascending: true);
-      final fetched =
-          data.map((json) => ServiceAttendant.fromJson(json)).toList();
-      // Something may have changed here while the list was read.
-      if (ServiceAttendantsFunc().isSynced()) {
-        await ServiceAttendantsFunc().insertAll(fetched);
-      }
-      await mainLocalLog('Service Attendants Gotten: ${fetched.length}');
-    } catch (e) {
-      await mainLocalLog('Error Getting Service Attendants: $e');
-    }
-    return getAttendantsOffline();
+    await returnSubStaffProvider().getSubStaffs();
+    _syncFromSubStaff();
+    return attendantsMain;
   }
 
   Future<List<ServiceAttendant>> getAttendantsOffline() async {
-    final current = shopId();
-    attendantsMain =
-        ServiceAttendantsFunc()
-            .getAll()
-            .where((a) => a.shopId == current)
-            .toList();
-    notifyListeners();
+    await returnSubStaffProvider().getSubStaffsOffline();
+    _syncFromSubStaff();
     return attendantsMain;
   }
 }

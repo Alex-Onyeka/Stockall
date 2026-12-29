@@ -51,6 +51,12 @@ class SubStaffProvider extends ChangeNotifier {
         .toList();
   }
 
+  List<TempSubStaff> serviceAttendantSubStaffs() {
+    return subStaffs()
+        .where((staff) => staff.isServiceAttendantEnabled)
+        .toList();
+  }
+
   TempSubStaff? getSubStaffByIdMain(String uuid) {
     final matches = subStaffsMain.where(
       (staff) => staff.uuid == uuid,

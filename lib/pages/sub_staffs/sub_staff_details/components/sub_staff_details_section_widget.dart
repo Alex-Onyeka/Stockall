@@ -208,6 +208,7 @@ class SubStaffDetailsSectionWidget extends StatelessWidget {
                 ],
               ),
               if (showHotel ||
+                  returnShopProvider().isServicesOn() ||
                   (subStaff.email != null &&
                       subStaff.email!.trim().isNotEmpty))
                 Row(
@@ -225,6 +226,22 @@ class SubStaffDetailsSectionWidget extends StatelessWidget {
                                   : 'Disabled',
                           valueColor:
                               subStaff.isRoomAttendantEnabled
+                                  ? Colors.green.shade700
+                                  : Colors.grey.shade600,
+                        ),
+                      ),
+                    if (returnShopProvider().isServicesOn())
+                      Expanded(
+                        flex: 3,
+                        child: _SubStaffDetailsColumnItem(
+                          theme: theme,
+                          title: 'Service Attendant',
+                          text:
+                              subStaff.isServiceAttendantEnabled
+                                  ? 'Enabled'
+                                  : 'Disabled',
+                          valueColor:
+                              subStaff.isServiceAttendantEnabled
                                   ? Colors.green.shade700
                                   : Colors.grey.shade600,
                         ),
