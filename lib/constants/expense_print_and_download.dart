@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -7,8 +5,6 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:stockall/classes/temp_expenses/temp_expenses_class.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
-import 'package:stockall/constants/functions.dart'
-    show savePdfDesktop, savePdfMobile;
 import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/classes/document_templates/document_template.dart';
@@ -152,15 +148,13 @@ Future<bool> generateAndPreviewPdfExpense({
   required TempExpensesClass expense,
 }) async {
   try {
-    final bytes = await _buildPdfExpense(expense);
     final id = expense.uuid ?? '';
     final short = id.length > 5 ? id.substring(0, 5) : id;
-    final name = 'downloaded_expense_$short.${DateTime.now().millisecondsSinceEpoch}';
-    if (Platform.isAndroid || Platform.isIOS) {
-      await savePdfMobile(bytes, name);
-    } else {
-      await savePdfDesktop(bytes, name);
-    }
+    await saveA4Download(
+      buildA4: () => _buildPdfExpense(expense),
+      fileName:
+          'downloaded_expense_$short.${DateTime.now().millisecondsSinceEpoch}',
+    );
     return true;
   } catch (e, stackTrace) {
     await mainLocalLog('❌ Error downloading expense PDF: $e\n$stackTrace');
@@ -172,10 +166,10 @@ Future<bool> downloadPdfWebExpense({
   required TempExpensesClass expense,
 }) async {
   try {
-    final bytes = await _buildPdfExpense(expense);
-    downloadPdfBytesWeb(
-      bytes,
-      'downloaded_expense_${DateTime.now().millisecondsSinceEpoch}.pdf',
+    await saveA4Download(
+      buildA4: () => _buildPdfExpense(expense),
+      fileName:
+          'downloaded_expense_${DateTime.now().millisecondsSinceEpoch}.pdf',
     );
     return true;
   } catch (e, stackTrace) {

@@ -19,11 +19,8 @@ import 'package:stockall/services/documents/pdf_document_kit.dart'
 import 'package:universal_html/html.dart' as html;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 import 'package:flutter/services.dart' show rootBundle;
-import 'dart:io';
-import 'package:file_saver/file_saver.dart';
 
 void downloadPdfWebPurchase({
   required TempPurchase purchase,
@@ -35,13 +32,16 @@ void downloadPdfWebPurchase({
     context: context,
     action: () async {
       try {
-        final pdfBytes = await _buildPdfPurchase(
-          purchase: purchase,
-          records: records,
-          context: context,
-          shop: returnShopProvider().userShop()!,
+        await saveA4Download(
+          buildA4:
+              () => _buildPdfPurchase(
+                purchase: purchase,
+                records: records,
+                context: context,
+                shop: returnShopProvider().userShop()!,
+              ),
+          fileName: filename,
         );
-        downloadPdfBytesWeb(pdfBytes, filename);
       } catch (e, stackTrace) {
         await mainLocalLog(
           '❌ Error downloading PDF: $e\n$stackTrace',
@@ -119,35 +119,27 @@ Future<void> generateAndPreviewPdfPurchase({
     action: () async {
       returnPurchaseProvider().toggleIsLoading(true);
       try {
-        final Uint8List bytes = await _buildPdfPurchase(
-          purchase: purchase,
-          shop: returnShopProvider().userShop()!,
-          records: records,
-          context: context,
-        );
         final now = DateTime.now();
-
-        // dart:io Platform is not available on web.
-        if (kIsWeb) {
-          downloadPdfBytesWeb(
-            bytes,
-            documentWebDownloadName(DocType.purchase, now),
-          );
-          return;
-        }
-
-        var name = documentDownloadName(
-          DocType.purchase,
-          purchase.uuid,
-          now,
+        await saveA4Download(
+          buildA4:
+              () => _buildPdfPurchase(
+                purchase: purchase,
+                shop: returnShopProvider().userShop()!,
+                records: records,
+                context: context,
+              ),
+          fileName:
+              kIsWeb
+                  ? documentWebDownloadName(
+                    DocType.purchase,
+                    now,
+                  )
+                  : documentDownloadName(
+                    DocType.purchase,
+                    purchase.uuid,
+                    now,
+                  ),
         );
-
-        if (Platform.isAndroid || Platform.isIOS) {
-          await savePdfMobilePurchase(bytes, name);
-        } else {
-          await mainLocalLog('Printing For Desktop');
-          await savePdfDesktopPurchase(bytes, name);
-        }
       } catch (e, stackTrace) {
         await mainLocalLog(
           '❌ Error downloading purchase PDF: $e\n$stackTrace',
@@ -156,28 +148,6 @@ Future<void> generateAndPreviewPdfPurchase({
         returnPurchaseProvider().toggleIsLoading(false);
       }
     },
-  );
-}
-
-Future<void> savePdfDesktopPurchase(
-  Uint8List bytes,
-  String name,
-) async {
-  await FileSaver.instance.saveFile(
-    name: name,
-    fileExtension: "pdf",
-    bytes: bytes,
-    mimeType: MimeType.pdf,
-  );
-}
-
-Future<void> savePdfMobilePurchase(
-  Uint8List bytes,
-  String name,
-) async {
-  await Printing.sharePdf(
-    bytes: bytes,
-    filename: '$name.pdf',
   );
 }
 

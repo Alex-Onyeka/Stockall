@@ -11,7 +11,6 @@ import 'package:stockall/main.dart';
 import 'package:universal_html/html.dart' as html;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
 import 'package:stockall/services/documents/document_mappers.dart';
 import 'package:stockall/services/documents/pdf_document_kit.dart';
@@ -19,8 +18,6 @@ import 'package:stockall/services/documents/roll_pdf_header.dart';
 import 'package:stockall/services/pos_printing/pos_print_dispatcher.dart';
 import 'package:stockall/services/printing/app_printer_service.dart';
 import 'package:flutter/services.dart' show rootBundle;
-import 'dart:io';
-import 'package:file_saver/file_saver.dart';
 
 void downloadPdfWebCustomerAccountBalance({
   required TempCustomersClass customer,
@@ -31,27 +28,15 @@ void downloadPdfWebCustomerAccountBalance({
     context: context,
     action: () async {
       try {
-        final pdfBytes =
-            await _buildPdfCustomerAccountBalance(
-              customer: customer,
-              context: context,
-              shop: returnShopProvider().userShop()!,
-            );
-        final blob = html.Blob([
-          pdfBytes,
-        ], 'application/pdf');
-        final url = html.Url.createObjectUrlFromBlob(blob);
-
-        final anchor =
-            html.AnchorElement(href: url)
-              ..download = filename
-              ..style.display = 'none';
-
-        html.document.body?.append(anchor);
-        anchor.click();
-        anchor.remove();
-
-        html.Url.revokeObjectUrl(url);
+        await saveA4Download(
+          buildA4:
+              () => _buildPdfCustomerAccountBalance(
+                customer: customer,
+                context: context,
+                shop: returnShopProvider().userShop()!,
+              ),
+          fileName: filename,
+        );
 
         returnPurchaseProvider().toggleIsLoading(false);
       } catch (e, stackTrace) {
@@ -351,52 +336,25 @@ Future<void> generateAndPreviewPdfCustomerAccountBalance({
     context: context,
     action: () async {
       returnPurchaseProvider().toggleIsLoading(true);
-      final Uint8List bytes =
-          await _buildPdfCustomerAccountBalance(
-            customer: customer,
-            shop: returnShopProvider().userShop()!,
-            context: context,
-          );
       var customerId = customer.uuid!.toString().substring(
         0,
         5,
       );
-      var name =
-          "Stockall_Customer_Account_$customerId.${DateTime.now().millisecondsSinceEpoch}";
-
-      if (Platform.isAndroid || Platform.isIOS) {
-        await savePdfMobileCustomer(bytes, name);
-      } else {
-        await mainLocalLog('Printing For Desktop');
-        await savePdfDesktopCustomer(bytes, name);
-      }
+      await saveA4Download(
+        buildA4:
+            () => _buildPdfCustomerAccountBalance(
+              customer: customer,
+              shop: returnShopProvider().userShop()!,
+              context: context,
+            ),
+        fileName:
+            "Stockall_Customer_Account_$customerId.${DateTime.now().millisecondsSinceEpoch}",
+      );
 
       if (context.mounted) {
         returnPurchaseProvider().toggleIsLoading(false);
       }
     },
-  );
-}
-
-Future<void> savePdfDesktopCustomer(
-  Uint8List bytes,
-  String name,
-) async {
-  await FileSaver.instance.saveFile(
-    name: name,
-    fileExtension: "pdf",
-    bytes: bytes,
-    mimeType: MimeType.pdf,
-  );
-}
-
-Future<void> savePdfMobileCustomer(
-  Uint8List bytes,
-  String name,
-) async {
-  await Printing.sharePdf(
-    bytes: bytes,
-    filename: '$name.pdf',
   );
 }
 

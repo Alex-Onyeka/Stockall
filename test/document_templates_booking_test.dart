@@ -14,8 +14,6 @@ import 'package:stockall/providers/document_template_provider.dart';
 import 'package:stockall/providers/shop_provider.dart';
 import 'package:stockall/services/documents/document_downloads.dart';
 import 'package:stockall/services/documents/document_template_rules.dart';
-import 'package:stockall/services/pos_printing/pos_print_rules.dart';
-import 'package:stockall/services/printing/app_printer_service.dart';
 
 import 'hotel_screen_harness.dart';
 
@@ -142,7 +140,7 @@ void main() {
   });
 
   group(
-    'booking details print & download obey template and printer settings',
+    'the booking summary uses the Booking template of its format',
     () {
       BookingRecord sampleBooking() => BookingRecord(
         uuid: '12345678-1111-2222-3333-444455556666',
@@ -170,7 +168,7 @@ void main() {
       );
 
       test(
-        'buildBookingDetailsPdfForSettings switches between A4 and Roll (58mm/80mm)',
+        'A4 (Download and A4 Print) and roll (58mm/80mm Print)',
         () async {
           await DocumentTemplatesFunc().clearAllTemplates();
           await DocumentTemplatesFunc().upsertTemplate(
@@ -195,7 +193,7 @@ void main() {
           const assets = DocShopAssets();
 
           final a4Bytes =
-              await buildBookingDetailsPdfForSettings(
+              await buildBookingDetailsA4Pdf(
                 booking: booking,
                 money: sampleMoney,
                 payments: const [],
@@ -203,14 +201,13 @@ void main() {
                 services: const [],
                 shop: shop,
                 assets: assets,
-                settings: const AppPrinterSettings(
-                  documentType: AppPrintDocumentType.a4,
-                  paper: PosPaper.mm80,
-                  cutPaper: true,
+                template: currentTemplate(
+                  TemplateDocType.booking,
+                  TemplateFormat.a4,
                 ),
               );
           final roll58Bytes =
-              await buildBookingDetailsPdfForSettings(
+              await buildBookingDetailsRollPdf(
                 booking: booking,
                 money: sampleMoney,
                 payments: const [],
@@ -218,14 +215,14 @@ void main() {
                 services: const [],
                 shop: shop,
                 assets: assets,
-                settings: const AppPrinterSettings(
-                  documentType: AppPrintDocumentType.roll,
-                  paper: PosPaper.mm58,
-                  cutPaper: true,
+                template: currentTemplate(
+                  TemplateDocType.booking,
+                  TemplateFormat.roll,
                 ),
+                printerType: 1,
               );
           final roll80Bytes =
-              await buildBookingDetailsPdfForSettings(
+              await buildBookingDetailsRollPdf(
                 booking: booking,
                 money: sampleMoney,
                 payments: const [],
@@ -233,11 +230,11 @@ void main() {
                 services: const [],
                 shop: shop,
                 assets: assets,
-                settings: const AppPrinterSettings(
-                  documentType: AppPrintDocumentType.roll,
-                  paper: PosPaper.mm80,
-                  cutPaper: true,
+                template: currentTemplate(
+                  TemplateDocType.booking,
+                  TemplateFormat.roll,
                 ),
+                printerType: 2,
               );
 
           expect(a4Bytes, isNotEmpty);

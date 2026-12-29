@@ -1,5 +1,3 @@
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
@@ -7,8 +5,6 @@ import 'package:stockall/classes/temp_orders/order_items.dart';
 import 'package:stockall/classes/temp_orders/orders.dart';
 import 'package:stockall/classes/temp_shop/temp_shop_class.dart';
 import 'package:stockall/constants/calculations.dart';
-import 'package:stockall/constants/functions.dart'
-    show savePdfDesktop, savePdfMobile;
 import 'package:stockall/constants/generate_barcode.dart';
 import 'package:stockall/constants/subscription/sales_auth.dart';
 import 'package:stockall/main.dart';
@@ -535,17 +531,14 @@ Future<bool> generateAndPreviewPdfOrder({
   required List<TempMainReceipt> receipts,
 }) async {
   try {
-    final bytes = await _buildPdfOrder(order, items, receipts);
-    final name = documentDownloadName(
-      DocType.order,
-      order.uuid,
-      DateTime.now(),
+    await saveA4Download(
+      buildA4: () => _buildPdfOrder(order, items, receipts),
+      fileName: documentDownloadName(
+        DocType.order,
+        order.uuid,
+        DateTime.now(),
+      ),
     );
-    if (Platform.isAndroid || Platform.isIOS) {
-      await savePdfMobile(bytes, name);
-    } else {
-      await savePdfDesktop(bytes, name);
-    }
     return true;
   } catch (e, stackTrace) {
     await mainLocalLog('❌ Error downloading order PDF: $e\n$stackTrace');
@@ -560,10 +553,9 @@ Future<bool> downloadPdfWebOrder({
   required List<TempMainReceipt> receipts,
 }) async {
   try {
-    final bytes = await _buildPdfOrder(order, items, receipts);
-    downloadPdfBytesWeb(
-      bytes,
-      documentWebDownloadName(DocType.order, DateTime.now()),
+    await saveA4Download(
+      buildA4: () => _buildPdfOrder(order, items, receipts),
+      fileName: documentWebDownloadName(DocType.order, DateTime.now()),
     );
     return true;
   } catch (e, stackTrace) {

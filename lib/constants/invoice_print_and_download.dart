@@ -22,10 +22,7 @@ import 'package:stockall/services/documents/pdf_document_kit.dart'
 import 'package:universal_html/html.dart' as html;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import 'package:flutter/services.dart' show rootBundle;
-import 'dart:io';
-import 'package:file_saver/file_saver.dart';
 
 void downloadPdfWebInvoice({
   required TempInvoice invoice,
@@ -40,15 +37,18 @@ void downloadPdfWebInvoice({
     context: context,
     action: () async {
       try {
-        final pdfBytes = await _buildPdfInvoice(
-          invoice: invoice,
-          context: context,
-          receipts: receipts,
-          staffName: staffName,
-          records: records,
-          shop: returnShopProvider().userShop()!,
+        await saveA4Download(
+          buildA4:
+              () => _buildPdfInvoice(
+                invoice: invoice,
+                context: context,
+                receipts: receipts,
+                staffName: staffName,
+                records: records,
+                shop: returnShopProvider().userShop()!,
+              ),
+          fileName: filename,
         );
-        downloadPdfBytesWeb(pdfBytes, filename);
       } catch (e, stackTrace) {
         await mainLocalLog(
           '❌ Error downloading PDF: $e\n$stackTrace',
@@ -150,37 +150,29 @@ Future<void> generateAndPreviewPdfInvoice({
         listen: false,
       ).toggleIsLoading(true);
       try {
-        final Uint8List bytes = await _buildPdfInvoice(
-          invoice: invoice,
-          shop: returnShopProvider().userShop()!,
-          receipts: receipts,
-          staffName: staffName,
-          records: records,
-          context: context,
-        );
         final now = DateTime.now();
-
-        // dart:io Platform is not available on web.
-        if (kIsWeb) {
-          downloadPdfBytesWeb(
-            bytes,
-            documentWebDownloadName(DocType.invoice, now),
-          );
-          return;
-        }
-
-        var name = documentDownloadName(
-          DocType.invoice,
-          invoice.uuid,
-          now,
+        await saveA4Download(
+          buildA4:
+              () => _buildPdfInvoice(
+                invoice: invoice,
+                shop: returnShopProvider().userShop()!,
+                receipts: receipts,
+                staffName: staffName,
+                records: records,
+                context: context,
+              ),
+          fileName:
+              kIsWeb
+                  ? documentWebDownloadName(
+                    DocType.invoice,
+                    now,
+                  )
+                  : documentDownloadName(
+                    DocType.invoice,
+                    invoice.uuid,
+                    now,
+                  ),
         );
-
-        if (Platform.isAndroid || Platform.isIOS) {
-          await savePdfMobileInvoice(bytes, name);
-        } else {
-          await mainLocalLog('Printing For Desktop');
-          await savePdfDesktopInvoice(bytes, name);
-        }
       } catch (e, stackTrace) {
         await mainLocalLog(
           '❌ Error downloading invoice PDF: $e\n$stackTrace',
@@ -194,28 +186,6 @@ Future<void> generateAndPreviewPdfInvoice({
         }
       }
     },
-  );
-}
-
-Future<void> savePdfDesktopInvoice(
-  Uint8List bytes,
-  String name,
-) async {
-  await FileSaver.instance.saveFile(
-    name: name,
-    fileExtension: "pdf",
-    bytes: bytes,
-    mimeType: MimeType.pdf,
-  );
-}
-
-Future<void> savePdfMobileInvoice(
-  Uint8List bytes,
-  String name,
-) async {
-  await Printing.sharePdf(
-    bytes: bytes,
-    filename: '$name.pdf',
   );
 }
 

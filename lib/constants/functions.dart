@@ -33,7 +33,6 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:flutter/services.dart'
     show rootBundle, Clipboard, ClipboardData;
-import 'dart:io';
 import 'package:file_saver/file_saver.dart';
 
 bool isWaitressRole([String? role]) {
@@ -601,40 +600,6 @@ Future<void> printReceiptA4Pdf({
   );
 }
 
-// Builds the PDF bytes for receipt downloads. For booking payment/refund
-// receipts, obeys Printer Settings (A4 vs Receipt Roll 58mm/80mm) and the
-// corresponding Booking document template.
-Future<Uint8List> _buildReceiptDownloadPdf({
-  required TempMainReceipt receipt,
-  required String staffName,
-  required List<TempProductSaleRecord> records,
-  required TempShopClass shop,
-  required BuildContext context,
-}) async {
-  if (receipt.isBookingReceipt) {
-    final activeSettings =
-        await AppPrinterService.loadSettings();
-    if (activeSettings.documentType ==
-        AppPrintDocumentType.roll) {
-      return _buildPdfRoll(
-        receipt,
-        records,
-        staffName,
-        shop,
-        context,
-        activeSettings.printerTypeInt,
-      );
-    }
-  }
-  return _buildPdf(
-    receipt,
-    staffName,
-    records,
-    shop,
-    context,
-  );
-}
-
 Future<void> generateAndPreviewPdf({
   required TempMainReceipt receipt,
   required String staffName,
@@ -650,37 +615,28 @@ Future<void> generateAndPreviewPdf({
         listen: false,
       ).toggleIsLoading(true);
       try {
-        final Uint8List bytes =
-            await _buildReceiptDownloadPdf(
-              receipt: receipt,
-              staffName: staffName,
-              records: records,
-              shop: shop,
-              context: context,
-            );
         final now = DateTime.now();
-
-        // dart:io Platform is not available on web.
-        if (kIsWeb) {
-          downloadPdfBytesWeb(
-            bytes,
-            documentWebDownloadName(DocType.receipt, now),
-          );
-          return;
-        }
-
-        var name = documentDownloadName(
-          DocType.receipt,
-          receipt.uuid,
-          now,
+        await saveA4Download(
+          buildA4:
+              () => _buildPdf(
+                receipt,
+                staffName,
+                records,
+                shop,
+                context,
+              ),
+          fileName:
+              kIsWeb
+                  ? documentWebDownloadName(
+                    DocType.receipt,
+                    now,
+                  )
+                  : documentDownloadName(
+                    DocType.receipt,
+                    receipt.uuid,
+                    now,
+                  ),
         );
-
-        if (Platform.isAndroid || Platform.isIOS) {
-          await savePdfMobile(bytes, name);
-        } else {
-          await mainLocalLog('Printing For Desktop');
-          await savePdfDesktop(bytes, name);
-        }
       } catch (e, stackTrace) {
         await mainLocalLog(
           '❌ Error downloading receipt PDF: $e\n$stackTrace',
@@ -1826,14 +1782,17 @@ void downloadPdfWeb({
     context: context,
     action: () async {
       try {
-        final pdfBytes = await _buildReceiptDownloadPdf(
-          receipt: receipt,
-          staffName: staffName,
-          records: records,
-          shop: returnShopProvider().userShop()!,
-          context: context,
+        await saveA4Download(
+          buildA4:
+              () => _buildPdf(
+                receipt,
+                staffName,
+                records,
+                returnShopProvider().userShop()!,
+                context,
+              ),
+          fileName: filename,
         );
-        downloadPdfBytesWeb(pdfBytes, filename);
       } catch (e, stackTrace) {
         await mainLocalLog(
           '❌ Error downloading PDF: $e\n$stackTrace',

@@ -109,7 +109,7 @@ void main() {
     }
   });
 
-  test('print and download pick A4 or roll from Printer Settings', () {
+  test('print picks A4 or roll from Printer Settings; the file is A4', () {
     final source = File(
       'lib/constants/sales_docket_print_download.dart',
     ).readAsStringSync();
@@ -124,6 +124,14 @@ void main() {
     // remark from a fixed line.
     expect(code, isNot(contains('printType')));
     expect(code, isNot(contains("'Thank you for shopping with us'")));
-    expect('_buildDocketPdf('.allMatches(code).length, 3);
+    // Printer Settings' docket: built once, for the web print.
+    expect('_buildDocketPdf('.allMatches(code).length, 2);
+    // The file web saves with it is always the A4 docket.
+    expect(
+      code,
+      matches(
+        RegExp(r'saveA4Download\(\s*buildA4:\s*\(\) => _buildPdfA4Docket\('),
+      ),
+    );
   });
 }
