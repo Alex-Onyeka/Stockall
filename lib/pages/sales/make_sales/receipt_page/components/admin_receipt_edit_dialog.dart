@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:stockall/classes/payment_entry/payment_entry.dart';
 import 'package:stockall/classes/temp_departments_class/department_class.dart';
 import 'package:stockall/classes/temp_event_log/temp_event_log_class.dart';
 import 'package:stockall/classes/temp_main_receipt/temp_main_receipt.dart';
@@ -7,6 +8,7 @@ import 'package:stockall/components/alert_dialogues/confirmation_alert.dart';
 import 'package:stockall/components/alert_dialogues/dialog_template.dart';
 import 'package:stockall/components/alert_dialogues/info_alert.dart';
 import 'package:stockall/components/alert_dialogues/printer_settings_dialog.dart';
+import 'package:stockall/components/text_fields/edit_cart_text_field.dart';
 import 'package:stockall/components/text_fields/general_textfield_only.dart';
 import 'package:stockall/constants/calculations.dart';
 import 'package:stockall/constants/constants_main.dart';
@@ -187,7 +189,132 @@ Future<bool?> showAdminReceiptEditDialog({
   TimeOfDay customTime = TimeOfDay.fromDateTime(
     originalLocal,
   );
+  final double initialSignedTotal = receipt.getTotalRevenue();
+  final double initialAbsTotal = initialSignedTotal.abs();
+  final bool isNegativeReceipt =
+      receipt.isBookingRefund ||
+      receipt.isServiceRecordRefund ||
+      initialSignedTotal < 0;
+  final amountController = TextEditingController(
+    text:
+        initialAbsTotal == initialAbsTotal.roundToDouble()
+            ? initialAbsTotal.toInt().toString()
+            : initialAbsTotal.toStringAsFixed(2),
+  );
   bool isSaving = false;
+
+  void applyReceiptAmountOverride(
+    TempMainReceipt target,
+    double newAbsAmount,
+  ) {
+    final double sign = isNegativeReceipt ? -1.0 : 1.0;
+    final double signedNew = sign * newAbsAmount;
+    final double oldSigned = target.getTotalRevenue();
+
+    if (target.paymentEntries != null &&
+        target.paymentEntries!.isNotEmpty) {
+      final entries = target.paymentEntries!;
+      final List<PaymentEntry> updatedEntries;
+      if (entries.length == 1) {
+        updatedEntries = [
+          PaymentEntry(
+            method: entries.first.method,
+            amount: signedNew,
+          ),
+        ];
+      } else if (oldSigned.abs() > 0.0001) {
+        final ratio = signedNew / oldSigned;
+        double running = 0.0;
+        updatedEntries = [];
+        for (var i = 0; i < entries.length; i++) {
+          final e = entries[i];
+          final double amt =
+              i == entries.length - 1
+                  ? (signedNew - running)
+                  : double.parse((e.amount * ratio).toStringAsFixed(2));
+          running += amt;
+          updatedEntries.add(
+            PaymentEntry(method: e.method, amount: amt),
+          );
+        }
+      } else {
+        updatedEntries = [
+          PaymentEntry(
+            method: entries.first.method,
+            amount: signedNew,
+          ),
+          ...entries.skip(1).map(
+            (e) => PaymentEntry(method: e.method, amount: 0),
+          ),
+        ];
+      }
+      target.paymentEntries = updatedEntries;
+      double nextBank = 0.0;
+      double nextCash = 0.0;
+      double nextAcct = 0.0;
+      for (final e in updatedEntries) {
+        if (PaymentMethods.isBankMethod(e.method)) {
+          nextBank += e.amount;
+        } else if (e.method == PaymentMethods.account) {
+          nextAcct += e.amount;
+        } else {
+          nextCash += e.amount;
+        }
+      }
+      target.bank = nextBank;
+      target.cashAlt = nextCash;
+      target.customerAccount = nextAcct != 0 ? nextAcct : null;
+    } else {
+      final double oldBank = target.bank;
+      final double oldCash = target.cashAlt;
+      final double oldAcct = target.customerAccount ?? 0.0;
+      final nonZeroCount =
+          (oldBank.abs() > 0.0001 ? 1 : 0) +
+          (oldCash.abs() > 0.0001 ? 1 : 0) +
+          (oldAcct.abs() > 0.0001 ? 1 : 0);
+
+      if (nonZeroCount == 0) {
+        if (PaymentMethods.isBankMethod(target.paymentMethod)) {
+          target.bank = signedNew;
+          target.cashAlt = 0;
+          target.customerAccount = null;
+        } else if (target.paymentMethod == PaymentMethods.account) {
+          target.bank = 0;
+          target.cashAlt = 0;
+          target.customerAccount = signedNew;
+        } else {
+          target.bank = 0;
+          target.cashAlt = signedNew;
+          target.customerAccount = null;
+        }
+      } else if (nonZeroCount == 1) {
+        if (oldBank.abs() > 0.0001) {
+          target.bank = signedNew;
+        } else if (oldAcct.abs() > 0.0001) {
+          target.customerAccount = signedNew;
+        } else {
+          target.cashAlt = signedNew;
+        }
+      } else if (oldSigned.abs() > 0.0001) {
+        final ratio = signedNew / oldSigned;
+        final newBank = double.parse((oldBank * ratio).toStringAsFixed(2));
+        final newAcct =
+            oldAcct.abs() > 0.0001
+                ? double.parse((oldAcct * ratio).toStringAsFixed(2))
+                : 0.0;
+        final newCash = signedNew - newBank - newAcct;
+        target.bank = newBank;
+        target.cashAlt = newCash;
+        target.customerAccount = newAcct != 0 ? newAcct : null;
+      } else {
+        target.cashAlt = signedNew;
+      }
+    }
+
+    if (target.isBookingReceipt || target.isServiceRecordReceipt) {
+      target.originalCost = newAbsAmount;
+    }
+  }
 
   String fullStaffName(TempUserClass u) =>
       '${u.name} ${u.lastName ?? ''}'.trim();
@@ -391,12 +518,15 @@ Future<bool?> showAdminReceiptEditDialog({
         );
       },
     );
-    searchController.dispose();
+    Future<void>.delayed(
+      const Duration(milliseconds: 500),
+      searchController.dispose,
+    );
     if (picked == null || !picked.selected) return null;
     return picked.value;
   }
 
-  return showDialog<bool>(
+  final dialogResult = await showDialog<bool>(
     context: context,
     builder: (dialogContext) {
       return StatefulBuilder(
@@ -485,7 +615,7 @@ Future<bool?> showAdminReceiptEditDialog({
             theme: theme,
             title: 'Admin Receipt Edit',
             message:
-                'Update the creator, department, or date & time for this receipt.',
+                'Update the creator, department, date & time, or total amount for this receipt.',
             actionButtonText:
                 isSaving ? 'Saving...' : 'Save',
             cancelText: 'Cancel',
@@ -498,6 +628,28 @@ Future<bool?> showAdminReceiptEditDialog({
             action: () async {
               if (isSaving) return;
 
+              final parsedAmount = double.tryParse(
+                amountController.text.replaceAll(',', '').trim(),
+              );
+              if (parsedAmount == null || parsedAmount < 0) {
+                showDialog(
+                  context: dialogContext,
+                  builder:
+                      (_) => InfoAlert(
+                        theme: theme,
+                        title: 'Invalid Amount',
+                        message:
+                            'Please enter a valid non-negative total amount.',
+                      ),
+                );
+                return;
+              }
+
+              final bool amountChanged =
+                  (parsedAmount - initialAbsTotal).abs() > 0.009;
+              String money(double v) =>
+                  formatMoneyMid(amount: v, context: dialogContext);
+
               final confirm = await showDialog<bool>(
                 context: dialogContext,
                 builder:
@@ -507,7 +659,8 @@ Future<bool?> showAdminReceiptEditDialog({
                       message:
                           'Creator: ${selectedStaffName ?? 'Unchanged'}\n'
                           '${manageDepts ? 'Department: ${selectedDeptName ?? 'No Department'}\n' : ''}'
-                          'Date & Time: ${formatDateWithTime(selectedDateTime)}\n\n'
+                          'Date & Time: ${formatDateWithTime(selectedDateTime)}\n'
+                          'Total Amount: ${money(parsedAmount)}${amountChanged ? ' (was ${money(initialAbsTotal)})' : ''}\n\n'
                           'Are you sure you want to save these changes to this receipt?',
                       actionButtonText: 'Save Changes',
                       action:
@@ -538,6 +691,9 @@ Future<bool?> showAdminReceiptEditDialog({
                 receipt.departmentName = selectedDeptName;
               }
               receipt.createdAt = selectedDateTime;
+              if (amountChanged) {
+                applyReceiptAmountOverride(receipt, parsedAmount);
+              }
 
               final saved =
                   await returnReceiptProviderSingle()
@@ -586,7 +742,8 @@ Future<bool?> showAdminReceiptEditDialog({
                       'Edited by $actingName · '
                       'Staff: $prevStaff → ${selectedStaffName ?? 'Unknown'}'
                       '${manageDepts ? ' · Dept: $prevDept → ${selectedDeptName ?? 'None'}' : ''}'
-                      ' · Date: $prevDate → ${formatDateWithTime(selectedDateTime)}',
+                      ' · Date: $prevDate → ${formatDateWithTime(selectedDateTime)}'
+                      '${amountChanged ? ' · Amount: ${formatLargeNumberDouble(initialAbsTotal)} → ${formatLargeNumberDouble(parsedAmount)}' : ''}',
                   amount: receipt.getTotalRevenue(),
                   staffName: actingName,
                   departmentName: receipt.departmentName,
@@ -749,6 +906,32 @@ Future<bool?> showAdminReceiptEditDialog({
                       ),
                     ],
                   ),
+                  Column(
+                    crossAxisAlignment:
+                        CrossAxisAlignment.start,
+                    spacing: 4,
+                    children: [
+                      const SizedBox(height: 6),
+                      Divider(color: Colors.grey.shade300),
+                      Text(
+                        'Total Amount (Override):',
+                        style: TextStyle(
+                          fontSize:
+                              theme.mobileTexts.b4.fontSize,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      EditCartTextField(
+                        title: 'Total Amount',
+                        hint: 'Enter custom total amount',
+                        controller: amountController,
+                        theme: theme,
+                        showTitle: false,
+                        autoFocus: false,
+                      ),
+                    ],
+                  ),
                 ],
               ),
             ),
@@ -757,4 +940,10 @@ Future<bool?> showAdminReceiptEditDialog({
       );
     },
   );
+
+  Future<void>.delayed(
+    const Duration(milliseconds: 500),
+    amountController.dispose,
+  );
+  return dialogResult;
 }

@@ -96,6 +96,7 @@ import 'package:stockall/providers/validate_input_provider.dart';
 import 'package:stockall/services/auth_service.dart';
 import 'package:stockall/services/navigation_service.dart';
 import 'package:stockall/services/payment_result_page.dart/payment_result_page.dart';
+import 'package:stockall/services/windows_proxy_http_overrides.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -103,6 +104,7 @@ import 'package:window_manager/window_manager.dart';
 void main(List<String> args) async {
   try {
     WidgetsFlutterBinding.ensureInitialized();
+    WindowsProxyHttpOverrides.installIfWindows();
     await initMainLog();
     await mainLocalLog('Starting Application');
     if (args.length >= 3) {

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:stockall/constants/constants_main.dart';
 import 'package:stockall/main.dart';
 
 class ConnectivityProvider extends ChangeNotifier {
@@ -28,22 +29,54 @@ class ConnectivityProvider extends ChangeNotifier {
     return results.any(
       (result) =>
           result != ConnectivityResult.none &&
-          result != ConnectivityResult.bluetooth &&
-          result != ConnectivityResult.other,
+          result != ConnectivityResult.bluetooth,
     );
   }
 
   static Future<bool> _hasInternetReachability() async {
-    if (kIsWeb) return false;
+    if (kIsWeb) return true;
+
+    // 1. Probe the actual Supabase HTTPS endpoint first (respects Windows
+    //    system proxy and proves our backend is reachable even if google.com
+    //    or UDP DNS is slow/blocked).
     try {
-      final result = await InternetAddress.lookup(
-        'google.com',
-      ).timeout(const Duration(seconds: 2));
-      return result.isNotEmpty &&
-          result.first.rawAddress.isNotEmpty;
-    } catch (_) {
-      return false;
+      final uri = Uri.parse(supabaseUrl);
+      final client = HttpClient()
+        ..connectionTimeout = const Duration(seconds: 4);
+      try {
+        final req = await client
+            .headUrl(uri)
+            .timeout(const Duration(seconds: 4));
+        final resp = await req.close().timeout(
+          const Duration(seconds: 4),
+        );
+        await resp.drain<void>();
+        return true;
+      } finally {
+        client.close(force: true);
+      }
+    } catch (_) {}
+
+    // 2. Fallback: IPv4 DNS lookup on Supabase host and google.com (avoids
+    //    IPv6 blackholes on Windows routers/ISPs).
+    final hosts = <String>[
+      Uri.parse(supabaseUrl).host,
+      'google.com',
+    ];
+    for (final host in hosts) {
+      if (host.isEmpty) continue;
+      try {
+        final result = await InternetAddress.lookup(
+          host,
+          type: InternetAddressType.IPv4,
+        ).timeout(const Duration(seconds: 4));
+        if (result.isNotEmpty &&
+            result.first.rawAddress.isNotEmpty) {
+          return true;
+        }
+      } catch (_) {}
     }
+    return false;
   }
 
   void _updateConnection(bool value) {
@@ -130,8 +163,7 @@ class ConnectivityProvider extends ChangeNotifier {
                   (result) =>
                       result != ConnectivityResult.none &&
                       result !=
-                          ConnectivityResult.bluetooth &&
-                      result != ConnectivityResult.other,
+                          ConnectivityResult.bluetooth,
                 )
                 .toList(),
       )

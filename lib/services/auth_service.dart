@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -404,130 +405,10 @@ class AuthService extends ChangeNotifier {
   ) async {
     final cleanEmail = email.trim().toLowerCase();
     final navProvider = NavProvider();
-    final bool isOnline = await ConnectivityProvider().isOnline();
-    if (isOnline) {
-      try {
-        final authResponse = await _client.auth
-            .signInWithPassword(
-              email: cleanEmail,
-              password: password,
-            );
 
-        final user = authResponse.user;
-        if (user == null) {
-          return const AuthResult(
-            ok: false,
-            code: 'no_user',
-            message: 'No user returned from sign-in.',
-          );
-        }
-
-        final userId = user.id;
-
-        final response =
-            await _client
-                .from('users')
-                .select()
-                .eq('user_id', userId)
-                .maybeSingle();
-
-        if (response == null) {
-          return AuthResult(
-            ok: false,
-            code: 'missing_profile',
-            userId: userId,
-            message:
-                'Your account profile was not found. Please complete registration or contact support.',
-          );
-        }
-
-        final tempUser = TempUserClass.fromJson({
-          ...response,
-          'password': password,
-        });
-
-        await LoggedInUserFunc().insertLoggedInUser(
-          LoggedInUser(loggedInUser: tempUser),
-        );
-        await mainLocalLog('Offline User Logged In');
-
-        await UserFunc().insertUser(tempUser);
-        await mainLocalLog('Offline User Insertted');
-
-        navProvider.verify();
-        navProvider.offLoading();
-
-        await mainLocalLog(
-          "✅ User signed in and saved locally: ${tempUser.email}",
-        );
-
-        return AuthResult(ok: true, code: 'ok', userId: userId);
-      } on AuthException catch (e) {
-        await mainLocalLog("❌ Sign-in AuthException: ${e.message}");
-        final msg = e.message.toLowerCase();
-        if (msg.contains('email not confirmed')) {
-          return const AuthResult(
-            ok: false,
-            code: 'email_not_confirmed',
-            message:
-                'Your email has not been verified yet. We can resend a verification code to your email.',
-          );
-        }
-        if (e.statusCode == '400' || e.statusCode == '401') {
-          return const AuthResult(
-            ok: false,
-            code: 'invalid_credentials',
-            message: 'Invalid email or password.',
-          );
-        }
-        if (e.statusCode == '404') {
-          return const AuthResult(
-            ok: false,
-            code: 'not_found',
-            message:
-                'User not found. Please check your email and try again.',
-          );
-        }
-        if (e.statusCode == '500') {
-          return const AuthResult(
-            ok: false,
-            code: 'server',
-            message: 'An error occurred on the server. Please try again later.',
-          );
-        }
-        if (e.statusCode == null) {
-          return const AuthResult(
-            ok: false,
-            code: 'network',
-            message:
-                'No internet connection. Please check your network and try again.',
-          );
-        }
-        return AuthResult(
-          ok: false,
-          code: e.statusCode ?? 'auth_error',
-          message:
-              e.message.isNotEmpty
-                  ? e.message
-                  : 'Login failed. Please check your credentials and try again.',
-        );
-      } on SocketException catch (_) {
-        return const AuthResult(
-          ok: false,
-          code: 'network',
-          message:
-              'No internet connection. Please check your network and try again.',
-        );
-      } catch (e) {
-        await mainLocalLog("❌ Sign-in failed: ${e.toString()}");
-        return const AuthResult(
-          ok: false,
-          code: 'unknown',
-          message:
-              'Login failed. Please check your email, password, and internet connection.',
-        );
-      }
-    } else {
+    Future<AuthResult> tryOfflineSignIn({
+      String? networkErrorMessage,
+    }) async {
       try {
         TempUserClass? user = UserFunc().offlineLoginByEmailandPassword(
           password,
@@ -546,10 +427,11 @@ class AuthService extends ChangeNotifier {
           return AuthResult(ok: true, code: 'ok', userId: user.userId);
         } else {
           await mainLocalLog('Offline User Not Found');
-          return const AuthResult(
+          return AuthResult(
             ok: false,
             code: 'offline_not_found',
             message:
+                networkErrorMessage ??
                 'No internet connection, and no matching offline account was found on this device.',
           );
         }
@@ -561,6 +443,148 @@ class AuthService extends ChangeNotifier {
           message: 'Offline login failed. Please try again.',
         );
       }
+    }
+
+    // Always attempt online sign-in directly (do not block on connectivity_plus,
+    // which can report false negatives on Windows) and fall back to offline
+    // login only when a network/timeout error actually occurs.
+    try {
+      final authResponse = await _client.auth
+          .signInWithPassword(
+            email: cleanEmail,
+            password: password,
+          )
+          .timeout(const Duration(seconds: 15));
+
+      ConnectivityProvider().checkConnection(true);
+
+      final user = authResponse.user;
+      if (user == null) {
+        return const AuthResult(
+          ok: false,
+          code: 'no_user',
+          message: 'No user returned from sign-in.',
+        );
+      }
+
+      final userId = user.id;
+
+      final response =
+          await _client
+              .from('users')
+              .select()
+              .eq('user_id', userId)
+              .maybeSingle();
+
+      if (response == null) {
+        return AuthResult(
+          ok: false,
+          code: 'missing_profile',
+          userId: userId,
+          message:
+              'Your account profile was not found. Please complete registration or contact support.',
+        );
+      }
+
+      final tempUser = TempUserClass.fromJson({
+        ...response,
+        'password': password,
+      });
+
+      await LoggedInUserFunc().insertLoggedInUser(
+        LoggedInUser(loggedInUser: tempUser),
+      );
+      await mainLocalLog('Offline User Logged In');
+
+      await UserFunc().insertUser(tempUser);
+      await mainLocalLog('Offline User Insertted');
+
+      navProvider.verify();
+      navProvider.offLoading();
+
+      await mainLocalLog(
+        "✅ User signed in and saved locally: ${tempUser.email}",
+      );
+
+      return AuthResult(ok: true, code: 'ok', userId: userId);
+    } on AuthException catch (e) {
+      await mainLocalLog("❌ Sign-in AuthException: ${e.message}");
+      final msg = e.message.toLowerCase();
+      if (msg.contains('email not confirmed')) {
+        return const AuthResult(
+          ok: false,
+          code: 'email_not_confirmed',
+          message:
+              'Your email has not been verified yet. We can resend a verification code to your email.',
+        );
+      }
+      if (e.statusCode == '400' || e.statusCode == '401') {
+        return const AuthResult(
+          ok: false,
+          code: 'invalid_credentials',
+          message: 'Invalid email or password.',
+        );
+      }
+      if (e.statusCode == '404') {
+        return const AuthResult(
+          ok: false,
+          code: 'not_found',
+          message:
+              'User not found. Please check your email and try again.',
+        );
+      }
+      if (e.statusCode == '500') {
+        return const AuthResult(
+          ok: false,
+          code: 'server',
+          message: 'An error occurred on the server. Please try again later.',
+        );
+      }
+      if (e.statusCode == null) {
+        return tryOfflineSignIn(
+          networkErrorMessage:
+              'Could not reach the server. Please check your internet connection or firewall/antivirus settings and try again.',
+        );
+      }
+      return AuthResult(
+        ok: false,
+        code: e.statusCode ?? 'auth_error',
+        message:
+            e.message.isNotEmpty
+                ? e.message
+                : 'Login failed. Please check your credentials and try again.',
+      );
+    } on SocketException catch (e) {
+      await mainLocalLog('❌ Sign-in SocketException: $e');
+      return tryOfflineSignIn(
+        networkErrorMessage:
+            'No internet connection or blocked by firewall/antivirus. Please check your network and try again.',
+      );
+    } on TimeoutException catch (e) {
+      await mainLocalLog('❌ Sign-in TimeoutException: $e');
+      return tryOfflineSignIn(
+        networkErrorMessage:
+            'Connection timed out while reaching the server. Please check your network and try again.',
+      );
+    } catch (e) {
+      await mainLocalLog("❌ Sign-in failed: ${e.toString()}");
+      final errStr = e.toString().toLowerCase();
+      if (errStr.contains('socketexception') ||
+          errStr.contains('clientexception') ||
+          errStr.contains('failed host lookup') ||
+          errStr.contains('connection refused') ||
+          errStr.contains('timed out')) {
+        return tryOfflineSignIn(
+          networkErrorMessage:
+              'Could not connect to the server. Please check your internet connection or firewall settings and try again.',
+        );
+      }
+      return const AuthResult(
+        ok: false,
+        code: 'unknown',
+        message:
+            'Login failed. Please check your email, password, and internet connection.',
+      );
     }
   }
 
@@ -583,92 +607,10 @@ class AuthService extends ChangeNotifier {
     final cleanUsername = username.trim().toLowerCase();
     final cleanPin = pin.trim();
     final navProvider = NavProvider();
-    final bool isOnline = await ConnectivityProvider().isOnline();
 
-    if (isOnline) {
-      try {
-        final fnRes = await _client.functions.invoke(
-          'staff-login',
-          body: {
-            'username': cleanUsername,
-            'pin': cleanPin,
-          },
-        );
-
-        final data = fnRes.data is Map<String, dynamic>
-            ? fnRes.data as Map<String, dynamic>
-            : <String, dynamic>{};
-
-        if (fnRes.status != 200 || data['ok'] != true) {
-          return AuthResult(
-            ok: false,
-            code: (data['code'] as String?) ?? 'login_failed',
-            message:
-                (data['error'] as String?) ??
-                'Invalid username or PIN.',
-          );
-        }
-
-        final sessionMap = data['session'] as Map<String, dynamic>?;
-        final userMap = data['user'] as Map<String, dynamic>?;
-        final refreshToken = sessionMap?['refresh_token'] as String?;
-
-        if (refreshToken == null || refreshToken.isEmpty || userMap == null) {
-          return const AuthResult(
-            ok: false,
-            code: 'invalid_session',
-            message: 'Login succeeded but session data was incomplete.',
-          );
-        }
-
-        await _client.auth.setSession(refreshToken);
-        final tempUser = TempUserClass.fromJson(userMap);
-
-        await LoggedInUserFunc().insertLoggedInUser(
-          LoggedInUser(loggedInUser: tempUser),
-        );
-        await UserFunc().insertUser(tempUser);
-
-        navProvider.verify();
-        navProvider.offLoading();
-
-        await mainLocalLog(
-          '✅ Staff signed in with PIN: @${tempUser.username}',
-        );
-        return AuthResult(
-          ok: true,
-          code: 'ok',
-          userId: tempUser.userId,
-        );
-      } on FunctionException catch (e) {
-        final details = e.details;
-        String? serverMsg;
-        String? serverCode;
-        if (details is Map) {
-          serverMsg = details['error']?.toString();
-          serverCode = details['code']?.toString();
-        }
-        return AuthResult(
-          ok: false,
-          code: serverCode ?? 'login_failed',
-          message: serverMsg ?? 'Invalid username or PIN.',
-        );
-      } on SocketException catch (_) {
-        return const AuthResult(
-          ok: false,
-          code: 'network',
-          message:
-              'No internet connection. Please check your network and try again.',
-        );
-      } catch (e) {
-        await mainLocalLog('❌ Staff PIN sign-in failed: $e');
-        return const AuthResult(
-          ok: false,
-          code: 'unknown',
-          message: 'Login failed. Please check your username, PIN, and internet connection.',
-        );
-      }
-    } else {
+    Future<AuthResult> tryOfflinePinSignIn({
+      String? networkErrorMessage,
+    }) async {
       try {
         final cachedUsers = UserFunc().getUsers();
         TempUserClass? matched;
@@ -681,10 +623,11 @@ class AuthService extends ChangeNotifier {
         }
 
         if (matched == null) {
-          return const AuthResult(
+          return AuthResult(
             ok: false,
             code: 'offline_not_found',
             message:
+                networkErrorMessage ??
                 'No internet connection, and no matching offline staff account was found on this device.',
           );
         }
@@ -712,6 +655,112 @@ class AuthService extends ChangeNotifier {
           message: 'Offline login failed. Please try again.',
         );
       }
+    }
+
+    // Always attempt online PIN sign-in first (avoid blocking on
+    // connectivity_plus false negatives on Windows) and fall back to offline
+    // login only when a network/timeout error actually occurs.
+    try {
+      final fnRes = await _client.functions
+          .invoke(
+            'staff-login',
+            body: {
+              'username': cleanUsername,
+              'pin': cleanPin,
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+
+      ConnectivityProvider().checkConnection(true);
+
+      final data =
+          fnRes.data is Map<String, dynamic>
+              ? fnRes.data as Map<String, dynamic>
+              : <String, dynamic>{};
+
+      if (fnRes.status != 200 || data['ok'] != true) {
+        return AuthResult(
+          ok: false,
+          code: (data['code'] as String?) ?? 'login_failed',
+          message: (data['error'] as String?) ?? 'Invalid username or PIN.',
+        );
+      }
+
+      final sessionMap = data['session'] as Map<String, dynamic>?;
+      final userMap = data['user'] as Map<String, dynamic>?;
+      final refreshToken = sessionMap?['refresh_token'] as String?;
+
+      if (refreshToken == null || refreshToken.isEmpty || userMap == null) {
+        return const AuthResult(
+          ok: false,
+          code: 'invalid_session',
+          message: 'Login succeeded but session data was incomplete.',
+        );
+      }
+
+      await _client.auth.setSession(refreshToken);
+      final tempUser = TempUserClass.fromJson(userMap);
+
+      await LoggedInUserFunc().insertLoggedInUser(
+        LoggedInUser(loggedInUser: tempUser),
+      );
+      await UserFunc().insertUser(tempUser);
+
+      navProvider.verify();
+      navProvider.offLoading();
+
+      await mainLocalLog(
+        '✅ Staff signed in with PIN: @${tempUser.username}',
+      );
+      return AuthResult(
+        ok: true,
+        code: 'ok',
+        userId: tempUser.userId,
+      );
+    } on FunctionException catch (e) {
+      final details = e.details;
+      String? serverMsg;
+      String? serverCode;
+      if (details is Map) {
+        serverMsg = details['error']?.toString();
+        serverCode = details['code']?.toString();
+      }
+      return AuthResult(
+        ok: false,
+        code: serverCode ?? 'login_failed',
+        message: serverMsg ?? 'Invalid username or PIN.',
+      );
+    } on SocketException catch (e) {
+      await mainLocalLog('❌ Staff PIN SocketException: $e');
+      return tryOfflinePinSignIn(
+        networkErrorMessage:
+            'No internet connection or blocked by firewall/antivirus. Please check your network and try again.',
+      );
+    } on TimeoutException catch (e) {
+      await mainLocalLog('❌ Staff PIN TimeoutException: $e');
+      return tryOfflinePinSignIn(
+        networkErrorMessage:
+            'Connection timed out while reaching the server. Please check your network and try again.',
+      );
+    } catch (e) {
+      await mainLocalLog('❌ Staff PIN sign-in failed: $e');
+      final errStr = e.toString().toLowerCase();
+      if (errStr.contains('socketexception') ||
+          errStr.contains('clientexception') ||
+          errStr.contains('failed host lookup') ||
+          errStr.contains('connection refused') ||
+          errStr.contains('timed out')) {
+        return tryOfflinePinSignIn(
+          networkErrorMessage:
+              'Could not connect to the server. Please check your internet connection or firewall settings and try again.',
+        );
+      }
+      return const AuthResult(
+        ok: false,
+        code: 'unknown',
+        message:
+            'Login failed. Please check your username, PIN, and internet connection.',
+      );
     }
   }
 
