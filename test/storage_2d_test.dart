@@ -1,10 +1,16 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:stockall/classes/temp_product_class/prices_class/product_prices_class.dart';
 import 'package:stockall/classes/temp_product_class/temp_product_class.dart';
 import 'package:stockall/classes/temp_product_class/units_class/product_units_class.dart';
 import 'package:stockall/classes/temp_storage_product/storage_transfer.dart';
 import 'package:stockall/classes/temp_storage_product/temp_storage_products.dart';
+import 'package:stockall/local_database/hive_box_helper.dart';
+import 'package:stockall/local_database/products/products_func.dart';
+import 'package:stockall/providers/data_provider.dart';
+
+import 'all_items_test_env.dart';
 
 ProductUnitsClass unit(
   String uuid, {
@@ -361,6 +367,82 @@ void main() {
     ).map((p) => p.uuid);
 
     expect(listed, ['unlinked-2d', 'linked-2d', 'linked-mismatch']);
+  });
+
+  group('linked sales items for a transfer', () {
+    test('only items linked to this storage, same type, by name', () {
+      final products = [
+        salesItem(uuid: 'c')..name = 'cup',
+        salesItem(uuid: 'a')..name = 'Bowl',
+        salesItem(uuid: 'b')..name = 'apron',
+        salesItem(uuid: 'mismatch', quantityType: 1),
+        salesItem(uuid: 'unlinked', storageUuid: null),
+        salesItem(uuid: 'other', storageUuid: 'storage-2'),
+      ];
+
+      final linked = linkedSalesItems(
+        storage: storageItem(),
+        products: products,
+      ).map((p) => p.name);
+
+      expect(linked, ['apron', 'Bowl', 'cup']);
+    });
+
+    test('items of every department are listed', () {
+      final products = [
+        salesItem(uuid: 'a')..departmentUuid = 'bar',
+        salesItem(uuid: 'b')..departmentUuid = 'kitchen',
+        salesItem(uuid: 'c'),
+      ];
+
+      final linked = linkedSalesItems(
+        storage: storageItem(),
+        products: products,
+      ).map((p) => p.uuid);
+
+      expect(linked, ['a', 'b', 'c']);
+    });
+
+    test('a storage item without a uuid has no linked items', () {
+      final storage = storageItem()..uuid = null;
+
+      expect(
+        linkedSalesItems(
+          storage: storage,
+          products: [salesItem(storageUuid: null)],
+        ),
+        isEmpty,
+      );
+    });
+
+    // Sales items have no deleted/archived flag: deleting one takes
+    // it out of the local box behind productListMain, which both the
+    // picker and the linked list read.
+    test('a deleted sales item is left out', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      await setUpAllItemsEnvironment();
+      safeRegisterAdapter(TempProductClassAdapter());
+      safeRegisterAdapter(ProductUnitsClassAdapter());
+      safeRegisterAdapter(ProductPricesClassAdapter());
+      await ProductsFunc().productBox.putAll({
+        'kept': salesItem(uuid: 'kept'),
+        'deleted': salesItem(uuid: 'deleted'),
+      });
+
+      Future<List<String?>> linked() async {
+        await DataProvider().getProductsOffline(1);
+        return linkedSalesItems(
+          storage: storageItem(),
+          products: DataProvider().productListMain,
+        ).map((p) => p.uuid).toList();
+      }
+
+      expect(await linked(), ['deleted', 'kept']);
+
+      expect(await ProductsFunc().deleteProduct('deleted'), 1);
+
+      expect(await linked(), ['kept']);
+    });
   });
 
   group('changing a storage item type', () {

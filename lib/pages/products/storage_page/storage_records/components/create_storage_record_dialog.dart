@@ -18,6 +18,7 @@ import 'package:stockall/constants/functions.dart';
 import 'package:stockall/helpers/business_session_helper.dart';
 import 'package:stockall/main.dart';
 import 'package:stockall/pages/products/product_details/platforms/components/unit_selection_widget.dart';
+import 'package:stockall/pages/products/storage_page/storage_records/components/linked_sales_items_chips.dart';
 import 'package:stockall/providers/storage_records_provider.dart';
 import 'package:stockall/providers/theme_provider.dart';
 
@@ -236,7 +237,10 @@ Future<StorageRecord?> showCreateStorageRecordDialog({
     return picked;
   }
 
-  Future<TempProductClass?> pickDestinationProduct(
+  // Null when closed without choosing; product is null for
+  // "None (Storage Only)".
+  Future<({bool chosen, TempProductClass? product})?>
+  pickDestinationProduct(
     BuildContext hostCtx, {
     required TempStorageProducts storageItem,
     String? currentUuid,
@@ -434,7 +438,7 @@ Future<StorageRecord?> showCreateStorageRecordDialog({
     );
     _disposeControllerAfterTransition(searchCtrl);
     if (picked == null || !picked.chosen) return null;
-    return picked.product;
+    return picked;
   }
 
   Future<StorageRecordDraftItem?> configureItemEntry(
@@ -442,6 +446,15 @@ Future<StorageRecord?> showCreateStorageRecordDialog({
     TempStorageProducts item,
     int currentType,
   ) async {
+    if (returnData().productListMain.isEmpty) {
+      await returnData().getProductsOffline(shopId());
+    }
+    if (!hostCtx.mounted) return null;
+
+    final linkedItems = linkedSalesItems(
+      storage: item,
+      products: returnData().productListMain,
+    );
     final qtyController = TextEditingController();
     String? unitUuid = item.getProductUnit().uuid;
     TempProductClass? destinationProduct;
@@ -614,7 +627,7 @@ Future<StorageRecord?> showCreateStorageRecordDialog({
                   ),
                 );
               },
-              widget: Padding(
+              widget: SingleChildScrollView(
                 padding: const EdgeInsets.only(top: 10),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -682,6 +695,19 @@ Future<StorageRecord?> showCreateStorageRecordDialog({
                           ),
                         ),
                       ),
+                    if (showDest && linkedItems.isNotEmpty)
+                      LinkedSalesItemsChips(
+                        items: linkedItems,
+                        selectedUuid:
+                            destinationProduct?.uuid,
+                        theme: theme,
+                        onSelected:
+                            (product) => setEntryState(
+                              () =>
+                                  destinationProduct =
+                                      product,
+                            ),
+                      ),
                     if (showDest)
                       Column(
                         crossAxisAlignment:
@@ -705,7 +731,7 @@ Future<StorageRecord?> showCreateStorageRecordDialog({
                               borderRadius:
                                   BorderRadius.circular(4),
                               onTap: () async {
-                                final dest =
+                                final picked =
                                     await pickDestinationProduct(
                                       entryCtx,
                                       storageItem: item,
@@ -713,10 +739,14 @@ Future<StorageRecord?> showCreateStorageRecordDialog({
                                           destinationProduct
                                               ?.uuid,
                                     );
+                                if (picked == null ||
+                                    !entryCtx.mounted) {
+                                  return;
+                                }
                                 setEntryState(
                                   () =>
                                       destinationProduct =
-                                          dest,
+                                          picked.product,
                                 );
                               },
                               child: Container(
