@@ -30,6 +30,31 @@ List<TempProductClass> manageableProducts({
       .toList();
 }
 
+// Sales items offered as quick choices for a transfer: the ones
+// linked to this storage that a transfer accepts, by name.
+// [products] must be the live list (productListMain), as in the
+// sales item picker: a deleted item is no longer in it.
+List<TempProductClass> linkedSalesItems({
+  required TempStorageProducts storage,
+  required List<TempProductClass> products,
+}) {
+  if (storage.uuid == null) {
+    return [];
+  }
+  return products
+      .where(
+        (product) =>
+            product.storageUuid == storage.uuid &&
+            storageCanManage(storage, product),
+      )
+      .toList()
+    ..sort(
+      (a, b) => a.name.toLowerCase().compareTo(
+        b.name.toLowerCase(),
+      ),
+    );
+}
+
 // The type of a storage item can only change while it holds no
 // stock and every sales item it manages already has the new type.
 bool canChangeStorageType({
