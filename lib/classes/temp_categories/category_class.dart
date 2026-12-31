@@ -38,20 +38,35 @@ class CategoryClass extends HiveObject {
   factory CategoryClass.fromJson(
     Map<String, dynamic> json,
   ) {
+    final rawShopId = json['shop_id'];
+    final parsedShopId =
+        rawShopId is int
+            ? rawShopId
+            : rawShopId is num
+            ? rawShopId.toInt()
+            : int.tryParse(rawShopId?.toString() ?? '') ??
+                0;
     return CategoryClass(
-      uuid: json['uuid'] as String,
+      uuid:
+          json['uuid']?.toString() ??
+          json['id']?.toString() ??
+          '',
       createdAt:
           json['created_at'] != null
-              ? DateTime.parse(json['created_at'])
+              ? DateTime.tryParse(
+                json['created_at'].toString(),
+              )
               : null,
-      shopId: json['shop_id'],
-      name: json['name'],
+      shopId: parsedShopId,
+      name: json['name']?.toString() ?? '',
       updatedAt:
           json['updated_at'] != null
-              ? DateTime.parse(json['updated_at'])
+              ? DateTime.tryParse(
+                json['updated_at'].toString(),
+              )
               : null,
-      departmentId: json['department_id'] as String?,
-      departmentName: json['department_name'] as String?,
+      departmentId: json['department_id']?.toString(),
+      departmentName: json['department_name']?.toString(),
     );
   }
 

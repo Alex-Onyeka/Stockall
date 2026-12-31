@@ -15,11 +15,32 @@ class CategoriesPageMobile extends StatefulWidget {
 
 class _CategoriesPageMobileState
     extends State<CategoriesPageMobile> {
+  bool _isRefreshing = false;
+
+  Future<void> _refreshCategories({
+    bool forceRefresh = true,
+  }) async {
+    if (_isRefreshing) return;
+    if (mounted) {
+      setState(() => _isRefreshing = true);
+    }
+    try {
+      await returnCategoriesProvider().getCategories(
+        shopId(),
+        forceRefresh: forceRefresh,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isRefreshing = false);
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      returnCategoriesProvider().getCategories(shopId());
+      _refreshCategories(forceRefresh: true);
     });
   }
 
@@ -49,10 +70,24 @@ class _CategoriesPageMobileState
               Expanded(
                 child: Builder(
                   builder: (context) {
+                    returnDepartmentProvider(
+                      context: context,
+                    );
                     final categories =
                         returnCategoriesProvider(
                           context: context,
                         ).categories();
+                    if (_isRefreshing &&
+                        categories.isEmpty) {
+                      return Center(
+                        child: CircularProgressIndicator(
+                          color:
+                              theme
+                                  .lightModeColor
+                                  .secColor200,
+                        ),
+                      );
+                    }
                     if (categories.isEmpty) {
                       return Material(
                         color: Colors.transparent,
@@ -63,11 +98,9 @@ class _CategoriesPageMobileState
                           theme: theme,
                           height: 25,
                           altAction: () {
-                            returnCategoriesProvider()
-                                .getCategories(
-                                  shopId(),
-                                  forceRefresh: true,
-                                );
+                            _refreshCategories(
+                              forceRefresh: true,
+                            );
                           },
                           altActionText: 'Refresh',
                           altIcon: Icons.refresh,
@@ -77,11 +110,9 @@ class _CategoriesPageMobileState
                     } else {
                       return RefreshIndicator(
                         onRefresh: () {
-                          return returnCategoriesProvider()
-                              .getCategories(
-                                shopId(),
-                                forceRefresh: true,
-                              );
+                          return _refreshCategories(
+                            forceRefresh: true,
+                          );
                         },
                         backgroundColor: Colors.white,
                         color:

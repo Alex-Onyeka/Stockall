@@ -2158,21 +2158,48 @@ class _InvoicePageMobileState
                                                                           Icons.arrow_left_rounded,
                                                                         ),
                                                                       ),
-                                                                      Text(
-                                                                        style: TextStyle(
-                                                                          fontSize:
-                                                                              theme.mobileTexts.b3.fontSize,
-                                                                          fontWeight:
-                                                                              FontWeight.bold,
-                                                                        ),
-                                                                        formatMoneyBig(
-                                                                          amount: returnReceiptProvider(
-                                                                            context,
-                                                                          ).getTotalMainRevenueReceipt(
-                                                                            receipt,
-                                                                          ),
-                                                                          context:
-                                                                              context,
+                                                                      Expanded(
+                                                                        child: Column(
+                                                                          crossAxisAlignment:
+                                                                              CrossAxisAlignment.start,
+                                                                          spacing:
+                                                                              2,
+                                                                          children: [
+                                                                            Text(
+                                                                              style: TextStyle(
+                                                                                fontSize:
+                                                                                    theme.mobileTexts.b3.fontSize,
+                                                                                fontWeight:
+                                                                                    FontWeight.bold,
+                                                                              ),
+                                                                              formatMoneyBig(
+                                                                                amount: returnReceiptProvider(
+                                                                                  context,
+                                                                                ).getTotalMainRevenueReceipt(
+                                                                                  receipt,
+                                                                                ),
+                                                                                context:
+                                                                                    context,
+                                                                              ),
+                                                                            ),
+                                                                            if ((receipt.staffName ??
+                                                                                    '')
+                                                                                .trim()
+                                                                                .isNotEmpty)
+                                                                              Text(
+                                                                                'Collected by: ${(receipt.staffName ?? '').trim()}',
+                                                                                maxLines:
+                                                                                    1,
+                                                                                overflow:
+                                                                                    TextOverflow.ellipsis,
+                                                                                style: TextStyle(
+                                                                                  fontSize:
+                                                                                      theme.mobileTexts.b4.fontSize,
+                                                                                  color:
+                                                                                      Colors.grey.shade600,
+                                                                                ),
+                                                                              ),
+                                                                          ],
                                                                         ),
                                                                       ),
                                                                     ],

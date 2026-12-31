@@ -1185,6 +1185,7 @@ class BookingRecordsProvider extends ChangeNotifier {
       } else {
         final invoice = part.invoice!.invoice!;
         final amounts = PaymentBreakdown(part.entries);
+        final currentDept = returnDepartmentProvider().currentDepartment();
         final ok = await returnInvoicesProvider().makeInvoicePayment(
           invoice: invoice,
           salesRecords: invoice.getItemsNoVoid() ?? [],
@@ -1195,6 +1196,8 @@ class BookingRecordsProvider extends ChangeNotifier {
           entries: part.entries,
           entriesBank: bankFor(part),
           isMultiple: true,
+          collectorDepartmentUuid: currentDept?.uuid ?? booking.departmentUuid,
+          collectorDepartmentName: currentDept?.name ?? booking.departmentName,
         );
         if (ok != 1) {
           if (saved > 0) syncData();

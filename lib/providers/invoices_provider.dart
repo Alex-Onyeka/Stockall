@@ -729,10 +729,39 @@ class InvoicesProvider extends ChangeNotifier {
     // from the amounts and the bank picked on this provider.
     List<PaymentEntry>? entries,
     PaymentMethod? entriesBank,
+    String? collectorDepartmentUuid,
+    String? collectorDepartmentName,
   }) async {
     try {
       final createdAt =
           paymentDate ?? DateTime.now().toUtc();
+      final actor = currentUser();
+      final actorId =
+          actor.userId ?? AuthService().currentUser ?? '';
+      final actorName =
+          '${actor.name} ${actor.lastName ?? ''}'.trim();
+      final manageDepts =
+          returnShopProvider()
+              .userShop()
+              ?.manageDepartments ==
+          true;
+      final currentDept =
+          manageDepts
+              ? returnDepartmentProvider()
+                  .currentDepartment()
+              : null;
+      final resolvedDeptUuid =
+          manageDepts
+              ? (currentDept?.uuid ??
+                  collectorDepartmentUuid ??
+                  invoice.departmentUuidNew)
+              : invoice.departmentUuidNew;
+      final resolvedDeptName =
+          manageDepts
+              ? (currentDept?.name ??
+                  collectorDepartmentName ??
+                  invoice.departmentName)
+              : invoice.departmentName;
       final resolvedBankName =
           selectedBank?.displayName ?? selectedBankName;
       final effectivePaymentMethod =
@@ -758,9 +787,10 @@ class InvoicesProvider extends ChangeNotifier {
         subStaffName: invoice.subStaffName,
         createdAt: createdAt,
         shopId: invoice.shopId,
-        staffId: AuthService().currentUser!,
-        staffName:
-            "${returnUserProviderSingle().currentUserMain!.name} ${returnUserProviderSingle().currentUserMain!.lastName}",
+        staffId: actorId,
+        staffName: actorName,
+        checkoutStaffUuid: actorId,
+        checkoutStaffName: actorName,
         paymentMethod: effectivePaymentMethod,
         bank: bankAmount,
         customerAccount: customerAmount,
@@ -768,8 +798,8 @@ class InvoicesProvider extends ChangeNotifier {
         isInvoice: true,
         customerName: invoice.customerName,
         customerUuid: invoice.customerUuid,
-        departmentName: invoice.departmentName,
-        departmentUuidNew: invoice.departmentUuidNew,
+        departmentName: resolvedDeptName,
+        departmentUuidNew: resolvedDeptUuid,
         invoiceUuid: invoice.uuid,
         bookingUuid: invoice.bookingUuid,
         uuid: uuidGen(),
@@ -842,9 +872,8 @@ class InvoicesProvider extends ChangeNotifier {
               productUuid: record.productUuid,
               productName: record.productName,
               shopId: invoice.shopId,
-              staffId: AuthService().currentUser!,
-              staffName:
-                  "${returnUserProviderSingle().currentUserMain!.name} ${returnUserProviderSingle().currentUserMain!.lastName}",
+              staffId: actorId,
+              staffName: actorName,
               // customerId: customerId,
               customerUuid: invoice.customerUuid,
               customerName: invoice.customerName,

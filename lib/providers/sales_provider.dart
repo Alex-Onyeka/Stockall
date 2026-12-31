@@ -255,7 +255,8 @@ class SalesProvider extends ChangeNotifier {
             departmentName: null,
             departmentUuid: null,
             staffId: currentUser().userId,
-            staffName: "${currentUser().name} ${currentUser().lastName}",
+            staffName:
+                "${currentUser().name} ${currentUser().lastName ?? ''}".trim(),
             cartItems: [],
             cartItemTypeIndex: 1,
             id: uuidGen(),
@@ -273,7 +274,8 @@ class SalesProvider extends ChangeNotifier {
     cart.selectedCustomer = customerUuid;
     cart.selectedCustomerName = customerName;
     cart.staffId = currentUser().userId;
-    cart.staffName = "${currentUser().name} ${currentUser().lastName}";
+    cart.staffName =
+        "${currentUser().name} ${currentUser().lastName ?? ''}".trim();
     await CartFunc().updateMainCart(mainCart);
     _returnMainCartId = mainCartIdCache;
     _returnCartId = cartIdCache;
@@ -409,7 +411,8 @@ class SalesProvider extends ChangeNotifier {
             departmentName: null,
             departmentUuid: null,
             staffId: currentUser().userId,
-            staffName: "${currentUser().name} ${currentUser().lastName}",
+            staffName:
+                "${currentUser().name} ${currentUser().lastName ?? ''}".trim(),
             cartItems: [],
             cartItemTypeIndex: 1,
             id: uuidGen(),
@@ -426,7 +429,8 @@ class SalesProvider extends ChangeNotifier {
     cart.selectedCustomer = customerUuid;
     cart.selectedCustomerName = customerName;
     cart.staffId = currentUser().userId;
-    cart.staffName = "${currentUser().name} ${currentUser().lastName}";
+    cart.staffName =
+        "${currentUser().name} ${currentUser().lastName ?? ''}".trim();
     await CartFunc().updateMainCart(mainCart);
     _returnMainCartId = mainCartIdCache;
     _returnCartId = cartIdCache;
@@ -2999,8 +3003,14 @@ class SalesProvider extends ChangeNotifier {
         subStaffName:
             currentCart().subStaffName ??
             currentMainCart().subStaff?.staffName,
-        departmentName: departmentName(),
-        departmentUuidNew: departmentUuid(),
+        departmentName:
+            isInvoiceEdit && existingInvoice != null
+                ? existingInvoice.departmentName
+                : departmentName(),
+        departmentUuidNew:
+            isInvoiceEdit && existingInvoice != null
+                ? existingInvoice.departmentUuidNew
+                : departmentUuid(),
         createdAt:
             (currentCart().customDate != null ||
                     currentCart().timeOfDay != null ||
@@ -3008,8 +3018,14 @@ class SalesProvider extends ChangeNotifier {
                 ? createdAt
                 : (existingInvoice?.createdAt ?? createdAt),
         shopId: shopId,
-        staffId: salesCartItem.staffId ?? staffUuid(),
-        staffName: salesCartItem.staffName ?? staffName(),
+        staffId:
+            isInvoiceEdit && existingInvoice != null
+                ? existingInvoice.staffId
+                : (salesCartItem.staffId ?? staffUuid()),
+        staffName:
+            isInvoiceEdit && existingInvoice != null
+                ? existingInvoice.staffName
+                : (salesCartItem.staffName ?? staffName()),
         checkoutStaffUuid: currentActorUuid,
         checkoutStaffName:
             currentActorName.isNotEmpty ? currentActorName : staffName(),

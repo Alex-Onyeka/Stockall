@@ -86,6 +86,21 @@ class BookingOrderTile extends StatelessWidget {
                       color: Colors.grey.shade700,
                     ),
                   ),
+                  if ((entry.invoice?.staffName ??
+                          entry.receipt?.staffName ??
+                          entry.order?.staffName ??
+                          '')
+                      .trim()
+                      .isNotEmpty)
+                    Text(
+                      'Created by: ${(entry.invoice?.staffName ?? entry.receipt?.staffName ?? entry.order?.staffName ?? '').trim()}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: theme.mobileTexts.b4.fontSize,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
                 ],
               ),
             ),

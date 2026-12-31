@@ -21,11 +21,32 @@ class CategoriesPageDesktop extends StatefulWidget {
 
 class _CategoriesPageDesktopState
     extends State<CategoriesPageDesktop> {
+  bool _isRefreshing = false;
+
+  Future<void> _refreshCategories({
+    bool forceRefresh = true,
+  }) async {
+    if (_isRefreshing) return;
+    if (mounted) {
+      setState(() => _isRefreshing = true);
+    }
+    try {
+      await returnCategoriesProvider().getCategories(
+        shopId(),
+        forceRefresh: forceRefresh,
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isRefreshing = false);
+      }
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      returnCategoriesProvider().getCategories(shopId());
+      _refreshCategories(forceRefresh: true);
     });
   }
 
@@ -128,11 +149,9 @@ class _CategoriesPageDesktopState
                     child: InkWell(
                       mouseCursor: SystemMouseCursors.click,
                       onTap: () {
-                        returnCategoriesProvider()
-                            .getCategories(
-                              shopId(),
-                              forceRefresh: true,
-                            );
+                        _refreshCategories(
+                          forceRefresh: true,
+                        );
                       },
                       child: Container(
                         padding: EdgeInsets.symmetric(
@@ -142,11 +161,24 @@ class _CategoriesPageDesktopState
                         child: Row(
                           spacing: 5,
                           children: [
-                            Icon(
-                              color: Colors.grey,
-                              size: 18,
-                              Icons.refresh,
-                            ),
+                            _isRefreshing
+                                ? SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child:
+                                      CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                        color:
+                                            theme
+                                                .lightModeColor
+                                                .secColor200,
+                                      ),
+                                )
+                                : Icon(
+                                  color: Colors.grey,
+                                  size: 18,
+                                  Icons.refresh,
+                                ),
                           ],
                         ),
                       ),
@@ -161,10 +193,19 @@ class _CategoriesPageDesktopState
           Expanded(
             child: Builder(
               builder: (context) {
+                returnDepartmentProvider(context: context);
                 final categories =
                     returnCategoriesProvider(
                       context: context,
                     ).categories();
+                if (_isRefreshing && categories.isEmpty) {
+                  return Center(
+                    child: CircularProgressIndicator(
+                      color:
+                          theme.lightModeColor.secColor200,
+                    ),
+                  );
+                }
                 if (categories.isEmpty) {
                   return Material(
                     color: Colors.transparent,
@@ -175,11 +216,9 @@ class _CategoriesPageDesktopState
                       theme: theme,
                       height: 25,
                       altAction: () {
-                        returnCategoriesProvider()
-                            .getCategories(
-                              shopId(),
-                              forceRefresh: true,
-                            );
+                        _refreshCategories(
+                          forceRefresh: true,
+                        );
                       },
                       altActionText: 'Refresh',
                       altIcon: Icons.refresh,
@@ -189,11 +228,9 @@ class _CategoriesPageDesktopState
                 } else {
                   return RefreshIndicator(
                     onRefresh: () {
-                      return returnCategoriesProvider()
-                          .getCategories(
-                            shopId(),
-                            forceRefresh: true,
-                          );
+                      return _refreshCategories(
+                        forceRefresh: true,
+                      );
                     },
                     backgroundColor: Colors.white,
                     color: theme.lightModeColor.secColor200,

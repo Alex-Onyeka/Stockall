@@ -2105,21 +2105,48 @@ class _InvoicePageDesktopState
                                                                   Icons.arrow_left_rounded,
                                                                 ),
                                                               ),
-                                                              Text(
-                                                                style: TextStyle(
-                                                                  fontSize:
-                                                                      theme.mobileTexts.b3.fontSize,
-                                                                  fontWeight:
-                                                                      FontWeight.bold,
-                                                                ),
-                                                                formatMoneyBig(
-                                                                  amount: returnReceiptProvider(
-                                                                    context,
-                                                                  ).getTotalMainRevenueReceipt(
-                                                                    receipt,
-                                                                  ),
-                                                                  context:
-                                                                      context,
+                                                              Expanded(
+                                                                child: Column(
+                                                                  crossAxisAlignment:
+                                                                      CrossAxisAlignment
+                                                                          .start,
+                                                                  spacing: 2,
+                                                                  children: [
+                                                                    Text(
+                                                                      style: TextStyle(
+                                                                        fontSize:
+                                                                            theme.mobileTexts.b3.fontSize,
+                                                                        fontWeight:
+                                                                            FontWeight.bold,
+                                                                      ),
+                                                                      formatMoneyBig(
+                                                                        amount: returnReceiptProvider(
+                                                                          context,
+                                                                        ).getTotalMainRevenueReceipt(
+                                                                          receipt,
+                                                                        ),
+                                                                        context:
+                                                                            context,
+                                                                      ),
+                                                                    ),
+                                                                    if ((receipt.staffName ??
+                                                                            '')
+                                                                        .trim()
+                                                                        .isNotEmpty)
+                                                                      Text(
+                                                                        'Collected by: ${(receipt.staffName ?? '').trim()}',
+                                                                        maxLines:
+                                                                            1,
+                                                                        overflow:
+                                                                            TextOverflow.ellipsis,
+                                                                        style: TextStyle(
+                                                                          fontSize:
+                                                                              theme.mobileTexts.b4.fontSize,
+                                                                          color:
+                                                                              Colors.grey.shade600,
+                                                                        ),
+                                                                      ),
+                                                                  ],
                                                                 ),
                                                               ),
                                                             ],
@@ -2420,16 +2447,16 @@ void makePartPaymentAction({
                                       .userShop()
                                       ?.manageDepartments ==
                                   true
-                              ? (invoice.departmentUuidNew ??
-                                  currentDepartment()?.uuid)
+                              ? (currentDepartment()?.uuid ??
+                                  invoice.departmentUuidNew)
                               : null;
                       final sessionOpen = await ensureBusinessOpenForRecord(
                         context,
                         recordType: BusinessSessionRecordTypes.receipts,
                         departmentUuid: deptUuid,
                         departmentName:
-                            invoice.departmentName ??
-                            currentDepartment()?.name,
+                            currentDepartment()?.name ??
+                            invoice.departmentName,
                       );
                       if (!sessionOpen || !context.mounted) {
                         toggleLoading(false);

@@ -83,9 +83,28 @@ class CategoriesProvider extends ChangeNotifier {
   }) async {
     bool isOnline = await connectivity.isOnline();
     await getCategoriesOffline(shopId);
-    if (isOnline && CategoryFunc().isSynced()) {
+    if (isOnline) {
       try {
+        if (forceRefresh) {
+          if (CreatedCategoriesFunc()
+              .getCreateCategories()
+              .isNotEmpty) {
+            await createCategoriesSync();
+          }
+          if (UpdatedCategoriesFunc()
+              .getCategories()
+              .isNotEmpty) {
+            await updateCategoriesSync();
+          }
+          if (DeletedCategoriesFunc()
+              .getCategoryIds()
+              .isNotEmpty) {
+            await deleteCategoriesSync();
+          }
+        }
+
         if (!forceRefresh &&
+            CategoryFunc().isSynced() &&
             _lastSyncAt != null &&
             _lastSyncShopId == shopId &&
             categoriesMain.isNotEmpty) {
@@ -108,13 +127,23 @@ class CategoriesProvider extends ChangeNotifier {
                   .getCreateCategories()
                   .map((c) => c.category.uuid),
             };
-            final updated =
-                (res as List)
-                    .map((j) => CategoryClass.fromJson(j))
-                    .where(
-                      (c) => !pendingUuids.contains(c.uuid),
-                    )
-                    .toList();
+            final updated = <CategoryClass>[];
+            for (final raw in (res as List)) {
+              if (raw is! Map) continue;
+              try {
+                final cat = CategoryClass.fromJson(
+                  Map<String, dynamic>.from(raw),
+                );
+                if (cat.uuid.isNotEmpty &&
+                    !pendingUuids.contains(cat.uuid)) {
+                  updated.add(cat);
+                }
+              } catch (e) {
+                await mainLocalLog(
+                  'Skipped malformed category row: $e',
+                );
+              }
+            }
             for (final item in updated) {
               final idx = categoriesMain.indexWhere(
                 (c) => c.uuid == item.uuid,
@@ -144,20 +173,72 @@ class CategoriesProvider extends ChangeNotifier {
             .select()
             .eq('shop_id', shopId)
             .order('name', ascending: true);
-        await mainLocalLog(
-          'Categories Gotten: ${response.length}',
-        );
+
+        final fetched = <CategoryClass>[];
+        for (final raw in (response as List)) {
+          if (raw is! Map) continue;
+          try {
+            final cat = CategoryClass.fromJson(
+              Map<String, dynamic>.from(raw),
+            );
+            if (cat.uuid.isNotEmpty) {
+              fetched.add(cat);
+            }
+          } catch (e) {
+            await mainLocalLog(
+              'Skipped malformed category row: $e',
+            );
+          }
+        }
+
+        // Preserve any still-pending local creates/updates and exclude
+        // pending local deletes so unsynced changes are never lost.
+        final pendingCreates = {
+          for (final c in CreatedCategoriesFunc()
+              .getCreateCategories())
+            c.category.uuid: c.category,
+        };
+        final pendingUpdates = {
+          for (final u in UpdatedCategoriesFunc()
+              .getCategories())
+            u.category.uuid: u.category,
+        };
+        final pendingDeletes =
+            DeletedCategoriesFunc()
+                .getCategoryIds()
+                .map((d) => d.categoryUuid)
+                .toSet();
+
+        final mergedByUuid = <String, CategoryClass>{};
+        for (final cat in fetched) {
+          if (pendingDeletes.contains(cat.uuid)) continue;
+          mergedByUuid[cat.uuid] =
+              pendingUpdates[cat.uuid] ?? cat;
+        }
+        for (final entry in pendingCreates.entries) {
+          if (pendingDeletes.contains(entry.key)) continue;
+          mergedByUuid[entry.key] = entry.value;
+        }
+        for (final entry in pendingUpdates.entries) {
+          if (pendingDeletes.contains(entry.key)) continue;
+          mergedByUuid[entry.key] = entry.value;
+        }
 
         categoriesMain =
-            (response as List)
-                .map((e) => CategoryClass.fromJson(e))
-                .toList();
+            mergedByUuid.values.toList()..sort(
+              (a, b) => a.name.toLowerCase().compareTo(
+                b.name.toLowerCase(),
+              ),
+            );
 
         await CategoryFunc().insertAllCategories(
           categoriesMain,
         );
         _lastSyncAt = DateTime.now().toUtc();
         _lastSyncShopId = shopId;
+        await mainLocalLog(
+          'Categories Gotten: ${categoriesMain.length} (visible: ${categories().length})',
+        );
         notifyListeners();
         return categoriesMain;
       } catch (e) {
@@ -165,7 +246,7 @@ class CategoriesProvider extends ChangeNotifier {
           'Error Getting Categories Online: ${e.toString()}',
         );
         notifyListeners();
-        return [];
+        return categoriesMain;
       }
     } else {
       try {
@@ -326,10 +407,10 @@ class CategoriesProvider extends ChangeNotifier {
                 .map((p) => p.category.toJson())
                 .toList();
 
-        // Insert all at once
+        // Upsert all at once so already-inserted UUIDs don't jam the queue
         final data = await supabase
             .from(tableName)
-            .insert(payload)
+            .upsert(payload, onConflict: 'uuid')
             .select('uuid');
 
         await mainLocalLog(
